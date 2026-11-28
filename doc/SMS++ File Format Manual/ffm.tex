@@ -3027,12 +3027,14 @@ Besides the mandatory \cstr{type} attribute of any \dBlock, the \group represent
  %
  \item the \variable \cstr{Weights}, of type \code{netCDF::NcDouble} and indexed over \cstr{NumberConstraints}, the weights of the constraints, $+\infty$ for the hard ones;
  %
- \item the \variable \cstr{Active}, of type \code{netCDF::NcUbyte} and indexed over \cstr{NumberConstraints}, $1$ for the active constraints and $0$ for the inactive ones.
+ \item the \variable \cstr{Active}, of type \code{netCDF::NcUbyte} and indexed over \cstr{NumberConstraints}, $1$ for the active constraints and $0$ for the inactive ones;
+ %
+ \item the string attribute \cstr{Search}, the \emph{search} of the \code{CSPBlock}, i.e., the annotations of the solve item of FlatZinc (e.g., \code{int\_search}), separated by ``\code{ :: }'' and written over the variables \code{x0}, \code{x1}, \ldots\ in the order of \cstr{UniverseStart}, which says how a solver of Constraint Programming is to explore the problem (the problem itself being unchanged).
 \end{itemize}
 
 \smallskip
 \noindent
-The \dimensions \cstr{NumberVariables} and \cstr{NumberValues} and the \variables \cstr{Universe} and \cstr{UniverseStart} are mandatory. If \cstr{Domain} is missing each current domain is the universe, if \cstr{Costs} is missing all the costs are $0$, and if \cstr{VariableGroups} is missing there are no groups. If \cstr{NumberConstraints} is missing (or $0$) there are no constraints, and otherwise \cstr{ConstraintKind} is mandatory; \cstr{Scope} and \cstr{ScopeStart} are missing if all the scopes are empty, and \cstr{Parameters} and \cstr{ParametersStart} if all the parameters are; if \cstr{Weights} is missing all the constraints are hard, and if \cstr{Active} is missing all of them are active.
+The \dimensions \cstr{NumberVariables} and \cstr{NumberValues} and the \variables \cstr{Universe} and \cstr{UniverseStart} are mandatory. If \cstr{Domain} is missing each current domain is the universe, if \cstr{Costs} is missing all the costs are $0$, and if \cstr{VariableGroups} is missing there are no groups. If \cstr{NumberConstraints} is missing (or $0$) there are no constraints, and otherwise \cstr{ConstraintKind} is mandatory; \cstr{Scope} and \cstr{ScopeStart} are missing if all the scopes are empty, and \cstr{Parameters} and \cstr{ParametersStart} if all the parameters are; if \cstr{Weights} is missing all the constraints are hard, and if \cstr{Active} is missing all of them are active. If \cstr{Search} is missing there is no search, and the solver explores the problem as it sees fit.
 
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 %- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

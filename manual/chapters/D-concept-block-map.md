@@ -251,8 +251,11 @@ bounded by the extremes of its current domain, one `FRowConstraint` per
 linear hard constraint with $\le$ or $=$, and one `:CSPConstraint` per
 other hard constraint, which checks it and carries a linear relaxation
 of it. Soft constraints, holes in the domains and costs are not in it,
-and there is no abstract `Objective`. A `CSPBlockChange` represents the
-changes of the domains that a branching makes. `FlatZincCSPSolver`
+and there is no abstract `Objective`. The annotations of the search in
+the solve item of FlatZinc (e.g., `int_search`) are kept, in netCDF too,
+and written back, so that a backend explores the problem as the instance
+asks. A `CSPBlockChange` represents the changes of the domains that a
+branching makes. `FlatZincCSPSolver`
 writes the `CSPBlock` as a MiniZinc model, runs the MiniZinc driver on
 it as a separate process with the backend given in its configuration
 (e.g., CP-SAT, Gecode or Chuffed), and reads back the last complete
