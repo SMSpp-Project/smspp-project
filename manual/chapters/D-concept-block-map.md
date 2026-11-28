@@ -265,8 +265,11 @@ at most a linear objective in one variable; for a solution it cannot
 prove optimal, e.g., with soft constraints, which the backend enforces
 as hard ones, it returns `kLowPrecision`. The MiniZinc bundle is a
 dependency at run time only, installed by `INSTALL.sh` and
-`INSTALL.ps1`; the tests of the module are in its `test/`
-directory.
+`INSTALL.ps1`. The tool `smspp_cspblock_solver`
+(`tools/cspblock_solver/`) reads a `CSPBlock` from FlatZinc or from
+netCDF and solves it, by default with CP-SAT. The tests of the module are
+in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
+and quasigroup benchmarks in the suite `tests/CSPBlock`.
 
 *`GeneralizedAssignmentBlock` and `MultiKnapsackAssignBlock`.* The first
 represents the Generalized Assignment Problem

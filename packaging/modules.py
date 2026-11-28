@@ -110,6 +110,8 @@ TOOLS = [
      "multicommodity min-cost flow solver"),
     ("sfdcr", ["sfdcrblock_solver"], ["sfdcr", "milp"],
      "delay-constrained routing solver"),
+    ("csp", ["cspblock_solver"], ["csp"],
+     "constraint programming solver"),
     ("tools", ["block_solver", "chgcfg"], ["core"],
      "generic solver and configuration editor"),
 ]

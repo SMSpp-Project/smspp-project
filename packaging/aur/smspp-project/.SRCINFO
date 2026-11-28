@@ -239,6 +239,11 @@ pkgname = smspp-sfdcr
 	depends = libsmspp-sfdcr
 	depends = libsmspp-milp
 
+pkgname = smspp-csp
+	pkgdesc = SMS++: constraint programming solver
+	depends = libsmspp
+	depends = libsmspp-csp
+
 pkgname = smspp-tools
 	pkgdesc = SMS++: generic solver and configuration editor
 	depends = libsmspp
@@ -287,4 +292,5 @@ pkgname = smspp-project
 	depends = smspp-cflb
 	depends = smspp-mmcf
 	depends = smspp-sfdcr
+	depends = smspp-csp
 	depends = smspp-tools
