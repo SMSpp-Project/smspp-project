@@ -1085,6 +1085,7 @@ one.
 | `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit |
 | `intMaxThread` (inherited) | 0 | $K > 1$ with `DFS`: $K$ workers of the parallel exploration |
 | `dblMaxTime` (inherited) | $+\infty$ | the time budget of the whole solve, in seconds |
+| `dblPlungeQuot` | $+\infty$ | with `BestFSDive`, a dive goes on to its child only if the bound of the child is within this share of the gap from the best open bound to the incumbent (since the next release) |
 | `dblRelAcc` (inherited) | $10^{-6}$ | $\varepsilon_r$ of the pruning |
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
 | `strNameOfBlockSolverConfigurationFile` | `""` | the file of the `BlockSolverConfig` of the inner `:Solver`s |
@@ -1165,6 +1166,17 @@ none). In `LearnedPseudoCosts` the priors come from two models of
 the second for the "up" one, both relative to $\max \{ | L | , 1 \}$, a
 negative output counting as 0.
 
+*Bounds.* A `:RelaxationSolver` that also derives from `BranchBounder` gives,
+right after each `branch()`, a valid bound on the optimal value in the region
+of each child, which it knows without evaluating the child (NaN for none, the
+infinity of the sense for a child known to be empty); unlike an estimate, it
+may prune (since the next release). In the serial explorations a child then
+starts from that bound, when it is better than that of its parent, the
+children are taken best bound first and, unless the tree is retained, those
+that cannot improve the incumbent are pruned without being created, their
+number being given in the log; a `:RelaxationSolver` that gives no bound, as
+the base class, leaves the exploration as it is.
+
 ## 16.12 The `:RelaxationSolver`s of the catalog {#sec-16-12}
 
 We now describe in turn the `:RelaxationSolver`s in `develop`, whose
@@ -1191,6 +1203,11 @@ profit of the fill, and the position from which the next `compute()` resumes
 the search of the critical item, each child carrying the state of its fill.
 Any `Modification` of the `Block`, instead, makes the next `compute()` rebuild
 the fill from the data.
+With `intIncremental` = 1 and `intBranchBound` = 1 the solver is also a
+`BranchBounder`, whose bounds of the two children of the branching on the
+critical item are those of [Martello and Toth
+1990](Z-bibliography.md#ref-martello1990), from the efficiencies of the
+items before and after it (since the next release).
 
 With `intIncremental` = 0, when there is an incumbent and `LocalFixingAllowed`
 is true, each child also carries the reduced-cost pegging valid in its subtree
@@ -1363,6 +1380,7 @@ catalog and their parameters, with their defaults.
 | `:RelaxationSolver` | Parameter | Default |
 |---|---|---|
 | `GreedyRelaxationBinaryKnapsackSolver` | `intIncremental` | 0 |
+| | `intBranchBound` | 0 |
 | `LagrangianDualRelaxationSolver` | `intApplyStrategy` | `eMaster` (0); `eSubproblem` (1) |
 | | `intBranchStrategy` | `eMostFractional` (0); `eStrongBranching` (1), `eLearned` (2), `eOnline` (3) |
 | | `intStrongCands` | 10 |
