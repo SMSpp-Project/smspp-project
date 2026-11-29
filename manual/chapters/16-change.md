@@ -571,7 +571,9 @@ heuristics, each giving only a feasible solution $x_H$ and never a bound; the
 `BranchAndXSolver` creates and owns the inner `:Solver`s, and attaches them to
 its `Block` without registering them. It forwards to each of them the
 `Modification`s it receives that are of its concern, as the `Block` would do,
-and accordingly its `concerned_by()` is the union of theirs. For the bound of
+and accordingly its `concerned_by()` is the union of theirs, but for
+`eColumnOp` ([§8.7](08-modification-janus.md#sec-8-7)), which it declares only
+if each of them that reads `eModVarSet` declares it. For the bound of
 the node one takes the tightest of those of the relaxations,
 $$
 D(\nu) = \min \{ D(p(\nu)) , \min \{ D_R(\nu) : R \in \mathcal{R} \} \} ,

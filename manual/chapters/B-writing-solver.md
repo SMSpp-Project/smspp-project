@@ -118,7 +118,10 @@ kinds. A `:Solver` that only reads the physical representation, as
 `Modification::eModPhys` and is spared the abstract `Modification`s
 altogether; one that only reads the abstract representation, as the
 `MILPSolver` family, returns abstract kinds only and is spared the physical
-ones.
+ones. A `:Solver` that deletes the columns of a `VariableGroupMod` of deleted
+`Variable`s whole adds `Modification::eColumnOp` (since SMS++ 0.9.0), and when
+all the listeners do so the `:Block` may leave out the removal of their
+coefficients row by row ([§8.7](08-modification-janus.md#sec-8-7)).
 
 ## B.5 Optional: `compute_async` and `State` {#sec-B-5}
 

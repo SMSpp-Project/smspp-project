@@ -69,30 +69,35 @@ classes, all in [`SMS++/include/Modification.h`](https://gitlab.com/smspp/smspp/
   derived directly from it); the concrete derived classes describe
   *what* has changed, and their method `get_Block()` returns the
   `Block` that has changed.
-- `AModification` (line 739) is the base of every "abstract" `Modification`,
+- `AModification` (line 753) is the base of every "abstract" `Modification`,
   i.e., of those issued by the abstract representation when a `Variable` is
   fixed, a `Constraint` is relaxed, a coefficient of a `Function` is changed,
   and so on. Its `concerns_Block()` is stored in the object, `true` by
   default, and `concerns_Block( false )` resets it; the value `true` means
   that the receiving `:Block` has to react
   (cf. [§8.4](08-modification-janus.md#sec-8-4)).
-- `NModification` (line 814) is the "nuclear" `Modification`, the base
+- `NModification` (line 828) is the "nuclear" `Modification`, the base
   of the few cases in which the content of an object is replaced
   altogether.
-- `NBModification` (line 864) is the "nuclear `Block`" one, issued by
+- `NBModification` (line 878) is the "nuclear `Block`" one, issued by
   `load( ... )` and `deserialize( ... )` of a `:Block` when the `Block` has
   been loaded anew, so that any previous computation has to be discarded (its
   `changes()` is `eModAll`). This is the nuclear option of
   [§4.6](04-block.md#sec-4-6).
-- `GroupModification` (line 931), derived from `AModification`,
+- `GroupModification` (line 945), derived from `AModification`,
   bundles several `Modification`s (its `sub_Modifications()`) into
   one; a receiving `:Solver` can react to each of them in turn or to
   the group at once. Every `GroupModification` enters the system
   through the channels of [§8.6](08-modification-janus.md#sec-8-6), i.e.,
   through `open_channel()`, which constructs one or adopts the one it is
   given.
-- `VariableGroupMod` (line 1107) is a `GroupModification` that groups
-  the `Modification`s of several `Variable`s.
+- `VariableGroupMod` (line 1124) is a `GroupModification` that groups
+  the `Modification`s of several `Variable`s, typically those that come with
+  adding or removing them: the `Variable`s themselves and, for each row and
+  for the `Objective` they are active in, the change of its coefficients, so
+  that a `:Solver` that does not recognize the group can process them one by
+  one, while one that does (a `:MILPSolver`) adds or deletes the columns at
+  once.
 
 Each concrete `:Block` typically defines `:Modification`s for the
 changes that its physical representation supports. For `MCFBlock` they
@@ -501,7 +506,7 @@ parameters of type `ModParam`: `issueMod` for the physical
 (`ColVariable::is_fixed()`, the methods of `RowConstraint` and of
 `LinearFunction`, and so on), and `eNoBlck` for the methods of the
 `:Block`s that change their physical data (`MCFBlock::chg_cost()` and
-so on). The enum `amododification_type` ([`Modification.h:1237-1242`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Modification.h#L1237-1242))
+so on). The enum `amododification_type` ([`Modification.h:1254-1259`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Modification.h#L1254-1259))
 has four values, listed in
 [Table 8.1](08-modification-janus.md#tab-8-1).
 
@@ -711,6 +716,29 @@ and `issue_pmod()` that take the kind; a change that nobody reads then costs
 (almost) no work. With `eModBlck`, the variant of `issue_mod()` still issues,
 since the `:Block` has to see the change. For what an author of a
 `:Modification` has to declare, see [§C.2](C-writing-modification.md#sec-C-2).
+
+One more bit, `eColumnOp` (since SMS++ 0.9.0), is never set in what a
+`Modification` changes, and only makes sense in what is read: a `:Solver`
+declares it in `concerned_by()` when it deletes the columns of the `Variable`s
+of a `VariableGroupMod` whole, the coefficients going with them, and therefore
+has no use for the removal of those coefficients row by row. Since the
+`VariableGroupMod` reaches only those who read `eModVarSet`, the bit implies
+it, and it is declared together with it; the four `:MILPSolver`s that delete
+columns at once (`CPXMILPSolver`, `GRBMILPSolver`, `HiGHSMILPSolver` and
+`MOSEKMILPSolver`) do so. A `:Block` that is about to delete some `Variable`s
+inside a `VariableGroupMod` asks `Block::columns_taken_whole()`, which is true
+if each of those who read `eModVarSet` among the `:Block`, its `:Solver`s and
+those listening to its father also reads `eColumnOp`; if so, it removes the
+`Variable`s from the rows and from the `Objective` without any `Modification`
+(by passing `eNoMod` as `issueindMod` to `remove_dynamic_variables()`), and
+the group carries the deleted `Variable`s only. A single listener that does
+not declare the bit is enough for the row-by-row `Modification`s to be issued
+as before, to all of them. The dual representation of
+`PolyhedralFunctionBlock`, whose rows are the columns of the master problem of
+the bundle method, deletes its rows in this way. Only deletions are covered:
+the `Modification`s of added `Variable`s are where a `:Solver` reads the
+coefficients of the new columns from, since when it processes them the
+`:Block` may have changed already.
 
 ## 8.8 Example: a change of cost in `MCFBlock`, seen from both faces {#sec-8-8}
 
