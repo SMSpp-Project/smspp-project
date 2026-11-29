@@ -136,7 +136,7 @@ selection).
 ```
 
 It is implemented by `for_each_selected()`
-([`Block.h:10207-10250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10213-10256)). The visit is breadth-first, hence father-first,
+([`Block.h:10225-10268`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10231-10274)). The visit is breadth-first, hence father-first,
 and a chosen `Block` stops it on its branch (line 6 or 7), even when the
 `Configuration` it is mapped to is `nullptr`, while `has_selected()` returns
 whether the map chooses any `Block` at all. The latter is used by a
@@ -150,7 +150,7 @@ never less).
 A
 [`BlockConfig`](https://smspp.gitlab.io/smspp-project/d6/d34/class_s_m_spp__di__unipi__it_1_1_block_config.html)
 gathers, in one object, all the `Configuration` slots that a `Block`
-exposes. Its fields ([`Block.h:9965-9997`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9971-10003)), in the order in which they
+exposes. Its fields ([`Block.h:9983-10015`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9989-10021)), in the order in which they
 are declared and in which the text format lists them, are the
 following.
 

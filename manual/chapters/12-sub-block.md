@@ -182,7 +182,7 @@ only in the `Block` to which it is attached. In fact,
 father, which does the same, recursively up to the root, and only then gives
 it to each `:Solver` registered with the `Block` whose `concerned_by()`
 accepts that kind of `Modification`
-([`Block.cpp:777-823`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L788-834));
+([`Block.cpp:797-843`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L808-854));
 hence, the `:Solver`s of an ancestor receive it before those of the `Block`.
 The "anyone listening" flag `f_at` ([§4.6](04-block.md#sec-4-6), [Lemma
 4.1](04-block.md#lem-4-1)) records at each `Block` whether some ancestor has

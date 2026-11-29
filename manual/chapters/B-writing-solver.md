@@ -136,7 +136,11 @@ and the `Block` passes it only the `Modification`s of those kinds. A `:Solver` t
 `Modification::eModPhys` and is spared the abstract `Modification`s
 altogether; one that only reads the abstract representation, as the
 `MILPSolver` family, returns abstract kinds only and is spared the physical
-ones.
+ones. A `:Solver` that takes a `VariableGroupMod` whole, deleting the columns
+of the removed `Variable`s at once, adds `Modification::eVariableOp` (since
+SMS++ 0.9.0), and when all the listeners do so the `:Block` may leave out the
+removal of their coefficients from the `Constraint`s and the `Objective`
+([§8.7](08-modification-janus.md#sec-8-7)).
 
 ## B.5 Optional: `compute_async` and `State` {#sec-B-5}
 

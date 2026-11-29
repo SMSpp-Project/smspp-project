@@ -28,6 +28,7 @@ develops, together with two results on their decompositions that follow from
 | `is_feasible` / `is_dual_feasible` / `is_optimal` | `MCFBlock` | [§6](06-solver.md#ch-6), [§7](07-physical-abstract.md#ch-7) |
 | Physical vs abstract representation | `MCFBlock`, `BinaryKnapsackBlock` | [§7](07-physical-abstract.md#ch-7) |
 | `Modification`, abstract `Modification`, the Janus discipline | `MCFBlock`, `BinaryKnapsackBlock` | [§8](08-modification-janus.md#ch-8) |
+| A `VariableGroupMod` taken whole, `Modification::eVariableOp` and `Block::variable_ops_taken_whole()` (since SMS++ 0.9.0) | the dual representation of `PolyhedralFunctionBlock`, the `:MILPSolver`s that delete columns at once | [§8.7](08-modification-janus.md#sec-8-7), [§B.4](B-writing-solver.md#sec-B-4) |
 | Typing a `Modification` by `memo_cast()` (since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§8](08-modification-janus.md#ch-8), [§A.6](A-writing-block.md#sec-A-6) |
 | `Solution` (`Block`-specific, physical and abstract) | `MCFSolution`, `BinaryKnapsackSolution` | [§9](09-solution.md#ch-9) |
 | Reduced cost of a `ColVariable` out of the dual values, `reduced_cost()` (since SMS++ 0.9.0) | the abstract representation of any `Block` | [§9.4](09-solution.md#sec-9-4) |

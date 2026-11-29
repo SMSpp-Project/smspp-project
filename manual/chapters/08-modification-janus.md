@@ -69,30 +69,30 @@ classes, all in [`SMS++/include/Modification.h`](https://gitlab.com/smspp/smspp/
   derived directly from it); the concrete derived classes describe
   *what* has changed, and their method `get_Block()` returns the
   `Block` that has changed.
-- `AModification` (line 739) is the base of the "abstract" `Modification`s,
+- `AModification` (line 757) is the base of the "abstract" `Modification`s,
   i.e., of those issued by the abstract representation when a `Variable` is
   fixed, a `Constraint` is relaxed, a coefficient of a `Function` is changed,
   and so on. Its `concerns_Block()` is stored in the object, `true` by
   default, and `concerns_Block( false )` resets it; the value `true` means
   that the receiving `:Block` has to react
   (cf. [§8.4](08-modification-janus.md#sec-8-4)).
-- `NModification` (line 814) is the "nuclear" `Modification`, whose
+- `NModification` (line 832) is the "nuclear" `Modification`, whose
   `changes()` is `eModAll`: it signals that so much has changed in an object
   that the `Modification`s pending on it need (or can) no longer be
   processed, and therefore it has priority over them.
-- `NBModification` (line 864) is the "nuclear `Block`" one, issued by
+- `NBModification` (line 882) is the "nuclear `Block`" one, issued by
   `load( ... )` and `deserialize( ... )` of a `:Block` when the `Block` has
   been loaded anew, so that any previous computation has to be discarded (its
   `changes()` is `eModAll`). This is the nuclear option of
   [§4.6](04-block.md#sec-4-6).
-- `GroupModification` (line 931), derived from `AModification`,
+- `GroupModification` (line 949), derived from `AModification`,
   bundles several `Modification`s (its `sub_Modifications()`) into
   one; a receiving `:Solver` can react to each of them in turn or to
   the group at once. A `GroupModification` always enters the system
   through the channels of [§8.6](08-modification-janus.md#sec-8-6), i.e.,
   through `open_channel()`, which constructs one or adopts the one it is
   given.
-- `VariableGroupMod` (line 1107) is a `GroupModification` that groups
+- `VariableGroupMod` (line 1132) is a `GroupModification` that groups
   the `Modification`s (of the `Constraint`s and of the `Objective`) brought
   about by a significant change of one or more `Variable`s, typically their
   addition or removal, so that a `:Solver` able to recognize it may react
@@ -154,7 +154,7 @@ does).
 ### The delivery
 
 Routing is done by the base method `Block::add_Modification( mod , chnl )`
-([`SMS++/src/Block.cpp:777-823`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L788-834)), which the overrides of the `:Block`s call at
+([`SMS++/src/Block.cpp:797-843`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L808-854)), which the overrides of the `:Block`s call at
 their end (the channels are discussed in
 [§8.6](08-modification-janus.md#sec-8-6)).
 
@@ -341,7 +341,7 @@ made on either of them is propagated to the other one. Hence,
 specialized and general-purpose `:Solver`s alike receive the
 `Modification`s of the face they read. The scheme of the override is
 fixed by the comment of `Block::add_Modification()`
-([`Block.h:5824-5834`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5830-5840)).
+([`Block.h:5842-5852`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5848-5858)).
 
 <span id="alg-8-3"></span>**Algorithm 8.3** (the override of
 `add_Modification()` in a `:Block`).
@@ -407,7 +407,7 @@ the override sees `mod` before any of them. As for the second claim, every
 constructs one or adopts the one it is given (as `PolyhedralFunctionBlock`
 does with a `VariableGroupMod`). When its channel is closed in some
 `Block` $D$, it is dispatched by the qualified call
-`Block::add_Modification()` of $D$ ([`SMS++/src/Block.cpp:926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L937)), which
+`Block::add_Modification()` of $D$ ([`SMS++/src/Block.cpp:946`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L957)), which
 does not run the override of $D$, and then calls the overrides of the
 strict ancestors of $D$ only. By the pseudocode, the `Modification`s
 that enter the group of a channel defined in $D$ come from `Block`s in
@@ -512,7 +512,7 @@ parameters of type `ModParam`: `issueMod` for the physical
 (`Variable::is_fixed()`, the methods of `RowConstraint` and of
 `LinearFunction`, and so on), and `eNoBlck` for the methods of the
 `:Block`s that change their physical data (`MCFBlock::chg_cost()` and
-so on). The enum `amododification_type` ([`Modification.h:1237-1242`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Modification.h#L1237-1242))
+so on). The enum `amododification_type` ([`Modification.h:1262-1267`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Modification.h#L1262-1267))
 has four values, listed in
 [Table 8.1](08-modification-janus.md#tab-8-1).
 
@@ -540,7 +540,7 @@ are on channel 0, and the channels need not be touched.
 
 So far, a `Modification` has been dispatched the moment it is issued, which
 is the default; however, SMS++ also provides, through the *channels*
-([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5865-5904`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5871-5910)),
+([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5883-5922`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5889-5928)),
 a mechanism to *batch* a set of related `Modification`s and deliver them
 together, as a single `GroupModification`.
 
@@ -612,16 +612,16 @@ are kept in `v_GroupMod`. `open_channel( 0 )` pushes a new pair with a group
 without father. `open_channel( c )` with `c` defined in $D$ (or reaching $D$
 from a descendant, which passes it upwards) sets the father of the new group
 to the current one, appends the new group to it, and makes it current
-([`SMS++/src/Block.cpp:845-865`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L856-876)).
+([`SMS++/src/Block.cpp:865-885`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L876-896)).
 `close_channel( c )` without `force`, on a current group with a father, makes
 the father current again
-([`SMS++/src/Block.cpp:928-948`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L939-959)).
+([`SMS++/src/Block.cpp:948-968`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L959-979)).
 The current groups therefore form a stack whose bottom is the root group, and
 each group is appended to its father once, when opened. At the closure in root
 mode or forced, the code climbs from the current group to the root and passes
 the root to `Block::add_Modification()` of $D$ once, after having removed the
 channel
-([`SMS++/src/Block.cpp:896-926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L907-937)).
+([`SMS++/src/Block.cpp:916-946`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L927-957)).
 (ii) By [Algorithm 8.1](08-modification-janus.md#alg-8-1), a `Modification`
 sent on `c` from a `Block` $B$ of the sub-tree of $D$ is forwarded upwards,
 since `c` is not defined below $D$, until it reaches $D$. There it is appended
@@ -723,6 +723,38 @@ and `issue_pmod()` that take the kind; a change that nobody reads then costs
 (almost) no work. With `eModBlck`, the variant of `issue_mod()` still issues,
 since the `:Block` has to see the change. For what an author of a
 `:Modification` has to declare, see [§C.2](C-writing-modification.md#sec-C-2).
+
+One more bit, `eVariableOp` (since SMS++ 0.9.0), is never set in what a
+`Modification` changes, and only makes sense in what is read. A
+`VariableGroupMod` says that a `Variable`, or a set of `Variable`s, has just
+been added or removed, and it holds all the `Modification`s of the changes
+that this causes in the model: those of the linear rows, those of the
+quadratic, conic or any other `Constraint`, and those of the `Objective`. A
+single `VariableGroupMod` covers the whole set of `Variable`s added or removed
+together (its `vars()`), not one `Variable` at a time. A `:Solver` declares
+`eVariableOp` in `concerned_by()` when it takes such a group whole: for
+removed `Variable`s, being told that their columns are gone is enough for it
+(deleting a column takes its coefficients away with it), and it does not need
+to read the rest. Since the `VariableGroupMod` reaches only those who read
+`eModVarSet`, the bit implies it, and it is declared together with it; the
+four `:MILPSolver`s that delete columns at once (`CPXMILPSolver`,
+`GRBMILPSolver`, `HiGHSMILPSolver` and `MOSEKMILPSolver`) do so. A `:Block`
+that is about to remove some `Variable`s inside a `VariableGroupMod` asks
+`Block::variable_ops_taken_whole()`, which is true if each of those who read
+`eModVarSet` among the `:Block`, its `:Solver`s and those listening to its
+father also reads `eVariableOp`; if so, it removes the `Variable`s from all
+the `Constraint`s and the `Objective` they are active in without any
+`Modification` (by passing `eNoMod` as `issueindMod` to
+`remove_dynamic_variables()`), and the group carries the removed `Variable`s
+only. A single listener that does not declare the bit is enough for the
+individual `Modification`s to be issued as before, to all of them. The dual
+representation of `PolyhedralFunctionBlock`, whose rows are the columns of
+the master problem of the bundle method, deletes its rows in this way. The
+`Modification`s of added `Variable`s are always issued, since they are where a
+`:Solver` reads the coefficients of the new columns from (when it processes
+them the `:Block` may have changed already); a `:Solver` that declares
+`eVariableOp` knows, however, that they are all the changes the addition
+causes, and may build the columns from them in one go.
 
 ## 8.8 Example: a change of cost in `MCFBlock`, seen from both faces {#sec-8-8}
 

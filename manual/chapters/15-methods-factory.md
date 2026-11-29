@@ -59,9 +59,9 @@ since a pointer to a member function is tied to the concrete class and would
 defeat the purpose. Instead, each entry is an *adapter*, a function whose
 first parameter is a base `Block *`, which casts the pointer to the concrete
 `:Block` and forwards the call to the real method
-([`Block.h:6536-6550`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6542-6556)
+([`Block.h:6554-6568`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6560-6574)
 for a setter,
-[`Block.h:6593-6605`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6599-6611)
+[`Block.h:6611-6623`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6617-6629)
 for a query). Their types are
 
 ```cpp
@@ -116,7 +116,7 @@ A function of the family `MS_sp_dbl_rngd` thus has the shape
 $h$-th value of `data` into the $h$-th index of the range `slice` of the data
 it changes. Of course, the span has to be at least as long as the slice:
 the contract of the families
-([`Block.h:6214-6221`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6220-6227))
+([`Block.h:6232-6239`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6238-6245))
 requires the function to throw `std::invalid_argument` for a shorter one,
 instead of reading past its end. `BinaryKnapsackBlock` and `MCFBlock` do so
 (for a `Range`, after clipping it to the existing items). This is the shape of
@@ -184,7 +184,7 @@ the families. In fact, the accessor of the map of a type is only declared in
 `Block.h` and is defined only by its 18 specializations, and therefore any
 other `F` is a compile error, instead of a new and empty factory in which a
 lookup would fail without notice
-([`Block.h:8570-8597`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8576-8603)).
+([`Block.h:8588-8615`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8594-8621)).
 Each specialization defers to a function defined once in `Block.cpp`, which
 holds the map; hence, there is one map per family in the program, even when
 the modules are shared libraries (a static variable of a function template in
@@ -226,7 +226,7 @@ $f$ under a name $n$).
 ```
 
 This is `register_method< F >()` in
-[`Block.h:6490-6505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6496-6511)
+[`Block.h:6508-6523`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6514-6529)
 (since SMS++ 0.9.0 for line 3 and for the order of line 5, which before
 deleted the old function first); the forms with a member function wrap it
 into an adapter before line 1. Each factory is a bimap, i.e., a bijection
@@ -266,10 +266,10 @@ then in the factory as soon as the class is loaded
 public, and any code with access to a `:Block` may register further adapters,
 e.g., when the author of the `:Block` did not foresee a particular form of bulk
 change
-([`Block.h:6356-6373`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6362-6379)).
+([`Block.h:6374-6391`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6380-6397)).
 We remark that `static_initialization()` may run more than once, i.e., again
 for each derived class that does not redefine it
-([`Block.h:8214-8247`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8220-8253)).
+([`Block.h:8232-8265`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8238-8271)).
 A new adapter replaces, and deletes, the one registered under the same name;
 hence, a `static_initialization()` that registers methods should do so only
 at its first call, as otherwise a pointer obtained before from `get_method()`
@@ -282,7 +282,7 @@ before registering anything.
 Since the factory is consulted by code that does not know the `:Block`, the
 meaning of a name has to be fixed once and for all; the core fixes it as a
 contract for the `:Block` that registers a function
-([`Block.h:6375-6455`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6381-6461)).
+([`Block.h:6393-6473`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6399-6479)).
 
 - Several writers may act on the same datum, in no fixed order. Hence, a
   setter recomputes the data it owns out of the fields of the `:Block`, and it
@@ -425,7 +425,7 @@ A method is registered by the `static_initialization()` of its `:Block`,
 which is called by the macros `SMSpp_insert_in_factory_cpp_*` that put the
 `:Block` in the class factory
 ([`SMSFactory.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h),
-[`Block.h:8214-8247`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8220-8253)).
+[`Block.h:8232-8265`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8238-8271)).
 This happens when the static initializers of the translation unit of the
 `:Block` run, i.e., at the start of the program or when the library that
 holds the `:Block` is loaded.

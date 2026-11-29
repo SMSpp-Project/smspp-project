@@ -391,7 +391,7 @@ the image as it was. Through a pointer to a `:Block` that redefines
 `serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
 called as `myBlock->Block::serialize( image )`
 ([`Block.h:1270-1298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1270-1298)
-and [`Block.h:7202-7222`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7208-7228)).
+and [`Block.h:7220-7240`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7226-7246)).
 
 ## 18.6 Idioms {#sec-18-6}
 
