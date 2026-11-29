@@ -63,6 +63,10 @@ functionality is not needed:
   `SMS++::LagrangianDualSolverML` and `SMS++::SATBlockML`, respectively),
   built only if Torch is found, and hence a program that does not use
   them does not load Torch;
+- the SDDP battery of the tests of `InvestmentBlock` writes its
+  instances with `ncgen`, the tool of netCDF (`netcdf-bin` on Debian
+  and Ubuntu, which the installation script below installs), and is
+  left out where `ncgen` is not found;
 - `FlatZincCSPSolver` of `CSPBlock` (since SMS++ 0.9.0) runs an external
   FlatZinc solver as a separate process, typically the CP-SAT, Gecode or
   Chuffed of the [MiniZinc](https://www.minizinc.org) bundle, which is
