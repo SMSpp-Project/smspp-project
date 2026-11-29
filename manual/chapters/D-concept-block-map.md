@@ -78,7 +78,7 @@ named in the configuration of the `:Solver` that uses them.
 | `MMCFBlock` | `MMCFBlock`, `MMCFNetworkDesignBlock` | |
 | `BinaryKnapsackBlock` | `BinaryKnapsackBlock` | `DPBinaryKnapsackSolver`, `CoreDPBinaryKnapsackSolver`, `COMBOBinaryKnapsackSolver`, `RECORDBinaryKnapsackSolver` (these two with COMBO and RECORD), `GreedyRelaxationBinaryKnapsackSolver` |
 | `MultiKnapsackAssignBlock` | `MultiKnapsackAssignBlock` | |
-| `GeneralizedAssignmentBlock` | `GeneralizedAssignmentBlock` | |
+| `GeneralizedAssignmentBlock` | `GeneralizedAssignmentBlock` | `RepairGeneralizedAssignmentSolver` (since the next release) |
 | `CapacitatedFacilityLocationBlock` | `CapacitatedFacilityLocationBlock` | |
 | `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitExtDPSolver` |
 | `InvestmentBlock` | `InvestmentBlock`, `InvestmentFunction` (also a `C05Function`) | |
@@ -291,10 +291,17 @@ given at most one of $R$ classes of items and holds items of that class only
 It has one `BinaryKnapsackBlock` per pair of a knapsack $i$ and a class $k$,
 whose capacity is 0 and whose first item is the binary $y_{ik}$, with weight
 $-C_i$ and profit 0; the father holds the assignment rows and the rows $\sum_k
-y_{ik} \le 1$. Neither module has a specialized `:Solver`: a `:MILPSolver`
-solves the problem out of the abstract representation, while a
-`LagrangianDualSolver` relaxes the rows of the father and leaves independent
-knapsacks to the `:Solver`s of `BinaryKnapsackBlock`. The batteries of both
+y_{ik} \le 1$. A `:MILPSolver` solves either problem out of the abstract
+representation, while a `LagrangianDualSolver` relaxes the rows of the father
+and leaves independent knapsacks to the `:Solver`s of `BinaryKnapsackBlock`,
+whose `get_fixing_penalties()` gives the penalties of fixing each item by one
+forward and one backward dynamic programming (since the next release). The
+first module also has a heuristic `:Solver`,
+`RepairGeneralizedAssignmentSolver`, which turns the point the `Variable`s
+hold, say the Lagrangian solution, into a feasible assignment by a greedy
+construction guided by it and a local search with shift and swap moves, and
+which may be the primal recovery of a `PrimalProximalHeur` ([Recipe
+R4](R4-cfl-lagrangian.md#rec-R4); since the next release). The batteries of both
 modules compare the two approaches
 ([`BSPar.txt`](https://gitlab.com/smspp/tests/-/blob/develop/GeneralizedAssignmentBlock/BSPar.txt):
 a `GRBMILPSolver` and two `LagrangianDualSolver`s, over a `BundleSolver` and
