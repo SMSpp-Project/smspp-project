@@ -187,7 +187,7 @@ as a predecessor function) cannot represent a scaled path. Its `scale()` may
 then return a `Solution` of a *different*, "more general" type (say, a
 flow on each arc), which one can scale and sum with others. The contract
 is in the comments of `scale()` and `sum()`
-([`Solution.h:540-626`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L540-626)).
+([`Solution.h:546-632`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L546-632)).
 
 Two further parts of the base interface concern a `Solution` that is kept
 while its `Block` changes. First, a `Solution` knows whether it holds a
@@ -336,7 +336,7 @@ dual values; otherwise `set_pi()` drops them and `get_pi()` throws
 A concrete `:Block` typically defines a `:Solution`, which stores the
 solution in terms of its *physical* representation, usually far more
 compactly than the abstract one; each of the three running examples
-has one. `MCFSolution` ([`MCFBlock.h:2681`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2681)) stores the flows of the
+has one. `MCFSolution` ([`MCFBlock.h:2693`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2693)) stores the flows of the
 arcs and/or the potentials of the nodes, i.e., the natural primal and
 dual data of a min-cost flow problem (the potentials with the signs of
 `get_pi()`).

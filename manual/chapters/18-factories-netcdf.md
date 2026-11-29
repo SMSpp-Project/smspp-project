@@ -68,7 +68,7 @@ objects by class name.
 ### Registering a class
 
 A concrete class joins its factory through two macros
-([`SMSFactory.h:58-151`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L58-151) and [`SMSFactory.h:442-574`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L442-574)):
+([`SMSFactory.h:59-149`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L59-149) and [`SMSFactory.h:289-572`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L289-572)):
 
 - in the class declaration (private part of the `.h`):
   `SMSpp_insert_in_factory_h;`
@@ -254,7 +254,7 @@ The standard example above uses them: a `UCBlockSolution` writes
 the `NetworkBlockSolution`s of all the time instants stacked in a
 single group `NetworkBlock` when there is one for every time instant, and
 one group per time instant (by `write_via_memory()`) otherwise
-([`UCBlock.cpp:3691-3712`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3691-3712)), and the solutions of its units
+([`UCBlock.cpp:3752-3773`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3752-3773)), and the solutions of its units
 stacked in the group `UnitBlock`, one stack per type of unit; the
 `Solution` of a `TwoStageStochasticBlock` writes those of its
 scenarios stacked in the group `ScenarioSolution`; their

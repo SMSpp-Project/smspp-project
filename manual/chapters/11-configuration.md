@@ -262,7 +262,7 @@ fixed order O, C, R):
   `constraint_group_id` is either the name or the index of the group,
   and `constraint_index` is the position of the `Constraint` within
   that group (the `Block::ConstraintID` convention;
-  [`RBlockConfig.h:371-418`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RBlockConfig.h#L371-418)). A C-flavored configuration thus says
+  [`RBlockConfig.h:374-418`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RBlockConfig.h#L374-418)). A C-flavored configuration thus says
   "give this `ComputeConfig` to the `Constraint` at index $j$ of
   group $g$".
 - R, `RHandler`: carries a list of `BlockConfig`s, each with the index or

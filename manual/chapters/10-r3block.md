@@ -283,7 +283,7 @@ pointers.
 
 For `MCFBlock`, `get_R3_Block( nullptr )` produces a copy, which is the only
 R3 Block it supports
-([`MCFBlock.h:1205-1214`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1205-1214));
+([`MCFBlock.h:1209-1218`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1209-1218));
 `map_back_solution()` and `map_forward_solution()` move the flows, the
 potentials and the reduced costs between the two. Their `solc` is a
 `SimpleConfiguration< int >` with value 1 for "primal only", 2 for "dual only"
@@ -431,7 +431,7 @@ which, e.g., a capacity-expansion master can be built).
 A non-trivial R3 Block is the one offered by
 `CapacitatedFacilityLocationBlock`: besides the copy, it can produce an
 `MCFBlock` that represents the continuous flow relaxation of the CFL problem
-([`CapacitatedFacilityLocationBlock.h:1112-1184`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L1112-1184)).
+([`CapacitatedFacilityLocationBlock.h:1113-1185`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L1113-1185)).
 With the notation of the header, there are $m$ facilities $i \in I$ with
 capacity $Q_i > 0$ and fixed cost $F_i$, and $n$ customers $j \in J$ with
 demand $D_j > 0$; $C_{ij}$ is the cost of serving all the demand of $j$ from

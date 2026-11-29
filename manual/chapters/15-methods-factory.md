@@ -59,9 +59,9 @@ since a pointer to a member function is tied to the concrete class and would
 defeat the purpose. Instead, each entry is an *adapter*, a function whose
 first parameter is a base `Block *`, which casts the pointer to the concrete
 `:Block` and forwards the call to the real method
-([`Block.h:6511-6525`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6511-6525)
+([`Block.h:6509-6523`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6509-6523)
 for a setter,
-[`Block.h:6568-6580`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6568-6580)
+[`Block.h:6566-6578`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6566-6578)
 for a query). Their types are
 
 ```cpp
@@ -91,7 +91,7 @@ follows the discipline of the physical and abstract `Modification`s of
 
 The factory is useful only if many `:Block`s register their methods in the
 same few shapes, and SMS++ therefore predefines 18 families of signatures
-([`Block.h:723-777`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L723-777)).
+([`Block.h:722-776`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L722-776)).
 Six basic ones are given by two independent choices: (i) the type of the data,
 i.e., none, `MF_dbl_sp` (a `std::span< const double >`) or `MF_int_sp` (a
 `std::span< const int >`), and (ii) the form of the slice, which selects the
@@ -116,7 +116,7 @@ A function of the family `MS_sp_dbl_rngd` thus has the shape
 $h$-th value of `data` into the $h$-th index of the range `slice` of the data
 it changes. Of course, the span has to be at least as long as the slice:
 the contract of the families
-([`Block.h:6189-6194`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6189-6194))
+([`Block.h:6187-6192`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6187-6192))
 requires the function to throw `std::invalid_argument` for a shorter one,
 instead of reading past its end. `BinaryKnapsackBlock` and `MCFBlock` do so,
 after clipping the slice to the existing items. This is the shape of
@@ -147,7 +147,7 @@ they take a `c_Subset &`, which is not consumed, in place of the
 `Subset &&`.
 
 `UCBlock` uses half of them
-([`UCBlock.h:2883-3041`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2883-3041)).
+([`UCBlock.h:2912-3078`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2912-3078)).
 It registers `"UCBlock::resize_unit"` in four setter families, with one span
 or two (for the units whose size is a pair) and with a `Subset` or a `Range`,
 and the getter `"UCBlock::get_resize_unit_linearization"` in the four query
@@ -182,7 +182,7 @@ the families. In fact, the accessor of the map of a type is only declared in
 `Block.h` and is defined only by its 18 specializations, and therefore any
 other `F` is a compile error, instead of a new and empty factory in which a
 lookup would fail without notice
-([`Block.h:8537-8561`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8537-8561)).
+([`Block.h:8539-8561`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8539-8561)).
 Each specialization defers to a function defined once in `Block.cpp`, which
 holds the map; hence, there is one map per family in the program, even when
 the modules are shared libraries (a static variable of a function template in
@@ -224,7 +224,7 @@ $f$ under a name $n$).
 ```
 
 This is `register_method< F >()` in
-[`Block.h:6466-6480`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6466-6480)
+[`Block.h:6464-6478`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6464-6478)
 (since SMS++ 0.9.0 for line 3 and for the order of line 5, which before
 deleted the old function first); the forms with a member function wrap it
 into an adapter before line 1. Each factory is a bimap, i.e., a bijection
@@ -262,7 +262,7 @@ as the class is loaded ([§15.7](15-methods-factory.md#sec-15-7)). However,
 the three operations are public, and any code with access to a `:Block` may
 register further adapters, e.g., when the author of the `:Block` did not
 foresee a particular form of bulk change
-([`Block.h:6331-6348`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6331-6348)).
+([`Block.h:6329-6346`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6329-6346)).
 We remark that `static_initialization()` may run more than once, i.e., again
 for each derived class that does not redefine it
 ([`Block.h:8184-8216`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8184-8216)).
@@ -278,7 +278,7 @@ which is harmless since no class of the distribution derives from them.
 Since the factory is consulted by code that does not know the `:Block`, what a
 name promises has to be fixed once and for all; the core fixes it as a
 contract for the `:Block` that registers a function
-([`Block.h:6350-6430`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6350-6430)).
+([`Block.h:6348-6428`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6348-6428)).
 
 - Several writers may act on the same datum, in no fixed order. Hence, a
   setter recomputes the data it owns out of the fields of the `:Block`, and it
