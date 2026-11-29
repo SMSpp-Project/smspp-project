@@ -143,6 +143,12 @@ the `Objective` is unbounded, of which a `Block` is told by
 `is_direction( true )`; `has_directions()` says whether the `Block`
 accepts it ([Chapter 7](07-physical-abstract.md#ch-7)).
 
+**Dual R3 Block.** The LP dual of an `AbstractBlock` whose subtree is a
+Linear Program, which `get_R3_Block()` produces when given a
+`SimpleConfiguration< int >` of value `AbstractBlock::kDualR3B` (since SMS++
+0.9.0); of any `Block` through its mirror
+([§10.4](10-r3block.md#sec-10-4)).
+
 **Dual value.** The single value of a `RowConstraint` that stands for
 its two multipliers, i.e., the coefficient of the row in the Lagrangian
 function; its sign, and the signs with which each `:Solver` writes it,

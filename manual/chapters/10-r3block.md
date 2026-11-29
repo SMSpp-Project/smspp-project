@@ -16,7 +16,8 @@ classical argument by which a Relaxation is recognized
 is needed instead of a copy of the `Variable`s
 ([§10.2](10-r3block.md#sec-10-2)). Then we give the interface
 ([§10.3](10-r3block.md#sec-10-3)), the copy that any `Block` has through
-the mirror of its abstract representation ([§10.4](10-r3block.md#sec-10-4)),
+the mirror of its abstract representation, together with the LP dual of an
+`AbstractBlock` ([§10.4](10-r3block.md#sec-10-4)),
 and the flow relaxation of the CFL, a non-trivial case
 ([§10.5](10-r3block.md#sec-10-5)). The rest of the chapter concerns an R3
 Block that follows the changes of its original: we describe the
@@ -425,6 +426,74 @@ original one with its sides multiplied by $v$. Hence, for $v > 0$ a point $x$
 is feasible for the original if and only if $v x$ is feasible for the sized
 copy, whose feasible region is thus the perspective of the original one (on
 which, e.g., a capacity-expansion master can be built).
+
+### The LP dual of an `AbstractBlock`
+
+When the abstract representation of an `AbstractBlock`, together with that
+of its sub-`Block`s, is a Linear Program, the `AbstractBlock` also produces
+the dual of that program as an R3 Block (since SMS++ 0.9.0; [Source:
+[`AbstractBlock.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/AbstractBlock.h),
+"The LP dual of the AbstractBlock as one of its R3 Block"]). This R3 Block
+is selected by giving `get_R3_Block()` a `SimpleConfiguration< int >` whose
+value is `AbstractBlock::kDualR3B`, while any other `r3bc` is handled as in
+the base class. Since a mirror is an `AbstractBlock`, the dual of the
+abstract representation of any `Block` is obtained from its mirror. We
+dualize the problem of the full subtree as a `Solver` attached to the
+`AbstractBlock` sees it: the `Objective` of each sub-`Block` is multiplied by
+its weight, the coefficients of a `Variable` in the `Constraint`s of another
+`Block` by the weight of the `Variable`, and the relaxed `Constraint`s are
+left out. We write this problem as
+
+$$
+(P) \qquad \min \{\, c x + c_0 : l_i \le a_i x \le u_i \;\; i \in I \,\}
+$$
+
+where the rows $I$ are the `FRowConstraint`s, the `OneVarConstraint`s (with
+$a_i x = x_j$) and, for each `ColVariable` $x_j$ whose type has a finite
+bound or which is fixed, the row $lb_j \le x_j \le ub_j$ of its bounds (a row
+that belongs to no `Constraint`). Its dual is
+
+$$
+(D) \qquad \max \{\, \textstyle\sum_{i \in I} ( l_i w_i + u_i z_i ) + c_0 :
+\sum_{i \in I} a_{ij} ( w_i + z_i ) = c_j \;\; \forall j \,,\;
+w \ge 0 \,,\; z \le 0 \,\}
+$$
+
+where $w_i$ exists only for a finite $l_i$ and $z_i$ only for a finite
+$u_i$, an equality row ($l_i = u_i$) has a single free $w_i$, and hence a
+row with no finite side has no dual `Variable`; a maximization has the
+minimization dual, with $w \le 0$ and $z \ge 0$. The resulting
+`AbstractBlock` has no sub-`Block` and two static groups. The first holds
+the `ColVariable`s of $(D)$ in the order of the rows of $(P)$, i.e., the
+`Constraint`s of each `Block`, with the `Block`s in breadth-first order, and
+then the rows of the bounds; the second holds the row of $(D)$ of each
+`ColVariable` of $(P)$. Its method `get_dualized()` returns the `Block` of
+which it is the dual. By LP duality, $(D)$ has the optimal value of $(P)$
+whenever either of them has an optimal solution; hence $(D)$ is a
+Reformulation of $(P)$ as far as the optimal value is concerned, and its
+dual is again an LP with the sense of $(P)$.
+
+Solutions are moved by `map_back_solution()` and `map_forward_solution()` of
+the `AbstractBlock`, which recognize the dual by `get_dualized()` and ignore
+`r3bc` and `solc`. The former writes into each `RowConstraint` of $(P)$ the
+dual value $-(w_i + z_i)$, the coefficient of the row in the Lagrangian
+function as the sign convention of `RowConstraint` requires
+([§9.4](09-solution.md#sec-9-4)). It also writes into each `ColVariable` $x_j$
+that is not fixed minus the dual value of its row in $(D)$, since each of the
+two problems is the dual of the other; note that this value is available only
+after the `Solver` of $(D)$ has written its dual solution
+(`get_dual_solution()`). The latter method does the reverse: minus the dual
+value of each `RowConstraint` goes to the dual `Variable` of its row whose
+sign admits it, the rows of the bounds take what is left of the equality of
+$(D)$, and the row of $(D)$ of each $x_j$ gets the dual value $-x_j$. We
+remark that the dual is built from the current state of $(P)$ and does not
+follow its changes, since `map_forward_Modification()` maps none of them;
+after a change of $(P)$, the dual has to be built again. Anything that is not
+a Linear Program makes `get_R3_Block()` throw `std::logic_error` before any
+object is built (cf. the Doxygen of `AbstractBlock::get_R3_Block()`), e.g., an
+integer `ColVariable`, a row or an `Objective` whose `Function` is not a
+`LinearFunction`, two `Objective`s of opposite sense, or a row written on a
+`Variable` outside of the subtree.
 
 ## 10.5 The non-trivial case: the MCF flow relaxation of CFL {#sec-10-5}
 
