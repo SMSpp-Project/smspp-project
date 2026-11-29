@@ -351,6 +351,7 @@ them).
 | `dblMinNrEvls` | 0 | components evaluated before the SS/NS tests |
 | `dblCmpAggr` | 0 | aggregation of the hard components |
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
+| `dblMPXRefTol` | 0 | how far the stability centre moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
 
 As for convergence, we only state it in the simplest case, i.e., with exact
 oracles and the proximal stabilization, in which the SS test of line 12
@@ -387,7 +388,7 @@ tighter than `dblRelAcc`. We are then in the stabilized cutting-plane
 method of [van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016),
 with the stabilization relaxed by degrees as in
 [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:2959-3050`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L2959-3050)).
+([`BundleSolver.h:2977-3068`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L2977-3068)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
