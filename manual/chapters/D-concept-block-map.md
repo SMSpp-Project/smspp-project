@@ -298,7 +298,11 @@ knapsacks to the `:Solver`s of `BinaryKnapsackBlock`. The batteries of both
 modules compare the two approaches
 ([`BSPar.txt`](https://gitlab.com/smspp/tests/-/blob/develop/GeneralizedAssignmentBlock/BSPar.txt):
 a `GRBMILPSolver` and two `LagrangianDualSolver`s, over a `BundleSolver` and
-over a `SubGradSolver`). For the Generalized Assignment Problem, the
+over a `SubGradSolver`); that of `MultiKnapsackAssignBlock` also has a
+`BranchAndXSolver` whose nodes are solved by the
+`LagrangianDualRelaxationSolver` on the same Lagrangian dual (since SMS++
+0.9.0), which solves the problem itself and is held to the interval of the
+`GRBMILPSolver`. For the Generalized Assignment Problem, the
 Lagrangian bound is that of the Dantzig-Wolfe reformulation ([Dantzig and
 Wolfe 1960](Z-bibliography.md#ref-dantzig1960)), as [Proposition
 D.2](D-concept-block-map.md#prop-D-2) states.
