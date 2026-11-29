@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `vcpkg.json` takes HiGHS 1.16.0 by an override, rather than the 1.13.1 of
+  its `builtin-baseline`, so that `INSTALL.ps1` installs on Windows a HiGHS
+  as recent as the head of the branch of HiGHS that `INSTALL.sh` builds
+
 - the functions of the modules are included before the modules [see
   `SMS++/cmake/SMSppModule.cmake`], the symbols of a DLL are all exported on
   every system, and the architecture is no longer computed, since no find
