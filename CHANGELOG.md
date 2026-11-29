@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `FlatZincCSPSolver` runs, installed as a dependency by `INSTALL.sh` (with
   `minizinc` on the `PATH` and the libraries of the graphical interface its
   Gecode is linked with) and by `INSTALL.ps1`, unless `--without-flatzinc`
-  (`-withoutFlatzinc`)
+  (`-withoutFlatzinc`); its tool `cspblock_solver` is the package
+  `smspp-csp` of the recipes
 
 - `GeneralizedAssignmentBlock`, the module of the `Block` of the Generalized
   Assignment Problem, one `BinaryKnapsackBlock` per agent linked by the
