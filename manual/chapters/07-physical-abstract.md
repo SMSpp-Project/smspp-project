@@ -273,7 +273,8 @@ written into the `Constraint`s. Its `Configuration *` is a
 primal tolerance, or a `SimpleConfiguration< CNumber >` with the dual one, the
 primal one being then taken as in `is_feasible()`; with `nullptr` both come
 from the `BlockConfig` (the dual one from `f_is_optimal_Configuration`), and
-they are 0 when it gives none
+they are `Block::DefaultFeasTol` when it gives none (since 0.9.0; before,
+both were 0)
 ([`MCFBlock.h:1144-1174`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1144-1174)).
 
 What the `Variable`s hold need not be a solution: it may be a *direction*,
