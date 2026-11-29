@@ -478,7 +478,10 @@ the file of its plugin, relative to the directory of the table. The build
 writes them after the link, by the tool `smspp_plugin_names` of the core,
 which loads the shared libraries that the plugin links (whose classes are
 not its own) and then the plugin, and lists each `:Block` and `:Solver` that
-the plugin has added to the factories. The shared library of every module is
+the plugin has added to the factories; the tool runs with OpenBLAS on one
+thread (since the next release), as a plugin linked to it would start one
+thread per core, whose buffers may not fit under a limit on the address space
+(`ulimit -v`) of a machine with many cores. The shared library of every module is
 a plugin, whose table is written in the directory of the plugins of the build
 tree and next to the library, and is installed with it. A library that
 nothing links becomes a plugin by `smspp_plugin( <target> )`: `MILPSolver`
