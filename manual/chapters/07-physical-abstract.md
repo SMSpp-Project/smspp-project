@@ -254,9 +254,9 @@ The `Configuration *` gives the tolerance, and its form is documented by each
 `Block::is_feasible()` is that every `Constraint` has to be satisfied up to
 the relative violation `Block::DefaultFeasTol` $= 10^{-12}$, i.e., exactly but
 for rounding (a point computed in floating point may need this even on "small"
-integer data). Among the running examples, `MCFBlock` and
-`BinaryKnapsackBlock` use 0 as their default instead, and
-`CapacitatedFacilityLocationBlock` $10^{-10}$. Under the same tolerance the
+integer data); the running examples `MCFBlock`, `BinaryKnapsackBlock` and
+`CapacitatedFacilityLocationBlock` keep this default since 0.9.0 (before,
+the first two used 0 and the third $10^{-10}$). Under the same tolerance the
 two answers should agree, by a property such as [Proposition
 7.1](07-physical-abstract.md#prop-7-1) of the `:Block` at hand. They can
 differ only when the abstract representation is not complete, in particular
