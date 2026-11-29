@@ -272,9 +272,10 @@ install_on_linux() {
     echo "Installing Eigen..."
     apt-get install -y -q libeigen3-dev
 
-    # Install NetCDF-C++
+    # Install NetCDF-C++, and the tools of NetCDF (ncgen, ncdump), with which
+    # some tests write their instances
     echo "Installing NetCDF-C++..."
-    apt-get install -y -q libnetcdf-c++4-dev
+    apt-get install -y -q libnetcdf-c++4-dev netcdf-bin
 
     # Install LIBSVM
     if [ "$install_libsvm" -eq 1 ]; then

@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (Linux Mint, Pop!_OS, ...), which it recognizes by the `ID_LIKE` of
   `/etc/os-release`, rather than on Debian and Ubuntu only
 
+- `INSTALL.sh` installs on Debian and Ubuntu the tools of NetCDF too
+  (`netcdf-bin`, as the `netcdf` of Homebrew on macOS has them), so that the
+  image of the CI has `ncgen` and runs the battery `batches-sddp` of
+  `InvestmentBlock` in the tests, which is defined only where `ncgen` is
+
 - `INSTALL.sh` no longer writes `LD_LIBRARY_PATH` (`DYLD_LIBRARY_PATH` on
   macOS) in the startup file of the shell, the installed programs finding the
   libraries of SMS++ by their run-time path: searched before the run-time
