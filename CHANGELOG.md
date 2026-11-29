@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `INSTALL.sh` also installs on the derivatives of Debian and Ubuntu
+  (Linux Mint, Pop!_OS, ...), which it recognizes by the `ID_LIKE` of
+  `/etc/os-release`, rather than on Debian and Ubuntu only
+
 - `INSTALL.sh` no longer writes `LD_LIBRARY_PATH` (`DYLD_LIBRARY_PATH` on
   macOS) in the startup file of the shell, the installed programs finding the
   libraries of SMS++ by their run-time path: searched before the run-time

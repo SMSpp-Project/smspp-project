@@ -1728,7 +1728,11 @@ case "$OS" in
 "Linux")
   if [ -f /etc/os-release ]; then
     . /etc/os-release
-    if [ "$ID" = "ubuntu" ] || [ "$ID" = "debian" ]; then
+    # Debian, Ubuntu and their derivatives (Linux Mint, Pop!_OS, ...), which
+    # name them in ID_LIKE
+    if [ "$ID" = "ubuntu" ] || [ "$ID" = "debian" ] ||
+       [[ " ${ID_LIKE:-} " == *[[:space:]]ubuntu[[:space:]]* ]] ||
+       [[ " ${ID_LIKE:-} " == *[[:space:]]debian[[:space:]]* ]]; then
       # Default system location where dependencies may already be installed
       DEFAULT_ROOT="/opt"
       # Check if the user has sudo access

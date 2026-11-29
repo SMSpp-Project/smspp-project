@@ -73,7 +73,8 @@ functionality is not needed:
 For a first installation, the project provides scripts that fetch and
 install the dependencies in default locations: the first is
 [`INSTALL.sh`](https://gitlab.com/smspp/smspp-project/-/blob/develop/INSTALL.sh)
-(Linux and macOS), which accepts `--without-<dependency>` flags
+(Debian, Ubuntu and their derivatives, and macOS), which accepts
+`--without-<dependency>` flags
 (`--without-cplex`, `--without-gurobi`, `--without-mosek`,
 `--without-scip`, `--without-highs`, `--without-stopt`,
 `--without-torch`, `--without-lemon`, `--without-flatzinc`,
