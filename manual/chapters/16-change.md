@@ -1069,6 +1069,36 @@ early may let the others prune subtrees that the sequential search would enter
 (and vice versa), and hence the speedups may be superlinear as well as below
 one.
 
+*The branch-and-bound of PBeFS.* With `intTreeExplorer` = `PBeFS` (1) the tree
+is explored by the parallel branch-and-bound of
+[PBeFS](https://github.com/dmeoli/PBeFS) (since the next release), on
+$\max \{ K , 1 \}$ workers for $K$ = `intMaxThread`, each with its own copy of
+the `Block` and its own inner `:Solver`s, while the strategy, the bounding
+protocol, the tolerances and the budgets are those of the serial exploration;
+the tree is never retained (`intReoptimize` is ignored). The scheme by which
+the workers share the open nodes is named by `strPBeFSScheme`, and is any of
+those of PBeFS: `sequential` (one worker), `shared` (one queue for all),
+`distributed` (a queue per worker), `deterministic` (synchronous rounds),
+`selfsplit` (each worker its share of a sampling of the tree), `stealing` (a
+queue per worker, the idle ones stealing from the others) and `multiqueue`
+(the relaxed priority queue of [Rihani et al.
+2015](Z-bibliography.md#ref-rihani2015)), and the depth-first skeletons
+`depthbounded`, `budget`, `stackstealing` and `ordered` ([Archibald et al.
+2018](Z-bibliography.md#ref-archibald2018)), whose spawn depth and budget are
+`intPBeFSSpawnDepth` and `intPBeFSBudget`; `intPBeFSSplitShared` makes the
+workers of `selfsplit` share their incumbent. With `vintPBeFSRace` the search
+starts with a race, one worker for each of the strategies given exploring the
+tree from the root for at most `intPBeFSRaceNodes` nodes, after which the
+scheme goes on from the open nodes of the racer with the best bound; the
+workers but the first may have inner `:Solver`s configured otherwise, by the
+files of `vstrWorkerBlockSolverConfigurationFile`. Which scheme is best
+depends mostly on the cost of a node. On the knapsacks of Jooken et al.,
+whose nodes take a few microseconds and whose moves along the tree dominate,
+`stealing` keeps each worker within its own subtree, and on 16 workers it was
+about three times as fast as `shared`; on the generalized assignment, whose
+nodes take a tenth of a second, the moves are negligible and `shared` was
+better.
+
 *Parameters.* [Table 16.3](16-change.md#tab-16-3) lists the parameters of
 `BranchAndXSolver`; the inherited `intMaxIter` is left to the inner
 `:Solver`s, since a node may take several of their iterations.
@@ -1088,6 +1118,12 @@ one.
 | `dblRelAcc` (inherited) | $10^{-6}$ | $\varepsilon_r$ of the pruning |
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
 | `strNameOfBlockSolverConfigurationFile` | `""` | the file of the `BlockSolverConfig` of the inner `:Solver`s |
+| `intTreeExplorer` | `OwnExplorer` (0) | `PBeFS` (1): the tree explored by the branch-and-bound of PBeFS (since the next release) |
+| `strPBeFSScheme` | `"shared"` | the scheme of PBeFS, any of those of PBeFS |
+| `intPBeFSSpawnDepth`, `intPBeFSBudget` | 0 (that of PBeFS) | the spawn depth and the budget of the depth-first skeletons of PBeFS |
+| `intPBeFSSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent |
+| `vintPBeFSRace`, `intPBeFSRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer |
+| `vstrWorkerBlockSolverConfigurationFile` | empty | the files of the `BlockSolverConfig`s of the workers but the first |
 
 A new `BlockSolverConfig` replaces the inner `:Solver`s of the previous one.
 Giving `BranchAndXSolver` another `Block` drops all that belongs to the old

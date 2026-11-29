@@ -270,71 +270,77 @@ last four sections).
     searching, branching, and pruning.* Discrete Optimization **19**
     (2016), 79–102, <https://doi.org/10.1016/j.disopt.2016.01.005>.
 
+<span id="ref-rihani2015"></span>
+44. H. Rihani, P. Sanders, R. Dementiev. *MultiQueues: simple relaxed
+    concurrent priority queues.* Proceedings of the 27th ACM Symposium on
+    Parallelism in Algorithms and Architectures (SPAA 2015), 80–82,
+    <https://doi.org/10.1145/2755573.2755616>.
+
 ## Knapsack and assignment problems
 
 <span id="ref-cattrysse1992"></span>
-44. D. G. Cattrysse, L. N. Van Wassenhove. *A survey of algorithms for
+45. D. G. Cattrysse, L. N. Van Wassenhove. *A survey of algorithms for
     the generalized assignment problem.* European Journal of Operational
     Research **60**(3) (1992), 260–272,
     <https://doi.org/10.1016/0377-2217(92)90077-M>.
 
 <span id="ref-dantzig1957"></span>
-45. G. B. Dantzig. *Discrete-variable extremum problems.* Operations
+46. G. B. Dantzig. *Discrete-variable extremum problems.* Operations
     Research **5**(2) (1957), 266–288,
     <https://doi.org/10.1287/opre.5.2.266>.
 
 <span id="ref-kataoka2014"></span>
-46. S. Kataoka, T. Yamada. *Upper and lower bounding procedures for the
+47. S. Kataoka, T. Yamada. *Upper and lower bounding procedures for the
     multiple knapsack assignment problem.* European Journal of
     Operational Research **237**(2) (2014), 440–447,
     <https://doi.org/10.1016/j.ejor.2014.02.014>.
 
 <span id="ref-martello1990"></span>
-47. S. Martello, P. Toth. *Knapsack Problems: Algorithms and Computer
+48. S. Martello, P. Toth. *Knapsack Problems: Algorithms and Computer
     Implementations.* John Wiley & Sons, Chichester, 1990.
 
 ## Satisfiability, learning and support vector machines
 
 <span id="ref-andres2012"></span>
-48. B. Andres, B. Kaufmann, O. Matheis, T. Schaub.
+49. B. Andres, B. Kaufmann, O. Matheis, T. Schaub.
     *Unsatisfiability-based optimization in clasp.* Technical
     Communications of the 28th International Conference on Logic
     Programming (ICLP 2012), LIPIcs **17** (2012), 211–221,
     <https://doi.org/10.4230/LIPIcs.ICLP.2012.211>.
 
 <span id="ref-cao2007"></span>
-49. Z. Cao, T. Qin, T.-Y. Liu, M.-F. Tsai, H. Li. *Learning to rank:
+50. Z. Cao, T. Qin, T.-Y. Liu, M.-F. Tsai, H. Li. *Learning to rank:
     from pairwise approach to listwise approach.* Proceedings of the
     24th International Conference on Machine Learning (ICML 2007),
     129–136, <https://doi.org/10.1145/1273496.1273513>.
 
 <span id="ref-keerthi2001"></span>
-50. S. S. Keerthi, S. K. Shevade, C. Bhattacharyya, K. R. K. Murthy.
+51. S. S. Keerthi, S. K. Shevade, C. Bhattacharyya, K. R. K. Murthy.
     *Improvements to Platt's SMO algorithm for SVM classifier design.*
     Neural Computation **13**(3) (2001), 637–649,
     <https://doi.org/10.1162/089976601300014493>.
 
 <span id="ref-kurin2020"></span>
-51. V. Kurin, S. Godil, S. Whiteson, B. Catanzaro. *Can Q-learning with
+52. V. Kurin, S. Godil, S. Whiteson, B. Catanzaro. *Can Q-learning with
     graph networks learn a generalizable branching heuristic for a SAT
     solver?* Advances in Neural Information Processing Systems **33**
     (NeurIPS 2020), 9608–9621.
 
 <span id="ref-morgado2014"></span>
-52. A. Morgado, C. Dodaro, J. Marques-Silva. *Core-guided MaxSAT with
+53. A. Morgado, C. Dodaro, J. Marques-Silva. *Core-guided MaxSAT with
     soft cardinality constraints.* Principles and Practice of Constraint
     Programming (CP 2014), Lecture Notes in Computer Science, Springer,
     2014, 564–573, <https://doi.org/10.1007/978-3-319-10428-7_41>.
 
 <span id="ref-platt1998"></span>
-53. J. C. Platt. *Sequential minimal optimization: a fast algorithm for
+54. J. C. Platt. *Sequential minimal optimization: a fast algorithm for
     training support vector machines.* Technical Report MSR-TR-98-14,
     Microsoft Research, 1998.
 
 ## Stochastic programming
 
 <span id="ref-pereira1991"></span>
-54. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
+55. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
     optimization applied to energy planning.* Mathematical Programming
     **52** (1991), 359–375, <https://doi.org/10.1007/BF01582895>.
     Stochastic Dual Dynamic Programming, the archetype application of
@@ -345,7 +351,7 @@ last four sections).
 ## The programming language
 
 <span id="ref-iso2020"></span>
-55. ISO/IEC 14882:2020. *Programming languages: C++.* International
+56. ISO/IEC 14882:2020. *Programming languages: C++.* International
     Organization for Standardization, Geneva, 2020,
     <https://www.iso.org/standard/79358.html>. The rules of invalidation
     of the iterators of `std::vector` and `std::list`
@@ -355,7 +361,7 @@ last four sections).
 ## Serialization
 
 <span id="ref-rew1990"></span>
-56. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
+57. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
     IEEE Computer Graphics and Applications **10**(4) (1990), 76–82,
     <https://doi.org/10.1109/38.56302>. The serialization format used
     throughout SMS++ ([Chapter 18](18-factories-netcdf.md#ch-18)).
@@ -363,7 +369,7 @@ last four sections).
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-57. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+58. RESILIENT, *Resilient Energy System Infrastructure Layouts for
     Industry, E-Fuels and Network Transition*, a project of the Clean
     Energy Transition Partnership (CETPartnership), which is co-funded by
     the European Union under the Horizon Europe research and innovation
