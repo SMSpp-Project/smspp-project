@@ -52,6 +52,7 @@ pkgname=(
   smspp-cflb
   smspp-mmcf
   smspp-sfdcr
+  smspp-csp
   smspp-tools
   smspp-project
 )
@@ -449,6 +450,12 @@ package_smspp-sfdcr() {
   DESTDIR="$pkgdir" cmake --install build/tools/sfdcrblock_solver
 }
 
+package_smspp-csp() {
+  pkgdesc="SMS++: constraint programming solver"
+  depends=(libsmspp libsmspp-csp)
+  DESTDIR="$pkgdir" cmake --install build/tools/cspblock_solver
+}
+
 package_smspp-tools() {
   pkgdesc="SMS++: generic solver and configuration editor"
   depends=(libsmspp)
@@ -501,6 +508,7 @@ package_smspp-project() {
     smspp-cflb
     smspp-mmcf
     smspp-sfdcr
+    smspp-csp
     smspp-tools
   )
 }

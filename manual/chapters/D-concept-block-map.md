@@ -251,8 +251,11 @@ bounded by the extremes of its current domain, one `FRowConstraint` per
 linear hard constraint with $\le$ or $=$, and one `:CSPConstraint` per
 other hard constraint, which checks it and carries a linear relaxation
 of it. Soft constraints, holes in the domains and costs are not in it,
-and there is no abstract `Objective`. A `CSPBlockChange` represents the
-changes of the domains that a branching makes. `FlatZincCSPSolver`
+and there is no abstract `Objective`. The annotations of the search in
+the solve item of FlatZinc (e.g., `int_search`) are kept, in netCDF too,
+and written back, so that a backend explores the problem as the instance
+asks. A `CSPBlockChange` represents the changes of the domains that a
+branching makes. `FlatZincCSPSolver`
 writes the `CSPBlock` as a MiniZinc model, runs the MiniZinc driver on
 it as a separate process with the backend given in its configuration
 (e.g., CP-SAT, Gecode or Chuffed), and reads back the last complete
@@ -262,8 +265,11 @@ at most a linear objective in one variable; for a solution it cannot
 prove optimal, e.g., with soft constraints, which the backend enforces
 as hard ones, it returns `kLowPrecision`. The MiniZinc bundle is a
 dependency at run time only, installed by `INSTALL.sh` and
-`INSTALL.ps1`; the tests of the module are in its `test/`
-directory.
+`INSTALL.ps1`. The tool `smspp_cspblock_solver`
+(`tools/cspblock_solver/`) reads a `CSPBlock` from FlatZinc or from
+netCDF and solves it, by default with CP-SAT. The tests of the module are
+in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
+and quasigroup benchmarks in the suite `tests/CSPBlock`.
 
 *`GeneralizedAssignmentBlock` and `MultiKnapsackAssignBlock`.* The first
 represents the Generalized Assignment Problem
