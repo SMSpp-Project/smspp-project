@@ -1325,6 +1325,31 @@ of them (0 meaning at the first only). In the other calls only the Lagrangian
 Dual of the original objective is solved, which gives the bound and the
 convexified solution that the branching needs.
 
+With `intDeltaCutOff` = 1 (since SMS++ 0.9.0) `compute()` may fence a node
+without solving it, much as reduced-cost fixing fixes a variable without
+branching on it. The bound $z$ of the last solve of the node is recorded in
+the `LagrangianChange` that leads to it, together with the `Objective` it was
+solved with. If the costs have gone from $c$ to $c + \Delta c$ since then, and
+the constant term by $\Delta c^0$, then for a minimization problem
+$$
+z + \delta , \qquad \delta = \Delta c^0 + \sum_j \min \{ \Delta c_j l_j \,,\,
+\Delta c_j u_j \}
+$$
+is still a valid bound of the node, $[ l_j , u_j ]$ being the box that the type
+of $x_j$ gives (its value, if it is fixed): with the same multipliers, the
+Lagrangian function changes by the minimum of $\Delta c x$ on the node, which
+is at least the one on the box (the maximum, for a maximization problem). When
+$z + \delta$ is beyond the cutoff that the driver has set, `compute()` returns
+`kCutOff` at once, with $z + \delta$ as the bound and no solution. This holds
+only as long as the feasible region has not changed: a `Modification` that
+may change it (`Modification::may_shrink_region()` or `may_grow_region()`),
+unless the solver issues it itself, makes the recorded bounds unusable, and an
+`Objective` of a sub-`Block` that is not a `FRealObjective` with a
+`LinearFunction` turns the test off. The intended use is a B&B within a
+Lagrangian relaxation, where only the costs of the sub-problem change between
+two solves of a retained tree (`intReoptimize` of `BranchAndXSolver`); hence,
+it is off by default.
+
 `LagrangianDualRelaxationSolverML` is in the library
 `SMS++::LagrangianDualSolverML`, built only if Torch is found, and it adds
 `intBranchStrategy` = `eOnline`. In the first `intLearnNodes` nodes it
@@ -1368,6 +1393,7 @@ catalog and their parameters, with their defaults.
 | | `intStrongCands` | 10 |
 | | `intBranchEstimate` | 0 |
 | | `intHeurFreq` | 1 |
+| | `intDeltaCutOff` | 0 |
 | | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
 | | `vstrBranchGroups` | empty (all the groups) |
 | `LagrangianDualRelaxationSolverML` | `intLearnNodes`, `intTrainEpochs`, `intHidden`, `intLearnSeed` | 20, 300, 16, 0 |
