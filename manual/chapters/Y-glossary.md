@@ -146,8 +146,9 @@ accepts it ([Chapter 7](07-physical-abstract.md#ch-7)).
 **Dual R3 Block.** The LP dual of an `AbstractBlock` whose subtree is a
 Linear Program, which `get_R3_Block()` produces when given a
 `SimpleConfiguration< int >` of value `AbstractBlock::kDualR3B` (since SMS++
-0.9.0); of any `Block` through its mirror
-([§10.4](10-r3block.md#sec-10-4)).
+0.9.0); of any `Block` through its mirror. It follows the changes of the
+costs and of the sides of the `AbstractBlock`, as long as no dual `Variable`
+has to appear or go ([§10.4](10-r3block.md#sec-10-4)).
 
 **Dual value.** The single value of a `RowConstraint` that stands for
 its two multipliers, i.e., the coefficient of the row in the Lagrangian
@@ -346,8 +347,10 @@ through one of its R3 Blocks, configured from file only: the extra
 `Configuration` of its `ComputeConfig` gives how to make the R3 Block,
 its `BlockConfig` and the `BlockSolverConfig` of its inner `Solver`;
 `Modification`s are mapped forward as they come, solutions are mapped
-back, and `intR3BKind` chooses which bounds of the R3 Block are bounds of
-the `Block` (since SMS++ 0.9.0; [Chapter 10](10-r3block.md#ch-10)).
+back, `intR3BKind` chooses which bounds of the R3 Block are bounds of
+the `Block`, and `intR3BDualSol` has the inner `Solver` write its dual
+solution too, as the dual R3 Block needs (since SMS++ 0.9.0; [Chapter
+10](10-r3block.md#ch-10)).
 
 **Serious step / null step.** The two outcomes of an iteration of a
 stabilized method: the stability center moves to the trial point when
