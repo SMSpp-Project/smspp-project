@@ -63,6 +63,10 @@ functionality is not needed:
   `SMS++::LagrangianDualSolverML` and `SMS++::SATBlockML`, respectively),
   built only if Torch is found, and hence a program that does not use
   them does not load Torch;
+- the SDDP battery of the tests of `InvestmentBlock` writes its
+  instances with `ncgen`, the tool of netCDF (`netcdf-bin` on Debian
+  and Ubuntu, which the installation script below installs), and is
+  left out where `ncgen` is not found;
 - `FlatZincCSPSolver` of `CSPBlock` (since SMS++ 0.9.0) runs an external
   FlatZinc solver as a separate process, typically the CP-SAT, Gecode or
   Chuffed of the [MiniZinc](https://www.minizinc.org) bundle, which is
@@ -80,7 +84,8 @@ functionality is not needed:
 For a first installation, the project provides scripts that fetch and
 install the dependencies in default locations: the first is
 [`INSTALL.sh`](https://gitlab.com/smspp/smspp-project/-/blob/develop/INSTALL.sh)
-(Linux and macOS), which accepts `--without-<dependency>` flags
+(Debian, Ubuntu and their derivatives, and macOS), which accepts
+`--without-<dependency>` flags
 (`--without-cplex`, `--without-gurobi`, `--without-mosek`,
 `--without-scip`, `--without-highs`, `--without-stopt`,
 `--without-torch`, `--without-lemon`, `--without-flatzinc`,
