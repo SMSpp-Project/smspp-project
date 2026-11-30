@@ -132,12 +132,14 @@ nightly:build:
 # SMS++/cmake/smspp_module_exports.py], with the flags of this build, and
 # the job fails if any of them is not the one in the repository, e.g.,
 # because a header has gained a name that the module does not export.
-# Finally, everything is built and installed, and a program imports the
-# installed modules [see ci/import], as one who uses the packages does.
+# Finally, everything is built, the testers of the tests too, which import
+# the modules instead of including the headers [see SMSpp_TESTS_IMPORT in
+# the tests], and installed, and a program imports the installed modules
+# [see ci/import], as one who uses the packages does.
 nightly:modules:
   extends: .nightly
   stage: check
-  timeout: 90m
+  timeout: 2h
   cache:
     key: nightly-modules-$CI_COMMIT_REF_SLUG
     paths:
@@ -164,7 +166,7 @@ nightly:modules:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-            -DBUILD_tests=OFF 2>&1 | tee cmake.log
+            -DBUILD_tests=ON -DSMSpp_TESTS_IMPORT=ON 2>&1 | tee cmake.log
     - "! grep -q 'SMSpp_BUILD_MODULE is' cmake.log"
     - "! grep -q 'abLEMON is installed without its module' cmake.log"
     - MODULES=$(ninja -C build-modules -t targets all |
