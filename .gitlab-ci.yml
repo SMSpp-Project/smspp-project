@@ -178,7 +178,8 @@ nightly:modules:
               --compdb build-modules/compile_commands.json
               --check --update */src/*.cppm
     - (cd build-modules && ctest -R '^Module_test$' --output-on-failure)
-    - cmake --build build-modules -j$(nproc)
+    # all the failures at once, not only the first
+    - cmake --build build-modules -j$(nproc) -- -k 0
     - cmake --install build-modules --prefix /tmp/smspp > /dev/null
     # the dependencies where the umbrella looks for them [see extlib/]
     - cmake -S ci/import -B /tmp/smspp-import -G Ninja
