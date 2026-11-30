@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the nightly job `nightly:modules` builds the testers of the tests too,
+  which import the C++20 modules there (`SMSpp_TESTS_IMPORT` of the tests),
+  within 2 hours; section 2 of the user manual describes the option
+
 - `vcpkg.json` takes the port `boost-process`, by whose header-only library
   `FlatZincCSPSolver` of `CSPBlock` runs its backend on every system, MSVC
   included; section 2.1 of the manual says that `CSPBlock` needs Boost 1.80

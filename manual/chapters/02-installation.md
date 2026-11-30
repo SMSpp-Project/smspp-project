@@ -194,7 +194,11 @@ of the Wiki, and we describe two of them here.
   or later and of MSVC 19.34 or later (on by default with MSVC since SMS++
   0.9.0, only with Clang in version 0.8.0), but not of GCC, up to version 15
   at least. Where the modules cannot be built, the build goes on with the
-  headers.
+  headers. With the modules on, the option `SMSpp_TESTS_IMPORT` of the tests
+  (since SMS++ 0.9.0, off by default) builds the testers importing the
+  modules in place of the headers (except that of `InvestmentBlock`, whose
+  OpenMP flags differ from those of the module `smspp`, which Clang refuses),
+  and the suite runs on them as on the others.
 
 The makefiles, instead, build *in source*, i.e., the products of the
 build sit next to the sources; each module, starting from the core,
