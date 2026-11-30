@@ -72,7 +72,9 @@ functionality is not needed:
   Chuffed of the [MiniZinc](https://www.minizinc.org) bundle, which is
   needed only at run time, and which the installation scripts below
   install unless they are given `--without-flatzinc`
-  (`-withoutFlatzinc`).
+  (`-withoutFlatzinc`); the process is run by the header-only Process
+  library of Boost, and therefore `CSPBlock` needs Boost 1.80 or later
+  (with vcpkg, the port `boost-process`, which `vcpkg.json` lists).
 
 For a first installation, the project provides scripts that fetch and
 install the dependencies in default locations: the first is

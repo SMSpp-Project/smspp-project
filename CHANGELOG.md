@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `vcpkg.json` takes the port `boost-process`, by whose header-only library
+  `FlatZincCSPSolver` of `CSPBlock` runs its backend on every system, MSVC
+  included; section 2.1 of the manual says that `CSPBlock` needs Boost 1.80
+  or later
+
 - `vcpkg.json` takes HiGHS 1.16.0 by an override, rather than the 1.13.1 of
   its `builtin-baseline`, so that `INSTALL.ps1` installs on Windows a HiGHS
   as recent as the head of the branch of HiGHS that `INSTALL.sh` builds
