@@ -864,10 +864,11 @@ comes from.
 
 When a log stream is set ([§6.8](06-solver.md#sec-6-8)), the serial
 exploration writes one line per evaluated node, in CSV form, as soon as its
-fate is decided, under the header
+fate is decided, under the header (a single line, here split in two)
 
 ```text
-iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,boundPruned,infeasible,moves,moveChanges,moveTime
+iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,
+boundPruned,infeasible,moves,moveChanges,moveTime
 ```
 
 In order, we find the number of the extraction during which the node was
