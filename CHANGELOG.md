@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`-withoutFlatzinc`); its tool `cspblock_solver` is the package
   `smspp-csp` of the recipes
 
+- the tool `trace` of `tools`, which writes as JSON lines the search of
+  each `Solver` of a `BlockSolverConfig` on a DIMACS, MPS or LP file, by the
+  new events of `SATBlock`, `MILPSolver` and `BranchAndXSolver`: the package
+  `smspp-trace` of the recipes, and section 6.8 of the user manual
+
 - `GeneralizedAssignmentBlock`, the module of the `Block` of the Generalized
   Assignment Problem, one `BinaryKnapsackBlock` per agent linked by the
   assignment constraints: the submodule, `BUILD_GeneralizedAssignmentBlock`,

@@ -112,6 +112,8 @@ TOOLS = [
      "delay-constrained routing solver"),
     ("csp", ["cspblock_solver"], ["csp"],
      "constraint programming solver"),
+    ("trace", ["trace"], ["sat", "milp", "bnx"],
+     "trace of the search of the Solvers"),
     ("tools", ["block_solver", "chgcfg"], ["core"],
      "generic solver and configuration editor"),
 ]
