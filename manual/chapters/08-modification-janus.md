@@ -330,7 +330,7 @@ made on either of them is propagated to the other one. Hence,
 specialized and general-purpose `:Solver`s alike receive the
 `Modification`s of the face they read. The scheme of the override is
 fixed by the comment of `Block::add_Modification()`
-([`Block.h:5795-5806`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5795-5806)).
+([`Block.h:5817-5828`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5817-5828)).
 
 <span id="alg-8-3"></span>**Algorithm 8.3** (the override of
 `add_Modification()` in a `:Block`).
@@ -531,7 +531,7 @@ So far, a `Modification` has been dispatched the moment it is issued.
 This is the default, but SMS++ also provides a mechanism to *batch* a
 set of related `Modification`s and deliver them together, as a single
 `GroupModification`; the mechanism is that of the *channels*
-([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5837-5876`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5837-5876)).
+([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5859-5898`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5859-5898)).
 
 ### Opening and closing a channel
 
