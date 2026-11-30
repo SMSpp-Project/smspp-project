@@ -244,6 +244,13 @@ pkgname = smspp-csp
 	depends = libsmspp
 	depends = libsmspp-csp
 
+pkgname = smspp-trace
+	pkgdesc = SMS++: trace of the search of the Solvers
+	depends = libsmspp
+	depends = libsmspp-sat
+	depends = libsmspp-milp
+	depends = libsmspp-bnx
+
 pkgname = smspp-tools
 	pkgdesc = SMS++: generic solver and configuration editor
 	depends = libsmspp
@@ -293,4 +300,5 @@ pkgname = smspp-project
 	depends = smspp-mmcf
 	depends = smspp-sfdcr
 	depends = smspp-csp
+	depends = smspp-trace
 	depends = smspp-tools
