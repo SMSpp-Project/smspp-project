@@ -16,8 +16,9 @@
 #   from the directory of the umbrella. The prefix of the macros of the      #
 #   module (e.g., UCBck) and the macro of its directory (e.g., UCBckDIR)     #
 #   are read from its makefile, so that any module is built with no table    #
-#   to keep. FastFlow is taken from $(FastFlow_ROOT), by default the one     #
-#   that CMake fetched in build/.                                            #
+#   to keep. FastFlow, PBeFS and ADS are taken from $(FastFlow_ROOT),        #
+#   $(PBeFS_ROOT) and $(ADS_ROOT), by default those that CMake fetched in    #
+#   build/.                                                                  #
 #                                                                            #
 #       make -f ci/makefile clean-all                                        #
 #                                                                            #
@@ -29,6 +30,8 @@
 #                              -O1 -std=c++20)                               #
 #           $(SMSppMOD)      = not empty if the C++20 modules are built      #
 #           $(FastFlow_ROOT) = the directory of FastFlow                     #
+#           $(PBeFS_ROOT)    = the directory of PBeFS                        #
+#           $(ADS_ROOT)      = the directory of ADS                          #
 #                                                                            #
 #                             Antonio Frangioni                              #
 #                         Dipartimento di Informatica                        #
@@ -45,10 +48,17 @@
 CC = g++
 SW = -O1 -std=c++20
 
-# FastFlow, the one CMake fetched unless it is given on the command line: the
-# default paths of extlib would set /opt/fastflow, hence the override
+# FastFlow, PBeFS and ADS, those CMake fetched unless they are given on the
+# command line: the default paths of extlib would set /opt/fastflow,
+# /opt/PBeFS and /opt/ADS, hence the overrides
 ifneq ($(origin FastFlow_ROOT),command line)
     override FastFlow_ROOT = $(CURDIR)/build/_deps/fastflow-src
+endif
+ifneq ($(origin PBeFS_ROOT),command line)
+    override PBeFS_ROOT = $(CURDIR)/build/_deps/pbefs-src
+endif
+ifneq ($(origin ADS_ROOT),command line)
+    override ADS_ROOT = $(CURDIR)/build/_deps/ads-src
 endif
 
 # the module - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

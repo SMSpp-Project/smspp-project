@@ -306,7 +306,19 @@ the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
 ([`MILPSolver.cpp:5166-5168`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5166-5168)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
-constraint of its `ColVariable`. For a dual direction (a certificate of
+constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
+than one `OneVarConstraint`, only one of them receives it (all the others
+being given 0), and the sign of the reduced cost $r_j$ chooses which: the
+tightest lower bound if $r_j \geq 0$, the tightest upper bound if
+$r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
+`BoxConstraint`, which is the tightest bound of both sides, takes it whatever
+its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
+it is the one the sign points to
+([`MILPSolver.cpp:5263-5275`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5263-5275)). For a fixed `ColVariable` it is
+the `OneVarConstraint` whose two sides are both equal to its value; a reduced
+cost whose sign points to a side with no `OneVarConstraint` is dropped if it
+is below $10^{-6}$ in absolute value (the sign noise of an interior point
+solution), and makes `write_dual_solution()` throw otherwise. For a dual direction (a certificate of
 infeasibility), however, the values it writes for the columns are those of
 the ray of the homogeneous system, in which the `Objective` has no part.
 

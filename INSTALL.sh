@@ -1018,10 +1018,15 @@ install_on_macos() {
 
   # Install the FlatZinc backend that the FlatZincCSPSolver of CSPBlock runs as
   # an external process: the MiniZinc bundle, with the CP-SAT, Gecode and
-  # Chuffed backends
+  # Chuffed backends, is the cask minizincide, which links its minizinc into
+  # the bin of Homebrew; the formula minizinc, which has no CP-SAT and no
+  # Chuffed, would take the same link, and it is removed
   if [ "$install_flatzinc" -eq 1 ]; then
     echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
-    brew install minizinc
+    if brew list --formula minizinc >/dev/null 2>&1; then
+      brew uninstall --formula minizinc
+    fi
+    brew install --cask minizincide
   fi
 
   # Install CaDiCaL

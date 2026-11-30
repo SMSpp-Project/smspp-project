@@ -262,7 +262,7 @@ two answers should agree, by a property such as [Proposition
 differ only when the abstract representation is not complete, in particular
 when some dynamic `Constraint`s have not been generated yet; the comment of
 `Block::is_feasible()`
-([`Block.h:4625-4735`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4625-4735))
+([`Block.h:4647-4757`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4647-4757))
 gives the precise contract. For `MCFBlock`, `is_optimal()` checks, within the
 tolerances, that the flows are feasible, that the duals of the flow
 conservation and bound constraints are dual feasible, and that the two satisfy

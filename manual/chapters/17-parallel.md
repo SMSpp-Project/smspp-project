@@ -56,7 +56,7 @@ this" from "I already hold this".
 The one rule the user must respect is the *direction*: an entity that owns a
 sub-`Block` never tries to own a `Block` that includes it, and no entity tries
 to own two different `Block`s
-([`Block.h:1879-1936`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1879-1936)).
+([`Block.h:1901-1958`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1901-1958)).
 Under this rule the protocol cannot deadlock, as the following lemma
 states.
 
@@ -96,7 +96,7 @@ guarantee of fairness.
 
 <span id="rem-17-1"></span>**Remark 17.1.** The protocol gives no precedence
 to a waiting writer
-([`Block.h:2136-2208`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2136-2208)).
+([`Block.h:2158-2230`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2158-2230)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
 another thread then sleeps, and a `read_lock()` on a `Block` that is already
 read-locked joins the readers at once, without the mutex: it only updates the

@@ -72,7 +72,16 @@ functionality is not needed:
   Chuffed of the [MiniZinc](https://www.minizinc.org) bundle, which is
   needed only at run time, and which the installation scripts below
   install unless they are given `--without-flatzinc`
-  (`-withoutFlatzinc`).
+  (`-withoutFlatzinc`); the process is run by the header-only Process
+  library of Boost, and therefore `CSPBlock` needs Boost 1.80 or later
+  (with vcpkg, the port `boost-process`, which `vcpkg.json` lists).
+- `BranchAndXSolver` may explore its tree by the parallel
+  branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), whose
+  headers it takes together with those of
+  [ADS](https://github.com/dmeoli/ADS), on which the parallel searches
+  of PBeFS run; like FastFlow, the CMake build downloads them at
+  configuration time when they are not installed, and links neither
+  (since the next release).
 
 For a first installation, the project provides scripts that fetch and
 install the dependencies in default locations: the first is
@@ -185,7 +194,11 @@ of the Wiki, and we describe two of them here.
   or later and of MSVC 19.34 or later (on by default with MSVC since SMS++
   0.9.0, only with Clang in version 0.8.0), but not of GCC, up to version 15
   at least. Where the modules cannot be built, the build goes on with the
-  headers.
+  headers. With the modules on, the option `SMSpp_TESTS_IMPORT` of the tests
+  (since SMS++ 0.9.0, off by default) builds the testers importing the
+  modules in place of the headers (except that of `InvestmentBlock`, whose
+  OpenMP flags differ from those of the module `smspp`, which Clang refuses),
+  and the suite runs on them as on the others.
 
 The makefiles, instead, build *in source*, i.e., the products of the
 build sit next to the sources; each module, starting from the core,

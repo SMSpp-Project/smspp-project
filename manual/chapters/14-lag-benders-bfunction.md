@@ -434,6 +434,20 @@ from $(\lambda, \mu)$, $A$ and $b$; the
 same holds with Lagrangian duality in place of linear duality, under a
 constraint qualification.
 
+Entries of $A$ that are tiny, e.g., the numerical noise of the computation
+that produced the matrix, can be taken as zero by two parameters (since SMS++
+0.9.0): an entry $a_{ij}$ is set to 0 when $|a_{ij}| \le \max \{ T_a ,\, T_r
+\max_k |a_{ik}| \}$, where $T_a \ge 0$ is `dblAZeroAbs` and $0 \le T_r < 1$ is
+`dblAZeroRel`, i.e., when it is small in absolute terms or relative to the
+largest entry (in absolute value) of its row
+([`BendersBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h),
+`dbl_par_type_BendersBF`). The test is made when an entry enters $A$
+(`set_mapping()`, the rows added or modified, the columns added, the latter
+against the whole row) and, on the whole of $A$, when either parameter is set,
+in which case the rows that change issue the `BendersBFunctionMod` of
+`modify_rows()`; an entry set to 0 stays so if the parameter is then
+decreased. Both are 0 by default, so that $A$ is taken as it is given.
+
 ### The phase one and the global lower bound
 
 A feasibility cut needs an unbounded dual direction, which the `:Solver` of

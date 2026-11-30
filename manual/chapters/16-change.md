@@ -864,10 +864,11 @@ comes from.
 
 When a log stream is set ([§6.8](06-solver.md#sec-6-8)), the serial
 exploration writes one line per evaluated node, in CSV form, as soon as its
-fate is decided, under the header
+fate is decided, under the header (a single line, here split in two)
 
 ```text
-iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,boundPruned,infeasible
+iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,
+boundPruned,infeasible,moves,moveChanges,moveTime
 ```
 
 In order, we find the number of the extraction during which the node was
@@ -875,7 +876,12 @@ evaluated (0 for an eager root), the progressive names of the node and of its
 father ($-1$ for the root), its depth, the incumbent and the bound of the
 node. They are followed by the time since the start of the solve, that of the
 evaluation of this node, whether it was fenced or set aside, and whether it
-was found infeasible; the nodes fenced by the lazy protocol without evaluation
+was found infeasible. The last three columns (since SMS++ 0.9.0) give the moves of
+the `:ChangeSolver`s ([Algorithm 16.3](16-change.md#alg-16-3)) made since the
+previous line, the arcs of their paths (i.e., the `Change`s applied to each
+`:ChangeSolver`) and their time, so that the time of the moves can be told
+from that of the evaluations; the clock is read only when the log is set. The
+nodes fenced by the lazy protocol without evaluation
 have no line, nor do the leaves of a retained frontier re-evaluated by
 [Algorithm 16.4](16-change.md#alg-16-4). Whatever the exploration, the log of
 each `compute()` ends with the line `[BranchAndXSolver] nodes_evaluated=`
@@ -1069,6 +1075,36 @@ early may let the others prune subtrees that the sequential search would enter
 (and vice versa), and hence the speedups may be superlinear as well as below
 one.
 
+*The branch-and-bound of PBeFS.* With `intTreeExplorer` = `PBeFS` (1) the tree
+is explored by the parallel branch-and-bound of
+[PBeFS](https://github.com/dmeoli/PBeFS) (since the next release), on
+$\max \{ K , 1 \}$ workers for $K$ = `intMaxThread`, each with its own copy of
+the `Block` and its own inner `:Solver`s, while the strategy, the bounding
+protocol, the tolerances and the budgets are those of the serial exploration;
+the tree is never retained (`intReoptimize` is ignored). The scheme by which
+the workers share the open nodes is named by `strPBeFSScheme`, and is any of
+those of PBeFS: `sequential` (one worker), `shared` (one queue for all),
+`distributed` (a queue per worker), `deterministic` (synchronous rounds),
+`selfsplit` (each worker its share of a sampling of the tree), `stealing` (a
+queue per worker, the idle ones stealing from the others) and `multiqueue`
+(the relaxed priority queue of [Rihani et al.
+2015](Z-bibliography.md#ref-rihani2015)), and the depth-first skeletons
+`depthbounded`, `budget`, `stackstealing` and `ordered` ([Archibald et al.
+2018](Z-bibliography.md#ref-archibald2018)), whose spawn depth and budget are
+`intPBeFSSpawnDepth` and `intPBeFSBudget`; `intPBeFSSplitShared` makes the
+workers of `selfsplit` share their incumbent. With `vintPBeFSRace` the search
+starts with a race, one worker for each of the strategies given exploring the
+tree from the root for at most `intPBeFSRaceNodes` nodes, after which the
+scheme goes on from the open nodes of the racer with the best bound; the
+workers but the first may have inner `:Solver`s configured otherwise, by the
+files of `vstrWorkerBlockSolverConfigurationFile`. Which scheme is best
+depends mostly on the cost of a node. On the knapsacks of Jooken et al.,
+whose nodes take a few microseconds and whose moves along the tree dominate,
+`stealing` keeps each worker within its own subtree, and on 16 workers it was
+about three times as fast as `shared`, which is why it is the default; on the
+generalized assignment, whose nodes take a tenth of a second, the moves are
+negligible and `shared` was better.
+
 *Parameters.* [Table 16.3](16-change.md#tab-16-3) lists the parameters of
 `BranchAndXSolver`; the inherited `intMaxIter` is left to the inner
 `:Solver`s, since a node may take several of their iterations.
@@ -1088,6 +1124,12 @@ one.
 | `dblRelAcc` (inherited) | $10^{-6}$ | $\varepsilon_r$ of the pruning |
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
 | `strNameOfBlockSolverConfigurationFile` | `""` | the file of the `BlockSolverConfig` of the inner `:Solver`s |
+| `intTreeExplorer` | `OwnExplorer` (0) | `PBeFS` (1): the tree explored by the branch-and-bound of PBeFS (since the next release) |
+| `strPBeFSScheme` | `"stealing"` | the scheme of PBeFS, any of those of PBeFS |
+| `intPBeFSSpawnDepth`, `intPBeFSBudget` | 0 (that of PBeFS) | the spawn depth and the budget of the depth-first skeletons of PBeFS |
+| `intPBeFSSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent |
+| `vintPBeFSRace`, `intPBeFSRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer |
+| `vstrWorkerBlockSolverConfigurationFile` | empty | the files of the `BlockSolverConfig`s of the workers but the first |
 
 A new `BlockSolverConfig` replaces the inner `:Solver`s of the previous one.
 Giving `BranchAndXSolver` another `Block` drops all that belongs to the old
@@ -1325,6 +1367,31 @@ of them (0 meaning at the first only). In the other calls only the Lagrangian
 Dual of the original objective is solved, which gives the bound and the
 convexified solution that the branching needs.
 
+With `intDeltaCutOff` = 1 (since SMS++ 0.9.0) `compute()` may fence a node
+without solving it, much as reduced-cost fixing fixes a variable without
+branching on it. The bound $z$ of the last solve of the node is recorded in
+the `LagrangianChange` that leads to it, together with the `Objective` it was
+solved with. If the costs have gone from $c$ to $c + \Delta c$ since then, and
+the constant term by $\Delta c^0$, then for a minimization problem
+$$
+z + \delta , \qquad \delta = \Delta c^0 + \sum_j \min \{ \Delta c_j l_j \,,\,
+\Delta c_j u_j \}
+$$
+is still a valid bound of the node, $[ l_j , u_j ]$ being the box that the type
+of $x_j$ gives (its value, if it is fixed): with the same multipliers, the
+Lagrangian function changes by the minimum of $\Delta c x$ on the node, which
+is at least the one on the box (the maximum, for a maximization problem). When
+$z + \delta$ is beyond the cutoff that the driver has set, `compute()` returns
+`kCutOff` at once, with $z + \delta$ as the bound and no solution. This holds
+only as long as the feasible region has not changed: a `Modification` that
+may change it (`Modification::may_shrink_region()` or `may_grow_region()`),
+unless the solver issues it itself, makes the recorded bounds unusable, and an
+`Objective` of a sub-`Block` that is not a `FRealObjective` with a
+`LinearFunction` turns the test off. The intended use is a B&B within a
+Lagrangian relaxation, where only the costs of the sub-problem change between
+two solves of a retained tree (`intReoptimize` of `BranchAndXSolver`); hence,
+it is off by default.
+
 `LagrangianDualRelaxationSolverML` is in the library
 `SMS++::LagrangianDualSolverML`, built only if Torch is found, and it adds
 `intBranchStrategy` = `eOnline`. In the first `intLearnNodes` nodes it
@@ -1368,6 +1435,7 @@ catalog and their parameters, with their defaults.
 | | `intStrongCands` | 10 |
 | | `intBranchEstimate` | 0 |
 | | `intHeurFreq` | 1 |
+| | `intDeltaCutOff` | 0 |
 | | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
 | | `vstrBranchGroups` | empty (all the groups) |
 | `LagrangianDualRelaxationSolverML` | `intLearnNodes`, `intTrainEpochs`, `intHidden`, `intLearnSeed` | 20, 300, 16, 0 |

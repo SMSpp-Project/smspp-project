@@ -333,7 +333,7 @@ the `Block` is read. If both attributes are there, `"type"` takes precedence;
 the same holds for a `Configuration`, a `Solution` and a `State`. Note that
 `new_Block()` with a group returns `nullptr`, instead of throwing, if anything
 goes wrong
-([`Block.h:1291-1322`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1291-1322)).
+([`Block.h:1298-1341`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1298-1341)).
 
 The same pattern, a `"type"` tag resolved by the factory, lets a
 `Configuration` file name an `RBlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)), a
@@ -366,7 +366,7 @@ it is now, its changes included, without passing through the filesystem. The
 latter returns `nullptr` if anything goes wrong. Through a pointer to a
 `:Block` that redefines `serialize( netCDF::NcGroup & )`, which hides the
 other forms, the former is called as `myBlock->Block::serialize( image )`
-([`Block.h:1258-1287`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1258-1287)).
+([`Block.h:1265-1294`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1265-1294)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -393,6 +393,17 @@ recurse, a whole `Block` tree (with its
 `Configuration`s and `Solution`s) round-trips through a single
 top-level call. Build on that rather than serializing each
 sub-`Block` separately.
+
+*Acting on a `Block` before it is read.* The last argument `f` of
+`new_Block( netCDF::NcGroup )` and of the `deserialize()` that end in it,
+if not `nullptr`, is called on the newly minted `:Block` after the factory
+has built it and before it reads its data, e.g., to give it something that
+is not in the file; only the `:Block` that is returned is passed to it, not
+the inner ones it builds while reading itself, since
+`deserialize( netCDF::NcGroup )` has no such argument. The same is done by
+hand with `almost_new_Block()` (and `almost_deserialize()`), which returns
+the `:Block` not yet read together with the group to read it from
+([`Block.h:1324-1334`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1324-1334)).
 
 *`ncdump` for debugging.* When a serialized
 `Block` does not deserialize as expected, `ncdump` on the file is
