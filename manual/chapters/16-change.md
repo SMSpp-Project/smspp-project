@@ -867,7 +867,7 @@ exploration writes one line per evaluated node, in CSV form, as soon as its
 fate is decided, under the header
 
 ```text
-iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,boundPruned,infeasible
+iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,boundPruned,infeasible,moves,moveChanges,moveTime
 ```
 
 In order, we find the number of the extraction during which the node was
@@ -875,7 +875,12 @@ evaluated (0 for an eager root), the progressive names of the node and of its
 father ($-1$ for the root), its depth, the incumbent and the bound of the
 node. They are followed by the time since the start of the solve, that of the
 evaluation of this node, whether it was fenced or set aside, and whether it
-was found infeasible; the nodes fenced by the lazy protocol without evaluation
+was found infeasible. The last three columns (since SMS++ 0.9.0) give the moves of
+the `:ChangeSolver`s ([Algorithm 16.3](16-change.md#alg-16-3)) made since the
+previous line, the arcs of their paths (i.e., the `Change`s applied to each
+`:ChangeSolver`) and their time, so that the time of the moves can be told
+from that of the evaluations; the clock is read only when the log is set. The
+nodes fenced by the lazy protocol without evaluation
 have no line, nor do the leaves of a retained frontier re-evaluated by
 [Algorithm 16.4](16-change.md#alg-16-4). Whatever the exploration, the log of
 each `compute()` ends with the line `[BranchAndXSolver] nodes_evaluated=`
