@@ -455,9 +455,23 @@ The third form has a differential variant, `*file.txt +`: the
 the `+` is merged on top of it (`merge_overrides()`), so that a
 file can share a common fragment and only restate what differs.
 The base class refuses it; among the `Configuration`s of the core
-only `ComputeConfig` supports it, each parameter of the body
-replacing the one of the same name, or being added, and the others
-being kept. For instance, the second `ComputeConfig` of a
+`ComputeConfig` supports it, each parameter of the body replacing the
+one of the same name, or being added, and the others being kept, and
+so does a meta-configuration (since 0.9.0), whose body is the number
+of the entries that change followed by each class name and its
+`Configuration`, which replaces the entry of the same class or is
+added, the other entries being kept. For instance,
+[`InnerBCfg-PTDF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/InnerBCfg-PTDF.txt)
+of InvestmentBlock is `InnerBCfg.txt` with the `DCNetworkBlock` in
+the PTDF formulation:
+
+```
+*InnerBCfg.txt +
+1                  # the number of elements that change
+DCNetworkBlock          *DCNBCfg-PTDF.txt
+```
+
+Likewise, the second `ComputeConfig` of a
 `BlockSolverConfig` that takes all the parameters of
 [`BX-baseCfg.txt`](https://gitlab.com/smspp/tests/-/blob/develop/BinaryKnapsackBlock/BX-baseCfg.txt) but one reads
 

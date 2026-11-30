@@ -31,6 +31,7 @@ develops, together with two results on their decompositions that follow from
 | Typing a `Modification` by `memo_cast()` (since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§8](08-modification-janus.md#ch-8), [§A.6](A-writing-block.md#sec-A-6) |
 | `Solution` (`Block`-specific, physical and abstract) | `MCFSolution`, `BinaryKnapsackSolution` | [§9](09-solution.md#ch-9) |
 | R3 Block (non-trivial relaxation) | CFL, `MCFBlock` flow relaxation | [§10](10-r3block.md#ch-10), [R3](R3-cfl-three-ways.md#rec-R3) |
+| The copy as R3 Block through the netCDF group in memory (since SMS++ 0.9.0) | `UCBlock`, `UnitBlock`, `NetworkBlock` | [§10.4](10-r3block.md#sec-10-4) |
 | Keeping an R3 Block in sync (`UpdateSolver`), and solving a `Block` through it (`R3BSolver`, since SMS++ 0.9.0) | CFL, `MCFBlock` flow relaxation | [§10.6](10-r3block.md#sec-10-6), [§10.9](10-r3block.md#sec-10-9), [R3](R3-cfl-three-ways.md#rec-R3), [R4](R4-cfl-lagrangian.md#rec-R4), [R5](R5-cfl-benders.md#rec-R5) |
 | `Configuration` tree, `[C/O/R]BlockConfig` | CFL formulations | [§11](11-configuration.md#ch-11) |
 | Sub-`Block` composition and recursive `Modification` flow | CFL / KskForm with `BinaryKnapsackBlock` sub-`Block`s | [§12](12-sub-block.md#ch-12), [R4](R4-cfl-lagrangian.md#rec-R4) |
@@ -305,7 +306,11 @@ R4](R4-cfl-lagrangian.md#rec-R4); since the next release). The batteries of both
 modules compare the two approaches
 ([`BSPar.txt`](https://gitlab.com/smspp/tests/-/blob/develop/GeneralizedAssignmentBlock/BSPar.txt):
 a `GRBMILPSolver` and two `LagrangianDualSolver`s, over a `BundleSolver` and
-over a `SubGradSolver`). For the Generalized Assignment Problem, the
+over a `SubGradSolver`); that of `MultiKnapsackAssignBlock` also has a
+`BranchAndXSolver` whose nodes are solved by the
+`LagrangianDualRelaxationSolver` on the same Lagrangian dual (since SMS++
+0.9.0), which solves the problem itself and is held to the interval of the
+`GRBMILPSolver`. For the Generalized Assignment Problem, the
 Lagrangian bound is that of the Dantzig-Wolfe reformulation ([Dantzig and
 Wolfe 1960](Z-bibliography.md#ref-dantzig1960)), as [Proposition
 D.2](D-concept-block-map.md#prop-D-2) states.

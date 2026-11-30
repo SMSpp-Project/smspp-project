@@ -290,6 +290,20 @@ potentials and the reduced costs between the two. Their `solc` is a
 and anything else for both (the same format applying to the unbounded primal
 and dual rays).
 
+A copy can also be had without a line of code per class, whenever the netCDF
+group of a `:Block` holds all its data: the `Block` is written by
+`serialize()` in a group of a netCDF file held in memory (an `NcMemFile`,
+see `SMSnetCDF.h`) and read back into a new `Block` of the same class, or
+into a `base` of that class. This is how `UCBlock`, every `UnitBlock` and
+every `NetworkBlock` produce their copy (since SMS++ 0.9.0), with the data as
+they are when the copy is made, those changed after loading included, and
+none of the abstract representation, the `BlockConfig` or the `Solver`s
+([Source: [`UnitBlock.h`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UnitBlock.h),
+`copy_R3_Block()`]); `map_back_solution()` and `map_forward_solution()` move
+the `Solution` that `get_Solution()` gives with `solc` between the two,
+which have the same structure. Any `r3bc` other than `nullptr` is that of
+`Block::get_R3_Block()`.
+
 ### A copy for every `Block`: the mirror
 
 A `:Block` that implements no R3 Block at all still has one copy available,

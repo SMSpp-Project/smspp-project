@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `vcpkg.json` takes HiGHS 1.16.0 by an override, rather than the 1.13.1 of
+  its `builtin-baseline`, so that `INSTALL.ps1` installs on Windows a HiGHS
+  as recent as the head of the branch of HiGHS that `INSTALL.sh` builds
+
 - the functions of the modules are included before the modules [see
   `SMS++/cmake/SMSppModule.cmake`], the symbols of a DLL are all exported on
   every system, and the architecture is no longer computed, since no find
@@ -47,6 +51,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler, as the makefiles do for CPLEX
 
 ### Fixed
+
+- `INSTALL.sh` also installs on the derivatives of Debian and Ubuntu
+  (Linux Mint, Pop!_OS, ...), which it recognizes by the `ID_LIKE` of
+  `/etc/os-release`, rather than on Debian and Ubuntu only
+
+- `INSTALL.sh` installs on Debian and Ubuntu the tools of NetCDF too
+  (`netcdf-bin`, as the `netcdf` of Homebrew on macOS has them), so that the
+  image of the CI has `ncgen` and runs the battery `batches-sddp` of
+  `InvestmentBlock` in the tests, which is defined only where `ncgen` is
 
 - `INSTALL.sh` no longer writes `LD_LIBRARY_PATH` (`DYLD_LIBRARY_PATH` on
   macOS) in the startup file of the shell, the installed programs finding the
