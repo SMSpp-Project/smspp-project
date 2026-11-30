@@ -19,7 +19,11 @@
     "daqp",
     "eigen3",
     "getopt",
-    "highs",
+    {
+      "$comment": "extras builds the HiPO interior point solver, as INSTALL.sh does elsewhere, on OpenBLAS",
+      "name": "highs",
+      "features": [ "extras" ]
+    },
     "liblinear",
     "libsvm",
     "minisat-master-keying",
