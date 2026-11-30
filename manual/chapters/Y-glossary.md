@@ -164,7 +164,8 @@ dynamic ones may be added and removed at run time and must live in
 `compute()`, set by `set_event_handler()` for one of the types of
 `ThinComputeInterface::event_type`: just before terminating, every $k$
 iterations, every $T$ seconds, or each time a partial solution is
-written into the `Block` ([Chapter 6](06-solver.md#ch-6)).
+written into the `Block`, or at events of a `:Solver` of its own, such as
+the nodes of a `BranchAndXSolver` ([Chapter 6](06-solver.md#ch-6)).
 
 **Factory.** A map from a class name (`std::string`) to a constructor,
 allowing a `:Block`, `:Solver`, `:Configuration`, `:Solution`,

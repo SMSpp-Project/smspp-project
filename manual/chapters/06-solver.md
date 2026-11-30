@@ -391,6 +391,22 @@ following:
   `inhibit_Modification()`;
 - *log*: `set_log( std::ostream * )` and `set_par( intLogVerb , level )`.
 
+A `:Solver` may also have events of its own, whose types are numbered
+from `e_last_event_type` of `ThinComputeInterface` on and are counted by
+`max_event_number()`, so that `set_event_handler()` accepts them as it
+does the others. Three of them (since SMS++ 0.9.0) follow the search step by
+step: `eSATSearch` of the `SATSolver`s of `SATBlock`, called (with
+`intTrace` set) at each decision, propagation, conflict, backtrack and
+restart, which are read by `get_search_step()`; `eProgress` of
+`MILPSolver`, called each time the incumbent or the bound of a MIP search
+moves; and `eEveryNode` of `BranchAndXSolver`, called by the serial
+exploration at each node that is evaluated or closed, which is read by
+`get_node_step()`. The tool `smspp_trace` (`tools/trace/`) reads a DIMACS
+CNF or WCNF file into a `SATBlock`, or an MPS or LP file into an
+`AbstractBlock`, solves it with each `:Solver` of a `BlockSolverConfig` in
+turn, and writes what these events report as JSON lines, one file per
+`:Solver`.
+
 The specification of each method, including the contract of each
 parameter and the signature of each callback, is in [Doxy:
 `Solver`](https://smspp.gitlab.io/smspp-project/df/d44/class_s_m_spp__di__unipi__it_1_1_solver.html)
