@@ -388,7 +388,7 @@ tighter than `dblRelAcc`. We are then in the stabilized cutting-plane
 method of [van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016),
 with the stabilization relaxed by degrees as in
 [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:2977-3068`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L2977-3068)).
+([`BundleSolver.h:3020-3126`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3020-3126)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).

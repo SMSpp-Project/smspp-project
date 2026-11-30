@@ -733,7 +733,7 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:284-492`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L284-492).
+[`BranchAndXSolver.cpp:317-525`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L317-525).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a
@@ -793,7 +793,7 @@ exploration).
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and `explore()` in
-[`BranchAndXSolver.cpp:1511-1939`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1511-1939),
+[`BranchAndXSolver.cpp:1562-2037`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1562-2037),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. When a
 node is evaluated is decided by the *bounding protocol*
 (`intBoundingProtocol`). With the eager one (the default) a node is evaluated
@@ -846,7 +846,7 @@ among the partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:1909-1950`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L1909-1950)).
+([`BranchAndXSolver.h:1975-2021`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L1975-2021)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -919,7 +919,7 @@ received in the meantime is examined separately (those in a
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
 of the `Objective`, makes the next `compute()` solve from scratch. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:2534-2559`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2534-2559))
+([`BranchAndXSolver.cpp:2642-2667`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2642-2667))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -982,7 +982,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:1411-1507`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1411-1507)).
+([`BranchAndXSolver.cpp:1462-1558`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1462-1558)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1054,7 +1054,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:1945-2337`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1945-2337).
+[`BranchAndXSolver.cpp:2043-2441`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2043-2441).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound, its branching `Change`s and its undo already

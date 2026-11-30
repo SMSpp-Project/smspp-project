@@ -147,7 +147,7 @@ they take a `c_Subset &`, which is not consumed, in place of the
 `Subset &&`.
 
 `UCBlock` uses half of them
-([`UCBlock.h:2912-3078`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2912-3078)).
+([`UCBlock.h:2926-3092`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2926-3092)).
 It registers `"UCBlock::resize_unit"` in four setter families, with one span
 or two (for the units whose size is a pair) and with a `Subset` or a `Range`,
 and the getter `"UCBlock::get_resize_unit_linearization"` in the four query

@@ -455,7 +455,7 @@ $(B)$ may not give; e.g., a `:Solver` of convex QPs usually does not. For this
 case, `set_phase_one()` (since SMS++ 0.9.0) gives the `BendersBFunction` a
 second `BendersBFunction`, its *phase one*, with the same active `Variable`s
 in the same order
-([`BendersBFunction.h:1964-1997`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L1964-1997)).
+([`BendersBFunction.h:2059-2092`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2059-2092)).
 Its inner `Block` is a copy of $(B)$ (cf. `AbstractBlock::mirror()`,
 [§10.4](10-r3block.md#sec-10-4)) in which the `Constraint`s that the mapping
 writes into are relaxed by nonnegative slacks, and whose `Objective` minimizes
@@ -518,7 +518,7 @@ feasible, and symmetrically $Y'(x) \subseteq Y(x)$ gives $\varphi' \ge
 `shift()` $-\infty$ or $+\infty$ (exchanged if $(B)$ maximizes) when the
 `Modification` declares that the region may only grow or only shrink, and NaN
 otherwise
-([`BendersBFunction.cpp:1896-1926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1896-1926)).
+([`BendersBFunction.cpp:1911-1941`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1911-1941)).
 
 Removing `Variable`s from $(B)$ also keeps the pool (a removed column only
 drops one of the equations of dual feasibility), the value changing

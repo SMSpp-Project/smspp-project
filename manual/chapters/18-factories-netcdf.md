@@ -254,7 +254,7 @@ The standard example above uses them: a `UCBlockSolution` writes
 the `NetworkBlockSolution`s of all the time instants stacked in a
 single group `NetworkBlock` when there is one for every time instant, and
 one group per time instant (by `write_via_memory()`) otherwise
-([`UCBlock.cpp:3752-3773`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3752-3773)), and the solutions of its units
+([`UCBlock.cpp:3841-3862`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3841-3862)), and the solutions of its units
 stacked in the group `UnitBlock`, one stack per type of unit; the
 `Solution` of a `TwoStageStochasticBlock` writes those of its
 scenarios stacked in the group `ScenarioSolution`; their
@@ -537,7 +537,7 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:75-174`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L75-174)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
+([`SMSFactory.cpp:75-179`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L75-179)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
 and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there, and `false` if LOAD-PLUGIN throws. The registration of
 the classes happens at line 10, where loading the library runs its static
