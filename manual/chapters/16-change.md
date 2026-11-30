@@ -1095,9 +1095,9 @@ files of `vstrWorkerBlockSolverConfigurationFile`. Which scheme is best
 depends mostly on the cost of a node. On the knapsacks of Jooken et al.,
 whose nodes take a few microseconds and whose moves along the tree dominate,
 `stealing` keeps each worker within its own subtree, and on 16 workers it was
-about three times as fast as `shared`; on the generalized assignment, whose
-nodes take a tenth of a second, the moves are negligible and `shared` was
-better.
+about three times as fast as `shared`, which is why it is the default; on the
+generalized assignment, whose nodes take a tenth of a second, the moves are
+negligible and `shared` was better.
 
 *Parameters.* [Table 16.3](16-change.md#tab-16-3) lists the parameters of
 `BranchAndXSolver`; the inherited `intMaxIter` is left to the inner
@@ -1119,7 +1119,7 @@ better.
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
 | `strNameOfBlockSolverConfigurationFile` | `""` | the file of the `BlockSolverConfig` of the inner `:Solver`s |
 | `intTreeExplorer` | `OwnExplorer` (0) | `PBeFS` (1): the tree explored by the branch-and-bound of PBeFS (since the next release) |
-| `strPBeFSScheme` | `"shared"` | the scheme of PBeFS, any of those of PBeFS |
+| `strPBeFSScheme` | `"stealing"` | the scheme of PBeFS, any of those of PBeFS |
 | `intPBeFSSpawnDepth`, `intPBeFSBudget` | 0 (that of PBeFS) | the spawn depth and the budget of the depth-first skeletons of PBeFS |
 | `intPBeFSSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent |
 | `vintPBeFSRace`, `intPBeFSRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer |
