@@ -12,6 +12,7 @@
     "boost-mpi",
     "boost-multi-array",
     "boost-preprocessor",
+    "boost-process",
     "boost-serialization",
     "boost-timer",
     "bzip2",

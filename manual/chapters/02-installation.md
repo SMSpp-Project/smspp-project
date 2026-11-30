@@ -72,7 +72,9 @@ functionality is not needed:
   Chuffed of the [MiniZinc](https://www.minizinc.org) bundle, which is
   needed only at run time, and which the installation scripts below
   install unless they are given `--without-flatzinc`
-  (`-withoutFlatzinc`).
+  (`-withoutFlatzinc`); the process is run by the header-only Process
+  library of Boost, and therefore `CSPBlock` needs Boost 1.80 or later
+  (with vcpkg, the port `boost-process`, which `vcpkg.json` lists).
 - `BranchAndXSolver` may explore its tree by the parallel
   branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), whose
   headers it takes together with those of
