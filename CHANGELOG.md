@@ -33,7 +33,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recipes written again, and its headers in the `INPUT` of
   `doxygen/Doxyfile`
 
+- the headers of PBeFS and ADS, which `BranchAndXSolver` uses for the
+  branch-and-bound of PBeFS: `extlib/makefile-libPBeFS` and
+  `extlib/makefile-libADS`, with `PBeFS_ROOT` and `ADS_ROOT` in the default
+  paths; the release tarball carries their sources in `third-party/`, at
+  the commits of `packaging/modules.py`, which `packaging/third_party.py`
+  checks against those that `BranchAndXSolver` and PBeFS pin, and the
+  `CMakeLists.txt` of the umbrella gives them to `BranchAndXSolver` in place
+  of the download, so that the recipes build it without fetching anything;
+  the makefiles of the nightly take them from there too
+
 ### Changed
+
+- the nightly job `nightly:modules` builds the testers of the tests too,
+  which import the C++20 modules there (`SMSpp_TESTS_IMPORT` of the tests),
+  within 2 hours; section 2 of the user manual describes the option
+
+- `vcpkg.json` takes the port `boost-process`, by whose header-only library
+  `FlatZincCSPSolver` of `CSPBlock` runs its backend on every system, MSVC
+  included; section 2.1 of the manual says that `CSPBlock` needs Boost 1.80
+  or later
 
 - `vcpkg.json` takes HiGHS 1.16.0 by an override, rather than the 1.13.1 of
   its `builtin-baseline`, so that `INSTALL.ps1` installs on Windows a HiGHS
@@ -56,6 +75,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler, as the makefiles do for CPLEX
 
 ### Fixed
+
+- `INSTALL.sh` installs on macOS the MiniZinc bundle that `FlatZincCSPSolver`
+  of `CSPBlock` runs as the cask `minizincide`, with CP-SAT, Gecode and
+  Chuffed, instead of the formula `minizinc`, which has no CP-SAT and no
+  Chuffed and which it removes
 
 - `INSTALL.sh` also installs on the derivatives of Debian and Ubuntu
   (Linux Mint, Pop!_OS, ...), which it recognizes by the `ID_LIKE` of

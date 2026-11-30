@@ -187,7 +187,7 @@ as a predecessor function) cannot represent a scaled path. Its `scale()` may
 then return a `Solution` of a *different*, "more general" type (say, a
 flow on each arc), which one can scale and sum with others. The contract
 is in the comments of `scale()` and `sum()`
-([`Solution.h:540-626`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L540-626)).
+([`Solution.h:546-632`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L546-632)).
 
 Two further parts of the base interface concern a `Solution` that is kept
 while its `Block` changes. First, a `Solution` knows whether it holds a
@@ -304,9 +304,21 @@ multipliers that its algorithm produces. A `:MILPSolver`, for instance,
 obtains from its back-end one multiplier $\pi_i$ per row with the sign of
 the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
-([`MILPSolver.cpp:5166-5168`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5166-5168)). In the same way, it writes
+([`MILPSolver.cpp:5189-5191`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5189-5191)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
-constraint of its `ColVariable`. For a dual direction (a certificate of
+constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
+than one `OneVarConstraint`, only one of them receives it (all the others
+being given 0), and the sign of the reduced cost $r_j$ chooses which: the
+tightest lower bound if $r_j \geq 0$, the tightest upper bound if
+$r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
+`BoxConstraint`, which is the tightest bound of both sides, takes it whatever
+its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
+it is the one the sign points to
+([`MILPSolver.cpp:5286-5298`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5286-5298)). For a fixed `ColVariable` it is
+the `OneVarConstraint` whose two sides are both equal to its value; a reduced
+cost whose sign points to a side with no `OneVarConstraint` is dropped if it
+is below $10^{-6}$ in absolute value (the sign noise of an interior point
+solution), and makes `write_dual_solution()` throw otherwise. For a dual direction (a certificate of
 infeasibility), however, the values it writes for the columns are those of
 the ray of the homogeneous system, in which the `Objective` has no part.
 
@@ -336,7 +348,7 @@ dual values; otherwise `set_pi()` drops them and `get_pi()` throws
 A concrete `:Block` typically defines a `:Solution`, which stores the
 solution in terms of its *physical* representation, usually far more
 compactly than the abstract one; each of the three running examples
-has one. `MCFSolution` ([`MCFBlock.h:2681`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2681)) stores the flows of the
+has one. `MCFSolution` ([`MCFBlock.h:2693`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2693)) stores the flows of the
 arcs and/or the potentials of the nodes, i.e., the natural primal and
 dual data of a min-cost flow problem (the potentials with the signs of
 `get_pi()`).
