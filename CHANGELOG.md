@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `INSTALL.sh` installs on macOS the MiniZinc bundle that `FlatZincCSPSolver`
+  of `CSPBlock` runs as the cask `minizincide`, with CP-SAT, Gecode and
+  Chuffed, instead of the formula `minizinc`, which has no CP-SAT and no
+  Chuffed and which it removes
+
 - `INSTALL.sh` also installs on the derivatives of Debian and Ubuntu
   (Linux Mint, Pop!_OS, ...), which it recognizes by the `ID_LIKE` of
   `/etc/os-release`, rather than on Debian and Ubuntu only
