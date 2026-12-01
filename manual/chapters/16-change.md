@@ -1355,7 +1355,9 @@ of the sub-`Block` fixings that it may not support. An entry with no variable
 an exception. The chosen variable is the most fractional (`eMostFractional`,
 the default), or the best of the `intStrongCands` most fractional ones by
 strong branching (`eStrongBranching`, whose data are appended to
-`strStrongLog` if it is not empty), or the one that the model of
+`strStrongLog` if it is not empty; the trials of the children are given what
+is left of `dblMaxTime` of the node, and a child not tried counts as no
+improvement), or the one that the model of
 `strBranchModel` ranks first among the `intStrongCands` most fractional ones
 (`eLearned`). With `intBranchEstimate` = 1 the solver gives the estimates of
 the pseudocosts, with the priors of `strEstimateModel`
