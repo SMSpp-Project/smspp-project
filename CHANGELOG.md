@@ -87,6 +87,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `INSTALL.sh` with an `--install-root` other than the default writes in
+  `extlib/makefile-paths` the `LEMON_ROOT` of the abLEMON it has installed,
+  without which the makefiles of `MCFLemonSolver` looked for it in
+  `/opt/abLEMON`
+
 - `INSTALL.sh` installs on macOS the MiniZinc bundle that `FlatZincCSPSolver`
   of `CSPBlock` runs as the cask `minizincide`, with CP-SAT, Gecode and
   Chuffed, instead of the formula `minizinc`, which has no CP-SAT and no
