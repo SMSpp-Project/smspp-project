@@ -137,6 +137,22 @@ specific support (the sub-`Block` exposes a setter for the "external"
 but they are possible, and sometimes they are the natural way to express a
 problem.
 
+The opposite direction, a `Constraint` of the parent written on the
+`Variable`s of a child, is also used to move a row from one `Block` to the
+other. For instance (since SMS++ 0.9.0), when bit 0 of the
+`SimpleConfiguration< int >` that configures the static `Variable`s of a
+`UCBlock` is set, the `UCBlock` asks each of its `NetworkBlock`s, by
+`NetworkBlock::set_balance_in_father()`, to leave to it the rows in which
+the node injections enter; a `NetworkBlock` whose formulation allows it
+(e.g., a `DCNetworkBlock` in the KIRCHHOFF formulation) then has neither the
+node injections nor their bounds, and the balance rows of the `UCBlock`
+contain, in place of each node injection, what
+`NetworkBlock::get_balance_constraint_coefficients()` says it stands for in
+the network, i.e., they become the balances of the network themselves. This
+saves one column and one row per node and time instant, while the rows that
+a `LagrangianDualSolver` relaxes remain those of the `UCBlock`; by default
+the rows stay where they were.
+
 The data of the problem is split accordingly: the data of a component live
 in its sub-`Block`, while those of the coupling live where the linking
 `Constraint`s have been placed, most often (but not necessarily) in the
@@ -277,7 +293,7 @@ remark that the `LagrangianDualSolver` puts each sub-`Block` inside a
 `LagBFunction` only while it needs the Lagrangian dual whole (in `compute()`,
 `get_var_solution()` and `get_dual_solution()`), giving it back to `cfl`
 otherwise
-([`LagrangianDualSolver.h:1394-1407`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1394-1407));
+([`LagrangianDualSolver.h:1393-1406`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1393-1406));
 a `Modification` that `bk0` issues meanwhile reaches `cfl` directly, and the
 `LagrangianDualSolver` hands it to the `LagBFunction`, which turns it into a
 change of the dual function ([Chapter 14](14-lag-benders-bfunction.md#ch-14)),

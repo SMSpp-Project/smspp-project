@@ -136,7 +136,7 @@ selection).
 ```
 
 It is implemented by `for_each_selected()`
-([`Block.h:10140-10184`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10140-10184)). The visit is breadth-first, hence father-first,
+([`Block.h:10162-10206`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10162-10206)). The visit is breadth-first, hence father-first,
 and a chosen `Block` stops it on its branch (line 6 or 7), even when the
 `Configuration` it is mapped to is `nullptr`. `has_selected()` answers whether
 the map chooses any `Block` at all. A `:Solver` whose solution comes in
@@ -149,7 +149,7 @@ may write more than it is asked for, but never less.
 A
 [`BlockConfig`](https://smspp.gitlab.io/smspp-project/d6/d34/class_s_m_spp__di__unipi__it_1_1_block_config.html)
 gathers, in one object, every `Configuration` slot that a `Block`
-exposes. Its fields ([`Block.h:9903-9930`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9903-9930)), in the order in which they
+exposes. Its fields ([`Block.h:9925-9952`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9925-9952)), in the order in which they
 are declared and in which the text format lists them, are the
 following.
 
@@ -208,7 +208,7 @@ that slot in the last $c_h$, $h \ge h_0$, in which it is not `nullptr`, and it
 is `nullptr` if there is no such $c_h$.*
 
 *Proof.* By induction on $k$, using the semantics documented for
-`set_BlockConfig()` ([`Block.h:2327-2364`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2327-2364)). A non-differential $c_h$ is
+`set_BlockConfig()` ([`Block.h:2349-2386`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2349-2386)). A non-differential $c_h$ is
 moved into the `Block`, the previous `BlockConfig` being deleted, and
 hence after it each slot is that of $c_h$, which is the statement for
 $k = h = h_0$. A differential $c_h$ is moved as it is if the `Block`
@@ -262,7 +262,7 @@ fixed order O, C, R):
   `constraint_group_id` is either the name or the index of the group,
   and `constraint_index` is the position of the `Constraint` within
   that group (the `Block::ConstraintID` convention;
-  [`RBlockConfig.h:371-418`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RBlockConfig.h#L371-418)). A C-flavored configuration thus says
+  [`RBlockConfig.h:374-418`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RBlockConfig.h#L374-418)). A C-flavored configuration thus says
   "give this `ComputeConfig` to the `Constraint` at index $j$ of
   group $g$".
 - R, `RHandler`: carries a list of `BlockConfig`s, each with the index or
@@ -455,9 +455,23 @@ The third form has a differential variant, `*file.txt +`: the
 the `+` is merged on top of it (`merge_overrides()`), so that a
 file can share a common fragment and only restate what differs.
 The base class refuses it; among the `Configuration`s of the core
-only `ComputeConfig` supports it, each parameter of the body
-replacing the one of the same name, or being added, and the others
-being kept. For instance, the second `ComputeConfig` of a
+`ComputeConfig` supports it, each parameter of the body replacing the
+one of the same name, or being added, and the others being kept, and
+so does a meta-configuration (since 0.9.0), whose body is the number
+of the entries that change followed by each class name and its
+`Configuration`, which replaces the entry of the same class or is
+added, the other entries being kept. For instance,
+[`InnerBCfg-PTDF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/InnerBCfg-PTDF.txt)
+of InvestmentBlock is `InnerBCfg.txt` with the `DCNetworkBlock` in
+the PTDF formulation:
+
+```
+*InnerBCfg.txt +
+1                  # the number of elements that change
+DCNetworkBlock          *DCNBCfg-PTDF.txt
+```
+
+Likewise, the second `ComputeConfig` of a
 `BlockSolverConfig` that takes all the parameters of
 [`BX-baseCfg.txt`](https://gitlab.com/smspp/tests/-/blob/develop/BinaryKnapsackBlock/BX-baseCfg.txt) but one reads
 

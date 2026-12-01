@@ -12,6 +12,7 @@
     "boost-mpi",
     "boost-multi-array",
     "boost-preprocessor",
+    "boost-process",
     "boost-serialization",
     "boost-timer",
     "bzip2",
@@ -38,6 +39,11 @@
     "zlib"
   ],
   "overrides": [
+    {
+      "$comment": "the HiGHS of the builtin-baseline is 1.13.1, while INSTALL.sh builds the head of its branch and the tests of MILPSolver run on HiGHS 1.16 or later",
+      "name": "highs",
+      "version": "1.16.0"
+    },
     {
       "$comment": "the libaec of the builtin-baseline downloads from gitlab.dkrz.de, which no longer serves it; 1.1.7#1 downloads from GitHub. To be dropped when the builtin-baseline is raised",
       "name": "libaec",

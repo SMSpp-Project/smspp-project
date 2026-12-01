@@ -259,7 +259,7 @@ the same reason the type of a relaxed row (equality, $\le$, $\ge$ or free) is
 fixed when its multiplier is created, and a change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
-([`LagrangianDualSolver.h:338-363`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L338-363)).
+([`LagrangianDualSolver.h:337-362`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L337-362)).
 With `intRecursive` (0 by default) the decomposition does not stop at the
 children of $(B)$: a child that has the same shape as $(B)$ is decomposed in
 turn, and its linking rows are relaxed too. Finally, no sub-`Block` of $(B)$
@@ -277,13 +277,13 @@ needs the dual whole, i.e., within `compute()`, `get_var_solution()` and
 $(B)$ still "believes" that $(B_i)$ is its sub-`Block`), and $(B)$ is made the
 father of the `LagBFunction`; hence, each `Modification` of $(B_i)$ reaches
 both $(LB)$, translated, and $(B)$
-([`LagrangianDualSolver.h:100-131`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L100-131)).
+([`LagrangianDualSolver.h:100-130`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L100-130)).
 The rest of the time $(B_i)$ is given back to $(B)$, which is then whole for
 any other `Solver` attached to it, and a `Modification` that $(B_i)$ issues
 meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
 `LagrangianDualSolver` keeps it aside, and hands it to the `LagBFunction` when
 it takes $(B_i)$ again
-([`LagrangianDualSolver.h:1394-1407`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1394-1407)).
+([`LagrangianDualSolver.h:1393-1406`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1393-1406)).
 All this is undone when the `LagrangianDualSolver` is unregistered. If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
@@ -434,6 +434,20 @@ from $(\lambda, \mu)$, $A$ and $b$; the
 same holds with Lagrangian duality in place of linear duality, under a
 constraint qualification.
 
+Entries of $A$ that are tiny, e.g., the numerical noise of the computation
+that produced the matrix, can be taken as zero by two parameters (since SMS++
+0.9.0): an entry $a_{ij}$ is set to 0 when $|a_{ij}| \le \max \{ T_a ,\, T_r
+\max_k |a_{ik}| \}$, where $T_a \ge 0$ is `dblAZeroAbs` and $0 \le T_r < 1$ is
+`dblAZeroRel`, i.e., when it is small in absolute terms or relative to the
+largest entry (in absolute value) of its row
+([`BendersBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h),
+`dbl_par_type_BendersBF`). The test is made when an entry enters $A$
+(`set_mapping()`, the rows added or modified, the columns added, the latter
+against the whole row) and, on the whole of $A$, when either parameter is set,
+in which case the rows that change issue the `BendersBFunctionMod` of
+`modify_rows()`; an entry set to 0 stays so if the parameter is then
+decreased. Both are 0 by default, so that $A$ is taken as it is given.
+
 ### The phase one and the global lower bound
 
 A feasibility cut needs an unbounded dual direction, which the `:Solver` of
@@ -441,7 +455,7 @@ $(B)$ may not give; e.g., a `:Solver` of convex QPs usually does not. For this
 case, `set_phase_one()` (since SMS++ 0.9.0) gives the `BendersBFunction` a
 second `BendersBFunction`, its *phase one*, with the same active `Variable`s
 in the same order
-([`BendersBFunction.h:1964-1997`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L1964-1997)).
+([`BendersBFunction.h:2059-2092`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2059-2092)).
 Its inner `Block` is a copy of $(B)$ (cf. `AbstractBlock::mirror()`,
 [§10.4](10-r3block.md#sec-10-4)) in which the `Constraint`s that the mapping
 writes into are relaxed by nonnegative slacks, and whose `Objective` minimizes
@@ -504,7 +518,7 @@ feasible, and symmetrically $Y'(x) \subseteq Y(x)$ gives $\varphi' \ge
 `shift()` $-\infty$ or $+\infty$ (exchanged if $(B)$ maximizes) when the
 `Modification` declares that the region may only grow or only shrink, and NaN
 otherwise
-([`BendersBFunction.cpp:1896-1926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1896-1926)).
+([`BendersBFunction.cpp:1911-1941`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1911-1941)).
 
 Removing `Variable`s from $(B)$ also keeps the pool (a removed column only
 drops one of the equations of dual feasibility), the value changing

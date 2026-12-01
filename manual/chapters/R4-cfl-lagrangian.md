@@ -210,7 +210,9 @@ at their (rounded) values; its optimum is then a feasible completion of
 the integer point. If that problem is infeasible, it is solved again with
 only the binaries at 1 fixed, and then with none fixed; each of these
 problems is a restriction of the original one, and hence any of its
-solutions gives a valid upper bound. The default of `strRecoveryBSC` is
+solutions gives a valid upper bound; a `:Solver` of `strRecoveryBSC` that
+returns `kLowPrecision` with a solution, as a heuristic does, counts as one
+that has found it (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
 `RecoveryCfg.txt`, installed with the module in
 `share/LagrangianDualSolver`, which attaches a `GRBMILPSolver`. With the
 empty string there is no recovery, and the only feasible solutions are the
@@ -219,7 +221,10 @@ are described in
 [`PrimalProximalHeur.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/PrimalProximalHeur.h):
 `strWarmStartBSC` names the `BlockSolverConfig` of a `:Solver` that computes
 a warm start for the multipliers (none by default), `intUseWarmStartPSol`
-takes its primal solution as the first proximal center,
+takes its primal solution as the first proximal center, `intWarmStartOnce`
+(since SMS++ 0.9.0) runs that warm start only once, in `set_Block()`, so
+that in a branch-and-bound it is solved at the root and the other nodes
+start from the multipliers of their father,
 `intNoRecoveryIfFeasible` skips the recovery when the point is already
 feasible, `intRecoveryMIPStart` gives the recovery the best solution found as
 a MIP start, and `intPenConstrBins` also penalizes the binaries that appear in

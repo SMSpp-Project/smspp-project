@@ -276,7 +276,7 @@ registered in the factory of `Block`s. The registration is done by the
 author of the `:Block`, once and for all, by two macros: the line
 `SMSpp_insert_in_factory_h;` in the private part of the declaration of
 the class (in
-[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2400)),
+[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2412)),
 and the line `SMSpp_insert_in_factory_cpp_1( MCFBlock );` at namespace
 scope in exactly one `.cpp` file, here
 [`MCFBlock.cpp`](https://gitlab.com/smspp/mcfblock/-/blob/develop/src/MCFBlock.cpp),

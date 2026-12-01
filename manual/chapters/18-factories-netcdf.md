@@ -68,7 +68,7 @@ objects by class name.
 ### Registering a class
 
 A concrete class joins its factory through two macros
-([`SMSFactory.h:58-151`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L58-151) and [`SMSFactory.h:442-574`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L442-574)):
+([`SMSFactory.h:59-149`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L59-149) and [`SMSFactory.h:289-572`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L289-572)):
 
 - in the class declaration (private part of the `.h`):
   `SMSpp_insert_in_factory_h;`
@@ -254,7 +254,7 @@ The standard example above uses them: a `UCBlockSolution` writes
 the `NetworkBlockSolution`s of all the time instants stacked in a
 single group `NetworkBlock` when there is one for every time instant, and
 one group per time instant (by `write_via_memory()`) otherwise
-([`UCBlock.cpp:3691-3712`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3691-3712)), and the solutions of its units
+([`UCBlock.cpp:3841-3862`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3841-3862)), and the solutions of its units
 stacked in the group `UnitBlock`, one stack per type of unit; the
 `Solution` of a `TwoStageStochasticBlock` writes those of its
 scenarios stacked in the group `ScenarioSolution`; their
@@ -333,7 +333,7 @@ the `Block` is read. If both attributes are there, `"type"` takes precedence;
 the same holds for a `Configuration`, a `Solution` and a `State`. Note that
 `new_Block()` with a group returns `nullptr`, instead of throwing, if anything
 goes wrong
-([`Block.h:1291-1322`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1291-1322)).
+([`Block.h:1298-1341`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1298-1341)).
 
 The same pattern, a `"type"` tag resolved by the factory, lets a
 `Configuration` file name an `RBlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)), a
@@ -366,7 +366,7 @@ it is now, its changes included, without passing through the filesystem. The
 latter returns `nullptr` if anything goes wrong. Through a pointer to a
 `:Block` that redefines `serialize( netCDF::NcGroup & )`, which hides the
 other forms, the former is called as `myBlock->Block::serialize( image )`
-([`Block.h:1258-1287`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1258-1287)).
+([`Block.h:1265-1294`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1265-1294)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -393,6 +393,17 @@ recurse, a whole `Block` tree (with its
 `Configuration`s and `Solution`s) round-trips through a single
 top-level call. Build on that rather than serializing each
 sub-`Block` separately.
+
+*Acting on a `Block` before it is read.* The last argument `f` of
+`new_Block( netCDF::NcGroup )` and of the `deserialize()` that end in it,
+if not `nullptr`, is called on the newly minted `:Block` after the factory
+has built it and before it reads its data, e.g., to give it something that
+is not in the file; only the `:Block` that is returned is passed to it, not
+the inner ones it builds while reading itself, since
+`deserialize( netCDF::NcGroup )` has no such argument. The same is done by
+hand with `almost_new_Block()` (and `almost_deserialize()`), which returns
+the `:Block` not yet read together with the group to read it from
+([`Block.h:1324-1334`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1324-1334)).
 
 *`ncdump` for debugging.* When a serialized
 `Block` does not deserialize as expected, `ncdump` on the file is
@@ -526,7 +537,7 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:75-174`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L75-174)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
+([`SMSFactory.cpp:75-179`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L75-179)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
 and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there, and `false` if LOAD-PLUGIN throws. The registration of
 the classes happens at line 10, where loading the library runs its static

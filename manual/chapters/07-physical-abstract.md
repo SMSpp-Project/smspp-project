@@ -167,7 +167,7 @@ is used when the argument is `nullptr`. Its usual form is a
 parts to construct. For instance, `MCFBlock` uses the `Configuration`
 of `generate_abstract_constraints()` to decide whether the
 `LB0Constraint`s of the capacities are omitted, which is allowed only
-if all the capacities are infinite ([`MCFBlock.h:526-593`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L526-593)), while
+if all the capacities are infinite ([`MCFBlock.h:530-597`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L530-597)), while
 `CapacitatedFacilityLocationBlock` goes further, and uses the
 `Configuration` of `generate_abstract_variables()` to choose one of
 the four formulations of [§3.5](03-mental-model.md#sec-3-5)
@@ -238,7 +238,7 @@ cheaper, since the `:Block` goes through its arrays and applies the definition
 of feasibility of its problem: for `MCFBlock`, `is_feasible( false )` calls
 `flow_feasible()` and `bound_feasible()`, which check the flows against the
 physical data
-([`MCFBlock.h:972-1014`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L972-1014)).
+([`MCFBlock.h:976-1018`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L976-1018)).
 The flows are still read from the `ColVariable`s, while the overloads of the
 two methods that take the flow as a vector, used by `is_sol_feasible()`, do
 without them. With `useabstract == true` the `:Block` checks the solution
@@ -254,15 +254,15 @@ The `Configuration *` gives the tolerance, and its form is documented by each
 `Block::is_feasible()` is that every `Constraint` has to be satisfied up to
 the relative violation `Block::DefaultFeasTol` $= 10^{-12}$, i.e., exactly but
 for rounding (a point computed in floating point may need this even on "small"
-integer data). Among the running examples, `MCFBlock` and
-`BinaryKnapsackBlock` use 0 as their default instead, and
-`CapacitatedFacilityLocationBlock` $10^{-10}$. Under the same tolerance the
+integer data); the running examples `MCFBlock`, `BinaryKnapsackBlock` and
+`CapacitatedFacilityLocationBlock` keep this default since 0.9.0 (before,
+the first two used 0 and the third $10^{-10}$). Under the same tolerance the
 two answers should agree, by a property such as [Proposition
 7.1](07-physical-abstract.md#prop-7-1) of the `:Block` at hand. They can
 differ only when the abstract representation is not complete, in particular
 when some dynamic `Constraint`s have not been generated yet; the comment of
 `Block::is_feasible()`
-([`Block.h:4625-4735`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4625-4735))
+([`Block.h:4647-4757`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4647-4757))
 gives the precise contract. For `MCFBlock`, `is_optimal()` checks, within the
 tolerances, that the flows are feasible, that the duals of the flow
 conservation and bound constraints are dual feasible, and that the two satisfy
@@ -273,8 +273,9 @@ written into the `Constraint`s. Its `Configuration *` is a
 primal tolerance, or a `SimpleConfiguration< CNumber >` with the dual one, the
 primal one being then taken as in `is_feasible()`; with `nullptr` both come
 from the `BlockConfig` (the dual one from `f_is_optimal_Configuration`), and
-they are 0 when it gives none
-([`MCFBlock.h:1144-1174`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1144-1174)).
+they are `Block::DefaultFeasTol` when it gives none (since 0.9.0; before,
+both were 0)
+([`MCFBlock.h:1148-1178`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1148-1178)).
 
 What the `Variable`s hold need not be a solution: it may be a *direction*,
 i.e., a ray of the feasible region along which the `Objective` is unbounded,

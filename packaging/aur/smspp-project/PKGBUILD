@@ -53,6 +53,7 @@ pkgname=(
   smspp-mmcf
   smspp-sfdcr
   smspp-csp
+  smspp-trace
   smspp-tools
   smspp-project
 )
@@ -456,6 +457,12 @@ package_smspp-csp() {
   DESTDIR="$pkgdir" cmake --install build/tools/cspblock_solver
 }
 
+package_smspp-trace() {
+  pkgdesc="SMS++: trace of the search of the Solvers"
+  depends=(libsmspp libsmspp-sat libsmspp-milp libsmspp-bnx)
+  DESTDIR="$pkgdir" cmake --install build/tools/trace
+}
+
 package_smspp-tools() {
   pkgdesc="SMS++: generic solver and configuration editor"
   depends=(libsmspp)
@@ -509,6 +516,7 @@ package_smspp-project() {
     smspp-mmcf
     smspp-sfdcr
     smspp-csp
+    smspp-trace
     smspp-tools
   )
 }

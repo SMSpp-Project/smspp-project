@@ -71,7 +71,7 @@ which applies the change to `block` (issuing `Modification`s in the usual way,
 governed by the two `ModParam`s) and, if `doUndo` is `true`, returns an
 *UndoChange*, i.e., a new `:Change` that, applied to `block`, restores it to
 the state it was in before
-([`Change.h:413-430`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L413-430));
+([`Change.h:419-436`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L419-436));
 the caller owns the UndoChange.
 
 Formally, if $s$ denotes the state of a `Block` (its data, and therefore the
@@ -114,7 +114,7 @@ that returns no UndoChange contributes nothing to it, and if a sub-`Change`
 throws, the partial UndoChange is deleted and the exception propagated, the
 sub-`Change`s before it remaining applied (since SMS++ 0.9.0 for the missing
 UndoChange and for the deletion of the partial one;
-[`Change.h:571-596`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L571-596)).
+[`Change.h:577-602`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L577-602)).
 Hence, the first part applies to it, the sub-`Change`s that return no
 UndoChange being, by hypothesis, the identity on the states where they are
 applied. $\square$
@@ -189,7 +189,7 @@ netCDF and read back independently of any `Block`. `Change` carries a
 class-name factory of the same kind as those of `Block`, `Solver` and
 `Solution` ([Chapter 18](18-factories-netcdf.md#ch-18)), with the static
 methods
-([`Change.h:153-312`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L153-312))
+([`Change.h:153-318`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L153-318))
 `Change::new_Change( name )`, which constructs an empty `:Change` of the given
 class, and `Change::new_Change( group )`, which constructs the right concrete
 type out of the `"type"` attribute of a netCDF group and fills it by its
@@ -733,7 +733,7 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:283-491`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L283-491).
+[`BranchAndXSolver.cpp:317-525`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L317-525).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a
@@ -793,7 +793,7 @@ exploration).
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and `explore()` in
-[`BranchAndXSolver.cpp:1103-1476`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1103-1476),
+[`BranchAndXSolver.cpp:1562-2037`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1562-2037),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. When a
 node is evaluated is decided by the *bounding protocol*
 (`intBoundingProtocol`). With the eager one (the default) a node is evaluated
@@ -846,7 +846,7 @@ among the partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:1559-1600`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L1559-1600)).
+([`BranchAndXSolver.h:1975-2021`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L1975-2021)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -864,10 +864,11 @@ comes from.
 
 When a log stream is set ([§6.8](06-solver.md#sec-6-8)), the serial
 exploration writes one line per evaluated node, in CSV form, as soon as its
-fate is decided, under the header
+fate is decided, under the header (a single line, here split in two)
 
 ```text
-iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,boundPruned,infeasible
+iter,node,father,level,incumbent,dualBound,elapsedTime,evaluationTime,
+boundPruned,infeasible,moves,moveChanges,moveTime
 ```
 
 In order, we find the number of the extraction during which the node was
@@ -875,7 +876,12 @@ evaluated (0 for an eager root), the progressive names of the node and of its
 father ($-1$ for the root), its depth, the incumbent and the bound of the
 node. They are followed by the time since the start of the solve, that of the
 evaluation of this node, whether it was fenced or set aside, and whether it
-was found infeasible; the nodes fenced by the lazy protocol without evaluation
+was found infeasible. The last three columns (since SMS++ 0.9.0) give the moves of
+the `:ChangeSolver`s ([Algorithm 16.3](16-change.md#alg-16-3)) made since the
+previous line, the arcs of their paths (i.e., the `Change`s applied to each
+`:ChangeSolver`) and their time, so that the time of the moves can be told
+from that of the evaluations; the clock is read only when the log is set. The
+nodes fenced by the lazy protocol without evaluation
 have no line, nor do the leaves of a retained frontier re-evaluated by
 [Algorithm 16.4](16-change.md#alg-16-4). Whatever the exploration, the log of
 each `compute()` ends with the line `[BranchAndXSolver] nodes_evaluated=`
@@ -913,7 +919,7 @@ received in the meantime is examined separately (those in a
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
 of the `Objective`, makes the next `compute()` solve from scratch. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:1963-1988`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1963-1988))
+([`BranchAndXSolver.cpp:2642-2667`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2642-2667))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -976,7 +982,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:1003-1099`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1003-1099)).
+([`BranchAndXSolver.cpp:1462-1558`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1462-1558)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1048,7 +1054,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:1482-1874`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L1482-1874).
+[`BranchAndXSolver.cpp:2043-2441`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2043-2441).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound, its branching `Change`s and its undo already
@@ -1095,9 +1101,9 @@ files of `vstrWorkerBlockSolverConfigurationFile`. Which scheme is best
 depends mostly on the cost of a node. On the knapsacks of Jooken et al.,
 whose nodes take a few microseconds and whose moves along the tree dominate,
 `stealing` keeps each worker within its own subtree, and on 16 workers it was
-about three times as fast as `shared`; on the generalized assignment, whose
-nodes take a tenth of a second, the moves are negligible and `shared` was
-better.
+about three times as fast as `shared`, which is why it is the default; on the
+generalized assignment, whose nodes take a tenth of a second, the moves are
+negligible and `shared` was better.
 
 *Parameters.* [Table 16.3](16-change.md#tab-16-3) lists the parameters of
 `BranchAndXSolver`; the inherited `intMaxIter` is left to the inner
@@ -1120,7 +1126,7 @@ better.
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
 | `strNameOfBlockSolverConfigurationFile` | `""` | the file of the `BlockSolverConfig` of the inner `:Solver`s |
 | `intTreeExplorer` | `OwnExplorer` (0) | `PBeFS` (1): the tree explored by the branch-and-bound of PBeFS (since the next release) |
-| `strPBeFSScheme` | `"shared"` | the scheme of PBeFS, any of those of PBeFS |
+| `strPBeFSScheme` | `"stealing"` | the scheme of PBeFS, any of those of PBeFS |
 | `intPBeFSSpawnDepth`, `intPBeFSBudget` | 0 (that of PBeFS) | the spawn depth and the budget of the depth-first skeletons of PBeFS |
 | `intPBeFSSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent |
 | `vintPBeFSRace`, `intPBeFSRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer |
@@ -1378,6 +1384,31 @@ of them (0 meaning at the first only). In the other calls only the Lagrangian
 Dual of the original objective is solved, which gives the bound and the
 convexified solution that the branching needs.
 
+With `intDeltaCutOff` = 1 (since SMS++ 0.9.0) `compute()` may fence a node
+without solving it, much as reduced-cost fixing fixes a variable without
+branching on it. The bound $z$ of the last solve of the node is recorded in
+the `LagrangianChange` that leads to it, together with the `Objective` it was
+solved with. If the costs have gone from $c$ to $c + \Delta c$ since then, and
+the constant term by $\Delta c^0$, then for a minimization problem
+$$
+z + \delta , \qquad \delta = \Delta c^0 + \sum_j \min \{ \Delta c_j l_j \,,\,
+\Delta c_j u_j \}
+$$
+is still a valid bound of the node, $[ l_j , u_j ]$ being the box that the type
+of $x_j$ gives (its value, if it is fixed): with the same multipliers, the
+Lagrangian function changes by the minimum of $\Delta c x$ on the node, which
+is at least the one on the box (the maximum, for a maximization problem). When
+$z + \delta$ is beyond the cutoff that the driver has set, `compute()` returns
+`kCutOff` at once, with $z + \delta$ as the bound and no solution. This holds
+only as long as the feasible region has not changed: a `Modification` that
+may change it (`Modification::may_shrink_region()` or `may_grow_region()`),
+unless the solver issues it itself, makes the recorded bounds unusable, and an
+`Objective` of a sub-`Block` that is not a `FRealObjective` with a
+`LinearFunction` turns the test off. The intended use is a B&B within a
+Lagrangian relaxation, where only the costs of the sub-problem change between
+two solves of a retained tree (`intReoptimize` of `BranchAndXSolver`); hence,
+it is off by default.
+
 `LagrangianDualRelaxationSolverML` is in the library
 `SMS++::LagrangianDualSolverML`, built only if Torch is found, and it adds
 `intBranchStrategy` = `eOnline`. In the first `intLearnNodes` nodes it
@@ -1422,6 +1453,7 @@ catalog and their parameters, with their defaults.
 | | `intStrongCands` | 10 |
 | | `intBranchEstimate` | 0 |
 | | `intHeurFreq` | 1 |
+| | `intDeltaCutOff` | 0 |
 | | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
 | | `vstrBranchGroups` | empty (all the groups) |
 | `LagrangianDualRelaxationSolverML` | `intLearnNodes`, `intTrainEpochs`, `intHidden`, `intLearnSeed` | 20, 300, 16, 0 |
