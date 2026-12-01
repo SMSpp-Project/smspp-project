@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
+  on the Ubuntu 24.04 of the runner, with the packages of the distribution,
+  older than those of the image of the nightly pipeline (e.g., Boost 1.83,
+  for which `CSPBlock` writes the shim of Boost.Process v1), then the unit
+  tests and the makefiles of every module, as on macOS
+
 - `CSPBlock`, the module of the `Block` of the constraint satisfaction
   problems of constraint programming (CP): the submodule, `BUILD_CSPBlock`,
   the feature `csp` of the smspp port of the vcpkg registry, the module in
