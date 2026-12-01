@@ -809,7 +809,16 @@ end, the solution being written in the `Variable`s of $(B)$ before. This is
 needed when the `BendersDecompositionSolver` is registered beside other
 `Solver`s, as in a cross-check, and it costs the reformulation at each
 `compute()` and the cuts, which are not kept. With 0, the default, the
-reformulation stays until the `:Solver` is unregistered.
+reformulation stays until the `:Solver` is unregistered; since SMS++ 0.9.0, a
+subproblem that changes in between two calls to `compute()` makes the next
+one do it again, in the MILP regime and in the convex one with a phase one,
+since the cuts of the master and the replicas of the phase one were built on
+the subproblem as it was (in the convex regime without a phase one, the
+master `Solver` is told of the change by the value function, and keeps its
+bundle). Two `BendersDecompositionSolver`s that keep their reformulation
+cannot share $(B)$, the second one reformulating what the first one has
+already changed: an `HQPSolver` with one of them as its inner `Solver` wants
+`intOneInner` 1, a single one for all the levels.
 
 <span id="tab-14-1"></span>**Table 14.1.** The parameters of
 `BendersDecompositionSolver` and their defaults.
