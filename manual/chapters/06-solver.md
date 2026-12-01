@@ -518,7 +518,14 @@ infeasibility) and its specific parameters, while `CPXMILPSolver`,
 engine, under the names that the engine gives them. On a continuous QP that
 the active-set method of HiGHS fails to solve, `HiGHSMILPSolver` tries again
 from scratch, then with larger regularizations of the Hessian, and throws
-`std::runtime_error` if none of these attempts solves it.
+`std::runtime_error` if none of these attempts solves it. On a Linear
+Program that HiGHS leaves with an unknown status or a solve error it tries
+again from scratch, then with the other algorithm (the interior point after
+the simplex, and vice versa) and, since 0.9.0, last with the primal simplex
+from scratch and without the presolve, whose phase 1 proves infeasible a
+badly scaled LP on which the dual simplex fails; only then does it answer
+`kError`, while a limit set in the `ComputeConfig` still gives `kStopTime` or
+`kStopIter`.
 
 The main parameters that `MILPSolver` adds to those of
 [§6.4](06-solver.md#sec-6-4) decide how the integrality and the dynamic

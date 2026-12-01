@@ -16,7 +16,8 @@ classical argument by which a Relaxation is recognized
 is needed instead of a copy of the `Variable`s
 ([§10.2](10-r3block.md#sec-10-2)). Then we give the interface
 ([§10.3](10-r3block.md#sec-10-3)), the copy that any `Block` has through
-the mirror of its abstract representation ([§10.4](10-r3block.md#sec-10-4)),
+the mirror of its abstract representation, together with the LP dual of an
+`AbstractBlock` ([§10.4](10-r3block.md#sec-10-4)),
 and the flow relaxation of the CFL, a non-trivial case
 ([§10.5](10-r3block.md#sec-10-5)). The rest of the chapter concerns an R3
 Block that follows the changes of its original: we describe the
@@ -440,6 +441,121 @@ is feasible for the original if and only if $v x$ is feasible for the sized
 copy, whose feasible region is thus the perspective of the original one (on
 which, e.g., a capacity-expansion master can be built).
 
+### The LP dual of an `AbstractBlock`
+
+When the abstract representation of an `AbstractBlock`, together with that
+of its sub-`Block`s, is a Linear Program, the `AbstractBlock` also produces
+the dual of that program as an R3 Block (since SMS++ 0.9.0; [Source:
+[`AbstractBlock.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/AbstractBlock.h),
+"The LP dual of the AbstractBlock as one of its R3 Block"]). This R3 Block
+is selected by giving `get_R3_Block()` a `SimpleConfiguration< int >` whose
+value is `AbstractBlock::kDualR3B`, while any other `r3bc` is handled as in
+the base class. Since a mirror is an `AbstractBlock`, the dual of the
+abstract representation of any `Block` is obtained from its mirror. We
+dualize the problem of the full subtree as a `Solver` attached to the
+`AbstractBlock` sees it: the `Objective` of each sub-`Block` is multiplied by
+its weight, the coefficients of a `Variable` in the `Constraint`s of another
+`Block` by the weight of the `Variable`, and the relaxed `Constraint`s are
+left out. We write this problem as
+
+$$
+(P) \qquad \min \{\, c x + c_0 : l_i \le a_i x \le u_i \;\; i \in I \,\}
+$$
+
+where the rows $I$ are the `FRowConstraint`s, the `OneVarConstraint`s (with
+$a_i x = x_j$) and, for each `ColVariable` $x_j$ whose type has a finite
+bound or which is fixed, the row $lb_j \le x_j \le ub_j$ of its bounds (a row
+that belongs to no `Constraint`). A `Variable` outside of the subtree, in
+which a `Constraint` or an `Objective` coupling the `AbstractBlock` to the
+rest of the model is written, is a constant of $(P)$: its term, with the
+value that the `Variable` has when the dual is built, is moved to the sides
+of the row (to $c_0$, for an `Objective`), as is the constant term of the
+`LinearFunction` of the row, and the value of a fixed `ColVariable` is read
+in the same way. Since changing the value of a `Variable` issues no
+`Modification`, a later change of either value is not followed by the dual,
+which then has to be built again. Its dual is
+
+$$
+(D) \qquad \max \{\, \textstyle\sum_{i \in I} ( l_i w_i + u_i z_i ) + c_0 :
+\sum_{i \in I} a_{ij} ( w_i + z_i ) = c_j \;\; \forall j \,,\;
+w \ge 0 \,,\; z \le 0 \,\}
+$$
+
+where $w_i$ exists only for a finite $l_i$ and $z_i$ only for a finite
+$u_i$, an equality row ($l_i = u_i$) has a single free $w_i$, and hence a
+row with no finite side has no dual `Variable`; a maximization has the
+minimization dual, with $w \le 0$ and $z \ge 0$. The resulting
+`AbstractBlock` has no sub-`Block` and two static groups. The first holds
+the `ColVariable`s of $(D)$ in the order of the rows of $(P)$, i.e., the
+`Constraint`s of each `Block`, with the `Block`s in breadth-first order, and
+then the rows of the bounds; the second holds the row of $(D)$ of each
+`ColVariable` of $(P)$. Its method `get_dualized()` returns the `Block` of
+which it is the dual. By LP duality, $(D)$ has the optimal value of $(P)$
+whenever either of them has an optimal solution; hence $(D)$ is a
+Reformulation of $(P)$ as far as the optimal value is concerned, and its
+dual is again an LP with the sense of $(P)$.
+
+Solutions are moved by `map_back_solution()` and `map_forward_solution()` of
+the `AbstractBlock`, which recognize the dual by `get_dualized()` and ignore
+`r3bc` and `solc`. The former writes into each `RowConstraint` of $(P)$ the
+dual value $-(w_i + z_i)$, the coefficient of the row in the Lagrangian
+function as the sign convention of `RowConstraint` requires
+([§9.4](09-solution.md#sec-9-4)). It also writes into each `ColVariable` $x_j$
+that is not fixed minus the dual value of its row in $(D)$, since each of the
+two problems is the dual of the other; note that this value is available only
+after the `Solver` of $(D)$ has written its dual solution
+(`get_dual_solution()`, which the `R3BSolver` asks for when `intR3BDualSol`
+is 1, cf. [§10.9](10-r3block.md#sec-10-9)). The dual `Variable`s of the rows
+of the bounds have no `Constraint` to be written into, and they are lost.
+This loses nothing for a `ColVariable` with a single finite bound, such as
+the sign condition $x_j \ge 0$, or for a fixed one, since then the dual
+`Variable` is the reduced cost $c_j - \sum_i a_{ij} ( w_i + z_i )$, which the
+dual values of the `RowConstraint`s give anyway; what is lost is how the
+reduced cost of a `ColVariable` with both bounds finite (i.e., with an upper
+bound) is split between its lower and its upper bound. The latter method
+does the reverse: minus the dual value of each `RowConstraint` goes to the
+dual `Variable` of its row whose sign admits it, the rows of the bounds take
+what is left of the equality of $(D)$, and the row of $(D)$ of each $x_j$
+gets the dual value $-x_j$.
+
+The dual is built from the current state of $(P)$, and it follows the
+changes of $(P)$ that LP duality turns into changes of the data of $(D)$
+without touching its structure, i.e., those of the costs, which are the
+sides of the rows of $(D)$, and those of the sides, which are the costs of
+$(D)$. Thus, `map_forward_Modification()` of the `AbstractBlock` maps (i) a
+change of the coefficients of the `LinearFunction` of the `Objective` of a
+`Block` of the subtree (a `C05FunctionModLin`) into one of the sides of the
+rows of $(D)$ of the `ColVariable`s concerned, (ii) a change of the constant
+term of that `LinearFunction` into one of the constant of the `Objective`
+of $(D)$, and a change of the constant term of the `LinearFunction` of a
+`FRowConstraint` into one of its sides, and (iii) a change of the sides of a
+`FRowConstraint` or of a `OneVarConstraint` (a `RowConstraintMod`) into one
+of the coefficients of $w_i$ and $z_i$ in the `Objective` of $(D)$, which is
+why every dual `Variable` is in that `Objective`, with coefficient 0 if its
+side is 0. The `Modification`s of $(D)$ are issued as the `issueAMod`
+argument says, and a physical `Modification`, which the abstract
+representation is not concerned with, is answered with `true`. A change of
+the sides is mapped, however, only if the sides that are finite stay finite,
+the infinite ones stay infinite and an equality does not become a range,
+since otherwise a dual `Variable` should appear or go, which the static group
+of the dual `Variable`s cannot do; a range that becomes an equality is
+mapped instead, $w_i + z_i$ then playing the role of its free dual
+`Variable`. Any such change, as any other change of $(P)$ (of a coefficient
+of a row, of the type, the bounds or the fixing of a `ColVariable`, of the
+sense or the `Function` of an `Objective`, of the weights, of the relaxation
+of a `Constraint`, or the `Variable`s and `Constraint`s that come and go), is
+answered with `false`, and after it the dual has to be built again. We remark
+that the sides are read from $(P)$ when the `Modification` is mapped, and
+hence that the `Modification` is to be mapped as soon as it is issued, as
+the `UpdateSolver` and the `R3BSolver` do; we also remark that both ignore
+the value returned by `map_forward_Modification()`
+([§10.9](10-r3block.md#sec-10-9)), so that a change that is not mapped leaves
+the dual out of date without notice. Anything that is not a Linear Program
+makes `get_R3_Block()` throw `std::logic_error` before any object is built
+(cf. the Doxygen of `AbstractBlock::get_R3_Block()`), e.g., an integer
+`ColVariable`, a row or an `Objective` whose `Function` is not a
+`LinearFunction`, or two `Objective`s of opposite sense.
+
 ## 10.5 The non-trivial case: the MCF flow relaxation of CFL {#sec-10-5}
 
 A non-trivial R3 Block is the one offered by
@@ -807,7 +923,7 @@ the `Block` makes it; and (iii) the `BlockSolverConfig` that registers the
 `Solver` directly to the R3 Block. Other `Solver`s may be registered as well,
 e.g., to the sub-`Block`s of the R3 Block, as the inner `Solver` may need; all
 of them receive the `Modification`s of the R3 Block, but only the inner one is
-computed by the `R3BSolver`. Its only specific parameter is `intR3BKind`,
+computed by the `R3BSolver`. Its first specific parameter is `intR3BKind`,
 which declares the relation between the optimal values: 0 (the default) if
 $v(R) = v(B)$, as for a Reformulation that keeps the objective, 1 if $R$ is a
 Relaxation ($v(R) \le v(B)$ for a minimization) and 2 if $v(R) \ge v(B)$, as
@@ -815,7 +931,17 @@ for a Restriction with the same objective (any other value is refused with
 `std::invalid_argument`). Note that the definitions of a
 Reformulation and of a Restriction in [§10.1](10-r3block.md#sec-10-1) do not
 give these relations, since, e.g., a copy without the constant of the
-objective is a Reformulation.
+objective is a Reformulation. The second one is `intR3BDualSol` (since SMS++
+0.9.0): if it is 1, `get_var_solution()` has the inner `Solver`, when it is a
+`CDASolver`, also write its dual solution in the R3 Block before the `Block`
+maps the solution back, while with 0 (the default) only the primal solution
+is written (any other value is refused with `std::invalid_argument`). This
+is what the LP dual of an `AbstractBlock`
+([§10.4](10-r3block.md#sec-10-4)) needs, since the values of the
+`ColVariable`s of the `AbstractBlock` are minus the dual values of the rows
+of the dual, which with 0 are those that the rows happen to have (usually
+0); a `Solver` that is not a `CDASolver` has no dual solution to give, and
+the parameter then has no effect.
 
 <span id="tab-10-1"></span>**Table 10.1.** The bounds of the inner `Solver`
 that the `R3BSolver` passes on, according to `intR3BKind` and to the sense of
