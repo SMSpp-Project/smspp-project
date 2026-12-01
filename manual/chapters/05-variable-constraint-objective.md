@@ -281,7 +281,7 @@ itself (as for `MCFBlock`, cf. [§7.6](07-physical-abstract.md#sec-7-6)),
 so that the first of the three calls returns at once. The other two
 construct the rest of the objects that the comments of
 `BinaryKnapsackBlock` describe, which are held in three protected fields
-([`BinaryKnapsackBlock.h:1021-1023`](https://gitlab.com/smspp/binaryknapsackblock/-/blob/develop/include/BinaryKnapsackBlock.h#L1021-1023)). These are (i) one static group of
+([`BinaryKnapsackBlock.h:1054-1056`](https://gitlab.com/smspp/binaryknapsackblock/-/blob/develop/include/BinaryKnapsackBlock.h#L1054-1056)). These are (i) one static group of
 `Variable`s, the `std::vector< ColVariable > v_x` of size $n$ (one per
 item), each of type `kBinary` for an integer item and `kPosUnitary`
 for a continuous one; (ii) one static group of `Constraint`s, the
