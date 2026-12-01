@@ -405,7 +405,12 @@ exploration at each node that is evaluated or closed, which is read by
 CNF or WCNF file into a `SATBlock`, or an MPS or LP file into an
 `AbstractBlock`, solves it with each `:Solver` of a `BlockSolverConfig` in
 turn, and writes what these events report as JSON lines, one file per
-`:Solver`.
+`:Solver`. The tool `smspp_dual_trace` (`tools/dual_trace/`, since SMS++
+0.9.0) does the same with `eEverykIteration` for the Lagrangian dual of a
+problem with two multipliers, solved by `BundleSolver` and
+`SubGradSolver`, and writes at each iteration the multipliers, the value,
+the subgradient, the column and, for `BundleSolver`, whether the step is
+serious and the stability centre.
 
 The specification of each method, including the contract of each
 parameter and the signature of each callback, is in [Doxy:
