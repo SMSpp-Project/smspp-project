@@ -272,9 +272,10 @@ install_on_linux() {
     echo "Installing Eigen..."
     apt-get install -y -q libeigen3-dev
 
-    # Install NetCDF-C++
+    # Install NetCDF-C++, and the tools of NetCDF (ncgen, ncdump), with which
+    # some tests write their instances
     echo "Installing NetCDF-C++..."
-    apt-get install -y -q libnetcdf-c++4-dev
+    apt-get install -y -q libnetcdf-c++4-dev netcdf-bin
 
     # Install LIBSVM
     if [ "$install_libsvm" -eq 1 ]; then
@@ -1017,10 +1018,15 @@ install_on_macos() {
 
   # Install the FlatZinc backend that the FlatZincCSPSolver of CSPBlock runs as
   # an external process: the MiniZinc bundle, with the CP-SAT, Gecode and
-  # Chuffed backends
+  # Chuffed backends, is the cask minizincide, which links its minizinc into
+  # the bin of Homebrew; the formula minizinc, which has no CP-SAT and no
+  # Chuffed, would take the same link, and it is removed
   if [ "$install_flatzinc" -eq 1 ]; then
     echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
-    brew install minizinc
+    if brew list --formula minizinc >/dev/null 2>&1; then
+      brew uninstall --formula minizinc
+    fi
+    brew install --cask minizincide
   fi
 
   # Install CaDiCaL
@@ -1728,7 +1734,11 @@ case "$OS" in
 "Linux")
   if [ -f /etc/os-release ]; then
     . /etc/os-release
-    if [ "$ID" = "ubuntu" ] || [ "$ID" = "debian" ]; then
+    # Debian, Ubuntu and their derivatives (Linux Mint, Pop!_OS, ...), which
+    # name them in ID_LIKE
+    if [ "$ID" = "ubuntu" ] || [ "$ID" = "debian" ] ||
+       [[ " ${ID_LIKE:-} " == *[[:space:]]ubuntu[[:space:]]* ]] ||
+       [[ " ${ID_LIKE:-} " == *[[:space:]]debian[[:space:]]* ]]; then
       # Default system location where dependencies may already be installed
       DEFAULT_ROOT="/opt"
       # Check if the user has sudo access

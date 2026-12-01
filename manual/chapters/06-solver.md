@@ -391,6 +391,22 @@ following:
   `inhibit_Modification()`;
 - *log*: `set_log( std::ostream * )` and `set_par( intLogVerb , level )`.
 
+A `:Solver` may also have events of its own, whose types are numbered
+from `e_last_event_type` of `ThinComputeInterface` on and are counted by
+`max_event_number()`, so that `set_event_handler()` accepts them as it
+does the others. Three of them (since SMS++ 0.9.0) follow the search step by
+step: `eSATSearch` of the `SATSolver`s of `SATBlock`, called (with
+`intTrace` set) at each decision, propagation, conflict, backtrack and
+restart, which are read by `get_search_step()`; `eProgress` of
+`MILPSolver`, called each time the incumbent or the bound of a MIP search
+moves; and `eEveryNode` of `BranchAndXSolver`, called by the serial
+exploration at each node that is evaluated or closed, which is read by
+`get_node_step()`. The tool `smspp_trace` (`tools/trace/`) reads a DIMACS
+CNF or WCNF file into a `SATBlock`, or an MPS or LP file into an
+`AbstractBlock`, solves it with each `:Solver` of a `BlockSolverConfig` in
+turn, and writes what these events report as JSON lines, one file per
+`:Solver`.
+
 The specification of each method, including the contract of each
 parameter and the signature of each callback, is in [Doxy:
 `Solver`](https://smspp.gitlab.io/smspp-project/df/d44/class_s_m_spp__di__unipi__it_1_1_solver.html)
@@ -502,7 +518,14 @@ infeasibility) and its specific parameters, while `CPXMILPSolver`,
 engine, under the names that the engine gives them. On a continuous QP that
 the active-set method of HiGHS fails to solve, `HiGHSMILPSolver` tries again
 from scratch, then with larger regularizations of the Hessian, and throws
-`std::runtime_error` if none of these attempts solves it.
+`std::runtime_error` if none of these attempts solves it. On a Linear
+Program that HiGHS leaves with an unknown status or a solve error it tries
+again from scratch, then with the other algorithm (the interior point after
+the simplex, and vice versa) and, since 0.9.0, last with the primal simplex
+from scratch and without the presolve, whose phase 1 proves infeasible a
+badly scaled LP on which the dual simplex fails; only then does it answer
+`kError`, while a limit set in the `ComputeConfig` still gives `kStopTime` or
+`kStopIter`.
 
 The main parameters that `MILPSolver` adds to those of
 [§6.4](06-solver.md#sec-6-4) decide how the integrality and the dynamic

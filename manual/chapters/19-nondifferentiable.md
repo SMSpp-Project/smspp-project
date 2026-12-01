@@ -124,7 +124,7 @@ the value at $\bar x$ of its $i$-th linearization and $LB^k$ a lower
 bound on it. Its *dual* form is the Lagrangian dual of (19.2), whose
 main variables are the convex multipliers $\theta^k_i$ of the
 linearizations
-([`MasterProblemBlock.h:10-52`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L10-52)).
+([`MasterProblemBlock.h:10-53`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L10-53)).
 Each *hard* component, i.e., one known only through its oracle, is a
 `PolyhedralFunctionBlock` sub-`Block` holding $B^k$ in the form of the
 MP. An *easy* component has instead a compact convex description (in
@@ -351,6 +351,7 @@ them).
 | `dblMinNrEvls` | 0 | components evaluated before the SS/NS tests |
 | `dblCmpAggr` | 0 | aggregation of the hard components |
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
+| `dblMPXRefTol` | 0 | how far the stability centre moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
 
 As for convergence, we only state it in the simplest case, i.e., with exact
 oracles and the proximal stabilization, in which the SS test of line 12
@@ -387,7 +388,7 @@ tighter than `dblRelAcc`. We are then in the stabilized cutting-plane
 method of [van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016),
 with the stabilization relaxed by degrees as in
 [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:2959-3050`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L2959-3050)).
+([`BundleSolver.h:3020-3126`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3020-3126)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).

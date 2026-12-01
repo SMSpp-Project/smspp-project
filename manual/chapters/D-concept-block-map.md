@@ -31,6 +31,9 @@ develops, together with two results on their decompositions that follow from
 | Typing a `Modification` by `memo_cast()` (since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§8](08-modification-janus.md#ch-8), [§A.6](A-writing-block.md#sec-A-6) |
 | `Solution` (`Block`-specific, physical and abstract) | `MCFSolution`, `BinaryKnapsackSolution` | [§9](09-solution.md#ch-9) |
 | R3 Block (non-trivial relaxation) | CFL, `MCFBlock` flow relaxation | [§10](10-r3block.md#ch-10), [R3](R3-cfl-three-ways.md#rec-R3) |
+| The LP dual of an `AbstractBlock`, or of the mirror of any `Block`, as an R3 Block that follows the changes of the costs and of the sides (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4) |
+| The primal solution of an `AbstractBlock` solved through its LP dual, by the `R3BSolver` with `intR3BDualSol` (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4), [§10.9](10-r3block.md#sec-10-9) |
+| The copy as R3 Block through the netCDF group in memory (since SMS++ 0.9.0) | `UCBlock`, `UnitBlock`, `NetworkBlock` | [§10.4](10-r3block.md#sec-10-4) |
 | Keeping an R3 Block in sync (`UpdateSolver`), and solving a `Block` through it (`R3BSolver`, since SMS++ 0.9.0) | CFL, `MCFBlock` flow relaxation | [§10.6](10-r3block.md#sec-10-6), [§10.9](10-r3block.md#sec-10-9), [R3](R3-cfl-three-ways.md#rec-R3), [R4](R4-cfl-lagrangian.md#rec-R4), [R5](R5-cfl-benders.md#rec-R5) |
 | `Configuration` tree, `[C/O/R]BlockConfig` | CFL formulations | [§11](11-configuration.md#ch-11) |
 | Sub-`Block` composition and recursive `Modification` flow | CFL / KskForm with `BinaryKnapsackBlock` sub-`Block`s | [§12](12-sub-block.md#ch-12), [R4](R4-cfl-lagrangian.md#rec-R4) |
@@ -78,7 +81,7 @@ named in the configuration of the `:Solver` that uses them.
 | `MMCFBlock` | `MMCFBlock`, `MMCFNetworkDesignBlock` | |
 | `BinaryKnapsackBlock` | `BinaryKnapsackBlock` | `DPBinaryKnapsackSolver`, `CoreDPBinaryKnapsackSolver`, `COMBOBinaryKnapsackSolver`, `RECORDBinaryKnapsackSolver` (these two with COMBO and RECORD), `GreedyRelaxationBinaryKnapsackSolver` |
 | `MultiKnapsackAssignBlock` | `MultiKnapsackAssignBlock` | |
-| `GeneralizedAssignmentBlock` | `GeneralizedAssignmentBlock` | |
+| `GeneralizedAssignmentBlock` | `GeneralizedAssignmentBlock` | `RepairGeneralizedAssignmentSolver` (since the next release) |
 | `CapacitatedFacilityLocationBlock` | `CapacitatedFacilityLocationBlock` | |
 | `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitExtDPSolver` |
 | `InvestmentBlock` | `InvestmentBlock`, `InvestmentFunction` (also a `C05Function`) | |
@@ -291,14 +294,23 @@ given at most one of $R$ classes of items and holds items of that class only
 It has one `BinaryKnapsackBlock` per pair of a knapsack $i$ and a class $k$,
 whose capacity is 0 and whose first item is the binary $y_{ik}$, with weight
 $-C_i$ and profit 0; the father holds the assignment rows and the rows $\sum_k
-y_{ik} \le 1$. Neither module has a specialized `:Solver`: a `:MILPSolver`
-solves the problem out of the abstract representation, while a
-`LagrangianDualSolver` relaxes the rows of the father and leaves independent
-knapsacks to the `:Solver`s of `BinaryKnapsackBlock`. The batteries of both
-modules compare the two approaches
+y_{ik} \le 1$. A `:MILPSolver` solves either problem out of the abstract
+representation, while a `LagrangianDualSolver` relaxes the rows of the father
+and leaves independent knapsacks to the `:Solver`s of `BinaryKnapsackBlock`.
+The first module also has a heuristic `:Solver`,
+`RepairGeneralizedAssignmentSolver`, which turns the point the `Variable`s
+hold, say the Lagrangian solution, into a feasible assignment by a greedy
+construction guided by it and a local search with shift and swap moves, and
+which may be the primal recovery of a `PrimalProximalHeur` ([Recipe
+R4](R4-cfl-lagrangian.md#rec-R4); since the next release). The batteries of
+both modules compare the two approaches
 ([`BSPar.txt`](https://gitlab.com/smspp/tests/-/blob/develop/GeneralizedAssignmentBlock/BSPar.txt):
 a `GRBMILPSolver` and two `LagrangianDualSolver`s, over a `BundleSolver` and
-over a `SubGradSolver`). For the Generalized Assignment Problem, the
+over a `SubGradSolver`); that of `MultiKnapsackAssignBlock` also has a
+`BranchAndXSolver` whose nodes are solved by the
+`LagrangianDualRelaxationSolver` on the same Lagrangian dual (since SMS++
+0.9.0), which solves the problem itself and is held to the interval of the
+`GRBMILPSolver`. For the Generalized Assignment Problem, the
 Lagrangian bound is that of the Dantzig-Wolfe reformulation ([Dantzig and
 Wolfe 1960](Z-bibliography.md#ref-dantzig1960)), as [Proposition
 D.2](D-concept-block-map.md#prop-D-2) states.

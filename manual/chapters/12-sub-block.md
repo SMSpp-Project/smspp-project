@@ -293,7 +293,7 @@ remark that the `LagrangianDualSolver` puts each sub-`Block` inside a
 `LagBFunction` only while it needs the Lagrangian dual whole (in `compute()`,
 `get_var_solution()` and `get_dual_solution()`), giving it back to `cfl`
 otherwise
-([`LagrangianDualSolver.h:1394-1407`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1394-1407));
+([`LagrangianDualSolver.h:1393-1406`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1393-1406));
 a `Modification` that `bk0` issues meanwhile reaches `cfl` directly, and the
 `LagrangianDualSolver` hands it to the `LagBFunction`, which turns it into a
 change of the dual function ([Chapter 14](14-lag-benders-bfunction.md#ch-14)),
