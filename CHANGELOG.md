@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the workflow Platforms runs `NetCDF_test` of SMS++ besides the unit tests,
+  since it is the only test that meets on every compiler how the `State` and
+  the `Solution` are moved, which MSVC got wrong in `LagBFunction`
+
 - the nightly job `nightly:modules` builds the testers of the tests too,
   which import the C++20 modules there (`SMSpp_TESTS_IMPORT` of the tests),
   within 2 hours; section 2 of the user manual describes the option

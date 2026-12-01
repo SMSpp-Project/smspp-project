@@ -30,8 +30,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # the unit tests of the modules, which need no solver the platforms lack
-  CTEST_UNIT: '_unit_test$'
+  # the unit tests of the modules, which need no solver the platforms lack,
+  # and NetCDF_test, which writes and reads back every Block, Function and
+  # State of the core and so meets the memory handling of each compiler
+  CTEST_UNIT: '_unit_test$|^NetCDF_test$'
 
 jobs:
   # INSTALL.sh with the umbrella already checked out where it looks for it,
