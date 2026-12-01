@@ -294,7 +294,14 @@ given at most one of $R$ classes of items and holds items of that class only
 It has one `BinaryKnapsackBlock` per pair of a knapsack $i$ and a class $k$,
 whose capacity is 0 and whose first item is the binary $y_{ik}$, with weight
 $-C_i$ and profit 0; the father holds the assignment rows and the rows $\sum_k
-y_{ik} \le 1$. A `:MILPSolver` solves either problem out of the abstract
+y_{ik} \le 1$. The `BlockConfig` of
+`MultiKnapsackAssignBlock` can select instead, by its structure
+`Configuration` (since the next release), the surrogate formulation of
+[Lalonde, Côté and Gendron 2022](Z-bibliography.md#ref-lalonde2022), in
+which the profits go on the binaries $t_j$ of one more `BinaryKnapsackBlock`,
+with all the items and capacity $\sum_i C_i$, linked to the $x$ by the rows
+$t_j \le \sum_i x_{ij}$ of the father; relaxing these together with the
+others gives a Lagrangian dual that is not weaker than the original one. A `:MILPSolver` solves either problem out of the abstract
 representation, while a `LagrangianDualSolver` relaxes the rows of the father
 and leaves independent knapsacks to the `:Solver`s of `BinaryKnapsackBlock`.
 The first module also has a heuristic `:Solver`,
@@ -310,7 +317,9 @@ over a `SubGradSolver`); that of `MultiKnapsackAssignBlock` also has a
 `BranchAndXSolver` whose nodes are solved by the
 `LagrangianDualRelaxationSolver` on the same Lagrangian dual (since SMS++
 0.9.0), which solves the problem itself and is held to the interval of the
-`GRBMILPSolver`. For the Generalized Assignment Problem, the
+`GRBMILPSolver`, and an `R3BSolver` that solves the same Lagrangian dual on a
+copy in the surrogate formulation (since the next release), declared a
+relaxation. For the Generalized Assignment Problem, the
 Lagrangian bound is that of the Dantzig-Wolfe reformulation ([Dantzig and
 Wolfe 1960](Z-bibliography.md#ref-dantzig1960)), as [Proposition
 D.2](D-concept-block-map.md#prop-D-2) states.
