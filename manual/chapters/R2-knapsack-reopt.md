@@ -151,6 +151,18 @@ residual capacity grows, since the items that were preprocessed as too heavy
 may then enter the slices before $i_0$; this is why the changes listed above
 set $i_0 = 0$.
 
+The parameter `intBoundPrune` (since SMS++ 0.9.0, 0 by default) turns
+[Algorithm R2.1](R2-knapsack-reopt.md#alg-R2-1) into a branch-and-bound on
+the states of the table: with 1, an entry $L_i(j)$ is not expanded when
+$L_i(j) + U_i(C - j)$ is below the best solution found so far, $U_i(c)$ being
+the Dantzig bound of the items still to be decided with capacity $c$, i.e.,
+the value of the continuous relaxation of their knapsack. Since every
+completion of the entry is feasible for that relaxation, no entry on an
+optimal path is pruned, and the optimal value and the solution are those of
+the full table; each column then keeps the list of its entries rather than
+the whole slice, and therefore no slice is stored, and a solve after one with
+`intBoundPrune` restarts from the first item whatever `dblReopt` says.
+
 ## Walk-through
 
 - `load( 4 , 5.0 , W , P )` sets the physical data of the knapsack,

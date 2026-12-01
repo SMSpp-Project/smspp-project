@@ -64,6 +64,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its `builtin-baseline`, so that `INSTALL.ps1` installs on Windows a HiGHS
   as recent as the head of the branch of HiGHS that `INSTALL.sh` builds
 
+- `vcpkg.json` takes HiGHS with its feature `extras`, i.e., with the HiPO
+  interior point solver on OpenBLAS, which `INSTALL.sh` builds too, so that
+  `HiGHSMILPSolver` has HiPO on Windows as well; section 2 of the manual
+  says it
+
 - the functions of the modules are included before the modules [see
   `SMS++/cmake/SMSppModule.cmake`], the symbols of a DLL are all exported on
   every system, and the architecture is no longer computed, since no find
