@@ -104,7 +104,9 @@ Algorithm R2.1 is implemented by `compute()` in
 with `process_outstanding_Modification()` (lines 2-3), `preprocessing()` (line
 4) and `dynamic_programming()` (lines 5-11), which also record at line 9 which
 term gives the maximum, so as to rebuild the optimal solution backwards from
-$L_N$. They then add to the value the profit of the items preprocessed at 1,
+$L_N$; this record takes one bit per entry (since 0.9.0; before, one byte),
+and with $N + 1$ rows of up to $C + 1$ entries it is most of the memory of
+the Solver. They then add to the value the profit of the items preprocessed at 1,
 and fill the continuous items, if any, by a greedy algorithm on the capacity
 left by each entry of $L_N$. The index $i_0$, i.e., the first item whose data
 the pending `Modification`s change, is set to 0 by a larger capacity, a
