@@ -565,7 +565,7 @@ missed it we'd be happy for a tip.
 These authors are for the umbrella project alone. Check the individual
 projects for their respective authors.
 
-### Current Lead authors
+### Current Lead Authors
 
 - **Antonio Frangioni**  
   Dipartimento di Informatica  
@@ -577,11 +577,11 @@ projects for their respective authors.
 
 ### Main past contributors
 
-- **Niccolò Iardella**  
+- **Rafael Durbano Lobato**  
   Dipartimento di Informatica  
   Università di Pisa
 
-- **Rafael Durbano Lobato**  
+- **Niccolò Iardella**  
   Dipartimento di Informatica  
   Università di Pisa
 
