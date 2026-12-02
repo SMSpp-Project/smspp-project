@@ -434,6 +434,18 @@ from $(\lambda, \mu)$, $A$ and $b$; the
 same holds with Lagrangian duality in place of linear duality, under a
 constraint qualification.
 
+The dual solution of the last `compute()` is asked of the `:Solver` of $(B)$
+once, and $g$ is computed out of it once (since SMS++ 0.9.0):
+`get_linearization_coefficients()`, `get_linearization_constant()` (which,
+when $\alpha$ is computed from the bound, i.e., as the bound on
+$\varphi(\bar x)$ given by the `:Solver` minus $g \bar x$, as `intLinComp`
+asks by default, needs $g$ again) and `store_linearization()` all use them,
+which matters when $(B)$ is large, since reading the dual values of all its
+rows and the reduced costs of all its columns may cost a sizable fraction of
+the solve. They are asked again after a `Solution` of the global pool has been
+written in $(B)$, a `Modification` of $(B)$, a new dual solution
+(`compute_new_linearization()`) and a new `compute()`.
+
 Entries of $A$ that are tiny, e.g., the numerical noise of the computation
 that produced the matrix, can be taken as zero by two parameters (since SMS++
 0.9.0): an entry $a_{ij}$ is set to 0 when $|a_{ij}| \le \max \{ T_a ,\, T_r
