@@ -1069,7 +1069,7 @@ In the code, the procedure is split between `ParallelDFSSolve()` and
 [`BranchAndXSolver.cpp:2119-2581`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2119-2581).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
-node of the pool has its bound, its branching `Change`s and its undo already
+node of the pool has its bound and its branching `Change`s already
 computed, and a worker claims it by applying the `Change`s of its path (line
 13). Each worker always claims the oldest node of the pool, which keeps the
 order of the sequential search and makes the runs replicable ([Archibald et
@@ -1077,15 +1077,75 @@ al. 2018](Z-bibliography.md#ref-archibald2018)). A worker donates a branch of
 its subtree to the pool, evaluated as in the ramp-up, when the pool holds
 fewer than $K/2$ nodes (line 16). Only the incumbent, whose
 updates are made under a mutex, and the pool are shared, and an error of one
-worker stops all. Unlike the serial one, the parallel exploration retains no
-tree (`intReoptimize` is ignored) and writes no CSV line per node; when
-stopped by a budget, it claims as bound of the solve only that of the root,
-which may be rather weak. Of course, it is subject to the usual anomalies of a
+worker stops all. A worker applies the `Change`s of the path with undo
+`Change`s of its own (since SMS++ 0.9.0), and therefore it can claim any node
+hanging off the tree, also one not evaluated yet, which it evaluates first.
+Unlike the serial one, the parallel exploration retains no tree for
+reoptimization (`intReoptimize` is ignored) and writes no CSV line per node;
+when stopped by a budget it keeps its frontier, as described below, and the
+bound of the solve is the best among those of the frontier (since SMS++ 0.9.0;
+before, it was that of the root, which may be rather weak). Of course, it is
+subject to the usual anomalies of a
 parallel branch-and-bound ([Gendron and Crainic
 1994](Z-bibliography.md#ref-gendron1994)): a worker finding a good incumbent
 early may let the others prune subtrees that the sequential search would enter
 (and vice versa), and hence the speedups may be superlinear as well as below
 one.
+
+*The `State`s of the nodes.* With `intNodeState` $\neq 0$ (0 by default,
+since SMS++ 0.9.0), the `State` of each inner `:RelaxationSolver`
+(`get_State()`, cf. [§17.3](17-parallel.md#sec-17-3)) is saved after the
+evaluation of a node $\nu$ that is kept to be branched, and it is shared by
+the children of $\nu$. Before a child of $\nu$ is evaluated, the `State` is
+given back (`put_State()`) to the `:RelaxationSolver` in the same position,
+unless the last node that they have evaluated is $\nu$; this happens
+whenever the exploration jumps across the tree, as in best-first,
+breadth-first, the lazy protocol or the restart of a dive. Since the `State`
+was taken with the data of $\nu$, the `:Solver`s are first moved to $\nu$,
+then given the `State`, and only then moved to the child. In this order the
+`Modification`s issued by the `Change` of the child come after the `State`,
+as they would after the evaluation of $\nu$ (`BundleSolver`, say, leaves
+those it has queued to its next `compute()`, which its `put_State()` does
+not touch). A `State` is released once no child needs it, i.e., with the
+eager protocol when the children are evaluated and with the lazy one when
+the last of them is; hence, at most one `State` per `:RelaxationSolver` is
+kept for each open node, which may still be "large" for a bundle method. In
+the parallel exploration a node of the pool carries the `State` saved when
+it was evaluated, and the worker claiming it gives that `State` to its
+`:RelaxationSolver`s before each child of the node. Within the depth-first
+recursion of a worker nothing is saved, and the branch-and-bound of PBeFS
+uses no `State`. Since a `State` is only a warm start
+([§17.3](17-parallel.md#sec-17-3)), one that a `:Solver` refuses is ignored;
+whatever the `:Solver` does with it, the bounds stay valid, and only the
+time of the evaluations (possibly) changes.
+
+*Stopping and resuming.* A solve of the explorations of `BranchAndXSolver`
+stopped by a budget (`intMaxNodes`, `dblMaxTime`) keeps its frontier (since
+SMS++ 0.9.0). This is made of the open nodes and, for the parallel
+exploration, of the nodes of the pool, of what is left of the subtree that
+each worker was exploring and of the nodes whose evaluation the time budget
+has interrupted, which are kept as they were. The branches not explored yet
+along the depth-first path of a worker are hung off the tree as nodes, so
+that their path of `Change`s from the root is known. The incumbent with its
+`Solution`, the bound of the closed region and the nodes set aside
+unresolved are kept as well. Since each region not explored yet is in the
+frontier once, the bound of the solve is the best among those of the closed
+region, of the frontier and of the incumbent. The next `compute()` with no
+`Modification` in between goes on from the frontier instead of the root, with
+the whole budgets again, by the exploration and with the workers that are
+set then (e.g., serial after parallel, or $K'$ workers after $K$). Any
+`Modification` discards the frontier, but a tree retained for reoptimization
+stays. Furthermore, the frontier can be written to a netCDF file
+(`strCheckpointFile`), each open node as the `Change`s of its path from the
+root (cf. [§16.3](16-change.md#sec-16-3)) together with its bound, and then
+the incumbent, its `Solution` and the bounds. A new `BranchAndXSolver` on
+the same `Block` rebuilds the frontier out of the file (`strRestartFile`),
+each node as a path of its own and not evaluated, and it goes on from there
+with the exploration and the number of workers that are set. A `Change`
+whose class cannot read back what it writes (say, a `GroupChange`) makes
+`compute()` throw `std::logic_error`, the frontier staying in memory, and the
+`State`s of the nodes are not written. The branch-and-bound of PBeFS keeps no
+frontier.
 
 *The branch-and-bound of PBeFS.* With `intTreeExplorer` = `PBeFS` (1) the tree
 is explored by the parallel branch-and-bound of
@@ -1130,7 +1190,7 @@ negligible and `shared` was better.
 | `intBoundingProtocol` | `Eager` (0) | `Eager`: a node is evaluated when created; `Lazy` (1): when extracted |
 | `intThreadForDifferentSolvers` | 1 | threads over the inner `:Solver`s of a node (positive) |
 | `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations) |
-| `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit |
+| `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit; a stopped solve is resumed by the next `compute()` |
 | `intMaxThread` (inherited) | 0 | $K > 1$ with `DFS`: $K$ workers of the parallel exploration |
 | `dblMaxTime` (inherited) | $+\infty$ | the time budget of the whole solve, in seconds |
 | `dblRelAcc` (inherited) | $10^{-6}$ | $\varepsilon_r$ of the pruning |
@@ -1142,6 +1202,9 @@ negligible and `shared` was better.
 | `intPBeFSSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent |
 | `vintPBeFSRace`, `intPBeFSRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer |
 | `vstrWorkerBlockSolverConfigurationFile` | empty | the files of the `BlockSolverConfig`s of the workers but the first |
+| `intNodeState` | 0 | not 0: the `State` of the `:RelaxationSolver`s saved at a node and given back before its children (since SMS++ 0.9.0) |
+| `strCheckpointFile` | `""` | the netCDF file to which a solve stopped by a budget writes its frontier (since SMS++ 0.9.0) |
+| `strRestartFile` | `""` | the netCDF file out of which the next `compute()` rebuilds the frontier and goes on (since SMS++ 0.9.0) |
 
 A new `BlockSolverConfig` replaces the inner `:Solver`s of the previous one.
 Giving `BranchAndXSolver` another `Block` drops all that belongs to the old
