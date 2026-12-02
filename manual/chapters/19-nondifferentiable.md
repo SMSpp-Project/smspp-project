@@ -467,7 +467,15 @@ parameter `intParFrm` chooses whether the results are consumed in the order in
 which they complete (0, the default, which is not reproducible) or in a fixed
 order (1), possibly processing exactly the components that the sequential
 method would (3) or all of them at each iteration (5); `dblPoolingInt` is
-accepted but has no effect. The threads, with an example, are described in
+accepted but has no effect. The thread that ends the evaluation of a component
+is given the next one before the linearizations of the former are gathered
+(since SMS++ 0.9.0), so that it does not wait for them: in completion order
+always, a component so launched when the inner loop then stops being consumed
+with the others still in flight, and in a fixed order only when this launches
+the same components in the same order, i.e., with 5 or while fewer components
+than `dblMinNrEvls` asks have been evaluated, so that each deterministic
+formulation follows the path it would follow if the component were launched
+after. The threads, with an example, are described in
 [§17.4](17-parallel.md#sec-17-4); with a single component, the parallel
 solver gains nothing, at a cost only slightly higher than that of the
 sequential one.
