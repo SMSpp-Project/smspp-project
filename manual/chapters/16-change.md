@@ -929,7 +929,14 @@ $(0, 1)$). Finally, it rejects the removal of `Variable`s or of `Constraint`s,
 which may be those that the `Change`s act upon. Any other change is a
 relaxation or a restriction of the problem, of which the re-evaluation of the
 frontier takes care, an added `Variable` being free in each node and an added
-`Constraint` holding in each node. We now make the requirement precise.
+`Constraint` holding in each node. When the changes can only worsen the bounds
+of the nodes (a restriction, or an `Objective` that can only get worse), the
+frontier is not re-evaluated at once: its nodes enter the open set with their
+old bounds, and a node is evaluated only if, when extracted, it can still
+improve the incumbent; when the whole frontier has to be re-evaluated and it
+has more nodes than the last solve from scratch evaluated, the tree is
+discarded and the solve starts from scratch (since the next release). We now
+make the requirement precise.
 
 <span id="prop-16-3"></span>**Proposition 16.3** (A retained tree under a
 change). *Let a tree be retained from a solve in which no local fixing has
