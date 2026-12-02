@@ -1,4 +1,4 @@
-# Keeps the GitLab -> GitHub mirrors self-maintaining: once a day it lists the
+# Keeps the GitLab -> GitHub mirrors self-maintaining: every hour it lists the
 # public projects of the GitLab `smspp` group and, for any that is missing on
 # GitHub, creates the repo and the native push mirror, then triggers a sync.
 # The native mirror syncs the existing repos on every push, but it does not
@@ -20,7 +20,7 @@ name: Mirror reconcile
 
 on:
   schedule:
-    - cron: '37 4 * * *'   # daily, off-peak to limit GitHub's cron delay
+    - cron: '17 * * * *'   # hourly, off the full hour, when GitHub delays less
   workflow_dispatch:
 
 jobs:
