@@ -444,7 +444,14 @@ which matters when $(B)$ is large, since reading the dual values of all its
 rows and the reduced costs of all its columns may cost a sizable fraction of
 the solve. They are asked again after a `Solution` of the global pool has been
 written in $(B)$, a `Modification` of $(B)$, a new dual solution
-(`compute_new_linearization()`) and a new `compute()`.
+(`compute_new_linearization()`) and a new `compute()`. When the last
+linearization asked was a diagonal one, `compute()` itself fetches the dual
+solution and computes the next one, its constant comprised when it comes from
+the bound, so that the calls above only copy them: a `ParallelBundleSolver`
+([§17.4](17-parallel.md#sec-17-4)) thus has this work done by the thread that
+has evaluated the component, rather than by the one that gathers the
+linearizations of all of them, where it would add to the sequential part of
+the method.
 
 Entries of $A$ that are tiny, e.g., the numerical noise of the computation
 that produced the matrix, can be taken as zero by two parameters (since SMS++

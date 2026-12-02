@@ -215,7 +215,12 @@ number is the minimum between `intMaxThread` (the parameter of
 `ThinComputeInterface` that `BundleSolver` ignores) and the number of the hard
 components. The parameter `intParFrm` chooses whether the results are
 consumed in completion order (faster, but not reproducible) or in a fixed
-order ([§19.4](19-nondifferentiable.md#sec-19-4)).
+order ([§19.4](19-nondifferentiable.md#sec-19-4)). The linearizations are
+gathered, and the master problem is updated, by the thread that drives the
+method, which is therefore the sequential part of it; whatever a component can
+do on its own is better done in its `compute()`, as a `BendersBFunction` does
+with the dual solution of its inner `Block` and its linearization (since SMS++
+0.9.0, [§14.3](14-lag-benders-bfunction.md#sec-14-3)).
 
 From the point of view of the user, switching from the serial to the parallel
 solution of the Lagrangian dual is a change of configuration: the
