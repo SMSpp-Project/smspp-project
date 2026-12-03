@@ -935,8 +935,27 @@ frontier is not re-evaluated at once: its nodes enter the open set with their
 old bounds, and a node is evaluated only if, when extracted, it can still
 improve the incumbent; when the whole frontier has to be re-evaluated and it
 has more nodes than the last solve from scratch evaluated, the tree is
-discarded and the solve starts from scratch (since the next release). We now
-make the requirement precise.
+discarded and the solve starts from scratch (since the next release).
+
+With `intReoptimize` 2 (since SMS++ 0.9.0) a node of the frontier is first
+bounded again without being evaluated, by the `RelaxationSolver`s that can do
+it. Each of them keeps with the node a `BoundCertificate` of the relaxation it
+has solved there (say, the multipliers of a Lagrangian or LP relaxation with
+the value they give, or the ray proving it empty), and after the change
+`RelaxationSolver::shifted_bound()` turns it into a bound valid under the new
+data, by weak duality and by the coordinate-wise minimization of a linear
+function over the box of the node
+([`ChangeSolver.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h)).
+The node takes the tightest of these bounds: it is fenced at once if the bound
+cannot improve the incumbent, or as infeasible if the bound proves it empty,
+and otherwise it is evaluated when the bounding protocol says
+(`intBoundingProtocol`), at once with the eager protocol and when it is
+extracted with the lazy one; a node that no `RelaxationSolver` can bound is
+evaluated as with 1, and hence the frontier is never evaluated more than with
+1. With bounds that stay valid, the nodes enter the open set with the shifted
+bound. Among the `RelaxationSolver`s of the library,
+`GreedyRelaxationBinaryKnapsackSolver` of `BinaryKnapsackBlock` can do it. We
+now make the requirement precise.
 
 <span id="prop-16-3"></span>**Proposition 16.3** (A retained tree under a
 change). *Let a tree be retained from a solve in which no local fixing has
@@ -1189,7 +1208,7 @@ negligible and `shared` was better.
 | `intSolveMethod` | `BestFS` (2) | `DFS` (0), `BFS` (1), `BestFS` (2), `BestFSDive` (3), `BestEstimate` (4) |
 | `intBoundingProtocol` | `Eager` (0) | `Eager`: a node is evaluated when created; `Lazy` (1): when extracted |
 | `intThreadForDifferentSolvers` | 1 | threads over the inner `:Solver`s of a node (positive) |
-| `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations) |
+| `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations); 2: the frontier is bounded again by `shifted_bound()` first |
 | `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit; a stopped solve is resumed by the next `compute()` |
 | `intMaxThread` (inherited) | 0 | $K > 1$ with `DFS`: $K$ workers of the parallel exploration |
 | `dblMaxTime` (inherited) | $+\infty$ | the time budget of the whole solve, in seconds |
