@@ -30,6 +30,7 @@ develops, together with two results on their decompositions that follow from
 | `Modification`, abstract `Modification`, the Janus discipline | `MCFBlock`, `BinaryKnapsackBlock` | [§8](08-modification-janus.md#ch-8) |
 | Typing a `Modification` by `memo_cast()` (since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§8](08-modification-janus.md#ch-8), [§A.6](A-writing-block.md#sec-A-6) |
 | `Solution` (`Block`-specific, physical and abstract) | `MCFSolution`, `BinaryKnapsackSolution` | [§9](09-solution.md#ch-9) |
+| Reduced cost of a `ColVariable` out of the dual values, `reduced_cost()` (since SMS++ 0.9.0) | the abstract representation of any `Block` | [§9.4](09-solution.md#sec-9-4) |
 | R3 Block (non-trivial relaxation) | CFL, `MCFBlock` flow relaxation | [§10](10-r3block.md#ch-10), [R3](R3-cfl-three-ways.md#rec-R3) |
 | The LP dual of an `AbstractBlock`, or of the mirror of any `Block`, as an R3 Block that follows the changes of the costs and of the sides (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4) |
 | The primal solution of an `AbstractBlock` solved through its LP dual, by the `R3BSolver` with `intR3BDualSol` (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4), [§10.9](10-r3block.md#sec-10-9) |
@@ -273,6 +274,32 @@ dependency at run time only, installed by `INSTALL.sh` and
 netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
 and quasigroup benchmarks in the suite `tests/CSPBlock`.
+
+*`SDDPBlock`.* This `Block` represents a multistage stochastic program
+whose stages are sub-`Block`s, each with a polyhedral approximation of its
+future cost function, and whose uncertainty is a finite set of scenarios,
+each made of one sub-scenario per stage
+([`SDDPBlock.h`](https://gitlab.com/smspp/sddpblock/-/blob/develop/include/SDDPBlock.h)).
+`SDDPSolver` trains the cuts by the Stochastic Dual Dynamic Programming
+(SDDP) method of the StOpt library, an optional dependency, and
+`ParallelSDDPSolver` does the same with the subproblems of a pass solved in
+parallel. Then `SDDPGreedySolver` simulates one scenario on the cuts, and
+`SDDPSimulationSolver` all of them. As usual in SDDP, the first stage is
+deterministic: the training gives it the data of a single scenario
+(`intFirstStageScenarioId`, by default the 0-th), rather than their
+expectation, while a simulation gives each stage, the first one included,
+the data of its scenario. The simulations of a pass (`intNbSimulForward`,
+`intNbSimulBackward` and `intNbSimulCheckForConv`) are distinct scenarios,
+drawn without replacement; hence, `compute()` throws if one asks for more
+of them than the scenarios (since the next release). Since the backward
+pass draws the same sample at each iteration, its value is a lower bound
+only if it takes all the scenarios (the default); also, the forward value
+is the expected cost of the policy only if the check of the convergence
+takes them all. With smaller samples both values are estimates, and the
+training may stop early with the status `kCurveCross` when their
+difference changes sign. In the tools, `smspp_sddp_solver` trains and
+simulates an `SDDPBlock` read from netCDF, and it is run by the battery
+`batches-sddp/batch` of the suite `tests/InvestmentBlock`.
 
 *`GeneralizedAssignmentBlock` and `MultiKnapsackAssignBlock`.* The first
 represents the Generalized Assignment Problem
