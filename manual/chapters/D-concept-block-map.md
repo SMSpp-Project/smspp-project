@@ -299,7 +299,10 @@ takes them all. With smaller samples both values are estimates, and the
 training may stop early with the status `kCurveCross` when their
 difference changes sign. In the tools, `smspp_sddp_solver` trains and
 simulates an `SDDPBlock` read from netCDF, and it is run by the battery
-`batches-sddp/batch` of the suite `tests/InvestmentBlock`.
+`batches-sddp/batch` of the suite `tests/InvestmentBlock`. Its `-n` is the
+number of sub-`Block`s per stage, which the dimension `NumSubBlocksPerStage`
+of the file overrides (the tool warns when it does), and under MPI only the
+first rank prints the outcome and writes the files (since SMS++ 0.9.0).
 
 *`GeneralizedAssignmentBlock` and `MultiKnapsackAssignBlock`.* The first
 represents the Generalized Assignment Problem
