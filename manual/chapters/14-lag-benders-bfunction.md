@@ -68,10 +68,15 @@ Both hybrids also apply the weight of the `Objective` of their inner `Block`
 ([§12.2](12-sub-block.md#sec-12-2)), which the `:Solver` of $(B)$ does not
 see. The value, the linearizations and the constant term of a
 `BendersBFunction` are those of its inner `:Solver` multiplied by the weight
-of $(B)$ and by that of the `BendersBFunction`. A `LagBFunction` does the same
-with the value and the constants of its linearizations, and it divides the
-cutoffs and the absolute accuracy it gives to the inner `:Solver` by the
-weight of $(B)$. With the default `intPushCostToOwner` 1, it writes the
+of $(B)$ and by that of the `BendersBFunction`, and so are (since SMS++
+0.9.0) its lower and upper estimates, which are the lower and the upper
+bound of the `:Solver` (they differ when it stops before optimality, say at
+a cutoff); the cutoffs and the absolute accuracy it gives to the inner
+`:Solver` are divided by the same weight, the two cutoffs swapped if it is
+negative. A `LagBFunction` does
+the same with the value and the constants of its linearizations, and it
+divides the cutoffs and the absolute accuracy it gives to the inner `:Solver`
+by the weight of $(B)$. With the default `intPushCostToOwner` 1, it writes the
 Lagrangian cost of each `Variable` in the `Objective` of the `Block` of $(B)$
 that defines it, divided by the weight of that `Objective`, and hence the
 Lagrangian term enters with no weight. With 0, all of it goes into the
