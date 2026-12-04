@@ -275,6 +275,15 @@ netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
 and quasigroup benchmarks in the suite `tests/CSPBlock`.
 
+*`MultiStageStochasticBlock`.* This `Block` aggregates one
+`TwoStageStochasticBlock` per outer scenario, which it can build on several
+threads while it is de-serialized if its `BlockConfig` is set before
+([§11.6](11-configuration.md#sec-11-6)); in the tools,
+`smspp_mssb_solver` applies the `BlockConfig` of its `-B` both before and
+after the de-serialization (since SMS++ 0.9.0), so that `-B
+InnerBCfg-par.txt` has the inner `Block`s built on 8 threads, while the
+other tools apply it after only, as before.
+
 *`SDDPBlock`.* This `Block` represents a multistage stochastic program
 whose stages are sub-`Block`s, each with a polyhedral approximation of its
 future cost function, and whose uncertainty is a finite set of scenarios,

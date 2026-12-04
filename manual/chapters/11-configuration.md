@@ -415,7 +415,12 @@ otherwise. Since it is read by `deserialize()`, it has effect only if the
 `Block::new_Block( netCDF::NcGroup , Block * , f )` calls on the newly
 minted `Block` before de-serializing it
 ([§18.5](18-factories-netcdf.md#sec-18-5)); this is what `par_build_test -B`
-of the tool `mssb_solver` does with `config/MSSBBCfg-par.txt`.
+of the tool `mssb_solver` does with `config/MSSBBCfg-par.txt`, and what
+`smspp_mssb_solver` itself does with the `BlockConfig` of its `-B`, which it
+applies both before and after the de-serialization (since SMS++ 0.9.0), so
+that `-B InnerBCfg-par.txt`, i.e., the "meta" `BlockConfig` `InnerBCfg.txt`
+of the inner `Block`s plus `MSSBBCfg-par.txt` for the
+`MultiStageStochasticBlock`, builds them on 8 threads.
 
 ## 11.7 Loading and serializing {#sec-11-7}
 
