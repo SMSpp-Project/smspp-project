@@ -306,7 +306,13 @@ only if it takes all the scenarios (the default); also, the forward value
 is the expected cost of the policy only if the check of the convergence
 takes them all. With smaller samples both values are estimates, and the
 training may stop early with the status `kCurveCross` when their
-difference changes sign. In the tools, `smspp_sddp_solver` trains and
+difference changes sign. When the scenarios change after a training
+(`SDDPBlock::set_scenarios()`, or `-r` of the tool), `intCutsOnChange`
+decides what the next `compute()` does of the cuts: 0 keeps them as they
+are, valid or not; 1 (since SMS++ 0.9.0) moves them by the amount that keeps
+them valid under the Lipschitz constants of `vdblScenarioLipschitz`,
+removing them at the stages where that amount is not finite; 2, the
+default, removes them, as a solution from scratch does. In the tools, `smspp_sddp_solver` trains and
 simulates an `SDDPBlock` read from netCDF, and it is run by the battery
 `batches-sddp/batch` of the suite `tests/InvestmentBlock`. Its `-n` is the
 number of sub-`Block`s per stage, which the dimension `NumSubBlocksPerStage`
