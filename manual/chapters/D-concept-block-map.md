@@ -348,7 +348,17 @@ The first module also has a heuristic `:Solver`,
 hold, say the Lagrangian solution, into a feasible assignment by a greedy
 construction guided by it and a local search with shift and swap moves, and
 which may be the primal recovery of a `PrimalProximalHeur` ([Recipe
-R4](R4-cfl-lagrangian.md#rec-R4); since the next release). The batteries of
+R4](R4-cfl-lagrangian.md#rec-R4); since the next release). With a positive
+`intChainLength` it goes on with the ejection chains of [Yagiura et al.
+2004](Z-bibliography.md#ref-yagiura2004), in which each job moves only to the
+`intCandAgents` agents of smallest reduced cost, out of the Lagrangian costs
+that the sub-`Block`s hold (or of the duals of the assignment rows, with
+`intPrices` = 1), and with a positive `intPathRelink` it relinks the best
+assignment with a pool of `intElite` good ones, as in [Yagiura et al.
+2006](Z-bibliography.md#ref-yagiura2006); with `intStart` = 1 it improves the
+assignment given by `set_start()`, or held by the `Variable`s, instead of
+building one, and with `intKeepElite` = 1 the pool survives from a
+`compute()` to the next (all since SMS++ 0.9.0). The batteries of
 both modules compare the two approaches
 ([`BSPar.txt`](https://gitlab.com/smspp/tests/-/blob/develop/GeneralizedAssignmentBlock/BSPar.txt):
 a `GRBMILPSolver` and two `LagrangianDualSolver`s, over a `BundleSolver` and

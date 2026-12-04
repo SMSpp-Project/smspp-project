@@ -1488,6 +1488,13 @@ With `intHeurFreq` = $h$ (since SMS++ 0.9.0) the heuristic of
 of them (0 meaning at the first only). In the other calls only the Lagrangian
 Dual of the original objective is solved, which gives the bound and the
 convexified solution that the branching needs.
+With `strNodeISCfg` (since SMS++ 0.9.0) the inner `Solver` of the
+Lagrangian Dual is given the `ComputeConfig` of that file at every
+`compute()` after the first one since `set_Block()`, i.e., at the nodes of a
+B&B whose root is the first call, e.g., fewer iterations and a coarser
+accuracy than at the root, the bound of a node being valid whenever the inner
+`Solver` stops; it gets back the `ComputeConfig` it had at the next first
+call.
 
 With `intDeltaCutOff` = 1 (since SMS++ 0.9.0) `compute()` may fence a node
 without solving it, much as reduced-cost fixing fixes a variable without
@@ -1559,6 +1566,7 @@ catalog and their parameters, with their defaults.
 | | `intHeurFreq` | 1 |
 | | `intDeltaCutOff` | 0 |
 | | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
+| | `strNodeISCfg` | `""` (the same `ComputeConfig` at every node) |
 | | `vstrBranchGroups` | empty (all the groups) |
 | `LagrangianDualRelaxationSolverML` | `intLearnNodes`, `intTrainEpochs`, `intHidden`, `intLearnSeed` | 20, 300, 16, 0 |
 | | `dblLearnRate` | $10^{-2}$ |
