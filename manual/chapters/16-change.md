@@ -1179,7 +1179,10 @@ those of PBeFS: `sequential` (one worker), `shared` (one queue for all),
 `selfsplit` (each worker its share of a sampling of the tree), `stealing` (a
 queue per worker, the idle ones stealing from the others) and `multiqueue`
 (the relaxed priority queue of [Rihani et al.
-2015](Z-bibliography.md#ref-rihani2015)), and the depth-first skeletons
+2015](Z-bibliography.md#ref-rihani2015)), `affinity` (a queue per worker and
+a shared pool, each worker extracting from its own queue the nodes within a
+window of the best bound it sees, and handing the others to the pool; since
+SMS++ 0.9.0), and the depth-first skeletons
 `depthbounded`, `budget`, `stackstealing` and `ordered` ([Archibald et al.
 2018](Z-bibliography.md#ref-archibald2018)), whose spawn depth and budget are
 `intPBeFSSpawnDepth` and `intPBeFSBudget`; `intPBeFSSplitShared` makes the
@@ -1195,6 +1198,25 @@ whose nodes take a few microseconds and whose moves along the tree dominate,
 about three times as fast as `shared`, which is why it is the default; on the
 generalized assignment, whose nodes take a tenth of a second, the moves are
 negligible and `shared` was better.
+
+In the schemes `sequential`, `shared` and `affinity` the open nodes can also
+be chosen by their locality (`intPBeFSLocality` = 1, since SMS++ 0.9.0):
+among the nodes whose bound is within a window of the best one, whose width
+is `dblPBeFSLocalityGap` times the gap between the incumbent and that bound
+(the window holds only the nodes of the best bound while there is no
+incumbent), a worker extracts the one whose path from the node it has
+evaluated last has the fewest `Change`s, i.e., the one that moves its inner
+`:Solver`s the least, looking at no more than `intPBeFSLocalityScan` nodes in
+the queue of `sequential` and `intPBeFSLocalityLockedScan` in the queues
+under a lock (that of `shared` and the pool of `affinity`, where the default
+1 of PBeFS leaves the order to the bound alone). The ties of the bound go to
+the deeper node and then to the last one pushed (`intPBeFSTiesByDepth`), the
+children of a node come out in the order of its branches, and with the eager
+protocol the value of a feasible solution that the evaluation of a child
+finds reaches the incumbent of PBeFS when the child is generated, so that
+`sequential` with one worker evaluates the nodes of the serial best-first
+exploration. `BranchAndXSolver` uses PBeFS at the commit `ba9ec30` of its
+`main` (`BXS_PBEFS_COMMIT` in `cmake/PBeFS.cmake`).
 
 *Parameters.* [Table 16.3](16-change.md#tab-16-3) lists the parameters of
 `BranchAndXSolver`; the inherited `intMaxIter` is left to the inner
@@ -1221,6 +1243,10 @@ negligible and `shared` was better.
 | `intPBeFSSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent |
 | `vintPBeFSRace`, `intPBeFSRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer |
 | `vstrWorkerBlockSolverConfigurationFile` | empty | the files of the `BlockSolverConfig`s of the workers but the first |
+| `intPBeFSLocality` | 0 | 1: the open nodes of `sequential`, `shared` and `affinity` chosen by their locality within a window of the best bound (since SMS++ 0.9.0) |
+| `dblPBeFSLocalityGap` | 0.25 | the width of the window, as a fraction of the gap (since SMS++ 0.9.0) |
+| `intPBeFSLocalityScan`, `intPBeFSLocalityLockedScan` | 16, 1 | the most nodes looked at in the queue of `sequential` and in the queues under a lock (since SMS++ 0.9.0) |
+| `intPBeFSTiesByDepth` | 1 | not 0: the ties of the bound go to the deeper node, then to the last pushed (since SMS++ 0.9.0) |
 | `intNodeState` | 0 | not 0: the `State` of the `:RelaxationSolver`s saved at a node and given back before its children (since SMS++ 0.9.0) |
 | `strCheckpointFile` | `""` | the netCDF file to which a solve stopped by a budget writes its frontier (since SMS++ 0.9.0) |
 | `strRestartFile` | `""` | the netCDF file out of which the next `compute()` rebuilds the frontier and goes on (since SMS++ 0.9.0) |
