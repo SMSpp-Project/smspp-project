@@ -1172,7 +1172,8 @@ is explored by the parallel branch-and-bound of
 $\max \{ K , 1 \}$ workers for $K$ = `intMaxThread`, each with its own copy of
 the `Block` and its own inner `:Solver`s, while the strategy, the bounding
 protocol, the tolerances and the budgets are those of the serial exploration;
-the tree is never retained (`intReoptimize` is ignored). The scheme by which
+`intReoptimize` is ignored, and the tree is kept across `compute()` calls only
+with `intPBeFSIncremental` (see below). The scheme by which
 the workers share the open nodes is named by `strPBeFSScheme`, and is any of
 those of PBeFS: `sequential` (one worker), `shared` (one queue for all),
 `distributed` (a queue per worker), `deterministic` (synchronous rounds),
@@ -1218,6 +1219,37 @@ finds reaches the incumbent of PBeFS when the child is generated, so that
 exploration. `BranchAndXSolver` uses PBeFS at the commit `ba9ec30` of its
 `main` (`BXS_PBEFS_COMMIT` in `cmake/PBeFS.cmake`).
 
+*The tree kept by PBeFS.* With `intPBeFSIncremental` not 0 (0 by default,
+since SMS++ 0.9.0) the branch-and-bound of PBeFS keeps the leaves of its tree
+across `compute()` calls, by the `IncrementalBranchAndBound` of PBeFS, and a
+new `compute()` tells it what each `Modification` received since the last one
+has changed, the `Modification`s being those that `keeps_tree()` accepts for
+the serial explorations. A change that may only shrink the feasible region is
+a restriction, one that may only enlarge it is an enlargement, and one that
+may do both makes the bounds of the leaves and the incumbent unknown; a
+change of the `Objective` leaves the bounds valid if it cannot make the
+objective better, and otherwise moves them by the constant it adds or, for a
+change of the coefficients of a `LinearFunction`, by the least value of the
+change over the box of the node. To this end each node keeps the bounds of
+the `ColVariable`s of the `OneVarConstraint`s, read in the `Block` when it is
+evaluated, as a difference from those of its father, so that a restriction
+of the bounds of a `ColVariable` concerns only the nodes whose bounds of it
+are not within the new ones. The incumbent stays, with its value computed
+again if the `Objective` has changed, when its `Solution` satisfies the
+changed `RowConstraint`s and the `Variable`s made integer; PBeFS then searches
+again only the leaves that the changes reopen, or the whole tree when these
+are more than the nodes of its last search from the root, and
+`get_kept_tree_repair()` tells how many leaves the last `compute()` kept,
+searched again and found not concerned. With a cutoff (`dblUpCutOff`, or
+`dblLwCutOff` when maximizing) every search is from the root all the same.
+The option is off by default because it has not paid off so far: on
+sequences of random changes of the capacity, of the weights and of the
+profits of the knapsacks, the re-solves out of the kept tree evaluated 1.2
+to 6.6 times the nodes of a solve from scratch. The testers of
+`BinaryKnapsackBlock` and of `GeneralizedAssignmentBlock` make such
+sequences by their option `-K`
+([`tests/BinaryKnapsackBlock`](https://gitlab.com/smspp/tests/-/blob/develop/BinaryKnapsackBlock/README.md)).
+
 *Parameters.* [Table 16.3](16-change.md#tab-16-3) lists the parameters of
 `BranchAndXSolver`; the inherited `intMaxIter` is left to the inner
 `:Solver`s, since a node may take several of their iterations.
@@ -1247,6 +1279,7 @@ exploration. `BranchAndXSolver` uses PBeFS at the commit `ba9ec30` of its
 | `dblPBeFSLocalityGap` | 0.25 | the width of the window, as a fraction of the gap (since SMS++ 0.9.0) |
 | `intPBeFSLocalityScan`, `intPBeFSLocalityLockedScan` | 16, 1 | the most nodes looked at in the queue of `sequential` and in the queues under a lock (since SMS++ 0.9.0) |
 | `intPBeFSTiesByDepth` | 1 | not 0: the ties of the bound go to the deeper node, then to the last pushed (since SMS++ 0.9.0) |
+| `intPBeFSIncremental` | 0 | not 0: the branch-and-bound of PBeFS keeps its tree across `compute()` calls and searches again only the leaves that the `Modification`s reopen (since SMS++ 0.9.0) |
 | `intNodeState` | 0 | not 0: the `State` of the `:RelaxationSolver`s saved at a node and given back before its children (since SMS++ 0.9.0) |
 | `strCheckpointFile` | `""` | the netCDF file to which a solve stopped by a budget writes its frontier (since SMS++ 0.9.0) |
 | `strRestartFile` | `""` | the netCDF file out of which the next `compute()` rebuilds the frontier and goes on (since SMS++ 0.9.0) |
