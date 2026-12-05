@@ -291,7 +291,13 @@ $\varepsilon = \min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f(\bar x)|
 $\varepsilon_z$ come from `intWZNorm` and `dblNZEps`. A nonpositive `dbltStar`
 leaves only the second test. A lower bound comes from $z^*$ being "0" in this
 sense, from the model over the box of the variables when this is bounded, from
-an empty level set, or from a valid bound of the `Block`. At line 12, the
+an empty level set, or from a valid bound of the `Block`. With unbounded
+variables only the first is usually available, and an absolute threshold
+(`intWZNorm` 2) may then never be reached when $f$ is large, say, a cost of
+the order of $10^8$, so that the method stops on the test with $t^*$ and gives
+no lower bound; with `intWZNorm` 10 the threshold `dblNZEps` is relative to
+the norm of the first complete subgradient, and therefore to the scale of $f$.
+At line 12, the
 bounds on $f(x)$ come from the components already evaluated and, for the
 others, from their models and (with bit 4 of `intTrgtMng`) from their
 Lipschitz constants; a decision may thus be taken before all the components

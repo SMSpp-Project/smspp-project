@@ -530,7 +530,11 @@ the simplex, and vice versa) and, since 0.9.0, last with the primal simplex
 from scratch and without the presolve, whose phase 1 proves infeasible a
 badly scaled LP on which the dual simplex fails; only then does it answer
 `kError`, while a limit set in the `ComputeConfig` still gives `kStopTime` or
-`kStopIter`.
+`kStopIter`. An LP that HiGHS declares optimal while its primal solution is
+not feasible goes through the same attempts, and if none of them gives a
+feasible solution `compute()` returns `kLowPrecision` (since SMS++ 0.9.0),
+with no bound on either side and no primal solution, its dual solution being
+still available (e.g., for the cut of a Benders subproblem).
 
 The main parameters that `MILPSolver` adds to those of
 [§6.4](06-solver.md#sec-6-4) decide how the integrality and the dynamic
