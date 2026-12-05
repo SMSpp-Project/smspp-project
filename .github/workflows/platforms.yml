@@ -1,12 +1,14 @@
 ###############################################################################
 #                               platforms.yml                                 #
 #                                                                             #
-# Builds SMS++ on the platforms it is distributed on besides Linux, which the #
-# nightly pipeline of GitLab covers [see .gitlab-ci.yml]: by CMake and by the #
+# Builds SMS++ on the platforms it is distributed on besides the image of     #
+# the nightly pipeline of GitLab [see .gitlab-ci.yml]: by CMake and by the    #
 # makefiles [see ci/makefile], with the dependencies installed as a user      #
 # installs them. On macOS INSTALL.sh installs the dependencies and builds and #
 # installs SMS++, after which the tests are built and the unit tests run, and #
 # the makefiles of every module build it again with the clang++ of Xcode; on  #
+# the Ubuntu LTS of the runner INSTALL.sh does the same with the packages of  #
+# the distribution (e.g., Boost 1.83, older than the image's) and g++; on     #
 # Windows INSTALL.ps1 does the same with MSVC and vcpkg, and the compilers of #
 # MSYS2 (the g++ of UCRT64 and the clang++ of CLANG64) build it by CMake on   #
 # the packages of MSYS2 and by the makefiles. The commercial solvers and SCIP #
@@ -28,8 +30,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # the unit tests of the modules, which need no solver the platforms lack
-  CTEST_UNIT: '_unit_test$'
+  # the unit tests of the modules, which need no solver the platforms lack,
+  # and NetCDF_test, which writes and reads back every Block, Function and
+  # State of the core and so meets the memory handling of each compiler
+  CTEST_UNIT: '_unit_test$|^NetCDF_test$'
 
 jobs:
   # INSTALL.sh with the umbrella already checked out where it looks for it,
@@ -89,6 +93,64 @@ jobs:
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
         run: bash ci/makefiles CC=clang++
+
+  # INSTALL.sh on the Ubuntu LTS of the runner, as root as on Linux it is
+  # run, with the packages of the distribution, which are older than those
+  # of the image of the nightly pipeline (e.g., Boost 1.83, for which
+  # CSPBlock writes the shim of Boost.Process v1 [see CSPBlock/shim])
+  ubuntu-lts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ROOT: ${{ github.workspace }}
+    steps:
+      # the runner has some 14 GB free, fewer than the build of everything
+      - name: room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h "$ROOT"
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: |
+          git -c submodule.experiments.update=none \
+              submodule update --init --recursive
+      - name: INSTALL.sh, the dependencies and SMS++
+        working-directory: smspp-project
+        run: |
+          sudo -E bash INSTALL.sh --install-root="$ROOT" --without-cplex \
+                       --without-gurobi --without-mosek --without-scip \
+                       --without-pips --without-torch
+          sudo chown -R "$(id -u):$(id -g)" "$ROOT"
+      - name: the tests by CMake, and the unit tests
+        id: unit
+        working-directory: smspp-project
+        run: |
+          cmake -S . -B build -DBUILD_tests=ON
+          cmake --build build --parallel 3
+          ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
+      # each unit test that failed run again by gdb, for its backtrace
+      - name: the backtraces of the unit tests that failed
+        if: failure() && steps.unit.outcome == 'failure'
+        working-directory: smspp-project
+        run: |
+          f=build/Testing/Temporary/LastTestsFailed.log
+          [ -f "$f" ] || exit 0
+          for t in $(cut -d: -f2 "$f"); do
+            info=$(ctest --test-dir build -R "^$t\$" -N -V)
+            dir=$(sed -n 's/^.*Working Directory: //p' <<< "$info")
+            cmd=$(sed -n 's/^.*Test command: //p' <<< "$info")
+            echo "::group::$t"
+            ( cd "$dir" && eval gdb -batch -ex run -ex bt --args $cmd )
+            echo "::endgroup::"
+          done
+      - name: the makefiles of every module
+        if: success() || steps.unit.outcome == 'failure'
+        working-directory: smspp-project
+        run: bash ci/makefiles CC=g++
 
   # INSTALL.ps1, with MSVC and the packages of vcpkg
   windows-msvc:

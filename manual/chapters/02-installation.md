@@ -95,7 +95,8 @@ install the dependencies in default locations: the first is
 (Windows), which accepts the corresponding `-without<Dependency>` switches
 (`-withoutCplex`, `-withoutGurobi`, `-withoutSCIP`, `-withoutSMSpp`,
 and a few others: there, most of the open-source dependencies come
-from vcpkg and have no switch). Run again, the scripts update what
+from vcpkg and have no switch, HiGHS among them with its HiPO interior
+point solver, as `INSTALL.sh` builds it, which brings OpenBLAS). Run again, the scripts update what
 they have installed. Both the exact invocations and the full table of
 the options are in the [installation
 guide](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#one-shot-install-scripts)

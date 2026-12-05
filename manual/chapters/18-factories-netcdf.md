@@ -296,11 +296,33 @@ construction, a file of $p$ parts whose netCDF trees fall into $q$
 distinct shapes has the groups of $q$ parts, whatever $p$ is, which
 also keeps the file far from the limit of 32767 groups.
 
-We remark that these functions are a facility that a `:Block`/`:Solution`
-author calls in its own `serialize()` and `deserialize()`, and which the
-framework does not apply by itself. Hence, a high-cardinality `:Block` or
-`:Solution` written in the one-group-per-object way still pays the cost
-described above unless its author decides to write it stacked. Since the
+The quadratic term of Lemma 18.1 is also removed, without changing the
+format, by `NcDeferredPuts` (since SMS++ 0.9.0): within the life of an
+object of this class, the `serialize()` functions of `SMSnetCDF.h` define
+their variable at once and keep a copy of its values, which the `flush()`
+of the object writes after all the definitions, in a single passage to the
+data mode; the objects nest, each one writing the values deferred since it
+was constructed. `Block::serialize( netCDF::NcFile & , int )` and
+`Solution::serialize( netCDF::NcFile & )`, hence the serialization to a
+file and to the image of a file, open one such scope, and
+`write_via_memory()` and `write_stacked()` open one per part, which they
+flush before the in-memory file of the part is closed. Writing the $n$
+variables of a group then costs $O(n)$ passages' worth of time plus the
+values, at the price of a copy of the values held until the `flush()`; on
+a `MultiStageStochasticBlock` of 21 `TwoStageStochasticBlock` (some 5000
+groups and 23000 variables), writing it in memory and reading it back, as
+the tester of the class does, went from about 2200 to about 90 seconds. Of course, a value written by calling
+`NcVar::putVar()` directly is not deferred, and its first write still
+causes a passage; a `serialize()` that writes many variables in this way
+keeps a part of the quadratic cost, which it loses by using the functions
+of `SMSnetCDF.h` instead.
+
+We remark that `write_via_memory()` and `write_stacked()` are a facility that
+a `:Block`/`:Solution` author calls in its own `serialize()` and
+`deserialize()`, and which the framework does not apply by itself. Hence,
+a high-cardinality `:Block` or `:Solution` written in the
+one-group-per-object way keeps its number of groups, and the limit of
+32767 of them, unless its author decides to write it stacked. Since the
 stacked encoding is a different file format, the readers of the file
 (including the ones outside SMS++) have to know it.
 

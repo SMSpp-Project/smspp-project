@@ -405,7 +405,12 @@ exploration at each node that is evaluated or closed, which is read by
 CNF or WCNF file into a `SATBlock`, or an MPS or LP file into an
 `AbstractBlock`, solves it with each `:Solver` of a `BlockSolverConfig` in
 turn, and writes what these events report as JSON lines, one file per
-`:Solver`.
+`:Solver`. The tool `smspp_dual_trace` (`tools/dual_trace/`, since SMS++
+0.9.0) does the same with `eEverykIteration` for the Lagrangian dual of a
+problem with two multipliers, solved by `BundleSolver` and
+`SubGradSolver`, and writes at each iteration the multipliers, the value,
+the subgradient, the column and, for `BundleSolver`, whether the step is
+serious and the stability centre.
 
 The specification of each method, including the contract of each
 parameter and the signature of each callback, is in [Doxy:
@@ -525,7 +530,11 @@ the simplex, and vice versa) and, since 0.9.0, last with the primal simplex
 from scratch and without the presolve, whose phase 1 proves infeasible a
 badly scaled LP on which the dual simplex fails; only then does it answer
 `kError`, while a limit set in the `ComputeConfig` still gives `kStopTime` or
-`kStopIter`.
+`kStopIter`. An LP that HiGHS declares optimal while its primal solution is
+not feasible goes through the same attempts, and if none of them gives a
+feasible solution `compute()` returns `kLowPrecision` (since SMS++ 0.9.0),
+with no bound on either side and no primal solution, its dual solution being
+still available (e.g., for the cut of a Benders subproblem).
 
 The main parameters that `MILPSolver` adds to those of
 [§6.4](06-solver.md#sec-6-4) decide how the integrality and the dynamic

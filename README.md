@@ -7,7 +7,7 @@
 [![Manual](https://img.shields.io/badge/docs-Manual-blue)](https://smspp.gitlab.io/smspp-project/manual/)
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
-[![Platforms](https://img.shields.io/badge/platform-Linux-lightgrey)](https://gitlab.com/smspp/smspp-project/-/blob/develop/.gitlab-ci.yml)
+[![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](https://github.com/SMSpp-Project/smspp-project/actions/workflows/platforms.yml)
 
 ![To boldly model (and solve) what no one has modeled (and solved)
 before](doxygen/SMSpp_logo_mid_noback.png)
@@ -565,7 +565,7 @@ missed it we'd be happy for a tip.
 These authors are for the umbrella project alone. Check the individual
 projects for their respective authors.
 
-### Current Lead authors
+### Current Lead Authors
 
 - **Antonio Frangioni**  
   Dipartimento di Informatica  
@@ -577,11 +577,11 @@ projects for their respective authors.
 
 ### Main past contributors
 
-- **Niccolò Iardella**  
+- **Rafael Durbano Lobato**  
   Dipartimento di Informatica  
   Università di Pisa
 
-- **Rafael Durbano Lobato**  
+- **Niccolò Iardella**  
   Dipartimento di Informatica  
   Università di Pisa
 

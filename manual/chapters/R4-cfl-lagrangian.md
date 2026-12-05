@@ -194,10 +194,13 @@ adapted accordingly:
 - `intMaxThread` is the number of threads that solve the components of
   the consensus recovery (0 by default), and it is not passed to the
   inner `:Solver` either;
-- `intLogVerb` encodes two verbosities as $v + 4 w$, $v \in \{0, 1, 2\}$
-  being that of the heuristic and $w$ the one passed on to the inner
+- `intLogVerb` encodes two verbosities as $v + 4 w$, $v \in \{0, 1, 2,
+  3\}$ being that of the heuristic and $w$ the one passed on to the inner
   `:Solver`, so that the value 2 of the shipped file gives a detailed log
-  of the heuristic and a silent `BundleSolver`.
+  of the heuristic and a silent `BundleSolver`; $v = 3$ adds to that log
+  the `PPHSTAT` lines, with the distance of each solution from the
+  proximal center and the times of the Lagrangian Dual and of the primal
+  recovery (since SMS++ 0.9.0).
 
 The heuristic adds a few parameters, chiefly `dbl_penaltyFactor` (the
 $M$, 0 by default, with which the heuristic reduces to a warm-started

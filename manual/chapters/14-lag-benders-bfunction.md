@@ -68,10 +68,15 @@ Both hybrids also apply the weight of the `Objective` of their inner `Block`
 ([§12.2](12-sub-block.md#sec-12-2)), which the `:Solver` of $(B)$ does not
 see. The value, the linearizations and the constant term of a
 `BendersBFunction` are those of its inner `:Solver` multiplied by the weight
-of $(B)$ and by that of the `BendersBFunction`. A `LagBFunction` does the same
-with the value and the constants of its linearizations, and it divides the
-cutoffs and the absolute accuracy it gives to the inner `:Solver` by the
-weight of $(B)$. With the default `intPushCostToOwner` 1, it writes the
+of $(B)$ and by that of the `BendersBFunction`, and so are (since SMS++
+0.9.0) its lower and upper estimates, which are the lower and the upper
+bound of the `:Solver` (they differ when it stops before optimality, say at
+a cutoff); the cutoffs and the absolute accuracy it gives to the inner
+`:Solver` are divided by the same weight, the two cutoffs swapped if it is
+negative. A `LagBFunction` does
+the same with the value and the constants of its linearizations, and it
+divides the cutoffs and the absolute accuracy it gives to the inner `:Solver`
+by the weight of $(B)$. With the default `intPushCostToOwner` 1, it writes the
 Lagrangian cost of each `Variable` in the `Objective` of the `Block` of $(B)$
 that defines it, divided by the weight of that `Objective`, and hence the
 Lagrangian term enters with no weight. With 0, all of it goes into the
@@ -433,6 +438,25 @@ from $(\lambda, \mu)$, $A$ and $b$; the
 `BendersBFunction` stores them in its pools. For a nonlinear convex $(B)$ the
 same holds with Lagrangian duality in place of linear duality, under a
 constraint qualification.
+
+The dual solution of the last `compute()` is asked of the `:Solver` of $(B)$
+once, and $g$ is computed out of it once (since SMS++ 0.9.0):
+`get_linearization_coefficients()`, `get_linearization_constant()` (which,
+when $\alpha$ is computed from the bound, i.e., as the bound on
+$\varphi(\bar x)$ given by the `:Solver` minus $g \bar x$, as `intLinComp`
+asks by default, needs $g$ again) and `store_linearization()` all use them,
+which matters when $(B)$ is large, since reading the dual values of all its
+rows and the reduced costs of all its columns may cost a sizable fraction of
+the solve. They are asked again after a `Solution` of the global pool has been
+written in $(B)$, a `Modification` of $(B)$, a new dual solution
+(`compute_new_linearization()`) and a new `compute()`. When the last
+linearization asked was a diagonal one, `compute()` itself fetches the dual
+solution and computes the next one, its constant comprised when it comes from
+the bound, so that the calls above only copy them: a `ParallelBundleSolver`
+([§17.4](17-parallel.md#sec-17-4)) thus has this work done by the thread that
+has evaluated the component, rather than by the one that gathers the
+linearizations of all of them, where it would add to the sequential part of
+the method.
 
 Entries of $A$ that are tiny, e.g., the numerical noise of the computation
 that produced the matrix, can be taken as zero by two parameters (since SMS++
@@ -809,7 +833,16 @@ end, the solution being written in the `Variable`s of $(B)$ before. This is
 needed when the `BendersDecompositionSolver` is registered beside other
 `Solver`s, as in a cross-check, and it costs the reformulation at each
 `compute()` and the cuts, which are not kept. With 0, the default, the
-reformulation stays until the `:Solver` is unregistered.
+reformulation stays until the `:Solver` is unregistered; since SMS++ 0.9.0, a
+subproblem that changes in between two calls to `compute()` makes the next
+one do it again, in the MILP regime and in the convex one with a phase one,
+since the cuts of the master and the replicas of the phase one were built on
+the subproblem as it was (in the convex regime without a phase one, the
+master `Solver` is told of the change by the value function, and keeps its
+bundle). Two `BendersDecompositionSolver`s that keep their reformulation
+cannot share $(B)$, the second one reformulating what the first one has
+already changed: an `HQPSolver` with one of them as its inner `Solver` wants
+`intOneInner` 1, a single one for all the levels.
 
 <span id="tab-14-1"></span>**Table 14.1.** The parameters of
 `BendersDecompositionSolver` and their defaults.

@@ -2,7 +2,7 @@
 
 [Source: [`SMS++/include/Solution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h), [`ColVariableSolution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColVariableSolution.h),
 [`RowConstraintSolution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraintSolution.h), [`ColRowSolution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColRowSolution.h);
-[`RowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraint.h); [`MCFBlock/include/MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h) (`MCFSolution`)]
+[`RowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraint.h); [`ColVariable.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColVariable.h) (`reduced_cost()`); [`MCFBlock/include/MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h) (`MCFSolution`)]
 
 We are concerned in this chapter with `Solution`, the object that stores a
 solution of a `Block` apart from the `Block` itself, so that it can be kept,
@@ -16,8 +16,9 @@ the uses of a `Solution` rest, and prove it for `ColVariableSolution`
 ([§9.2](09-solution.md#sec-9-2)). The serialization and the linear
 combinations of solutions, with the condition under which a combination of
 feasible solutions is feasible, are in [§9.3](09-solution.md#sec-9-3). The
-`Solution`s of the core, which work on the abstract representation, and the
-sign of the dual values are in [§9.4](09-solution.md#sec-9-4), and the
+`Solution`s of the core, which work on the abstract representation, the
+sign of the dual values and the reduced costs reconstructed out of them are in
+[§9.4](09-solution.md#sec-9-4), and the
 physical `Solution`s of the `:Block`s in [§9.5](09-solution.md#sec-9-5).
 After an example ([§9.6](09-solution.md#sec-9-6)), we discuss the part of the
 interface that is still moving ([§9.7](09-solution.md#sec-9-7)), and close
@@ -342,6 +343,53 @@ dual values in the `Constraint`s. This holds provided the flow conservation
 `Constraint`s have been generated, since the potentials are stored as their
 dual values; otherwise `set_pi()` drops them and `get_pi()` throws
 `std::logic_error`.
+
+### Reduced costs
+
+A `ColVariable` holds no dual value, and therefore none for the bounds
+implied by its type (`kNonNegative`, or `kBinary` relaxed to $[0, 1]$), which
+may well be active at an optimal solution of a Linear Program. Yet, the
+reduced cost can usually be reconstructed out of the dual values of the rows,
+and the free function `reduced_cost( x , obj , bounds , block )` of
+`ColVariable.h` does so (since SMS++ 0.9.0). The dual value $\pi_i$ of a row
+$g_i(x)$ is its coefficient in the Lagrangian function, for a minimization as
+for a maximization; hence, the function returns the derivative of the
+Lagrangian function w.r.t. $x_j$ at the current point $\bar{x}$,
+
+$$
+d_j = \frac{\partial f}{\partial x_j}(\bar{x}) + \sum_i \pi_i
+      \frac{\partial g_i}{\partial x_j}(\bar{x}) \,,
+$$
+
+which for a Linear Program is the classical $d_j = c_j + \sum_i \pi_i a_{ij}$
+(where the LP multipliers are $-\pi_i$). At an optimal primal-dual pair of a
+minimization, $d_j > 0$ means that $x_j$ is on its lower bound and $d_j < 0$
+that it is on the upper one, the opposite holding for a maximization; in
+both cases, $-d_j$ is the dual value that a `OneVarConstraint` holding those
+bounds would have.
+
+The rows are the `RowConstraint`s among the active stuff of $x_j$ that are not
+relaxed, and the coefficient of $x_j$ in a row of another `Block` is scaled by
+the weight of the `Variable`s (cf. [§12.2](12-sub-block.md#sec-12-2)). The
+explicit bounds, i.e., the `OneVarConstraint`s, are counted only if `bounds`
+is `true`. In this case $d_j$ is the part of the reduced cost left to the
+bounds of the type, which is 0 when the tight bound is a `OneVarConstraint`
+holding $-d_j$ (as a `:MILPSolver` writes it, see above); by default,
+$d_j$ is rather the reduced cost w.r.t. all the bounds. The objective is
+`obj` when it is given. Otherwise, it is the sum of the `Objective`s in which
+$x_j$ is active, each multiplied by the weight of its `Block` within `block`
+(or within the root, if `block` is `nullptr`), and `std::logic_error` is
+thrown if their senses differ; a `block` different from `nullptr` also
+restricts the rows and the `Objective`s to those that a `Solver` attached to
+it sees, i.e., to those of `block` and of its descendants.
+
+Only `LinearFunction`s and `DQuadFunction`s are differentiated, the latter at
+$\bar{x}$ (for $f(x) = \sum_j a_j x_j^2 + b_j x_j$, the derivative is
+$2 a_j \bar{x}_j + b_j$), and any other `Function` (say, a `QuadFunction`)
+in the `Objective` or in a row with nonzero dual value makes the function
+throw `std::logic_error`. A row with zero dual value is skipped, whatever its
+`Function`; thus, the nonlinear rows that are not active at the solution do
+not prevent the computation.
 
 ## 9.5 The physical Solutions of the Blocks {#sec-9-5}
 
