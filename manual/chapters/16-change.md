@@ -886,7 +886,16 @@ have no line, nor do the leaves of a retained frontier re-evaluated by
 [Algorithm 16.4](16-change.md#alg-16-4). Whatever the exploration, the log of
 each `compute()` ends with the line `[BranchAndXSolver] nodes_evaluated=`
 followed by the value of `get_evaluated_nodes()`, i.e., the number of the
-evaluations started by the last `compute()`.
+evaluations started by the last `compute()`. With `intLogVerb` $\geq 1$
+(since SMS++ 0.9.0) a few lines follow it, which say what the exploration has
+done: one for the serial exploration, or one for the serial ramp-up of the
+parallel depth-first one, one for each worker and one with their totals, each
+with the nodes evaluated, the iterations of their `:RelaxationSolver`s, the
+time of the evaluations (that of the first one also apart), the nodes
+evaluated after one that is neither their father nor a brother, and the moves
+with their `Change`s and their time, and, for a worker, the time taken to
+create its copy of the `Block` and its `Solver`s, so that what a node costs to
+a worker can be compared with what it costs to the serial exploration.
 
 ## 16.10 Strategies, reoptimization and parallelism {#sec-16-10}
 
