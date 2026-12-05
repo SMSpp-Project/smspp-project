@@ -275,6 +275,16 @@ netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
 and quasigroup benchmarks in the suite `tests/CSPBlock`.
 
+*`TwoStageStochasticBlock`.* Its static constraints are the
+non-anticipativity constraints, which tie the here-and-now `Variable`s of
+the scenarios in one of two forms, chosen by the `SimpleConfiguration<int>`
+`f_static_constraints_Configuration` of its `BlockConfig`: 0, the anchor
+form $x^0 = x^s$, and 1, the sequential form $x^{s-1} = x^s$, for
+$s = 1, \dots, S - 1$. The two define the same set and the same Lagrangian
+bound, but the dual of the anchor form is usually far better conditioned,
+and the anchor form is the default (since SMS++ 0.9.0; before, the
+sequential one was).
+
 *`MultiStageStochasticBlock`.* This `Block` aggregates one
 `TwoStageStochasticBlock` per outer scenario, which it can build on several
 threads while it is de-serialized if its `BlockConfig` is set before
