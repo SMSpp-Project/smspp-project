@@ -231,25 +231,43 @@ start from the multipliers of their father,
 `intNoRecoveryIfFeasible` skips the recovery when the point is already
 feasible, `intRecoveryMIPStart` gives the recovery the best solution found as
 a MIP start, and `intPenConstrBins` also penalizes the binaries that appear in
-the `Constraint`s of a sub-`Block` but not in its `Objective`. Within a
-branch-and-bound, `intWarmStartOnce` runs the warm start once, when the
-heuristic is given its `Block`, rather than at each `compute()`; a `:Solver`
-of the recovery that returns `kLowPrecision` with a solution, as a heuristic
-does, has recovered one; and `strRecoveryBCfg` solves the restricted problems
-on a copy of the `Block` configured by that `BlockConfig` (say, with another
-formulation of the components) rather than on the `Block` itself (since the
-next release). A second recovery, after the Lagrangian dual of the original
-objective, is the restricted problem of the *penalties*: the components give,
-by `Block::get_fixing_penalties()`, by how much their optimal value worsens if
-each binary is fixed to 0 or to 1 at the current multipliers, the share
-`dblPenaltyRecoveryFrac` of the binaries of smallest penalty at 1 is kept free
-and the others are fixed to 0, and the problem is solved by the `:Solver` of
-`strPenaltyRecoveryBSC`, on a copy configured by `strPenaltyRecoveryBCfg` if
-it is not empty (since the next release; a component that gives no
-penalties, as the base `Block`, leaves it unsolved). On the Generalized
-Assignment Problem the recovery may also be the
-`RepairGeneralizedAssignmentSolver` of its module, a greedy construction and a
-local search in place of a restricted MIP. Finally,
+the `Constraint`s of a sub-`Block` but not in its `Objective`. The restricted
+problems of the recovery are solved on a copy of the `Block` configured by the
+`BlockConfig` of `strRecoveryBCfg` (say, with another formulation of the
+components), if it is not empty, rather than on the `Block` itself. With
+`intRecoveryStart` the best solution found is written into the `Variable`s
+that a stage of the recovery does not fix before its `:Solver` is called (in
+the stage that fixes nothing whatever the `:Solver` is, in the other two only
+when it is not a `:MILPSolver`, which gets it by `intRecoveryMIPStart`), so
+that a heuristic that improves the point the `Variable`s hold starts from it;
+with `intRecoveryPrices` the current multipliers are written as the dual
+values of the relaxed `Constraint`s, where a `:Solver` that prices its moves
+by them finds them (all since SMS++ 0.9.0). A second recovery, after the
+Lagrangian dual of the original objective, is the restricted problem of the
+*penalties*: the components give, by `Block::get_fixing_penalties()`, by how
+much their optimal value worsens if each binary is fixed to 0 or to 1 at the
+current multipliers, the share `dblPenaltyRecoveryFrac` of the binaries of
+smallest penalty at 1 is kept free and the others are fixed to 0, and the
+problem is solved by the `:Solver` of `strPenaltyRecoveryBSC`, on a copy
+configured by `strPenaltyRecoveryBCfg` if it is not empty. A component that
+gives no penalties, as the base `Block`, leaves it unsolved, and with
+`intPenaltyRecoveryOnce` it is solved only once since `set_Block()`, i.e., at
+the root of a branch-and-bound whose nodes are solved by the same heuristic
+(all since SMS++ 0.9.0). Two more `:Solver`s start from the incumbent, i.e.,
+the best solution found since `set_Block()` (since SMS++ 0.9.0). The one of
+`strImproveBSC` (say, a local search) runs at the end of the first
+`compute()` that comes after `intImproveAfter` calls and `dblImproveAfter`
+seconds since `set_Block()`, so that a branch-and-bound that closes the
+instance fast spends no time on it at the root, and then at the end of each
+one where the incumbent has improved. The one of `strRINSBSC`, typically a `:MILPSolver` with a limit on
+the nodes, solves every `intRINSFreq` calls, and whenever the incumbent has
+improved, the restricted problem of RINS ([Danna et al.
+2005](Z-bibliography.md#ref-danna2005)), where the binaries whose value in
+the convexified solution is within `dblRINSAgreeTol` of the one in the
+incumbent are fixed to the latter and the incumbent is the MIP start. On the
+Generalized Assignment Problem the recovery and the improvement may also be
+the `RepairGeneralizedAssignmentSolver` of its module, a greedy construction
+and a local search in place of a restricted MIP. Finally,
 `dblMaxTime` is the time given to the heuristic as a whole, out of which the
 iterations leave a reserve for the final recovery (the `dblMaxTime` of the
 `:Solver` of `strRecoveryBSC`, but at most half of the total).

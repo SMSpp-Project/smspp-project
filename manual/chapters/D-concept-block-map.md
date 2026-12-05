@@ -360,7 +360,7 @@ others gives a Lagrangian dual that is not weaker than the original one. A `:MIL
 representation, while a `LagrangianDualSolver` relaxes the rows of the father
 and leaves independent knapsacks to the `:Solver`s of `BinaryKnapsackBlock`,
 whose `get_fixing_penalties()` gives the penalties of fixing each item by one
-forward and one backward dynamic programming (since the next release). The
+forward and one backward dynamic programming (since SMS++ 0.9.0). The
 first module also has a heuristic `:Solver`,
 `RepairGeneralizedAssignmentSolver`, which turns the point the `Variable`s
 hold, say the Lagrangian solution, into a feasible assignment by a greedy

@@ -175,7 +175,10 @@ The main public methods, grouped by purpose, are the following:
   `get_valid_upper_bound( bool conditional )`,
   `get_valid_lower_bound( bool conditional )`,
   `set_objective_weight( double )`, `set_variable_weight( double )`
-  (cf. [§5.4](05-variable-constraint-objective.md#sec-5-4));
+  (cf. [§5.4](05-variable-constraint-objective.md#sec-5-4)), and
+  `get_fixing_penalties( ... )`, by how much the optimal value worsens if
+  each binary `ColVariable` is fixed to 0 or to 1, which the base `Block`
+  does not give (since SMS++ 0.9.0);
 - *input and output*: `load( std::istream & , char )`,
   `load( const std::string & , char )` (which opens the named file,
   prefixed by the global prefix of `set_filename_prefix()`, and calls
