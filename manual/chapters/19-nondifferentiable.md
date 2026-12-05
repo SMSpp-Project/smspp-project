@@ -170,7 +170,15 @@ quadratic 0-th component: inside the stabilizing term with the proximal
 stabilization, and as it is in the `Objective` with the trust region or with
 no stabilization (these two since SMS++ 0.9.0); with the dual form, and with
 the level or the doubly stabilized one, the construction of the MP throws
-`std::logic_error`.
+`std::logic_error`. Both forms, instead, can give the proximal term a
+diagonal metric $w > 0$ (`set_metric()`, since SMS++ 0.9.0), i.e., the term
+$\frac{1}{2t} \sum_j d_j^2 / w_j$ of the primal MP, or
+$\frac{t}{2} \sum_j w_j z_j^2$ of the dual one. This is the Euclidean term
+in the variables $x_j / \sqrt{w_j}$; however, the cuts are written in the
+original variables and do not depend on $w$, which can therefore change
+between two solutions of the MP with the bundle kept as it is. Only the
+proximal stabilization takes it (in the dual form, not with the fixed
+curvature of `set_fixed_curvature()`).
 
 We remark that more than an optimal value is required of the `:Solver`
 of the MP
@@ -327,6 +335,31 @@ a lower bound $LB$ is known ($m_l$ = `dblLStabM`) and $\Delta$
 exogenous otherwise, an empty level set making the level a valid lower
 bound.
 
+*The metric.* With `set_metric()` the MP has the diagonal metric $w$ of
+[§19.2](19-nondifferentiable.md#sec-19-2), and the norm of $z^*$ in the
+stopping test and in the heuristics of $t$ is
+$( \sum_i w_i ( z^*_i )^2 )^{1/2}$, while the Lipschitz constants of the
+components stay Euclidean (since SMS++ 0.9.0). The method can also update
+the metric, at up to `intMetricUpd` serious steps. The complexity
+bounds of the methods of the bundle family depend on the instance through
+the product of $\sum_i ( x^*_i - x^0_i )^2 / w_i$, the squared distance of
+the optimum from the starting point, and of $\sum_i w_i G_i^2$, with $G_i$
+a bound on the $i$-th component of the subgradients; by Cauchy-Schwarz, the
+product is smallest for $w_i \propto | x^*_i - x^0_i | / G_i$. At a
+serious step the distance is estimated by that ($\Delta_i$) of the
+stability center from the starting point, and $G_i$ by the linearizations
+in the bundle. A coordinate that has not moved gets the average $m$ of the
+$\Delta_j G_j$, i.e., the candidate is $w'_i = ( \Delta_i + m / G_i ) /
+G_i$, normalized to the geometric mean of the current weights (to which $t$
+is tuned). It is taken only if some weight changes by a factor
+`dblMetricWorth` at least, and the weights then move a fraction
+`dblMetricStep` of the way to it on a logarithmic scale, which damps the
+noise of the estimates. It is fair to remark that such an estimate is only
+as good as its distances; hence, when the method without a metric hardly
+moves from the starting point, its first serious steps say little about
+$x^*$, and a metric given at the start (say, from the duals of a continuous
+relaxation) is usually preferable.
+
 *Management of the bundle.* At most `intBPar2` linearizations are kept
 per component, between `intBPar4` and `intBPar3` new ones are fetched
 from it at each evaluation, and those unused in the last `intBPar1` MPs
@@ -358,6 +391,8 @@ them).
 | `dblCmpAggr` | 0 | aggregation of the hard components |
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
 | `dblMPXRefTol` | 0 | how far the stability centre moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
+| `intMetricUpd` | 0 | serious steps at which the metric of the stabilizing term may be updated, 0 none (since SMS++ 0.9.0) |
+| `dblMetricWorth`, `dblMetricStep` | 2, 0.5 | change of a weight that makes an update worth it, step of an update (since SMS++ 0.9.0) |
 
 As for convergence, we only state it in the simplest case, i.e., with exact
 oracles and the proximal stabilization, in which the SS test of line 12
@@ -527,7 +562,11 @@ the next, and it only receives the rows that have been added, removed or
 changed, which lets it restart from the previous base, as
 [§19.2](19-nondifferentiable.md#sec-19-2) requires of the `:Solver` of the MP.
 It handles the proximal and the doubly stabilized MP with a linear 0-th
-component. It throws `std::invalid_argument` on the dual MP, easy components,
+component, and (since SMS++ 0.9.0) the diagonal metric of the proximal term,
+which it sees as the Euclidean term in the variables $\delta$ with
+$d = S \delta$ and $S = diag( \sqrt{w} )$: the rows and the linear part
+are multiplied by $S$, and the box is divided by it. A change of the metric
+only rebuilds the state of BDMinQuad, and the bundle of the MP is kept. It throws `std::invalid_argument` on the dual MP, easy components,
 linear constraints, a hosted `Block`, integer coordinates, a quadratic 0-th
 component, the scaling of the components, a concave component, a hard
 component that is not a `PolyhedralFunctionBlock`, a center out of the box,

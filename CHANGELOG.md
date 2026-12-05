@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the diagonal metric of the stabilizing term of the bundle in the manual
+  (section 19.2, the paragraph "The metric" of section 19.3, Table 19.1
+  and section 19.5): `MasterProblemBlock::set_metric()`,
+  `BundleSolver::set_metric()` with `intMetricUpd`, `dblMetricWorth` and
+  `dblMetricStep`, and `BDMinQuadSolver` with the metric
+
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,
   older than those of the image of the nightly pipeline (e.g., Boost 1.83,
