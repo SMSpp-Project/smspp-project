@@ -83,6 +83,12 @@ the function that computes it, which therefore does not look at `dblAbsAcc`).
 For an `R3BSolver` this tolerance is its own `dblRelAcc` ($10^{-6}$ by
 default), not that of its inner `:Solver`, and the `R3BSolver`s are compared
 as any other `:Solver`, with the bound that their `intR3BKind` lets through.
+A `:Solver` that has a solution has to give a finite bound on the side it
+is compared on, whatever its $\varepsilon_k$: a relaxation declared by `-R`
+the lower one whatever its status, any other `:Solver` at least one of the
+two when it returns `kOK`. An interval such as $[ -\infty , +\infty ]$,
+which no comparison can contradict, then makes the verdict `KO` (since the
+next release).
 Thus, the behavior is decided by the configuration files, which differ
 between the three arrangements while the code stays the same.
 

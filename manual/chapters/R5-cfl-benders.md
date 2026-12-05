@@ -207,7 +207,8 @@ that of the Benders formulation of this recipe in its slack-arcs variant
 
 ## Expected behavior
 
-With the option `-v` (or the environment variable `verbose`), or for a
+With the option `-v`, which a battery passes to each tester it runs when its
+shell variable `verbose` is set (since SMS++ 0.9.0), or for a
 comparison that fails, `CFL_test` prints at each solve one line with the time
 and the value of each of the two `:Solver`s of $B_1$ (the `GRBMILPSolver`, and
 the `R3BSolver` whose inner `:Solver` works on $B_2$), followed by the

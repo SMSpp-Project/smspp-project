@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
+  on the Ubuntu 24.04 of the runner, with the packages of the distribution,
+  older than those of the image of the nightly pipeline (e.g., Boost 1.83,
+  for which `CSPBlock` writes the shim of Boost.Process v1), then the unit
+  tests and the makefiles of every module, as on macOS
+
 - `CSPBlock`, the module of the `Block` of the constraint satisfaction
   problems of constraint programming (CP): the submodule, `BUILD_CSPBlock`,
   the feature `csp` of the smspp port of the vcpkg registry, the module in
@@ -45,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the workflow Platforms runs `NetCDF_test` of SMS++ besides the unit tests,
+  since it is the only test that meets on every compiler how the `State` and
+  the `Solution` are moved, which MSVC got wrong in `LagBFunction`
+
 - the nightly job `nightly:modules` builds the testers of the tests too,
   which import the C++20 modules there (`SMSpp_TESTS_IMPORT` of the tests),
   within 2 hours; section 2 of the user manual describes the option
@@ -57,6 +67,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `vcpkg.json` takes HiGHS 1.16.0 by an override, rather than the 1.13.1 of
   its `builtin-baseline`, so that `INSTALL.ps1` installs on Windows a HiGHS
   as recent as the head of the branch of HiGHS that `INSTALL.sh` builds
+
+- `vcpkg.json` takes HiGHS with its feature `extras`, i.e., with the HiPO
+  interior point solver on OpenBLAS, which `INSTALL.sh` builds too, so that
+  `HiGHSMILPSolver` has HiPO on Windows as well; section 2 of the manual
+  says it
 
 - the functions of the modules are included before the modules [see
   `SMS++/cmake/SMSppModule.cmake`], the symbols of a DLL are all exported on
@@ -75,6 +90,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler, as the makefiles do for CPLEX
 
 ### Fixed
+
+- `INSTALL.sh` with an `--install-root` other than the default writes in
+  `extlib/makefile-paths` the `LEMON_ROOT` of the abLEMON it has installed,
+  without which the makefiles of `MCFLemonSolver` looked for it in
+  `/opt/abLEMON`
 
 - `INSTALL.sh` installs on macOS the MiniZinc bundle that `FlatZincCSPSolver`
   of `CSPBlock` runs as the cask `minizincide`, with CP-SAT, Gecode and

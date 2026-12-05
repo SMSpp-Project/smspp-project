@@ -121,6 +121,12 @@ uniformly. Preserve them on every update.
   alters a `:Block`, a `:Solver`, a class, a parameter or a behavior
   updates in the same merge request the chapters, recipes, appendix D,
   glossary and bibliography that name it (`CONTRIBUTING.md`, item 2).
+- **Links to source lines** (`[`File.h:a-b`](.../-/blob/develop/...#La-b)`)
+  drift as the code moves: `python3 manual/build/check-linerefs.py`, run
+  from the umbrella after a fetch of the submodules, maps each range onto
+  `origin/develop` and says which links have moved; `--apply` rewrites
+  those whose lines are still there unchanged, the others are fixed by
+  hand.
 - **Every non-trivial claim and every code snippet must be checked
   against the real headers/sources.** Snippets are meant to compile
   against the real APIs. Concrete facts established this way that are
@@ -312,7 +318,8 @@ Result: Doxygen at `…/smspp-project/`, manual at `…/smspp-project/manual/`.
    "(since SMS++ x.y.z)" of the release just made become true and stay.
 2. **Diff the source tree** (the CHANGELOGs of the modules since the last
    tag, then the code) against what the manual states; re-verify changed
-   APIs and every code snippet.
+   APIs and every code snippet, and run `build/check-linerefs.py` (see
+   §3) for the links to source lines.
    Re-verify any Doxygen URL whose class was added/renamed (hashes
    change).
 3. **Beta / under-development / planned items** — revisit each, since

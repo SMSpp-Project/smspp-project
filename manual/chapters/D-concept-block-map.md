@@ -30,6 +30,7 @@ develops, together with two results on their decompositions that follow from
 | `Modification`, abstract `Modification`, the Janus discipline | `MCFBlock`, `BinaryKnapsackBlock` | [§8](08-modification-janus.md#ch-8) |
 | Typing a `Modification` by `memo_cast()` (since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§8](08-modification-janus.md#ch-8), [§A.6](A-writing-block.md#sec-A-6) |
 | `Solution` (`Block`-specific, physical and abstract) | `MCFSolution`, `BinaryKnapsackSolution` | [§9](09-solution.md#ch-9) |
+| Reduced cost of a `ColVariable` out of the dual values, `reduced_cost()` (since SMS++ 0.9.0) | the abstract representation of any `Block` | [§9.4](09-solution.md#sec-9-4) |
 | R3 Block (non-trivial relaxation) | CFL, `MCFBlock` flow relaxation | [§10](10-r3block.md#ch-10), [R3](R3-cfl-three-ways.md#rec-R3) |
 | The LP dual of an `AbstractBlock`, or of the mirror of any `Block`, as an R3 Block that follows the changes of the costs and of the sides (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4) |
 | The primal solution of an `AbstractBlock` solved through its LP dual, by the `R3BSolver` with `intR3BDualSol` (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4), [§10.9](10-r3block.md#sec-10-9) |
@@ -274,6 +275,60 @@ netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
 and quasigroup benchmarks in the suite `tests/CSPBlock`.
 
+*`TwoStageStochasticBlock`.* Its static constraints are the
+non-anticipativity constraints, which tie the here-and-now `Variable`s of
+the scenarios in one of two forms, chosen by the `SimpleConfiguration<int>`
+`f_static_constraints_Configuration` of its `BlockConfig`: 0, the anchor
+form $x^0 = x^s$, and 1, the sequential form $x^{s-1} = x^s$, for
+$s = 1, \dots, S - 1$. The two define the same set and the same Lagrangian
+bound, but the dual of the anchor form is usually far better conditioned,
+and the anchor form is the default (since SMS++ 0.9.0; before, the
+sequential one was).
+
+*`MultiStageStochasticBlock`.* This `Block` aggregates one
+`TwoStageStochasticBlock` per outer scenario, which it can build on several
+threads while it is de-serialized if its `BlockConfig` is set before
+([§11.6](11-configuration.md#sec-11-6)); in the tools,
+`smspp_mssb_solver` applies the `BlockConfig` of its `-B` both before and
+after the de-serialization (since SMS++ 0.9.0), so that `-B
+InnerBCfg-par.txt` has the inner `Block`s built on 8 threads, while the
+other tools apply it after only, as before.
+
+*`SDDPBlock`.* This `Block` represents a multistage stochastic program
+whose stages are sub-`Block`s, each with a polyhedral approximation of its
+future cost function, and whose uncertainty is a finite set of scenarios,
+each made of one sub-scenario per stage
+([`SDDPBlock.h`](https://gitlab.com/smspp/sddpblock/-/blob/develop/include/SDDPBlock.h)).
+`SDDPSolver` trains the cuts by the Stochastic Dual Dynamic Programming
+(SDDP) method of the StOpt library, an optional dependency, and
+`ParallelSDDPSolver` does the same with the subproblems of a pass solved in
+parallel. Then `SDDPGreedySolver` simulates one scenario on the cuts, and
+`SDDPSimulationSolver` all of them. As usual in SDDP, the first stage is
+deterministic: the training gives it the data of a single scenario
+(`intFirstStageScenarioId`, by default the 0-th), rather than their
+expectation, while a simulation gives each stage, the first one included,
+the data of its scenario. The simulations of a pass (`intNbSimulForward`,
+`intNbSimulBackward` and `intNbSimulCheckForConv`) are distinct scenarios,
+drawn without replacement; hence, `compute()` throws if one asks for more
+of them than the scenarios (since the next release). Since the backward
+pass draws the same sample at each iteration, its value is a lower bound
+only if it takes all the scenarios (the default); also, the forward value
+is the expected cost of the policy only if the check of the convergence
+takes them all. With smaller samples both values are estimates, and the
+training may stop early with the status `kCurveCross` when their
+difference changes sign. When the scenarios change after a training
+(`SDDPBlock::set_scenarios()`, or `-r` of the tool), `intCutsOnChange`
+decides what the next `compute()` does of the cuts: 0 keeps them as they
+are, valid or not; 1 (since SMS++ 0.9.0) moves them by the amount that keeps
+them valid under the Lipschitz constants of `vdblScenarioLipschitz`,
+removing them at the stages where that amount is not finite; 2, the
+default, removes them, as a solution from scratch does. In the tools, `smspp_sddp_solver` trains and
+simulates an `SDDPBlock` read from netCDF, and it is run by the battery
+`batches-sddp/batch` of the suite `tests/InvestmentBlock`. Its `-n` is the
+number of sub-`Block`s per stage, which the dimension `NumSubBlocksPerStage`
+of the file overrides (the tool warns when it does), and under MPI only the
+first rank prints the outcome and writes the files (since SMS++ 0.9.0).
+
 *`GeneralizedAssignmentBlock` and `MultiKnapsackAssignBlock`.* The first
 represents the Generalized Assignment Problem
 $$
@@ -294,7 +349,14 @@ given at most one of $R$ classes of items and holds items of that class only
 It has one `BinaryKnapsackBlock` per pair of a knapsack $i$ and a class $k$,
 whose capacity is 0 and whose first item is the binary $y_{ik}$, with weight
 $-C_i$ and profit 0; the father holds the assignment rows and the rows $\sum_k
-y_{ik} \le 1$. A `:MILPSolver` solves either problem out of the abstract
+y_{ik} \le 1$. The `BlockConfig` of
+`MultiKnapsackAssignBlock` can select instead, by its structure
+`Configuration` (since the next release), the surrogate formulation of
+[Lalonde, Côté and Gendron 2022](Z-bibliography.md#ref-lalonde2022), in
+which the profits go on the binaries $t_j$ of one more `BinaryKnapsackBlock`,
+with all the items and capacity $\sum_i C_i$, linked to the $x$ by the rows
+$t_j \le \sum_i x_{ij}$ of the father; relaxing these together with the
+others gives a Lagrangian dual that is not weaker than the original one. A `:MILPSolver` solves either problem out of the abstract
 representation, while a `LagrangianDualSolver` relaxes the rows of the father
 and leaves independent knapsacks to the `:Solver`s of `BinaryKnapsackBlock`,
 whose `get_fixing_penalties()` gives the penalties of fixing each item by one
@@ -304,7 +366,17 @@ first module also has a heuristic `:Solver`,
 hold, say the Lagrangian solution, into a feasible assignment by a greedy
 construction guided by it and a local search with shift and swap moves, and
 which may be the primal recovery of a `PrimalProximalHeur` ([Recipe
-R4](R4-cfl-lagrangian.md#rec-R4); since the next release). The batteries of
+R4](R4-cfl-lagrangian.md#rec-R4); since the next release). With a positive
+`intChainLength` it goes on with the ejection chains of [Yagiura et al.
+2004](Z-bibliography.md#ref-yagiura2004), in which each job moves only to the
+`intCandAgents` agents of smallest reduced cost, out of the Lagrangian costs
+that the sub-`Block`s hold (or of the duals of the assignment rows, with
+`intPrices` = 1), and with a positive `intPathRelink` it relinks the best
+assignment with a pool of `intElite` good ones, as in [Yagiura et al.
+2006](Z-bibliography.md#ref-yagiura2006); with `intStart` = 1 it improves the
+assignment given by `set_start()`, or held by the `Variable`s, instead of
+building one, and with `intKeepElite` = 1 the pool survives from a
+`compute()` to the next (all since SMS++ 0.9.0). The batteries of
 both modules compare the two approaches
 ([`BSPar.txt`](https://gitlab.com/smspp/tests/-/blob/develop/GeneralizedAssignmentBlock/BSPar.txt):
 a `GRBMILPSolver` and two `LagrangianDualSolver`s, over a `BundleSolver` and
@@ -312,7 +384,9 @@ over a `SubGradSolver`); that of `MultiKnapsackAssignBlock` also has a
 `BranchAndXSolver` whose nodes are solved by the
 `LagrangianDualRelaxationSolver` on the same Lagrangian dual (since SMS++
 0.9.0), which solves the problem itself and is held to the interval of the
-`GRBMILPSolver`. For the Generalized Assignment Problem, the
+`GRBMILPSolver`, and an `R3BSolver` that solves the same Lagrangian dual on a
+copy in the surrogate formulation (since the next release), declared a
+relaxation. For the Generalized Assignment Problem, the
 Lagrangian bound is that of the Dantzig-Wolfe reformulation ([Dantzig and
 Wolfe 1960](Z-bibliography.md#ref-dantzig1960)), as [Proposition
 D.2](D-concept-block-map.md#prop-D-2) states.

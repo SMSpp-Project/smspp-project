@@ -104,7 +104,9 @@ Algorithm R2.1 is implemented by `compute()` in
 with `process_outstanding_Modification()` (lines 2-3), `preprocessing()` (line
 4) and `dynamic_programming()` (lines 5-11), which also record at line 9 which
 term gives the maximum, so as to rebuild the optimal solution backwards from
-$L_N$. They then add to the value the profit of the items preprocessed at 1,
+$L_N$; this record takes one bit per entry (since 0.9.0; before, one byte),
+and with $N + 1$ rows of up to $C + 1$ entries it is most of the memory of
+the Solver. They then add to the value the profit of the items preprocessed at 1,
 and fill the continuous items, if any, by a greedy algorithm on the capacity
 left by each entry of $L_N$. The index $i_0$, i.e., the first item whose data
 the pending `Modification`s change, is set to 0 by a larger capacity, a
@@ -150,6 +152,18 @@ still depends only on the entries of $L$ at the weights up to $j$. Note that
 residual capacity grows, since the items that were preprocessed as too heavy
 may then enter the slices before $i_0$; this is why the changes listed above
 set $i_0 = 0$.
+
+The parameter `intBoundPrune` (since SMS++ 0.9.0, 0 by default) turns
+[Algorithm R2.1](R2-knapsack-reopt.md#alg-R2-1) into a branch-and-bound on
+the states of the table: with 1, an entry $L_i(j)$ is not expanded when
+$L_i(j) + U_i(C - j)$ is below the best solution found so far, $U_i(c)$ being
+the Dantzig bound of the items still to be decided with capacity $c$, i.e.,
+the value of the continuous relaxation of their knapsack. Since every
+completion of the entry is feasible for that relaxation, no entry on an
+optimal path is pruned, and the optimal value and the solution are those of
+the full table; each column then keeps the list of its entries rather than
+the whole slice, and therefore no slice is stored, and a solve after one with
+`intBoundPrune` restarts from the first item whatever `dblReopt` says.
 
 ## Walk-through
 

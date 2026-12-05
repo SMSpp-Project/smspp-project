@@ -12,8 +12,8 @@
 #   4. disables the Wiki tab, which GitHub enables by default, everywhere     #
 #      but on the umbrella, whose Wiki tab receives the pages of the GitLab   #
 #      project wiki (a repository the native mirror does not cover);          #
-#   5. deletes on GitHub the branches deleted on GitLab, a deletion that      #
-#      the native mirror does not carry over.                                 #
+#   5. deletes on GitHub the branches and the tags deleted on GitLab, a       #
+#      deletion that the native mirror does not carry over.                   #
 # Re-running it is safe: existing repos and mirrors are detected and          #
 # skipped, so a new GitLab project only requires running this again.          #
 #                                                                             #
@@ -74,13 +74,14 @@ list_projects() {
       | @tsv'
 }
 
-# Print the names of the branches of the GitLab project $1 (URL-encoded path),
-# one per line; fail if any page cannot be read.
-gitlab_branches() {
-  local page=1 out
+# Print the names of the branches (or of the tags, if $2 is "tags") of the
+# GitLab project $1 (URL-encoded path), one per line; fail if any page cannot
+# be read.
+gitlab_refs() {
+  local page=1 out url="$API/projects/$1/repository/${2:-branches}"
   while :; do
     out=$(curl -sf -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
-            "$API/projects/$1/repository/branches?per_page=100&page=$page") \
+            "$url?per_page=100&page=$page") \
       || return 1
     jq -e 'type == "array"' >/dev/null <<< "$out" || return 1
     jq -r '.[].name' <<< "$out"
@@ -89,26 +90,30 @@ gitlab_branches() {
   done
 }
 
-# Delete from the GitHub repo $2 the branches that the GitLab project $1 no
-# longer has, but its default branch.
-prune_branches() {
-  local glb ghb dflt b
-  glb=$(gitlab_branches "$1") && [ -n "$glb" ] \
-    || { echo "   prune:  GitLab branches not read, skipped"; return; }
-  ghb=$(gh api --paginate "repos/$GH_ORG/$2/branches" --jq '.[].name') \
-    || { echo "   prune:  GitHub branches not read, skipped"; return; }
+# Delete from the GitHub repo $2 the branches (or the tags, if $3 is "tags")
+# that the GitLab project $1 no longer has, but its default branch; nothing is
+# deleted if the list of GitLab cannot be read in full.
+prune_refs() {
+  local kind=${3:-branches} ref glr ghr dflt r
+  [ "$kind" = tags ] && ref=tags || ref=heads
+  glr=$(gitlab_refs "$1" "$kind") \
+    || { echo "   prune:  GitLab $kind not read, skipped"; return; }
+  ghr=$(gh api --paginate "repos/$GH_ORG/$2/$kind" --jq '.[].name') \
+    || { echo "   prune:  GitHub $kind not read, skipped"; return; }
   dflt=$(gh repo view "$GH_ORG/$2" --json defaultBranchRef \
            --jq '.defaultBranchRef.name')
-  while IFS= read -r b; do
-    [ -n "$b" ] && [ "$b" != "$dflt" ] || continue
-    grep -qxF -- "$b" <<< "$glb" && continue
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    [ "$kind" = branches ] && [ "$r" = "$dflt" ] && continue
+    grep -qxF -- "$r" <<< "$glr" && continue
     if [ "${DRY_RUN:-0}" = "1" ]; then
-      echo "   prune:  would delete $b"
+      echo "   prune:  would delete $ref/$r"
     else
-      gh api -X DELETE "repos/$GH_ORG/$2/git/refs/heads/$b" >/dev/null \
-        && echo "   prune:  deleted $b" || echo "   prune:  delete $b FAILED"
+      gh api -X DELETE "repos/$GH_ORG/$2/git/refs/$ref/$r" >/dev/null \
+        && echo "   prune:  deleted $ref/$r" \
+        || echo "   prune:  delete $ref/$r FAILED"
     fi
-  done <<< "$ghb"
+  done <<< "$ghr"
 }
 
 while IFS=$'\t' read -r gl gh desc; do
@@ -195,10 +200,10 @@ while IFS=$'\t' read -r gl gh desc; do
         && echo "   mirror: sync triggered"
   fi
 
-  # 5) the push mirror does not carry the deletion of a branch over, hence a
-  #    branch deleted on GitLab is deleted on GitHub here; nothing is deleted
-  #    if the list of the GitLab branches cannot be read in full
-  prune_branches "$enc" "$gh"
+  # 5) the push mirror does not carry the deletion of a branch or of a tag
+  #    over, hence what is deleted on GitLab is deleted on GitHub here
+  prune_refs "$enc" "$gh" branches
+  prune_refs "$enc" "$gh" tags
 done < <(list_projects)
 
 # The wiki of the umbrella is a repository of its own (<project>.wiki.git) that

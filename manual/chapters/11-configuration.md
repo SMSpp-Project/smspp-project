@@ -406,6 +406,22 @@ no `f_extra_Configuration` at all, makes a BenForm `Block` throw
 provided: a configurable component that is logically part of the `Block` but
 structurally outside its sub-`Block` tree.
 
+A smaller use is that of `MultiStageStochasticBlock` (since SMS++ 0.9.0),
+whose `f_extra_Configuration`, if it is a `SimpleConfiguration< int >` with
+value $N > 1$, has its inner `TwoStageStochasticBlock`s built on $N$ threads
+while it is de-serialized (an experimental feature), and one after the other
+otherwise. Since it is read by `deserialize()`, it has effect only if the
+`BlockConfig` is set before, e.g., by the function `f` that
+`Block::new_Block( netCDF::NcGroup , Block * , f )` calls on the newly
+minted `Block` before de-serializing it
+([§18.5](18-factories-netcdf.md#sec-18-5)); this is what `par_build_test -B`
+of the tool `mssb_solver` does with `config/MSSBBCfg-par.txt`, and what
+`smspp_mssb_solver` itself does with the `BlockConfig` of its `-B`, which it
+applies both before and after the de-serialization (since SMS++ 0.9.0), so
+that `-B InnerBCfg-par.txt`, i.e., the "meta" `BlockConfig` `InnerBCfg.txt`
+of the inner `Block`s plus `MSSBBCfg-par.txt` for the
+`MultiStageStochasticBlock`, builds them on 8 threads.
+
 ## 11.7 Loading and serializing {#sec-11-7}
 
 A `Configuration` (of any of the above kinds) can be:

@@ -352,6 +352,13 @@ the `Block`, and `intR3BDualSol` has the inner `Solver` write its dual
 solution too, as the dual R3 Block needs (since SMS++ 0.9.0; [Chapter
 10](10-r3block.md#ch-10)).
 
+**Reduced cost.** The derivative of the Lagrangian function with respect
+to a `ColVariable`, which `reduced_cost()` reconstructs out of the dual
+values of its rows; its sign tells which bound of the `ColVariable` is
+active, and with the dual values of the `OneVarConstraint`s it gives the
+part left to the bounds implied by the type, which have no dual value of
+their own (since SMS++ 0.9.0; [§9.4](09-solution.md#sec-9-4)).
+
 **Serious step / null step.** The two outcomes of an iteration of a
 stabilized method: the stability center moves to the trial point when
 this gives a sufficient decrease of the function, and stays where it is

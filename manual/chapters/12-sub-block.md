@@ -151,7 +151,13 @@ contain, in place of each node injection, what
 the network, i.e., they become the balances of the network themselves. This
 saves one column and one row per node and time instant, while the rows that
 a `LagrangianDualSolver` relaxes remain those of the `UCBlock`; by default
-the rows stay where they were.
+the rows stay where they were. A `NetworkBlock` whose `Variable`s have been
+generated before it is asked keeps its node injections and its own balance
+rows, which happens whenever a `Solver` attached to it (e.g., the inner one
+of a `LagrangianDualSolver`) generates them first: hence (since the next
+release) the `UCBlock` asks its `NetworkBlock`s as soon as its `BlockConfig`
+is set, and the formulation does not depend on the order in which the
+`Solver`s are attached.
 
 The data of the problem is split accordingly: the data of a component live
 in its sub-`Block`, while those of the coupling live where the linking
