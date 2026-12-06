@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sddp_solver` solves, also as SDDiP with the copy of the state and a soft
   goal
 
+- the nested Benders form of a `MultiStageStochasticBlock`
+  (`get_Benders_form()`, at any depth and in both formats), whose
+  subproblems a `BendersDecompositionSolver` solves by another one, the
+  MILP regime giving the dual solution of a continuous master in the scale
+  of the value; Chapter 14 of the user manual describes it, and Appendix D
+  says so of `MultiStageStochasticBlock`
+
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,
   older than those of the image of the nightly pipeline (e.g., Boost 1.83,

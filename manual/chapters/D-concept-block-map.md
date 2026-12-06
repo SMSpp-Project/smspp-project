@@ -369,7 +369,14 @@ threads while it is de-serialized if its `BlockConfig` is set before
 `smspp_mssb_solver` applies the `BlockConfig` of its `-B` both before and
 after the de-serialization (since SMS++ 0.9.0), so that `-B
 InnerBCfg-par.txt` has the inner `Block`s built on 8 threads, while the
-other tools apply it after only, as before.
+other tools apply it after only, as before. Its `get_Benders_form()` (since
+SMS++ 0.9.0) gives the nested Benders form of the whole tree, at any depth
+and in both the baked and the shared-tree formats, which give the same tree
+of `Block`s: a `BendersDecompositionSolver` on the root solves it with its
+subproblems solved by another one, and so on
+([§14.6](14-lag-benders-bfunction.md#sec-14-6)); the
+leaves go back to the `MultiStageStochasticBlock` with
+`give_back_Benders_form()`.
 
 *`SDDPBlock`.* This `Block` represents a multistage stochastic program
 whose stages are sub-`Block`s, each with a polyhedral approximation of its

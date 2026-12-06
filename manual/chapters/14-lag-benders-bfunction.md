@@ -844,6 +844,29 @@ cannot share $(B)$, the second one reformulating what the first one has
 already changed: an `HQPSolver` with one of them as its inner `Solver` wants
 `intOneInner` 1, a single one for all the levels.
 
+*Nested Benders' decomposition.* A subproblem may be in the form of a
+Benders' decomposition in turn, and be solved by another
+`BendersDecompositionSolver`: this is the form that a
+`MultiStageStochasticBlock` gives through `get_Benders_form()` (since SMS++
+0.9.0), in which the root holds the first stage, each of its sub-`Block`s a
+continuous copy of it and the second stage of an inner
+`TwoStageStochasticBlock`, and so on down the tree, the leaves being
+coupled to the copies of all the stages above them. The cut of such a
+subproblem is read off the dual solution of the master of the inner
+`:Solver`: with all its cuts, the master is a lower approximation of the
+value of the subproblem that is exact at its optimum, hence its duals of the
+rows that couple the subproblem to the master above give a linearization of
+that value, as for a linear program, provided that the master is
+continuous. Since SMS++ 0.9.0 the MILP regime gives this dual solution, its
+duals of the rows of $(B)$ divided by the weight of the `Objective` of
+$(B)$ in the master, as the bounds are; the inner `:Solver` keeps its
+reformulation (`int_BDSlv_Restore` 0), or the master would be gone when the
+dual solution is asked for, and the subproblems of the deepest level are
+solved as linear programs. The configurations `BSPar-NBDS.txt` (two levels)
+and `BSPar-NBDS-4.txt` (one per level of four stages) of the suite
+`tests/TwoStageStochasticBlock` are examples, used by `batch-planning` of
+the suite `tests/MultiStageStochasticBlock`.
+
 <span id="tab-14-1"></span>**Table 14.1.** The parameters of
 `BendersDecompositionSolver` and their defaults.
 
