@@ -216,8 +216,10 @@ main predefined parameters are the following:
 - of type `int`: `intMaxIter` (the maximum number of iterations of
   the next call to `compute()`, after which `kStopIter` is returned;
   what an iteration is depends on the `:Solver`), `intMaxThread` (the
-  maximum number of threads that `compute()` can spawn, 0 meaning
-  that it only uses the thread that calls it) and `intEverykIt` (how
+  maximum number of threads that `compute()` can use, 1 meaning that it
+  only uses the thread that calls it and 0 that it uses as many as it
+  sees fit, up to all the cores, as the solvers of MILP do; since the
+  next release) and `intEverykIt` (how
   often, in iterations, the events of type `eEverykIteration` are
   called, 0 meaning never), all three from `ThinComputeInterface`,
   plus `intMaxSol` (the maximum number of different solutions to keep
@@ -239,7 +241,8 @@ main predefined parameters are the following:
 - of type `std::string`: `strLogFileName` (the name of the file of
   the log), from `Solver`.
 
-The defaults are `intMaxIter` $= \infty$, `intMaxThread` $= 0$,
+The defaults are `intMaxIter` $= \infty$, `intMaxThread` $= 1$ (but a
+`:MILPSolver` takes that of the solver it wraps),
 `intEverykIt` $= 0$, `intMaxSol` $= 1$, `intLogVerb` $= 0$, `intMaxDSol`
 $= 1$, `dblMaxTime` $= \infty$, `dblEveryTTm` $= 0$, `dblRelAcc`
 $= 10^{-6}$, `dblAbsAcc` $= \infty$, `dblUpCutOff` $= +\infty$,

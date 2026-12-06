@@ -3082,7 +3082,7 @@ The base \Solver class defines a set of ``general'' algorithmic parameters, desc
  \code{intEverykIt} & \code{int} & Every how many iterations the events of type \code{eEverykIteration} registered with the \Solver are called. The default is $0$, meaning that events of that type are never called, while $1$ means that they are called at every iteration. \\
  %
  \hline
- \code{intMaxThread} & \code{int} & The algorithmic parameter for setting the maximum number of threads (in a loose sense, say tasks) that the next call to \code{solve()} is allowed to spawn. The default is $0$, which means that \code{solve()} must only use the thread that is calling it. \\
+ \code{intMaxThread} & \code{int} & The algorithmic parameter for setting the maximum number of threads (in a loose sense, say tasks) that the next call to \code{solve()} is allowed to use: $1$ means that \code{solve()} must only use the thread that is calling it, $k > 1$ at most $k$ threads, and $0$ as many as it sees fit, up to all the cores. The default is $1$ (but a \code{:MILPSolver} takes that of the solver it wraps). \\
  %
  \hline
  \code{intMaxSol} & \code{int} & The algorithmic parameter for setting the maximum  number of different solutions to the \Block that the \Solver should attempt to obtain and store. Mathematical models can have (very) many solutions: an objective function precisely helps in selecting among them, but even that may not be enough to narrow the choice down to a single solution (multiple optima may exist, or quasi-optimal solutions may also be sought for for any number of reasons). On the other hand, a solution can be a ``big'' object, and storing it may be costly. It may be therefore helpful for a Solver to know beforehand how many different solutions the user would like to get. Among the reasonable values for this parameter, $1$ says ``I don't care of multiple solutions, give me only the best one'', and $0$ says ``I don't care of solutions at all, just tell me if there is any, and what its value is''. The default is $1$. \\
@@ -3162,7 +3162,7 @@ The base \code{Function} class defines a set of ``general'' algorithmic paramete
  \code{intEverykIt} & \code{int} & Every how many iterations the events of type \code{eEverykIteration} registered with the \code{Function} are called. The default is $0$, meaning that events of that type are never called, while $1$ means that they are called at every iteration.\\
  %
  \hline
- \code{intMaxThread} & \code{int} & The parameter for setting the maximum number of threads (in a loose sense, say tasks) that the next call to \code{compute()} is allowed to spawn. The default is $0$, which means that \code{compute()} must only use the thread that is calling it.\\
+ \code{intMaxThread} & \code{int} & The parameter for setting the maximum number of threads (in a loose sense, say tasks) that the next call to \code{compute()} is allowed to use: $1$ means that \code{compute()} must only use the thread that is calling it, $k > 1$ at most $k$ threads, and $0$ as many as it sees fit, up to all the cores. The default is $1$.\\
  %
  \hline
  \code{dblMaxTime} & \code{dbl} & The parameter for setting the maximum time limit for the next call to \code{compute()}. The value is assumed to be in seconds, and it's a double (so both very fast and very slow computations are supported). The \code{Function} class (so far) does not explicitly distinguish between ``wall-clock time'' and ``CPU time'', which may be rather different especially in a parallel environment. The default is $+\infty$.\\

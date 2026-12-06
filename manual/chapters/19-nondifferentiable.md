@@ -504,8 +504,9 @@ and one based on the outcome of each step (1), `intMLTrainOnline` 1 trains the
 network at the end of each `compute()`, and `dblMLTPenalty` (since SMS++
 0.9.0) weighs a term $\lambda t^2 / 2$ that keeps the loss 0 from pushing $t$
 up without end. One network can be shared among several solvers, one per
-instance, to train it over many instances. Torch is given $\max \{ 1 ,$
-`intMaxThread` $\}$ threads, and hence the default run is reproducible; with
+instance, to train it over many instances. Torch is given
+`intMaxThread` threads (one per core with 0), and hence the default run,
+with 1, is reproducible; with
 more threads, the order of the sums of the network, and with it the
 trajectory, may change from a run to the next. The default run does not depend
 on the initial weights: with `intMLFeatures` 1 the last layer starts null, and

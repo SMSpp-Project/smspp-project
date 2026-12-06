@@ -859,7 +859,7 @@ already changed: an `HQPSolver` with one of them as its inner `Solver` wants
 | `int_BDSlv_Unified` | 0 | 0 separate cuts, 1 unified, 2 deepest |
 | `int_BDSlv_Restore` | 0 | 1 gives $(B)$ back after each `compute()` |
 | `int_BDSlv_iBCopy` | 0 | reserved: any other value throws |
-| `intMaxThread` | 1 (0 in `ThinComputeInterface`) | threads for the subproblems of a round, for the attachment of their `:Solver`s and for the recovery |
+| `intMaxThread` | 1 | threads for the subproblems of a round (0 one per core), for the attachment of their `:Solver`s and for the recovery |
 | `dblTRRadius` | 0 | initial radius of the trust region, 0 for none |
 | `dblCutTol` | $10^{-9}$ | relative violation for a cut to be added |
 | `dblSubLB` | $-\infty$ | global lower bound of each $v^k$ (convex regime; since SMS++ 0.9.0) |
