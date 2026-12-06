@@ -14,7 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finite-domain representation, read from the file `output.sas` of Fast
   Downward, with one `MCFBlock` per state variable linked by the operators;
   the user manual has it in the introduction and in Appendix D, and the
-  README among the modules; the packages will have it from the next release
+  README among the modules; the packages will have it from the next release;
+  Appendix D also says how its initial state, goal, costs and operators are
+  changed in place, and the suite `tests/PlanningBlock` cross-checks a
+  `:MILPSolver` and a `LagrangianDualSolver` on its structures
 
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,

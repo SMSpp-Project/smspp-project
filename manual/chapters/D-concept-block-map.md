@@ -295,8 +295,14 @@ the second (`kTimeExpanded`) the graphs are expanded over a horizon,
 the `AbstractBlock` holds the operator of each step, and further rows
 hold the prevail conditions; an integer solution is a plan. In both the
 father has the shape that `LagrangianDualSolver` decomposes, with each
-`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The tests of
-the module are in its `test/` directory.
+`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The initial
+state, the goal, the costs and the availability of the operators can be
+changed in place (`chg_init()`, `chg_goal()`, `chg_costs()`,
+`open_ops()`, `close_ops()`): the change goes to the `MCFBlock`s as a
+moved supply and as arcs closed and opened, and to the `AbstractBlock` as
+`Variable`s fixed to 0 and new coefficients of the `Objective`, so that
+the `Solver`s of the sub-`Block`s see it as their own `Modification`s. The
+tests of the module are in its `test/` directory.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the
 non-anticipativity constraints, which tie the here-and-now `Variable`s of
