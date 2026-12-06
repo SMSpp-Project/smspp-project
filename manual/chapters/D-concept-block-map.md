@@ -312,7 +312,16 @@ changed in place (`chg_init()`, `chg_goal()`, `chg_costs()`,
 `open_ops()`, `close_ops()`): the change goes to the `MCFBlock`s as a
 moved supply and as arcs closed and opened, and to the `AbstractBlock` as
 `Variable`s fixed to 0 and new coefficients of the `Objective`, so that
-the `Solver`s of the sub-`Block`s see it as their own `Modification`s. The
+the `Solver`s of the sub-`Block`s see it as their own `Modification`s.
+These methods are registered in the methods factory, with their getters,
+so that a `StochasticBlock` can apply a scenario to a `PlanningBlock`, which
+is then the scenario of a `TwoStageStochasticBlock` (the generator
+`planning_tssb_gen` and the battery `batch-planning` of the suite
+`tests/TwoStageStochasticBlock` write and solve such stochastic planning
+tasks, by the deterministic equivalent and by the Lagrangian dual over the
+scenarios); a
+`PlanningBlockChange` holds such a change, with its undo and its netCDF
+format, and the copy of a `PlanningBlock` is its R3 `Block`. The
 tool `smspp_planningblock_solver` (`tools/planningblock_solver/`) reads a
 `PlanningBlock` from `output.sas` or from netCDF, gives it the structure
 of its `BlockConfig` (by default, the state equation) and prints the plan,
