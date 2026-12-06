@@ -160,7 +160,7 @@ SMS++ Wiki.
     * [Recipe R3](chapters/R3-cfl-three-ways.md#rec-R3). CFL three
       ways: cuts, MCF relaxation, Lagrangian.
     * [Recipe R4](chapters/R4-cfl-lagrangian.md#rec-R4). CFL by
-      Lagrangian decomposition, with `PrimalProximalHeur`.
+      Lagrangian relaxation, with `PrimalProximalHeur`.
     * [Recipe R5](chapters/R5-cfl-benders.md#rec-R5). CFL by Benders
       cuts generated on demand.
 * **Part IV: Developer's Guide (Appendix).**

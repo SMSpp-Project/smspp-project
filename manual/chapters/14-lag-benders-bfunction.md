@@ -17,7 +17,7 @@ decompositions out of them, `LagrangianDualSolver` and
 `Block` and presents it, evaluated, as a first-order function of some outer
 `Variable`s. This turns the idea "the value of a function is the optimum of
 a subproblem" ([§13.2](13-function-family.md#sec-13-2)) into reusable
-components, which are the engines of Lagrangian decomposition
+components, which are the engines of Lagrangian relaxation
 ([Recipe R4](R4-cfl-lagrangian.md#rec-R4)) and of Benders decomposition
 ([Recipe R5](R5-cfl-benders.md#rec-R5)).
 
@@ -149,6 +149,17 @@ turning $(B)$ into $\varphi$, evaluating it by calling a `:Solver`
 registered to $(B)$, maintaining the local and global pools, and keeping
 $\varphi$ in sync as $(B)$ changes. It is not supposed to have any
 `Variable` or `Constraint` beyond those of $(B)$.
+
+When $X$ is unbounded, $\varphi(y)$ may be $+\infty$, and the inner
+`:Solver` proves it by a direction $\chi$ of $X$ along which the objective of
+(14.1) grows indefinitely; `has_var_direction()` then tells it, and
+`LagBFunction` turns $\chi$ into a vertical linearization
+([`LagBFunction.cpp:1954-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1954-1969)).
+For a linear $c$ and $g(x) = b - A x$ (as in
+[§13.2](13-function-family.md#sec-13-2)), $\varphi(y) = +\infty$ wherever
+$c \chi > y (A \chi)$, hence $c \chi \le y (A \chi)$ holds on the domain of
+$\varphi$: it is the feasibility cut of the Lagrangian dual
+$\min \{ \varphi(y) \}$, which cuts off the current $y$.
 
 ### The global pool
 
@@ -437,7 +448,8 @@ linearization of (i) is $g x + \alpha$ with $g$ and $\alpha$ obtained
 from $(\lambda, \mu)$, $A$ and $b$; the
 `BendersBFunction` stores them in its pools. For a nonlinear convex $(B)$ the
 same holds with Lagrangian duality in place of linear duality, under a
-constraint qualification.
+constraint qualification
+([Geoffrion 1972](Z-bibliography.md#ref-geoffrion1972)).
 
 The dual solution of the last `compute()` is asked of the `:Solver` of $(B)$
 once, and $g$ is computed out of it once (since SMS++ 0.9.0):
@@ -589,9 +601,14 @@ indifferent to what the others are. We remark that the guarantees of Lemmas
 [14.1](14-lag-benders-bfunction.md#lem-14-1) and
 [14.3](14-lag-benders-bfunction.md#lem-14-3) hold only as far as the inner
 `:Solver` returns optimal (or $\varepsilon$-optimal) primal and dual
-solutions: an inner `:Solver` that only returns feasible ones gives valid
-bounds in the direction of [Lemma 14.1](14-lag-benders-bfunction.md#lem-14-1)
-but not, in general, valid Benders cuts.
+solutions, which is what makes the linearizations exact at the point where
+they are computed. A solution of $(B)$ that is only feasible still gives a
+valid linearization of (14.1), i.e., a minorant of $\varphi$ when $(B)$ is a
+maximization, but the value that `LagBFunction` gives as a bound is not that
+of the solution: it is `get_upper_estimate()`, i.e., the upper bound
+`get_ub()` of the inner `:Solver` (the lower bound for a minimization), which
+is valid only as far as that of the inner `:Solver` is
+([`LagBFunction.h:2002-2058`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2002-2058)).
 
 ## 14.5 Idioms {#sec-14-5}
 
@@ -627,7 +644,7 @@ $x$ can make unsatisfiable carry a slack with a large cost) needs none.
 
 The `BendersDecompositionSolver` is a `CDASolver` that, attached to a suitably
 structured `Block` $(B)$, builds and solves its Benders decomposition
-([`BendersDecompositionSolver.h:119-310`](https://gitlab.com/smspp/bendersdecompositionsolver/-/blob/develop/include/BendersDecompositionSolver.h#L119-310)).
+([`BendersDecompositionSolver.h:122-313`](https://gitlab.com/smspp/bendersdecompositionsolver/-/blob/develop/include/BendersDecompositionSolver.h#L122-313)).
 The `Block` is assumed to encode
 
 $$
@@ -765,12 +782,14 @@ whenever the rows that the master can make unsatisfiable carry a slack with a
 large enough cost, and which requires nothing of the `:Solver` of the
 subproblems. With 1, the default, the cut is the Farkas certificate of [Lemma
 14.3](14-lag-benders-bfunction.md#lem-14-3) (ii), which the `:Solver` of the
-subproblem has to produce. With 2, it is a combinatorial (no-good) cut, which
-only forbids the current assignment of the complicating `Variable`s, and it
-needs all of them to be binary ([Codato and Fischetti
-2006](Z-bibliography.md#ref-codato2006)); it requires nothing of the
-`:Solver`, but it is much weaker, and it is rejected in the convex regime,
-where it is not a linearization. With 3, it is the cut of the phase one of a
+subproblem has to produce. With 2, it is a no-good cut on all the
+complicating `Variable`s, which only forbids their current assignment and
+needs all of them to be binary; it is the weakest form of the combinatorial
+Benders cuts of [Codato and Fischetti 2006](Z-bibliography.md#ref-codato2006),
+which restrict it to the `Variable`s of a minimal infeasible subsystem, and
+it requires nothing of the `:Solver`, but it is much weaker, and it is
+rejected in the convex regime, where it is not a linearization. With 3, it is
+the cut of the phase one of a
 replica of the subproblem, as in [Lemma
 14.4](14-lag-benders-bfunction.md#lem-14-4), made by `AbstractBlock::mirror()`
 and solved by the `BlockSolverConfig` in `strPhaseOneBSC` (since SMS++ 0.9.0;

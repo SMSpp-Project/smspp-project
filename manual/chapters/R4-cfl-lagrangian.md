@@ -1,4 +1,4 @@
-# Recipe R4: CFL by Lagrangian decomposition, with `PrimalProximalHeur` {#rec-R4}
+# Recipe R4: CFL by Lagrangian relaxation, with `PrimalProximalHeur` {#rec-R4}
 
 [Source: [`tests/CapacitatedFacilityLocationBlock/CFLBForm-ld.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBForm-ld.txt)
 and the files it leads to, run by the `CFL_test` of
@@ -9,7 +9,7 @@ and the files it leads to, run by the `CFL_test` of
 [`R3BSolver.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/R3BSolver.h)]
 
 We are concerned in this recipe with the solution of a Capacitated
-Facility Location problem by *Lagrangian decomposition*: the problem is
+Facility Location problem by *Lagrangian relaxation*: the problem is
 put in its knapsack formulation, the customer satisfaction constraints
 are dualized by a `LagrangianDualSolver`, and the result is a strong
 lower bound together with a convexified primal solution. The

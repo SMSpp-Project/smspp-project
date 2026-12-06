@@ -124,7 +124,25 @@ the value at $\bar x$ of its $i$-th linearization and $LB^k$ a lower
 bound on it. Its *dual* form is the Lagrangian dual of (19.2), whose
 main variables are the convex multipliers $\theta^k_i$ of the
 linearizations
-([`MasterProblemBlock.h:10-53`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L10-53)).
+([`MasterProblemBlock.h:10-75`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L10-75)).
+
+The names of the two forms are those of the MP as an optimization problem in
+its own right, and they are the reverse of those of the decomposition
+literature: when $f$ is the Lagrangian function of $\max \{ c u : A u = b ,\;
+u \in U \}$ ([§13.2](13-function-family.md#sec-13-2)), the primal MP (19.2)
+is the "dual" master $(\Delta)$, a problem in the multipliers $x$, while the
+dual MP is the "primal" master $(\Pi)$ of Dantzig-Wolfe decomposition
+([Dantzig and Wolfe 1960](Z-bibliography.md#ref-dantzig1960)), a problem in
+the convex multipliers $\theta$ of the solutions $u_i$ that the oracle has
+produced. With $\bar u = \sum_i \theta_i u_i$, the dual MP reads $\max \{ c
+\bar u + \bar x z - D^*_t(-z) : z = b - A \bar u ,\; \sum_i \theta_i = 1 ,\;
+\theta \ge 0 \}$, where $D^*_t$ is the conjugate of the stabilizing term,
+i.e., $\frac{t}{2} \| \cdot \|_2^2$ for the proximal one, $t \| \cdot \|_1$
+for the trust region and, without stabilization, the indicator of $\{ 0 \}$
+(apart from the box of the variables), which forces $z = 0$: with `kNone` the
+dual MP is therefore the restricted Dantzig-Wolfe master $\max \{ c \bar u :
+A \bar u = b \}$, and $\theta$ gives the convexified solution $\bar u$.
+
 Each *hard* component, i.e., one known only through its oracle, is a
 `PolyhedralFunctionBlock` sub-`Block` holding $B^k$ in the form of the
 MP. An *easy* component has instead a compact convex description (in
@@ -250,9 +268,9 @@ incremental version with upper models of [van Ackooij and Frangioni
 2018](Z-bibliography.md#ref-vanackooij2018) and with the easy components of
 [Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). Its
 parameter `intMPStbl` chooses the stabilization (0 to 4, i.e., `kProximal`,
-`kLevel`, `kDoublyStabilized`, `kNone` and `kTrustRegion`, the value 3 with
-the primal MP only), `intMPPrimal` the form of the MP, and the file
-`strMPBSolverCfg` the `BlockSolverConfig` that gives the MP its `:Solver`;
+`kLevel`, `kDoublyStabilized`, `kNone` and `kTrustRegion`), `intMPPrimal`
+the form of the MP, and the file `strMPBSolverCfg` the `BlockSolverConfig`
+that gives the MP its `:Solver`;
 with easy components (`intDoEasy`) the MP is the dual one. We describe the
 method by [Algorithm 19.1](19-nondifferentiable.md#alg-19-1), from which we
 omit the vertical linearizations, the start from a point out of $X$ and the
@@ -301,7 +319,16 @@ At line 12, the
 bounds on $f(x)$ come from the components already evaluated and, for the
 others, from their models and (with bit 4 of `intTrgtMng`) from their
 Lipschitz constants; a decision may thus be taken before all the components
-have been evaluated. In this loop `dblMinNrEvls` sets how many components are
+have been evaluated. Bits 0 to 3 of `intTrgtMng` pass the decision on to the
+`:Solver` of each component: bits 0 and 1 give it, as `dblLwCutOff` and
+`dblUpCutOff` (exchanged for a concave function), the values of the component
+beyond which the NS and the SS, respectively, are certain whatever it
+returns, the targets less what the other components contribute, and bits 2
+and 3 give it, as `dblRelAcc`, the gap between the two cutoffs (bit 2) or
+(almost) the accuracy that the method has currently achieved (bit 3), the
+larger one if both are set
+([`BundleSolver.cpp:6262-6305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6262-6305)).
+In this loop `dblMinNrEvls` sets how many components are
 evaluated in any case, and with `dblIncrCost` the others are evaluated anyway
 when this is cheap with respect to a MP. For the NS, the target of $m_1$
 (`dblm1`) is $f(\bar x) + (1 + m_1) v^*$ when $m_1 \le 0$, as in the shipped
@@ -325,7 +352,10 @@ the level constraint. In the level stabilization the level is
 $f(\bar x) - \Delta$, with $\Delta = (1 - m_l)( f(\bar x) - LB )$ when
 a lower bound $LB$ is known ($m_l$ = `dblLStabM`) and $\Delta$
 exogenous otherwise, an empty level set making the level a valid lower
-bound.
+bound. With the pure level stabilization, a NS after which the MP is
+unchanged multiplies $\Delta$ by `dblLStabIncr` instead of shortening it (a
+level noise reduction), and `intMaxLevelNR` consecutive ones stop the method
+with `kLowPrecision`.
 
 *Management of the bundle.* At most `intBPar2` linearizations are kept
 per component, between `intBPar4` and `intBPar3` new ones are fetched
@@ -394,7 +424,7 @@ tighter than `dblRelAcc`. We are then in the stabilized cutting-plane
 method of [van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016),
 with the stabilization relaxed by degrees as in
 [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3020-3126`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3020-3126)).
+([`BundleSolver.h:3035-3141`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3035-3141)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -429,7 +459,13 @@ $t$, multiplied by `dblmxIncr` at each enlargement), so that after $\lceil 1 /
 p \rceil$ enlargements it is the whole one. With only binary variables, a
 region in which the center is optimal is then excluded by the reverse local
 branching constraint, and a stabilized MP that these constraints make empty is
-taken as a local optimum. With the proximal term, $t_{max}$ is `dbltMaior` and
+taken as a local optimum. The local branching constraint is
+$\sum_{j : \bar x_j = 1} (1 - x_j) + \sum_{j : \bar x_j = 0} x_j \le
+\kappa$, the sums running over the binary variables, which limits to $\kappa$
+the number of those that differ from $\bar x$, and the reverse one is the
+same sum $\ge \kappa + 1$
+([`MasterProblemBlock.h:1834-1883`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L1834-1883)).
+With the proximal term, $t_{max}$ is `dbltMaior` and
 $m_{incr}$ is `dblmxIncr`. At line 12, $\ell$ is the value of the MP less the
 gap of its `:Solver`; if that MP is unbounded, $t$ is increased tenfold and
 the stabilization is kept from then on. All the parts of [Algorithm

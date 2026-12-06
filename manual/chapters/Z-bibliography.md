@@ -144,8 +144,14 @@ last four sections).
     relaxation.* Computers & Operations Research **28**(1) (2001),
     33–52, <https://doi.org/10.1016/S0305-0548(99)00085-4>.
 
+<span id="ref-geoffrion1972"></span>
+22. A. M. Geoffrion. *Generalized Benders decomposition.* Journal of
+    Optimization Theory and Applications **10**(4) (1972), 237–260,
+    <https://doi.org/10.1007/BF00934810>. The Benders cuts of a nonlinear
+    convex subproblem ([§14.3](14-lag-benders-bfunction.md#sec-14-3)).
+
 <span id="ref-geoffrion1974"></span>
-22. A. M. Geoffrion. *Lagrangean relaxation for integer programming.*
+23. A. M. Geoffrion. *Lagrangean relaxation for integer programming.*
     Mathematical Programming Study **2** (1974), 82–114,
     <https://doi.org/10.1007/BFb0120690>. The equality of the Lagrangian
     dual and of the convexified relaxation ([Theorem
@@ -153,125 +159,125 @@ last four sections).
     R4](R4-cfl-lagrangian.md#rec-R4)).
 
 <span id="ref-guelat1986"></span>
-23. J. Guélat, P. Marcotte. *Some comments on Wolfe's "away step".*
+24. J. Guélat, P. Marcotte. *Some comments on Wolfe's "away step".*
     Mathematical Programming **35**(1) (1986), 110–119,
     <https://doi.org/10.1007/BF01589445>.
 
 <span id="ref-jaggi2013"></span>
-24. M. Jaggi. *Revisiting Frank-Wolfe: projection-free sparse convex
+25. M. Jaggi. *Revisiting Frank-Wolfe: projection-free sparse convex
     optimization.* Proceedings of the 30th International Conference on
     Machine Learning (ICML 2013), PMLR **28**(1), 427–435.
 
 <span id="ref-kelley1960"></span>
-25. J. E. Kelley, Jr. *The cutting-plane method for solving convex
+26. J. E. Kelley, Jr. *The cutting-plane method for solving convex
     programs.* Journal of the Society for Industrial and Applied
     Mathematics **8**(4) (1960), 703–712,
     <https://doi.org/10.1137/0108053>.
 
 <span id="ref-larsson1999"></span>
-26. T. Larsson, M. Patriksson, A.-B. Strömberg. *Ergodic, primal
+27. T. Larsson, M. Patriksson, A.-B. Strömberg. *Ergodic, primal
     convergence in dual subgradient schemes for convex programming.*
     Mathematical Programming **86**(2) (1999), 283–312,
     <https://doi.org/10.1007/s101070050090>.
 
 <span id="ref-lemarechal1995"></span>
-27. C. Lemaréchal, A. Nemirovskii, Yu. Nesterov. *New variants of bundle
+28. C. Lemaréchal, A. Nemirovskii, Yu. Nesterov. *New variants of bundle
     methods.* Mathematical Programming **69**(1–3) (1995), 111–147,
     <https://doi.org/10.1007/BF01585555>.
 
 <span id="ref-magnanti1981"></span>
-28. T. L. Magnanti, R. T. Wong. *Accelerating Benders decomposition:
+29. T. L. Magnanti, R. T. Wong. *Accelerating Benders decomposition:
     algorithmic enhancement and model selection criteria.* Operations
     Research **29**(3) (1981), 464–484,
     <https://doi.org/10.1287/opre.29.3.464>. The Pareto-optimal Benders
     cuts, compared on the CFL in [Recipe R5](R5-cfl-benders.md#rec-R5).
 
 <span id="ref-nesterov2009"></span>
-29. Yu. Nesterov. *Primal-dual subgradient methods for convex problems.*
+30. Yu. Nesterov. *Primal-dual subgradient methods for convex problems.*
     Mathematical Programming **120**(1) (2009), 221–259,
     <https://doi.org/10.1007/s10107-007-0149-x>.
 
 <span id="ref-papadakos2008"></span>
-30. N. Papadakos. *Practical enhancements to the Magnanti-Wong method.*
+31. N. Papadakos. *Practical enhancements to the Magnanti-Wong method.*
     Operations Research Letters **36**(4) (2008), 444–449,
     <https://doi.org/10.1016/j.orl.2008.01.005>.
 
 <span id="ref-polyak1969"></span>
-31. B. T. Polyak. *Minimization of unsmooth functionals.* USSR
+32. B. T. Polyak. *Minimization of unsmooth functionals.* USSR
     Computational Mathematics and Mathematical Physics **9**(3) (1969),
     14–29, <https://doi.org/10.1016/0041-5553(69)90061-5>.
 
 <span id="ref-sherali2013"></span>
-32. H. D. Sherali, B. J. Lunday. *On generating maximal nondominated
+33. H. D. Sherali, B. J. Lunday. *On generating maximal nondominated
     Benders cuts.* Annals of Operations Research **210**(1) (2013),
     57–72, <https://doi.org/10.1007/s10479-011-0883-6>.
 
 <span id="ref-tsuji2022"></span>
-33. K. Tsuji, K. Tanaka, S. Pokutta. *Pairwise conditional gradients
+34. K. Tsuji, K. Tanaka, S. Pokutta. *Pairwise conditional gradients
     without swap steps and sparser kernel herding.* Proceedings of the
     39th International Conference on Machine Learning (ICML 2022), PMLR
     **162**, 21864–21883.
 
 <span id="ref-vanackooij2016"></span>
-34. W. van Ackooij, A. Frangioni, W. de Oliveira. *Inexact stabilized
+35. W. van Ackooij, A. Frangioni, W. de Oliveira. *Inexact stabilized
     Benders' decomposition approaches with application to
     chance-constrained problems with finite support.* Computational
     Optimization and Applications **65**(3) (2016), 637–669,
     <https://doi.org/10.1007/s10589-016-9851-z>.
 
 <span id="ref-vanackooij2018"></span>
-35. W. van Ackooij, A. Frangioni. *Incremental bundle methods using
+36. W. van Ackooij, A. Frangioni. *Incremental bundle methods using
     upper models.* SIAM Journal on Optimization **28**(1) (2018),
     379–410, <https://doi.org/10.1137/16M1089897>.
 
 ## Branch-and-bound and branching
 
 <span id="ref-achterberg2005"></span>
-36. T. Achterberg, T. Koch, A. Martin. *Branching rules revisited.*
+37. T. Achterberg, T. Koch, A. Martin. *Branching rules revisited.*
     Operations Research Letters **33**(1) (2005), 42–54,
     <https://doi.org/10.1016/j.orl.2004.04.002>.
 
 <span id="ref-achterberg2007"></span>
-37. T. Achterberg. *Constraint Integer Programming.* PhD thesis,
+38. T. Achterberg. *Constraint Integer Programming.* PhD thesis,
     Technische Universität Berlin, 2007,
     <https://doi.org/10.14279/depositonce-1634>.
 
 <span id="ref-archibald2018"></span>
-38. B. Archibald, P. Maier, C. McCreesh, R. Stewart, P. Trinder.
+39. B. Archibald, P. Maier, C. McCreesh, R. Stewart, P. Trinder.
     *Replicable parallel branch and bound search.* Journal of Parallel
     and Distributed Computing **113** (2018), 92–114,
     <https://doi.org/10.1016/j.jpdc.2017.10.010>.
 
 <span id="ref-benichou1971"></span>
-39. M. Bénichou, J. M. Gauthier, P. Girodet, G. Hentges, G. Ribière, O.
+40. M. Bénichou, J. M. Gauthier, P. Girodet, G. Hentges, G. Ribière, O.
     Vincent. *Experiments in mixed-integer linear programming.*
     Mathematical Programming **1**(1) (1971), 76–94,
     <https://doi.org/10.1007/BF01584074>.
 
 <span id="ref-gendron1994"></span>
-40. B. Gendron, T. G. Crainic. *Parallel branch-and-bound algorithms:
+41. B. Gendron, T. G. Crainic. *Parallel branch-and-bound algorithms:
     survey and synthesis.* Operations Research **42**(6) (1994),
     1042–1066, <https://doi.org/10.1287/opre.42.6.1042>.
 
 <span id="ref-khalil2016"></span>
-41. E. B. Khalil, P. Le Bodic, L. Song, G. Nemhauser, B. Dilkina.
+42. E. B. Khalil, P. Le Bodic, L. Song, G. Nemhauser, B. Dilkina.
     *Learning to branch in mixed integer programming.* Proceedings of
     the AAAI Conference on Artificial Intelligence **30**(1) (2016),
     <https://doi.org/10.1609/aaai.v30i1.10080>.
 
 <span id="ref-lawler1966"></span>
-42. E. L. Lawler, D. E. Wood. *Branch-and-bound methods: a survey.*
+43. E. L. Lawler, D. E. Wood. *Branch-and-bound methods: a survey.*
     Operations Research **14**(4) (1966), 699–719,
     <https://doi.org/10.1287/opre.14.4.699>.
 
 <span id="ref-morrison2016"></span>
-43. D. R. Morrison, S. H. Jacobson, J. J. Sauppe, E. C. Sewell.
+44. D. R. Morrison, S. H. Jacobson, J. J. Sauppe, E. C. Sewell.
     *Branch-and-bound algorithms: a survey of recent advances in
     searching, branching, and pruning.* Discrete Optimization **19**
     (2016), 79–102, <https://doi.org/10.1016/j.disopt.2016.01.005>.
 
 <span id="ref-rihani2015"></span>
-44. H. Rihani, P. Sanders, R. Dementiev. *MultiQueues: simple relaxed
+45. H. Rihani, P. Sanders, R. Dementiev. *MultiQueues: simple relaxed
     concurrent priority queues.* Proceedings of the 27th ACM Symposium on
     Parallelism in Algorithms and Architectures (SPAA 2015), 80–82,
     <https://doi.org/10.1145/2755573.2755616>.
@@ -279,38 +285,38 @@ last four sections).
 ## Knapsack and assignment problems
 
 <span id="ref-cattrysse1992"></span>
-45. D. G. Cattrysse, L. N. Van Wassenhove. *A survey of algorithms for
+46. D. G. Cattrysse, L. N. Van Wassenhove. *A survey of algorithms for
     the generalized assignment problem.* European Journal of Operational
     Research **60**(3) (1992), 260–272,
     <https://doi.org/10.1016/0377-2217(92)90077-M>.
 
 <span id="ref-dantzig1957"></span>
-46. G. B. Dantzig. *Discrete-variable extremum problems.* Operations
+47. G. B. Dantzig. *Discrete-variable extremum problems.* Operations
     Research **5**(2) (1957), 266–288,
     <https://doi.org/10.1287/opre.5.2.266>.
 
 <span id="ref-kataoka2014"></span>
-47. S. Kataoka, T. Yamada. *Upper and lower bounding procedures for the
+48. S. Kataoka, T. Yamada. *Upper and lower bounding procedures for the
     multiple knapsack assignment problem.* European Journal of
     Operational Research **237**(2) (2014), 440–447,
     <https://doi.org/10.1016/j.ejor.2014.02.014>.
 
 <span id="ref-lalonde2022"></span>
-48. O. Lalonde, J.-F. Côté, B. Gendron. *A branch-and-price algorithm for
+49. O. Lalonde, J.-F. Côté, B. Gendron. *A branch-and-price algorithm for
     the multiple knapsack problem.* INFORMS Journal on Computing **34**(6)
     (2022), 3134–3150, <https://doi.org/10.1287/ijoc.2022.1223>.
 
 <span id="ref-martello1990"></span>
-49. S. Martello, P. Toth. *Knapsack Problems: Algorithms and Computer
+50. S. Martello, P. Toth. *Knapsack Problems: Algorithms and Computer
     Implementations.* John Wiley & Sons, Chichester, 1990.
 
 <span id="ref-yagiura2004"></span>
-50. M. Yagiura, T. Ibaraki, F. Glover. *An ejection chain approach for
+51. M. Yagiura, T. Ibaraki, F. Glover. *An ejection chain approach for
     the generalized assignment problem.* INFORMS Journal on Computing
     **16**(2) (2004), 133–151, <https://doi.org/10.1287/ijoc.1030.0036>.
 
 <span id="ref-yagiura2006"></span>
-51. M. Yagiura, T. Ibaraki, F. Glover. *A path relinking approach with
+52. M. Yagiura, T. Ibaraki, F. Glover. *A path relinking approach with
     ejection chains for the generalized assignment problem.* European
     Journal of Operational Research **169**(2) (2006), 548–569,
     <https://doi.org/10.1016/j.ejor.2004.08.015>.
@@ -318,45 +324,45 @@ last four sections).
 ## Satisfiability, learning and support vector machines
 
 <span id="ref-andres2012"></span>
-52. B. Andres, B. Kaufmann, O. Matheis, T. Schaub.
+53. B. Andres, B. Kaufmann, O. Matheis, T. Schaub.
     *Unsatisfiability-based optimization in clasp.* Technical
     Communications of the 28th International Conference on Logic
     Programming (ICLP 2012), LIPIcs **17** (2012), 211–221,
     <https://doi.org/10.4230/LIPIcs.ICLP.2012.211>.
 
 <span id="ref-cao2007"></span>
-53. Z. Cao, T. Qin, T.-Y. Liu, M.-F. Tsai, H. Li. *Learning to rank:
+54. Z. Cao, T. Qin, T.-Y. Liu, M.-F. Tsai, H. Li. *Learning to rank:
     from pairwise approach to listwise approach.* Proceedings of the
     24th International Conference on Machine Learning (ICML 2007),
     129–136, <https://doi.org/10.1145/1273496.1273513>.
 
 <span id="ref-keerthi2001"></span>
-54. S. S. Keerthi, S. K. Shevade, C. Bhattacharyya, K. R. K. Murthy.
+55. S. S. Keerthi, S. K. Shevade, C. Bhattacharyya, K. R. K. Murthy.
     *Improvements to Platt's SMO algorithm for SVM classifier design.*
     Neural Computation **13**(3) (2001), 637–649,
     <https://doi.org/10.1162/089976601300014493>.
 
 <span id="ref-kurin2020"></span>
-55. V. Kurin, S. Godil, S. Whiteson, B. Catanzaro. *Can Q-learning with
+56. V. Kurin, S. Godil, S. Whiteson, B. Catanzaro. *Can Q-learning with
     graph networks learn a generalizable branching heuristic for a SAT
     solver?* Advances in Neural Information Processing Systems **33**
     (NeurIPS 2020), 9608–9621.
 
 <span id="ref-morgado2014"></span>
-56. A. Morgado, C. Dodaro, J. Marques-Silva. *Core-guided MaxSAT with
+57. A. Morgado, C. Dodaro, J. Marques-Silva. *Core-guided MaxSAT with
     soft cardinality constraints.* Principles and Practice of Constraint
     Programming (CP 2014), Lecture Notes in Computer Science, Springer,
     2014, 564–573, <https://doi.org/10.1007/978-3-319-10428-7_41>.
 
 <span id="ref-platt1998"></span>
-57. J. C. Platt. *Sequential minimal optimization: a fast algorithm for
+58. J. C. Platt. *Sequential minimal optimization: a fast algorithm for
     training support vector machines.* Technical Report MSR-TR-98-14,
     Microsoft Research, 1998.
 
 ## Stochastic programming
 
 <span id="ref-pereira1991"></span>
-58. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
+59. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
     optimization applied to energy planning.* Mathematical Programming
     **52** (1991), 359–375, <https://doi.org/10.1007/BF01582895>.
     Stochastic Dual Dynamic Programming, the archetype application of
@@ -367,7 +373,7 @@ last four sections).
 ## The programming language
 
 <span id="ref-iso2020"></span>
-59. ISO/IEC 14882:2020. *Programming languages: C++.* International
+60. ISO/IEC 14882:2020. *Programming languages: C++.* International
     Organization for Standardization, Geneva, 2020,
     <https://www.iso.org/standard/79358.html>. The rules of invalidation
     of the iterators of `std::vector` and `std::list`
@@ -377,7 +383,7 @@ last four sections).
 ## Serialization
 
 <span id="ref-rew1990"></span>
-60. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
+61. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
     IEEE Computer Graphics and Applications **10**(4) (1990), 76–82,
     <https://doi.org/10.1109/38.56302>. The serialization format used
     throughout SMS++ ([Chapter 18](18-factories-netcdf.md#ch-18)).
@@ -385,7 +391,7 @@ last four sections).
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-61. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+62. RESILIENT, *Resilient Energy System Infrastructure Layouts for
     Industry, E-Fuels and Network Transition*, a project of the Clean
     Energy Transition Partnership (CETPartnership), which is co-funded by
     the European Union under the Horizon Europe research and innovation
