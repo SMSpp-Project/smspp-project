@@ -315,13 +315,26 @@ moved supply and as arcs closed and opened, and to the `AbstractBlock` as
 the `Solver`s of the sub-`Block`s see it as their own `Modification`s.
 These methods are registered in the methods factory, with their getters,
 so that a `StochasticBlock` can apply a scenario to a `PlanningBlock`, which
-is then the scenario of a `TwoStageStochasticBlock` (the generator
-`planning_tssb_gen` and the battery `batch-planning` of the suite
-`tests/TwoStageStochasticBlock` write and solve such stochastic planning
-tasks, by the deterministic equivalent and by the Lagrangian dual over the
-scenarios); a
+is then the scenario of a `TwoStageStochasticBlock` or of a
+`MultiStageStochasticBlock` (the generator `planning_stochastic_gen` and
+the batteries `batch-planning` of the suites
+`tests/TwoStageStochasticBlock` and `tests/MultiStageStochasticBlock`
+write and solve such stochastic planning tasks, by the deterministic
+equivalent, by the Lagrangian dual over the scenarios and, with the
+design costs of the operators, `set_design_costs()`, by Benders on the
+design); a
 `PlanningBlockChange` holds such a change, with its undo and its netCDF
-format, and the copy of a `PlanningBlock` is its R3 `Block`. The
+format, and the copy of a `PlanningBlock` is its R3 `Block`. With
+`set_future_cost()`, a `PlanningBlock` over a horizon
+is the problem of a stage of an `SDDPBlock`: a last sub-`Block`, a
+`PolyhedralFunctionBlock`, holds the future cost of its final state, the
+flows into the sink at the last step, i.e., the one-hot encoding of the
+values of the variables, and the `BendersBFunction` of the stage writes
+the initial state, with the same encoding, into the flow conservation rows
+of the nodes of step 0 (`get_end_state_var()`, `get_state_row()`); the
+generator `planning_sddp_gen` and the battery `batch-sddp` of the suite
+`tests/PlanningBlock` split a task into stages and train the cuts by
+`sddp_solver`. The
 tool `smspp_planningblock_solver` (`tools/planningblock_solver/`) reads a
 `PlanningBlock` from `output.sas` or from netCDF, gives it the structure
 of its `BlockConfig` (by default, the state equation) and prints the plan,
