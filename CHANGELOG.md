@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MultiStageStochasticBlock`, with the design costs of its operators, and
   the stage of an `SDDPBlock`, with a future cost on its final state, which
   `sddp_solver` solves, also as SDDiP with the copy of the state and a soft
-  goal
+  goal, and its groups of the systematic generator of Fast Downward and
+  the combination of the labels
 
 - the nested Benders form of a `MultiStageStochasticBlock`
   (`get_Benders_form()`, at any depth and in both formats), whose

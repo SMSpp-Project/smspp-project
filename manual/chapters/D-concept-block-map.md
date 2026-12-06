@@ -296,9 +296,16 @@ the `AbstractBlock` holds the operator of each step, and further rows
 hold the prevail conditions; an integer solution is a plan. The third
 (`kGroups`) has one `MCFBlock` per group of variables instead, on
 the transition graph of the projection of the task on the group (by
-default, the pairs of variables that some operator links), and its
+default, the pairs of variables that some operator links, or with
+`set_systematic_groups()` the interesting patterns of at most $k$
+variables that the systematic generator of Fast Downward builds), and its
 Lagrangian dual is the optimal cost partitioning over these projections,
-usually stronger than that over single variables. In these three the
+usually stronger than that over single variables. With
+`set_label_combination()`, the operators that induce the same transitions
+in the graph of a factor share one set of arcs and one linking row, which
+keeps the value with fewer arcs, rows and multipliers; both options are
+also given by the extra `Configuration` of the `BlockConfig`, a
+`SimpleConfiguration<std::pair<int,int>>`. In these three the
 father has the shape that `LagrangianDualSolver` decomposes, with each
 `MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The fourth
 (`kStar`) takes the second to the star topology of Gnad and Hoffmann, in
