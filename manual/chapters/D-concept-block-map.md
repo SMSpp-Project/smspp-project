@@ -334,7 +334,17 @@ the initial state, with the same encoding, into the flow conservation rows
 of the nodes of step 0 (`get_end_state_var()`, `get_state_row()`); the
 generator `planning_sddp_gen` and the battery `batch-sddp` of the suite
 `tests/PlanningBlock` split a task into stages and train the cuts by
-`sddp_solver`. The
+`sddp_solver`. With `set_state_copy()` the stage takes the form of SDDiP:
+its only sub-`Block` is the `PlanningBlock` of the stage, whose initial
+state is the flow out of a source to each value at step 0, binary when the
+stage is an integer program, and its rows $z = x$ copy the state into
+these flows (one per value of each variable but the last, which is
+implied); a `LagrangianDualSolver` relaxing them, with the stage solved as
+an integer program, gives the Lagrangian cuts, which are tight at each
+binary state. `set_goal_penalty()` makes the goal soft, a penalty for each
+variable that misses it, so that every stage has a solution from any
+state, as SDDP needs when the last stage is too short to reach the goal
+from some of the states before it. The
 tool `smspp_planningblock_solver` (`tools/planningblock_solver/`) reads a
 `PlanningBlock` from `output.sas` or from netCDF, gives it the structure
 of its `BlockConfig` (by default, the state equation) and prints the plan,

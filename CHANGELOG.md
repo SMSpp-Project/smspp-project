@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the scenario of a `TwoStageStochasticBlock` or of a
   `MultiStageStochasticBlock`, with the design costs of its operators, and
   the stage of an `SDDPBlock`, with a future cost on its final state, which
-  `sddp_solver` solves
+  `sddp_solver` solves, also as SDDiP with the copy of the state and a soft
+  goal
 
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,
