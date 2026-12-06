@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the submodule `PlanningBlock`, with the option `BUILD_PlanningBlock`
+  (which needs `MCFBlock`), for the classical planning tasks in the
+  finite-domain representation, read from the file `output.sas` of Fast
+  Downward, with one `MCFBlock` per state variable linked by the operators;
+  the user manual has it in the introduction and in Appendix D, and the
+  README among the modules; the packages will have it from the next release
+
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,
   older than those of the image of the nightly pipeline (e.g., Boost 1.83,

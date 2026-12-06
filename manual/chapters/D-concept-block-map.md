@@ -96,6 +96,7 @@ named in the configuration of the `:Solver` that uses them.
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
 | `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver` |
+| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
@@ -274,6 +275,28 @@ dependency at run time only, installed by `INSTALL.sh` and
 netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
 and quasigroup benchmarks in the suite `tests/CSPBlock`.
+
+*`PlanningBlock`.* This `Block` represents a classical planning task in
+the finite-domain (SAS+) representation
+([`PlanningBlock.h`](https://gitlab.com/smspp/planningblock/-/blob/develop/include/PlanningBlock.h)):
+state variables with finite domains, an initial state, a partial goal and
+operators with prevail conditions, effects and costs, read from the file
+`output.sas` that the translator of Fast Downward writes out of a PDDL
+task, and the plan of least cost is sought. It has no `Variable` of its
+own, and `set_structure()` gives it one of two trees of sub-`Block`s,
+both with one `MCFBlock` per state variable, holding the unit flow from
+the initial value to the goal on its domain transition graph. In the
+first (`kStatic`) the graph has no time index, and an `AbstractBlock`
+holds the counts of the operators, which the rows of the father tie to
+the flows on their arcs; its continuous relaxation is the state
+equation heuristic of optimal planning, whose Lagrangian dual is the
+optimal cost partitioning over the projections to single variables. In
+the second (`kTimeExpanded`) the graphs are expanded over a horizon,
+the `AbstractBlock` holds the operator of each step, and further rows
+hold the prevail conditions; an integer solution is a plan. In both the
+father has the shape that `LagrangianDualSolver` decomposes, with each
+`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The tests of
+the module are in its `test/` directory.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the
 non-anticipativity constraints, which tie the here-and-now `Variable`s of
