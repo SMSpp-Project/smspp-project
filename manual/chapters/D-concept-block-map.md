@@ -313,7 +313,12 @@ changed in place (`chg_init()`, `chg_goal()`, `chg_costs()`,
 moved supply and as arcs closed and opened, and to the `AbstractBlock` as
 `Variable`s fixed to 0 and new coefficients of the `Objective`, so that
 the `Solver`s of the sub-`Block`s see it as their own `Modification`s. The
-tests of the module are in its `test/` directory.
+tool `smspp_planningblock_solver` (`tools/planningblock_solver/`) reads a
+`PlanningBlock` from `output.sas` or from netCDF, gives it the structure
+of its `BlockConfig` (by default, the state equation) and prints the plan,
+or the counts of the operators, that each `Solver` finds. The tests of the
+module are in its `test/` directory, and the battery in the suite
+`tests/PlanningBlock`.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the
 non-anticipativity constraints, which tie the here-and-now `Variable`s of
