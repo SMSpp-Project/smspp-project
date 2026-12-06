@@ -98,7 +98,7 @@ named in the configuration of the `:Solver` that uses them.
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
-| `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
+| `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
 | `BundleSolver` | | `BundleSolver`, `ParallelBundleSolver`; `BundleSolverML` in the library `BundleSolverML`, built where Torch is |
 | `BDMinQuadSolver` (not distributed) | | `BDMinQuadSolver` (a `:Solver` of the primal `MasterProblemBlock`) |
 | `SubGradSolver` | | `SubGradSolver`, with the step-size rules `Polyak`, `ColorTV`, `FumeroTV`, `PrimalDual` and the deflection rules `Volume`, `PrimalDual` |

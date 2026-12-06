@@ -507,12 +507,15 @@ class can give, respectively, a direction of unboundedness of the primal
 | `QuadProgMILPSolver` | quadprog | strictly convex QP, dense | relaxed | no | no |
 | `HPIPMMILPSolver` | HPIPM (0.1.2) | convex QP, dense | relaxed | no | no |
 | `PERMONMILPSolver` | PermonQP on PETSc (3.22) | convex QP, large and sparse, Hessian positive definite on the null space of the equalities | relaxed | no | no |
+| `FASTQPAMILPSolver` (since SMS++ 0.9.0) | none, the branch-and-bound of [Buchheim et al. 2016](Z-bibliography.md#ref-buchheim2016) | strictly convex MIQP, linear rows, few of them | yes | no | no |
 
-All of them give dual solutions of a continuous problem. Note that "convex
-QP" includes the Linear Programs, since the Hessian is only required to be
-positive semidefinite, save for three classes: `QPMADMILPSolver` and
-`QuadProgMILPSolver` need it positive definite, and on a Linear Program they
-end with `kError` unless it is regularized, while the methods of
+All of them give dual solutions of a continuous problem, and
+`FASTQPAMILPSolver` those of the continuous relaxation at the node of its
+best solution. Note that "convex QP" includes the Linear Programs, since the
+Hessian is only required to be positive semidefinite, save for four classes:
+`QPMADMILPSolver`, `QuadProgMILPSolver` and `FASTQPAMILPSolver` need it
+positive definite, and on a Linear Program they end with `kError` (the first
+two unless it is regularized), while the methods of
 `PERMONMILPSolver` may not converge on it. Furthermore, `PIPSMILPSolver` needs
 a `Block` with at least one sub-`Block`; hence, not every `:MILPSolver` solves
 an arbitrary Linear Program. Each header lists the other limitations of its

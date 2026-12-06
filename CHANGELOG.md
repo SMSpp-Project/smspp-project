@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `FASTQPAMILPSolver` of `MILPSolver`, the branch-and-bound of Buchheim
+  et al. (2016) for the strictly convex MIQPs with few rows, which needs no
+  library: it is in the list of the `:MILPSolver` of `README.md`, and the
+  manual gives it in the introduction (chapter 1), in the installation
+  (chapter 2), in Table 6.2 with its duals and its Hessian, among the
+  `:MILPSolver` that do not solve a min-cost flow (R1), in the map of the
+  concepts (appendix D), and its paper in the bibliography
+
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,
   older than those of the image of the nightly pipeline (e.g., Boost 1.83,
