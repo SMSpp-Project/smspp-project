@@ -260,7 +260,15 @@ default, i.e., a sequential run):
 - `BranchAndXSolver` explores the tree with several workers, each on a
   private copy of the `Block`, when it searches depth-first and
   `intMaxThread` is larger than 1, and it can also run the `:Solver`s of one
-  node concurrently ([§16.10](16-change.md#sec-16-10)).
+  node concurrently ([§16.10](16-change.md#sec-16-10));
+- `ThermalUnitDPSolver` of UCBlock solves the economic dispatches of the
+  different on nodes of its graph, which are independent, on FastFlow
+  workers when `intMaxThread` is larger than 1 (at most the number of
+  cores) and the horizon has at least `intParMinN` periods (768 by
+  default, 0 forcing the parallel path on every horizon); the search with
+  `intBoundPrune` nonzero stays sequential, and so does a build in which
+  the macro `TUDPS_PARALLEL` of `ThermalUnitDPSolver.h` is set to 0, which
+  then needs no FastFlow.
 
 ## 17.6 Idioms {#sec-17-6}
 
