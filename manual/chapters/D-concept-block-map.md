@@ -282,20 +282,31 @@ the finite-domain (SAS+) representation
 state variables with finite domains, an initial state, a partial goal and
 operators with prevail conditions, effects and costs, read from the file
 `output.sas` that the translator of Fast Downward writes out of a PDDL
-task, and the plan of least cost is sought. It has no `Variable` of its
-own, and `set_structure()` gives it one of two trees of sub-`Block`s,
-both with one `MCFBlock` per state variable, holding the unit flow from
-the initial value to the goal on its domain transition graph. In the
-first (`kStatic`) the graph has no time index, and an `AbstractBlock`
+task, and the plan of least cost is sought. Its `set_structure()` gives
+it one of four trees of sub-`Block`s, all but the third with one
+`MCFBlock` per state variable, holding the unit flow from the initial
+value to the goal on its domain transition graph. In the first
+(`kStatic`) the graph has no time index, and an `AbstractBlock`
 holds the counts of the operators, which the rows of the father tie to
 the flows on their arcs; its continuous relaxation is the state
 equation heuristic of optimal planning, whose Lagrangian dual is the
 optimal cost partitioning over the projections to single variables. In
 the second (`kTimeExpanded`) the graphs are expanded over a horizon,
 the `AbstractBlock` holds the operator of each step, and further rows
-hold the prevail conditions; an integer solution is a plan. In both the
+hold the prevail conditions; an integer solution is a plan. The third
+(`kGroups`) has one `MCFBlock` per group of variables instead, on
+the transition graph of the projection of the task on the group (by
+default, the pairs of variables that some operator links), and its
+Lagrangian dual is the optimal cost partitioning over these projections,
+usually stronger than that over single variables. In these three the
 father has the shape that `LagrangianDualSolver` decomposes, with each
-`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The initial
+`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The fourth
+(`kStar`) takes the second to the star topology of Gnad and Hoffmann, in
+the shape that `BendersDecompositionSolver` decomposes with the master in
+position 0: the `PlanningBlock` holds the operators that change the
+center, its first sub-`Block` the flows of the center, and each other
+sub-`Block` a leaf, with its flow and its own operators, whose linear
+relaxation is exact once the master is integer. The initial
 state, the goal, the costs and the availability of the operators can be
 changed in place (`chg_init()`, `chg_goal()`, `chg_costs()`,
 `open_ops()`, `close_ops()`): the change goes to the `MCFBlock`s as a
