@@ -84,7 +84,8 @@ def main():
 
     # PBeFS, at the commit that BranchAndXSolver pins, and ADS, at the one
     # that PBeFS pins
-    bxs = os.path.join(HERE, "..", "BranchAndXSolver", "CMakeLists.txt")
+    bxs = os.path.join(HERE, "..", "BranchAndXSolver", "cmake",
+                       "PBeFS.cmake")
     same("PBeFS", PBEFS["commit"], pin(bxs, "BXS_PBEFS_COMMIT"),
          "BranchAndXSolver")
     pbefs = tree(PBEFS, "PBeFS", out)

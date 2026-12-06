@@ -192,7 +192,7 @@ adapted accordingly:
   iteration limit and accuracy go in the `ComputeConfig` of the file
   named by `str_LDSlv_ISCfg`;
 - `intMaxThread` is the number of threads that solve the components of
-  the consensus recovery (0 by default), and it is not passed to the
+  the consensus recovery, the calling one included (1 by default), and it is not passed to the
   inner `:Solver` either;
 - `intLogVerb` encodes two verbosities as $v + 4 w$, $v \in \{0, 1, 2,
   3\}$ being that of the heuristic and $w$ the one passed on to the inner

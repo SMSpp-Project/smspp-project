@@ -226,7 +226,8 @@ From the point of view of the user, switching from the serial to the parallel
 solution of the Lagrangian dual is a change of configuration: the
 `BlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)) names
 `ParallelBundleSolver` instead of `BundleSolver`, and it has to set the number
-of threads (`intMaxThread`, 0 by default, i.e., a sequential run). The
+of threads (`intMaxThread`, 1 by default, i.e., a sequential run, and 0 for
+one per core). The
 decomposition structure ([Chapter 12](12-sub-block.md#ch-12)), the
 `LagBFunction`s ([Chapter
 14](14-lag-benders-bfunction.md#ch-14)), the recursive locking
@@ -238,8 +239,10 @@ not change.
 
 The same pattern, i.e., independent subproblems evaluated concurrently by
 a `:Solver` that holds their common ancestor, recurs elsewhere, the
-`:Solver`s taking the number of threads from `intMaxThread` (0 or 1 by
-default, i.e., a sequential run):
+`:Solver`s taking the number of threads from `intMaxThread` (1 by default,
+i.e., a sequential run, $k > 1$ for at most $k$ threads, the calling one
+included, and 0 for one per core, as for the solvers of MILP; since the next
+release, the same convention everywhere):
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
   evaluates the subproblems of a round in parallel in its MILP regime, while
@@ -259,8 +262,15 @@ default, i.e., a sequential run):
   of `BundleSolver`;
 - `BranchAndXSolver` explores the tree with several workers, each on a
   private copy of the `Block`, when it searches depth-first and
-  `intMaxThread` is larger than 1, and it can also run the `:Solver`s of one
-  node concurrently ([§16.10](16-change.md#sec-16-10)).
+  `intMaxThread` is not 1, and it can also run the `:Solver`s of one
+  node concurrently ([§16.10](16-change.md#sec-16-10));
+- `ThermalUnitDPSolver` of UCBlock solves the economic dispatches of the
+  different on nodes of its graph, which are independent, on FastFlow
+  workers when `intMaxThread` is not 1 (at most the number of cores) and the horizon has at least `intParMinN` periods (768 by
+  default, 0 forcing the parallel path on every horizon); the search with
+  `intBoundPrune` nonzero stays sequential, and so does a build in which
+  the macro `TUDPS_PARALLEL` of `ThermalUnitDPSolver.h` is set to 0, which
+  then needs no FastFlow.
 
 ## 17.6 Idioms {#sec-17-6}
 

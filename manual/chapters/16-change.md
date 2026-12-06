@@ -1040,8 +1040,9 @@ for an eager root, which is evaluated serially, and it typically pays only
 when several costly inner `:Solver`s are attached.
 
 *Parallelism across the tree.* With `intSolveMethod` = `DFS` and the inherited
-`intMaxThread` $= K > 1$, `compute()` runs the parallel depth-first
-exploration of [Algorithm 16.5](16-change.md#alg-16-5) with $K$ workers,
+`intMaxThread` $= K > 1$ (or 0, one worker per core), `compute()` runs the
+parallel depth-first exploration of [Algorithm 16.5](16-change.md#alg-16-5)
+with $K$ workers,
 instead of [Algorithm 16.2](16-change.md#alg-16-2). Each worker drives a
 private set of inner `:Solver`s on a private `Block` (since SMS++ 0.9.0).
 Worker 1 uses the inner `:Solver`s of `BranchAndXSolver`, and each other
@@ -1178,7 +1179,7 @@ frontier.
 *The branch-and-bound of PBeFS.* With `intTreeExplorer` = `PBeFS` (1) the tree
 is explored by the parallel branch-and-bound of
 [PBeFS](https://github.com/dmeoli/PBeFS) (since the next release), on
-$\max \{ K , 1 \}$ workers for $K$ = `intMaxThread`, each with its own copy of
+$K$ workers for $K$ = `intMaxThread` (one per core with 0), each with its own copy of
 the `Block` and its own inner `:Solver`s, while the strategy, the bounding
 protocol, the tolerances and the budgets are those of the serial exploration;
 `intReoptimize` is ignored, and the tree is kept across `compute()` calls only
@@ -1273,7 +1274,7 @@ sequences by their option `-K`
 | `intThreadForDifferentSolvers` | 1 | threads over the inner `:Solver`s of a node (positive) |
 | `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations); 2: the frontier is bounded again by `shifted_bound()` first |
 | `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit; a stopped solve is resumed by the next `compute()` |
-| `intMaxThread` (inherited) | 0 | $K > 1$ with `DFS`: $K$ workers of the parallel exploration |
+| `intMaxThread` (inherited) | 1 | $K > 1$ with `DFS`: $K$ workers of the parallel exploration, 0 one per core |
 | `dblMaxTime` (inherited) | $+\infty$ | the time budget of the whole solve, in seconds |
 | `dblRelAcc` (inherited) | $10^{-6}$ | $\varepsilon_r$ of the pruning |
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
