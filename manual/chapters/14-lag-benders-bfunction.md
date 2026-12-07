@@ -55,7 +55,12 @@ pattern that both follow has four parts:
   there is none and `compute()` throws);
 - the *linearization* of the function at that point is read off the primal or
   the dual solution of $(B)$, as in [Lemma
-  13.1](13-function-family.md#lem-13-1);
+  13.1](13-function-family.md#lem-13-1); a `LagBFunction` takes it (since
+  SMS++ 0.11.0) only from a primal solution that its `:Solver` says feasible
+  (`is_var_feasible()`), since $c(x^*)$ plus the Lagrangian term bounds the
+  function only for a feasible $x^*$, and an inner `:Solver` stopped early
+  (say, a `LagrangianDualSolver` at a target, whose convexified solution
+  violates the relaxed constraints) has none;
 - the hybrid keeps *pools of primal or dual `Solution`s* of $(B)$, one per
   linearization, so that the surrounding cutting-plane, bundle ([Chapter
   19](19-nondifferentiable.md#ch-19)) or Benders method can reoptimize;
