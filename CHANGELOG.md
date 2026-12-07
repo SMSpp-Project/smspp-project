@@ -23,6 +23,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `INSTALL.ps1` build the planner from its release unless given
   `--without-fastdownward` (`-withoutFastdownward`), and chapter 2 and
   Appendix D of the manual and the installation page of the wiki say so
+  Appendix D also describes its structures over groups of variables and of
+  the star topology (the latter for `BendersDecompositionSolver`) and how
+  its initial state, goal, costs and operators are changed in place, and
+  the suite `tests/PlanningBlock` cross-checks a `:MILPSolver` and a
+  `LagrangianDualSolver` on its structures; Appendix D also says how it is
+  the scenario of a `TwoStageStochasticBlock` or of a
+  `MultiStageStochasticBlock`, with the design costs of its operators, and
+  the stage of an `SDDPBlock`, with a future cost on its final state, which
+  `sddp_solver` solves, also as SDDiP with the copy of the state and a soft
+  goal, and its groups of the systematic generator of Fast Downward and
+  the combination of the labels
+
+- the nested Benders form of a `MultiStageStochasticBlock`
+  (`get_Benders_form()`, at any depth and in both formats), whose
+  subproblems a `BendersDecompositionSolver` solves by another one, the
+  MILP regime giving the dual solution of a continuous master in the scale
+  of the value; Chapter 14 of the user manual describes it, and Appendix D
+  says so of `MultiStageStochasticBlock`
 
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,
