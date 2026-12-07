@@ -104,7 +104,16 @@ install the dependencies in default locations: the first is
 and a few others: there, most of the open-source dependencies come
 from vcpkg and have no switch, HiGHS among them with its HiPO interior
 point solver, as `INSTALL.sh` builds it, which brings OpenBLAS). Run again, the scripts update what
-they have installed. Both the exact invocations and the full table of
+they have installed. A dependency that only one module needs may be
+installed by that module, by an installer in its `tools/`
+(`install_<what>.sh` and `install_<what>.ps1`), which the scripts call
+(since SMS++ 0.9.0): the MiniZinc bundle of `CSPBlock` and Fast Downward
+of `PlanningBlock`. They take it from the submodule, at the commit that
+the umbrella pins, or, with no checkout, from the `develop` of the
+repository of the module, and every installer takes the same arguments
+(`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`), keeps the
+version it has installed, and sets the old installation aside until the
+new one is in place. Both the exact invocations and the full table of
 the options are in the [installation
 guide](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#one-shot-install-scripts)
 of the Wiki, whose [requirements
