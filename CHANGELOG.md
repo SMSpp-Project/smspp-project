@@ -100,7 +100,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `INSTALL.sh` with the same `--without-*` options, versions and
   directories) and, for SCIP, MOSEK and Clarabel on Windows, by its
   `install_milp_backends.ps1`, whose code leaves the scripts with
-  `build_permon` and `Update-GitLatest`; SMS++ is cloned before these
+  `build_permon` and `Update-GitLatest`, and CaDiCaL and MiniSat of
+  `SATBlock` (`install_sat_solvers.sh`, one `--backend` per call), RECORD
+  of `BinaryKnapsackBlock` (`install_record.sh`), StOpt of `SDDPBlock`
+  (`install_stopt.sh`) and abLEMON of `MCFLemonSolver`
+  (`install_ablemon.sh`), with the same `--without-*` options, versions
+  and directories, whose code leaves `INSTALL.sh` with its `git_latest`
+  (on Windows they come from vcpkg, or are not installed, as before, and
+  the `.ps1` of these modules exit with 3); SMS++ is cloned before these
   dependencies, so that their installers come from it, and chapter 2 of
   the manual, the installation page of the wiki and CLAUDE.md say so
 - `INSTALL.ps1` installs Gurobi 13.0.1 and SCIP 9.2.1, the versions of
