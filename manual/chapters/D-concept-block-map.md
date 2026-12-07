@@ -96,7 +96,7 @@ named in the configuration of the `:Solver` that uses them.
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
 | `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver` |
-| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver` |
+| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
@@ -299,7 +299,10 @@ father has the shape that `LagrangianDualSolver` decomposes, with each
 `PlanningRelaxationSolver` is the relaxation of a `BranchAndXSolver` over
 the prefixes of the plans, whose bound is the cost of the prefix plus that
 of an inner `:Solver` from the state it reaches ([Section
-16.12](16-change.md#sec-16-12)). The tests of the module are in its `test/`
+16.12](16-change.md#sec-16-12)). Its `FastDownwardSolver` writes the task as
+it is in the format of Fast Downward and runs on it that planner, or one
+built on it (e.g., Scorpion), as a separate process ([Chapter
+2](02-installation.md#ch-2)). The tests of the module are in its `test/`
 directory.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the

@@ -43,6 +43,8 @@
 #     You can use the `--without-record` option to skip the installation of RECORD.
 #     You can use the `--without-flatzinc` option to skip the installation of
 #     the FlatZinc backend (the MiniZinc bundle) used by FlatZincCSPSolver.
+#     You can use the `--without-fastdownward` option to skip the installation
+#     of the planner Fast Downward used by FastDownwardSolver.
 #     You can use the `--without-smspp` option to skip the installation of SMS++.
 #     You can use the `--with-experiments` option to also fetch and build the
 #     private experiments submodule, which needs access to its repository;
@@ -60,7 +62,9 @@
 #     its combo.c and combo.h gives their directory as COMBO_ROOT. CSPBlock
 #     still builds without the FlatZinc backend: only solving a CSPBlock through
 #     an external solver (FlatZincCSPSolver) needs it, so --without-flatzinc
-#     skips it without disabling CSPBlock.
+#     skips it without disabling CSPBlock; the same holds for PlanningBlock
+#     and Fast Downward, which only FastDownwardSolver runs, so that
+#     --without-fastdownward does not disable PlanningBlock.
 #
 # AUTHOR
 #     Donato Meoli
@@ -324,6 +328,23 @@ install_on_linux() {
     # FlatZincCSPSolver looks for the minizinc driver on the PATH
     if [ "$HAS_SUDO" -eq 1 ]; then
       ln -sf "${MINIZINC_ROOT}/bin/minizinc" /usr/local/bin/minizinc
+    fi
+  fi
+
+  # Install the planner that the FastDownwardSolver of PlanningBlock runs as an
+  # external process: Fast Downward, built from its release by the installer
+  # that ships with PlanningBlock, taken from its repository so that it is
+  # there also when SMS++ itself is not installed
+  if [ "$install_fastdownward" -eq 1 ]; then
+    echo "Installing the planner Fast Downward..."
+    FASTDOWNWARD_ROOT="$(resolve_dep_root fast-downward)"
+    planningblock_raw="https://gitlab.com/smspp/planningblock/-/raw/develop"
+    curl -fsSL "${planningblock_raw}/tools/install_fast_downward.sh" |
+      bash -s -- --prefix="$FASTDOWNWARD_ROOT" --jobs="${MAX_JOBS}"
+    # FastDownwardSolver looks for the driver fast-downward.py on the PATH
+    if [ "$HAS_SUDO" -eq 1 ]; then
+      ln -sf "${FASTDOWNWARD_ROOT}/bin/fast-downward.py" \
+             /usr/local/bin/fast-downward.py
     fi
   fi
 
@@ -1029,6 +1050,22 @@ install_on_macos() {
     brew install --cask minizincide
   fi
 
+  # Install the planner that the FastDownwardSolver of PlanningBlock runs as an
+  # external process: Fast Downward, built from its release by the installer
+  # that ships with PlanningBlock, taken from its repository so that it is
+  # there also when SMS++ itself is not installed
+  if [ "$install_fastdownward" -eq 1 ]; then
+    echo "Installing the planner Fast Downward..."
+    FASTDOWNWARD_ROOT="$(resolve_dep_root fast-downward)"
+    planningblock_raw="https://gitlab.com/smspp/planningblock/-/raw/develop"
+    curl -fsSL "${planningblock_raw}/tools/install_fast_downward.sh" |
+      bash -s -- --prefix="$FASTDOWNWARD_ROOT" --jobs="${MAX_JOBS}"
+    # FastDownwardSolver looks for the driver fast-downward.py on the PATH,
+    # where the bin of Homebrew is
+    ln -sf "${FASTDOWNWARD_ROOT}/bin/fast-downward.py" \
+           "$(brew --prefix)/bin/fast-downward.py"
+  fi
+
   # Install CaDiCaL
   if [ "$install_cadical" -eq 1 ]; then
     echo "Installing CaDiCaL..."
@@ -1556,6 +1593,7 @@ install_cadical=${install_cadical:-1}
 install_minisat=${install_minisat:-1}
 install_record=${install_record:-1}
 install_flatzinc=${install_flatzinc:-1}
+install_fastdownward=${install_fastdownward:-1}
 install_smspp=${install_smspp:-1}
 install_experiments=${install_experiments:-0}
 
@@ -1698,6 +1736,10 @@ do
     ;;
     --without-flatzinc)
     install_flatzinc=0
+    shift
+    ;;
+    --without-fastdownward)
+    install_fastdownward=0
     shift
     ;;
     --without-coinor)

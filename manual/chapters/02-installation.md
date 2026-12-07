@@ -75,6 +75,13 @@ functionality is not needed:
   (`-withoutFlatzinc`); the process is run by the header-only Process
   library of Boost, and therefore `CSPBlock` needs Boost 1.80 or later
   (with vcpkg, the port `boost-process`, which `vcpkg.json` lists).
+- `FastDownwardSolver` of `PlanningBlock` (since SMS++ 0.9.0) runs the
+  planner [Fast Downward](https://www.fast-downward.org) (or one built
+  on it, such as Scorpion) as a separate process, which is needed only
+  at run time, and which the installation scripts below build from its
+  release unless they are given `--without-fastdownward`
+  (`-withoutFastdownward`); `PlanningBlock/tools/install_fast_downward.sh`
+  builds it, and Scorpion with `--with-scorpion`, under a chosen prefix.
 - `BranchAndXSolver` may explore its tree by the parallel
   branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), whose
   headers it takes together with those of
@@ -91,7 +98,7 @@ install the dependencies in default locations: the first is
 (`--without-cplex`, `--without-gurobi`, `--without-mosek`,
 `--without-scip`, `--without-highs`, `--without-stopt`,
 `--without-torch`, `--without-lemon`, `--without-flatzinc`,
-`--without-smspp`, and so on). The second script is `INSTALL.ps1`
+`--without-fastdownward`, `--without-smspp`, and so on). The second script is `INSTALL.ps1`
 (Windows), which accepts the corresponding `-without<Dependency>` switches
 (`-withoutCplex`, `-withoutGurobi`, `-withoutSCIP`, `-withoutSMSpp`,
 and a few others: there, most of the open-source dependencies come

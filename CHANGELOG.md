@@ -18,7 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its `PlanningRelaxationSolver` lets `BranchAndXSolver` enumerate the plans
   by their prefixes, with the cost of the prefix plus the bound of an inner
   `:Solver` from the state it reaches, which section 16.12 and Table 16.4 of
-  the manual describe
+  the manual describe, and its `FastDownwardSolver` runs the planner Fast
+  Downward (or Scorpion) on the task as a separate process: `INSTALL.sh`
+  and `INSTALL.ps1` build the planner from its release unless given
+  `--without-fastdownward` (`-withoutFastdownward`), and chapter 2 and
+  Appendix D of the manual and the installation page of the wiki say so
 
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,

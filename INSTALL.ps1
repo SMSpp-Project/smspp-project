@@ -34,6 +34,8 @@
     You can use the `-withoutFlatzinc` option to skip the installation of the FlatZinc
     backend (the MiniZinc bundle) used by FlatZincCSPSolver; CSPBlock still builds without
     it, only solving a CSPBlock through an external solver needs it.
+    You can use the `-withoutFastdownward` option to skip the installation of the planner
+    Fast Downward used by FastDownwardSolver; PlanningBlock still builds without it.
     You can use the `-withoutSMSpp` option to skip the installation of SMS++.
     Run again, the script brings up to date what it installed: Clarabel goes to its latest
     release and is built again only when it changed, Gurobi, MOSEK, SCIP and Torch are installed
@@ -82,6 +84,7 @@ param(
     [switch]$withoutClarabel,
     [switch]$withoutTorch,
     [switch]$withoutFlatzinc,
+    [switch]$withoutFastdownward,
     [switch]$withoutSMSpp,
     [switch]$withExperiments,
     [switch]$updatevcpkg,
@@ -682,6 +685,37 @@ if ($OS -eq "Win32NT")
         Write-Host "    strFlatZincSolver minizinc"
         Write-Host "    vstrFlatZincArgs  2 --solver com.google.ortools.sat"
         Write-Host "    (or org.gecode.gecode, or org.chuffed.chuffed)"
+    }
+
+    # Install the planner used by PlanningBlock's FastDownwardSolver: Fast
+    # Downward, built from its release by its own build.py with the compiler
+    # of Visual Studio (there is no .sh to run on Windows, unlike
+    # PlanningBlock/tools/install_fast_downward.sh on Linux); the driver is
+    # run by Python, which FastDownwardSolver is told by strFDPython
+    if (-not $withoutFastdownward) {
+        Write-Host "Installing or updating the planner Fast Downward..."
+        $FASTDOWNWARD_ROOT = "C:\fast-downward"
+        $FASTDOWNWARD_VERSION = "release-26.6.0"
+        if (Test-VersionDiffers -Root $FASTDOWNWARD_ROOT -Version $FASTDOWNWARD_VERSION) {
+            Set-Aside -Root $FASTDOWNWARD_ROOT
+            try {
+                git clone --quiet --branch $FASTDOWNWARD_VERSION https://github.com/aibasel/downward.git $FASTDOWNWARD_ROOT
+                Push-Location $FASTDOWNWARD_ROOT
+                python build.py release
+                $built = $LASTEXITCODE
+                Pop-Location
+                if ($built -ne 0) { throw "the build of Fast Downward failed" }
+                Add-ToSystemPath -PathToAdd $FASTDOWNWARD_ROOT
+                Set-InstalledVersion -Root $FASTDOWNWARD_ROOT -Version $FASTDOWNWARD_VERSION
+            } catch {
+                Restore-SetAside -Root $FASTDOWNWARD_ROOT
+                throw
+            }
+            Write-Host "... Fast Downward installed successfully."
+        } else {
+            Write-Host "... Fast Downward already at its version."
+        }
+        Write-Host "For FastDownwardSolver: strFDPython python, strFDDriver $FASTDOWNWARD_ROOT\fast-downward.py"
     }
 
     # Install Clarabel: the C interface of Clarabel (Clarabel.cpp) at its
