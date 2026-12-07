@@ -271,7 +271,9 @@ which gets a copy of the variables of the others, and the rows of the
 father are $y'_{v,d} - y_{v,d} = 0$ between the indicators of each copy
 and of its original, so that `LagrangianDualSolver` gives the Lagrangian
 decomposition, whose bound is the optimum over the intersection of the
-convex hulls of the sub-`Block`s. In a crossword whose groups are the
+convex hulls of the sub-`Block`s; each sub-`Block` gives its `Solution`
+as a `ColVariableSolution` of its abstract representation. In a crossword
+whose groups are the
 slots, the rows of the father are the crossings, one per letter. The annotations of the search in
 the solve item of FlatZinc (e.g., `int_search`) are kept, in netCDF too,
 and written back, so that a backend explores the problem as the instance
