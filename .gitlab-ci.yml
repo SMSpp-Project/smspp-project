@@ -994,3 +994,24 @@ vcpkg_gitlink:
     - git diff --cached --quiet && echo "already pinned" && exit 0
     - git commit -q -m "updated vcpkg-registry"
     - git push "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git" HEAD:develop
+
+debug-module-test:
+  image: ghcr.io/smspp-project/smspp-project:latest
+  stage: check
+  timeout: 1h
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  before_script: []
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends
+                         clang clang-tools ninja-build gdb valgrind
+    - git submodule update --init SMS++
+    - cmake -S SMS++ -B b -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+            -DBUILD_TESTING=ON
+    - cmake --build b -j$(nproc) --target Module_test NetCDF_test
+    - T=$(find b -name Module_test -type f -perm -u+x | head -1); echo $T
+    - ldd $T
+    - gdb -batch -ex run -ex bt -ex "info sharedlibrary" $T || true
+    - valgrind --num-callers=40 $T || true
+    - (cd b && ctest -R '^NetCDF_test$' --output-on-failure) || true
