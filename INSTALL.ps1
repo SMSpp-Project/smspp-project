@@ -36,8 +36,8 @@
     it, only solving a CSPBlock through an external solver needs it.
     You can use the `-withoutFastdownward` option to skip the installation of the planner
     Fast Downward used by FastDownwardSolver; PlanningBlock still builds without it.
-    The MiniZinc bundle, Fast Downward, and MOSEK, SCIP and Clarabel are
-    installed by their modules, by the installers in the tools of CSPBlock,
+    The MiniZinc bundle, Fast Downward, and Gurobi, MOSEK, SCIP and Clarabel
+    are installed by their modules, by the installers in the tools of CSPBlock,
     PlanningBlock and MILPSolver [see Invoke-ModuleInstaller], taken from the
     clone of SMS++, which is made before them, or from the develop of the
     modules.
@@ -493,37 +493,8 @@ if ($OS -eq "Win32NT")
         }
     }
 
-    # Install Gurobi
-    if (-not $withoutGurobi) {
-        Write-Host "Installing or updating Gurobi..."
-        $GUROBI_ROOT = "C:\gurobi"
-        $GUROBI_VERSION = "13.0.1"
-        if (Test-VersionDiffers -Root $GUROBI_ROOT -Version $GUROBI_VERSION) {
-            Set-Aside -Root $GUROBI_ROOT
-            try {
-                Set-Location "C:\"
-                $GUROBI_MAJOR_MINOR = $GUROBI_VERSION.Substring(0, $GUROBI_VERSION.LastIndexOf('.'))
-                $GUROBI_DIR = "gurobi" + $GUROBI_VERSION.Replace('.', '')
-                $GUROBI_INSTALLER = "Gurobi-$GUROBI_VERSION-win64.msi"
-                Invoke-WebRequest -Uri "https://packages.gurobi.com/$GUROBI_MAJOR_MINOR/$GUROBI_INSTALLER" -OutFile "C:\$GUROBI_INSTALLER"
-                Start-Process -FilePath "msiexec.exe" -ArgumentList "/i", "C:\$GUROBI_INSTALLER" -Wait
-                Remove-Item "C:\$GUROBI_INSTALLER"
-                Move-Item -Path "C:\$GUROBI_DIR" -Destination $GUROBI_ROOT -ErrorAction Stop
-                # Update the system PATH to ensure the SMS++ exe can correctly locate the gurobi*.dll file
-                Update-EnvironmentVariables -oldPattern "C:\$GUROBI_DIR" -newValue $GUROBI_ROOT
-                Set-InstalledVersion -Root $GUROBI_ROOT -Version $GUROBI_VERSION
-            } catch {
-                Restore-SetAside -Root $GUROBI_ROOT
-                throw
-            }
-            Write-Host "... Gurobi installed successfully."
-        } else {
-            Write-Host "... Gurobi already at its version."
-        }
-    }
-
-    # MOSEK, SCIP and Clarabel are installed by MILPSolver, once SMS++ is
-    # cloned [see Invoke-ModuleInstaller]
+    # Gurobi, MOSEK, SCIP and Clarabel are installed by MILPSolver, once
+    # SMS++ is cloned [see Invoke-ModuleInstaller]
 
     # Install Torch
     if (-not $withoutTorch) {
@@ -674,10 +645,14 @@ function Invoke-ModuleInstaller
 
 # Install the dependencies that a module installs itself, by the installer in
 # its tools, before SMS++ is built: the backends of MILPSolver that vcpkg does
-# not give (SCIP, MOSEK, Clarabel), the MiniZinc bundle that the
+# not give (Gurobi, SCIP, MOSEK, Clarabel), the MiniZinc bundle that the
 # FlatZincCSPSolver of CSPBlock runs, and the planner Fast Downward that the
 # FastDownwardSolver of PlanningBlock runs, so that its tests find them
 if (-not $withoutSMSpp) { Sync-SMSpp }
+if (-not $withoutGurobi) {
+    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
+        -Extra @{ Backend = "gurobi"; Prefix = "C:\gurobi" }
+}
 if (-not $withoutMosek) {
     Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
         -Extra @{ Backend = "mosek"; Prefix = "C:\Program Files\Mosek" }

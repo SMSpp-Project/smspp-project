@@ -95,10 +95,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so far the MiniZinc bundle of `CSPBlock` (also on Windows and macOS,
   whose code leaves the scripts), Fast Downward of `PlanningBlock`, which
   is installed after CPLEX so as to build its LP heuristics, and the
-  back-ends of `MILPSolver` but CPLEX and Gurobi, by its
-  `install_milp_backends.sh` (one `--backend` per call, from a table of
-  `INSTALL.sh` with the same `--without-*` options, versions and
-  directories) and, for SCIP, MOSEK and Clarabel on Windows, by its
+  back-ends of `MILPSolver` but CPLEX, by its `install_milp_backends.sh`
+  (one `--backend` per call, from a table of `INSTALL.sh` with the same
+  `--without-*` options, versions and directories, Gurobi on macOS from
+  the payload of its package, with no `sudo`) and, for Gurobi, SCIP, MOSEK
+  and Clarabel on Windows, by its
   `install_milp_backends.ps1`, whose code leaves the scripts with
   `build_permon` and `Update-GitLatest`, and CaDiCaL and MiniSat of
   `SATBlock` (`install_sat_solvers.sh`, one `--backend` per call), RECORD

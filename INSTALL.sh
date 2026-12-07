@@ -65,9 +65,9 @@
 #     skips it without disabling CSPBlock; the same holds for PlanningBlock
 #     and Fast Downward, which only FastDownwardSolver runs, so that
 #     --without-fastdownward does not disable PlanningBlock.
-#     These two dependencies, the backends of MILPSolver but CPLEX and
-#     Gurobi, CaDiCaL and MiniSat, RECORD, StOpt and abLEMON are installed
-#     by their modules, by the installers in the tools of CSPBlock,
+#     These two dependencies, the backends of MILPSolver but CPLEX (Gurobi
+#     among them), CaDiCaL and MiniSat, RECORD, StOpt and abLEMON are
+#     installed by their modules, by the installers in the tools of CSPBlock,
 #     PlanningBlock, MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock
 #     and MCFLemonSolver [see run_module_installer], taken from the clone of
 #     SMS++, which is made before them, or from the develop of the modules
@@ -292,6 +292,7 @@ run_module_installer() {
 # which they are installed: the variable of the option that skips one, the
 # name of the backend, and the directory under the installation root
 milp_backends=(
+  "install_gurobi     gurobi     gurobi"
   "install_mosek      mosek      mosek"
   "install_scip       scip       scip"
   "install_highs      highs      HiGHS"
@@ -309,8 +310,8 @@ milp_backends=(
 )
 
 # Install the dependencies that a module installs itself, by the installer in
-# its tools: the backends of MILPSolver but CPLEX and Gurobi, the SAT solvers
-# of SATBlock (CaDiCaL, MiniSat), RECORD of BinaryKnapsackBlock, StOpt of
+# its tools: the backends of MILPSolver but CPLEX, the SAT solvers of
+# SATBlock (CaDiCaL, MiniSat), RECORD of BinaryKnapsackBlock, StOpt of
 # SDDPBlock and abLEMON of MCFLemonSolver (the variable of the prefix of
 # each, e.g., HiGHS_ROOT, is set from its env-file, for the makefile-paths
 # and the flags of CMake below), the MiniZinc bundle that the
@@ -456,34 +457,8 @@ EOL
     CURRENT_INSTALL_FOLDER=""
   fi
 
-  # Install Gurobi
-  if [ "$install_gurobi" -eq 1 ]; then
-    echo "Installing or updating Gurobi..."
-    GUROBI_ROOT="$(resolve_dep_root gurobi)"
-    GUROBI_INSTALLER="gurobi13.0.1_linux64.tar.gz"
-    if version_differs "$GUROBI_ROOT" "$GUROBI_INSTALLER"; then
-      set_aside "$GUROBI_ROOT"
-      cd "$INSTALL_ROOT"
-      curl -O "https://packages.gurobi.com/13.0/$GUROBI_INSTALLER"
-      tar -xzf "$GUROBI_INSTALLER"
-      rm "$GUROBI_INSTALLER"
-      mv ./gurobi1301 "$GUROBI_ROOT"
-      export GUROBI_HOME="${GUROBI_ROOT}/linux64"
-      export PATH="${PATH}:${GUROBI_HOME}/bin"
-      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${GUROBI_HOME}/lib"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${GUROBI_HOME}/lib' > /etc/ld.so.conf.d/gurobi.conf"
-        ldconfig
-      fi
-      mark_version "$GUROBI_ROOT" "$GUROBI_INSTALLER"
-    else
-      echo "Gurobi already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # The backends of MILPSolver (but CPLEX and Gurobi), CaDiCaL, MiniSat,
-  # RECORD, StOpt and abLEMON are installed by their modules [see
+  # Gurobi and the other backends of MILPSolver (but CPLEX), CaDiCaL,
+  # MiniSat, RECORD, StOpt and abLEMON are installed by their modules [see
   # install_module_deps]
 
   # Install Torch
@@ -629,36 +604,8 @@ install_on_macos() {
     CURRENT_INSTALL_FOLDER=""
   fi
 
-  # Install Gurobi
-  if [ "$install_gurobi" -eq 1 ]; then
-    echo "Installing or updating Gurobi..."
-    GUROBI_ROOT="${INSTALL_ROOT}/gurobi"
-    GUROBI_INSTALLER="gurobi13.0.1_macos_universal2.pkg"
-    if version_differs "$GUROBI_ROOT" "$GUROBI_INSTALLER"; then
-      set_aside "$GUROBI_ROOT"
-      cd "$INSTALL_ROOT"
-      curl -O "https://packages.gurobi.com/13.0/$GUROBI_INSTALLER"
-      sudo installer -pkg "$GUROBI_INSTALLER" -target /
-      rm "$GUROBI_INSTALLER"
-      sudo mv /Library/gurobi1301 "$GUROBI_ROOT"
-      export GUROBI_HOME="${GUROBI_ROOT}/macos_universal2"
-      export PATH="${PATH}:${GUROBI_HOME}/bin"
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${GUROBI_HOME}/lib"
-      # Fix non-default installation
-      if [ "$INSTALL_ROOT" != "/Library" ]; then
-        GUROBI_VERSION=$(ls "${GUROBI_HOME}/lib" | grep -E '^libgurobi[0-9]+\.dylib$' | sed -E 's/^libgurobi([0-9]+)\.dylib$/\1/' | head -n1)
-        install_name_tool -id "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib" "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib"
-        codesign -s - -f "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib" "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib"
-      fi
-      mark_version "$GUROBI_ROOT" "$GUROBI_INSTALLER"
-    else
-      echo "Gurobi already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # The backends of MILPSolver (but CPLEX and Gurobi), CaDiCaL, MiniSat,
-  # RECORD, StOpt and abLEMON are installed by their modules [see
+  # Gurobi and the other backends of MILPSolver (but CPLEX), CaDiCaL,
+  # MiniSat, RECORD, StOpt and abLEMON are installed by their modules [see
   # install_module_deps]
 
   # Install Torch
