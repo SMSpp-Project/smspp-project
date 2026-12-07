@@ -201,11 +201,11 @@ RECORD = {
 # that PBeFS pins, which are these two; the release tarball carries them,
 # without what a build does not use [see third_party.py]
 PBEFS = {
-    "commit": "9fe3d35371eaa6ae7fa49c359121cd7fcd68536b",
+    "commit": "2701b48beec2043209376105785ca1d55715c34a",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
-           "9fe3d35371eaa6ae7fa49c359121cd7fcd68536b.tar.gz",
-    "sha256": "e51caf9bb344e5a00f1b0904e2877faa"
-              "ac8f64d1725ee12b1a538a62c28da683",
+           "2701b48beec2043209376105785ca1d55715c34a.tar.gz",
+    "sha256": "8120220ecc17dc1d7d845e5245878099"
+              "3b267d812c68b539409b910292a8b4f7",
     "drop": ["data", "docs", "manual", "packaging", "test"],
 }
 ADS = {
