@@ -998,21 +998,22 @@ vcpkg_gitlink:
 debug-module-test:
   image: ghcr.io/smspp-project/smspp-project:latest
   stage: check
-  timeout: 1h
+  timeout: 2h
   variables:
-    GIT_SUBMODULE_STRATEGY: none
+    GIT_DEPTH: 0
   before_script: []
   script:
     - apt-get update && apt-get install -y --no-install-recommends
                          clang clang-tools ninja-build gdb valgrind
-    - git submodule update --init SMS++
-    - cmake -S SMS++ -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-g
-            -DBUILD_SHARED_LIBS=ON
+    - git submodule sync --recursive
+    - git submodule update --init --recursive
+    - cmake -S . -B build-modules -G Ninja -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-            -DBUILD_TESTING=ON
-    - cmake --build b -j$(nproc) --target Module_test NetCDF_test
-    - T=$(find b -name Module_test -type f -perm -u+x | head -1); echo $T
-    - ldd $T
+            -DCMAKE_CXX_FLAGS=-g
+            -DBUILD_tests=ON -DSMSpp_TESTS_IMPORT=ON
+    - cmake --build build-modules -j$(nproc) --target Module_test
+    - T=$(find build-modules -name Module_test -type f -perm -u+x | head -1)
+    - echo $T; ldd $T
+    - grep -E "CMAKE_CXX_FLAGS|BUILD_SHARED" build-modules/CMakeCache.txt
     - gdb -batch -ex run -ex bt -ex "info sharedlibrary" $T || true
     - valgrind --num-callers=40 $T || true
-    - (cd b && ctest -R '^NetCDF_test$' --output-on-failure) || true
