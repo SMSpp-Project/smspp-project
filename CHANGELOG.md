@@ -84,6 +84,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- every directory with a `CMakeLists.txt` has its makefile too: the tools
+  `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
+  `mcfblock_solver`, `mmcfblock_solver`, `planningblock_solver`,
+  `sfdcrblock_solver` and `trace`, three suites of `tests`, the tools of
+  `SATBlock` and of `SingleFlowDCRBlock`, the tests of `InvestmentBlock`,
+  of `LagrangianDualSolver` and of `BundleSolver/test/osbdo`, and three
+  studies of `experiments`, all built by `ci/makefiles`
+
 - a dependency that only one module needs is installed by that module, by
   an installer in its `tools/` that `INSTALL.sh` and `INSTALL.ps1` call
   (`run_module_installer` and `Invoke-ModuleInstaller`), from the submodule
