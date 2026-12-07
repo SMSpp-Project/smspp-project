@@ -526,12 +526,16 @@ dynamic_constraints SimpleConfiguration<double> 1e-9
 ```
 
 In the body of a meta-configuration and of a `BlockConfig` an entry
-given twice takes the last value, `*` empties the entry, and an empty
-body (`0`, or nothing at the end of the stream) changes nothing; a
-negative number of entries, an entry without its `Configuration` and,
-for a `BlockConfig`, an unknown slot are refused with an exception, as
-are a negative number of entries and a key without its `Configuration`
-in the full text of a meta-configuration. When the
+given twice takes the last value, `*` sets the entry to `nullptr` (which
+in a differential `BlockConfig` leaves the slot of the `Block` as it
+is), and an empty body (`0`, or nothing at the end of the stream)
+changes nothing; a negative or unreadable number of entries, more
+entries announced than given, an entry without its `Configuration`
+and, for a `BlockConfig`, an unknown slot are refused with an
+exception. The full text of a meta-configuration refuses as well a
+negative or unreadable number of entries and a key without its
+`Configuration`, while it tolerates a number larger than the entries
+that follow. When the
 override is in a file read by name (`*file.txt` in another file), the
 exception is caught there, and the whole file is read as `nullptr`.
 
