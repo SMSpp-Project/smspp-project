@@ -194,18 +194,18 @@ RECORD = {
            "8cfbb6fd2084e1aac4857069a10c565b7b927cd7/",
 }
 
-# PBeFS, whose branch-and-bound BranchAndXSolver may explore the tree with,
-# and ADS, on which its parallel searches run: BranchAndXSolver takes only
-# their headers and downloads their sources when they are not installed, at
-# the commit BXS_PBEFS_COMMIT of its CMakeLists.txt and at the commit of ADS
+# PBeFS, whose searches BranchAndXSolver and PlanningBlock run, and ADS, on
+# which its parallel searches run: the two modules take only their headers
+# and download their sources when they are not installed, at the commit of
+# PBeFS that both pin in their cmake/PBeFS.cmake and at the commit of ADS
 # that PBeFS pins, which are these two; the release tarball carries them,
 # without what a build does not use [see third_party.py]
 PBEFS = {
-    "commit": "ba9ec30a8c975200256409740cbf574008bcaef8",
+    "commit": "2701b48beec2043209376105785ca1d55715c34a",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
-           "ba9ec30a8c975200256409740cbf574008bcaef8.tar.gz",
-    "sha256": "cd1a456d123a91d0f59203de84f4494c"
-              "8e490fc45460db48d94a39bf1db5094f",
+           "2701b48beec2043209376105785ca1d55715c34a.tar.gz",
+    "sha256": "8120220ecc17dc1d7d845e5245878099"
+              "3b267d812c68b539409b910292a8b4f7",
     "drop": ["data", "docs", "manual", "packaging", "test"],
 }
 ADS = {

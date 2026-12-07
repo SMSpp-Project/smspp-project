@@ -83,12 +83,14 @@ functionality is not needed:
   (`-withoutFastdownward`); `PlanningBlock/tools/install_fast_downward.sh`
   builds it, and Scorpion with `--with-scorpion`, under a chosen prefix.
 - `BranchAndXSolver` may explore its tree by the parallel
-  branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), whose
-  headers it takes together with those of
+  branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), and the
+  `PlanningSearchSolver` of `PlanningBlock` searches the states of a task
+  by its A* and HDA*; both take its headers together with those of
   [ADS](https://github.com/dmeoli/ADS), on which the parallel searches
-  of PBeFS run; like FastFlow, the CMake build downloads them at
-  configuration time when they are not installed, and links neither
-  (since the next release).
+  of PBeFS run, at the commit of PBeFS that both pin in their
+  `cmake/PBeFS.cmake`; like FastFlow,
+  the CMake build downloads them at configuration time when they are not
+  installed, and links neither (since the next release).
 
 For a first installation, the project provides scripts that fetch and
 install the dependencies in default locations: the first is
