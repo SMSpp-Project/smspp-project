@@ -36,9 +36,11 @@
     it, only solving a CSPBlock through an external solver needs it.
     You can use the `-withoutFastdownward` option to skip the installation of the planner
     Fast Downward used by FastDownwardSolver; PlanningBlock still builds without it.
-    The MiniZinc bundle and Fast Downward are installed by their modules, by the installers
-    in the tools of CSPBlock and PlanningBlock [see Invoke-ModuleInstaller], taken from the
-    clone of SMS++, which is made before them, or from the develop of the modules.
+    The MiniZinc bundle, Fast Downward, and MOSEK, SCIP and Clarabel are
+    installed by their modules, by the installers in the tools of CSPBlock,
+    PlanningBlock and MILPSolver [see Invoke-ModuleInstaller], taken from the
+    clone of SMS++, which is made before them, or from the develop of the
+    modules.
     You can use the `-withoutSMSpp` option to skip the installation of SMS++.
     Run again, the script brings up to date what it installed: Clarabel goes to its latest
     release and is built again only when it changed, Gurobi, MOSEK, SCIP and Torch are installed
@@ -294,39 +296,6 @@ function Ensure-MsMpiVersion {
     Write-Host "Microsoft MPI installed successfully (expected $ExpectedVersion)."
 }
 
-# Clone the repository $Url into the directory $Dir, or bring an existing
-# clone up to date, and say whether there is something new to build: with a
-# pattern (a regular expression) the clone goes to the latest tag that matches
-# it, e.g., the latest release, otherwise it follows its branch, pulling what
-# is new
-function Update-GitLatest
-{
-    param(
-        [Parameter(Mandatory=$true)][string]$Url,
-        [Parameter(Mandatory=$true)][string]$Dir,
-        [string]$Pattern = ""
-    )
-
-    $fresh = $false
-    if (-not (Test-Path (Join-Path $Dir ".git"))) {
-        git clone -q $Url $Dir | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Update-GitLatest: cannot clone $Url" }
-        $fresh = $true
-    }
-    $before = (git -C $Dir rev-parse HEAD).Trim()
-    if ($Pattern) {
-        git -C $Dir fetch -q --tags --force origin | Out-Null
-        $tag = git -C $Dir tag --sort=-v:refname |
-                Where-Object { $_ -match $Pattern } | Select-Object -First 1
-        if ($tag) { git -C $Dir checkout -q $tag | Out-Null }
-    } elseif (-not $fresh) {
-        git -C $Dir pull -q --ff-only | Out-Null
-    }
-    git -C $Dir submodule update -q --init --recursive | Out-Null
-    $after = (git -C $Dir rev-parse HEAD).Trim()
-    return ($fresh -or ($before -ne $after))
-}
-
 # Whether the dependency installed in $Root is not at the version $Version
 # (or is not there at all): an installation older than this check has no
 # .smspp-version, and it is taken as being at the version asked for
@@ -528,7 +497,7 @@ if ($OS -eq "Win32NT")
     if (-not $withoutGurobi) {
         Write-Host "Installing or updating Gurobi..."
         $GUROBI_ROOT = "C:\gurobi"
-        $GUROBI_VERSION = "12.0.1"
+        $GUROBI_VERSION = "13.0.1"
         if (Test-VersionDiffers -Root $GUROBI_ROOT -Version $GUROBI_VERSION) {
             Set-Aside -Root $GUROBI_ROOT
             try {
@@ -553,77 +522,8 @@ if ($OS -eq "Win32NT")
         }
     }
 
-    # Install MOSEK: the installer of the latest 12.0.x version, whose
-    # number is published next to it (a fixed one if it cannot be read); it
-    # installs into C:\Program Files\Mosek\<major.minor>, and MOSEK_ROOT is
-    # C:\Program Files\Mosek, which holds one directory per version
-    if (-not $withoutMosek) {
-        Write-Host "Installing or updating MOSEK..."
-        $MOSEK_ROOT = "C:\Program Files\Mosek"
-        $MOSEK_URL = "https://download.mosek.com/stable"
-        try {
-            $MOSEK_VERSION = (Invoke-WebRequest -UseBasicParsing `
-                -Uri "$MOSEK_URL/12.0/version").Content.Trim()
-        } catch {
-            $MOSEK_VERSION = ""
-        }
-        if ($MOSEK_VERSION -notmatch '^12\.0\.[0-9]+$') {
-            $MOSEK_VERSION = "12.0.0"
-        }
-        # the installer of a newer version upgrades the one installed, in
-        # the same directory of its major.minor version
-        if (Test-VersionDiffers -Root $MOSEK_ROOT -Version $MOSEK_VERSION) {
-            Set-Location "C:\"
-            $MOSEK_INSTALLER = "moseksetupwin64x86.msi"
-            Invoke-WebRequest `
-                -Uri "$MOSEK_URL/$MOSEK_VERSION/$MOSEK_INSTALLER" `
-                -OutFile "C:\$MOSEK_INSTALLER"
-            Start-Process -FilePath "msiexec.exe" `
-                -ArgumentList "/i", "C:\$MOSEK_INSTALLER" -Wait
-            Remove-Item "C:\$MOSEK_INSTALLER"
-            # Update the system PATH to ensure the SMS++ exe can correctly
-            # locate the mosek*.dll file
-            $MOSEK_MAJOR_MINOR = $MOSEK_VERSION.Substring(0,
-                $MOSEK_VERSION.LastIndexOf('.'))
-            Add-ToSystemPath -PathToAdd `
-                "$MOSEK_ROOT\$MOSEK_MAJOR_MINOR\tools\platform\win64x86\bin"
-            Set-InstalledVersion -Root $MOSEK_ROOT -Version $MOSEK_VERSION
-            Write-Host "... MOSEK installed successfully."
-        } else {
-            Write-Host "... MOSEK already at its version."
-        }
-        Write-Host "MOSEK needs a license (free for academic use, see"
-        Write-Host "https://www.mosek.com/products/academic-licenses/):"
-        Write-Host "put it in %USERPROFILE%\mosek\mosek.lic or point"
-        Write-Host "MOSEKLM_LICENSE_FILE to it."
-    }
-
-    # Install SCIP
-    if (-not $withoutSCIP) {
-        Write-Host "Installing or updating SCIP..."
-        $SCIP_ROOT = "C:\Program Files\SCIPOptSuite"
-        $SCIP_VERSION = "9.0.0"
-        if (Test-VersionDiffers -Root $SCIP_ROOT -Version $SCIP_VERSION) {
-            Set-Aside -Root $SCIP_ROOT
-            try {
-                Set-Location "C:\"
-                $SCIP_INSTALLER = "SCIPOptSuite-$SCIP_VERSION-win64-VS15.exe"
-                Invoke-WebRequest -Uri "https://www.scipopt.org/download/release/$SCIP_INSTALLER" -OutFile "C:\$SCIP_INSTALLER"
-                Start-Process -FilePath "C:\$SCIP_INSTALLER" -Wait
-                Remove-Item "C:\$SCIP_INSTALLER"
-                Move-Item -Path "C:\Program Files\SCIPOptSuite $SCIP_VERSION" -Destination $SCIP_ROOT -ErrorAction Stop
-                # Update the system PATH to ensure the SMS++ exe can correctly locate the scip*.dll file
-                Update-EnvironmentVariables -oldPattern "C:\Program Files\SCIPOptSuite $SCIP_VERSION" -newValue $SCIP_ROOT
-                Set-InstalledVersion -Root $SCIP_ROOT -Version $SCIP_VERSION
-            } catch {
-                Restore-SetAside -Root $SCIP_ROOT
-                throw
-            }
-            Write-Host "... SCIP installed successfully."
-        } else {
-            Write-Host "... SCIP already at its version."
-        }
-    }
+    # MOSEK, SCIP and Clarabel are installed by MILPSolver, once SMS++ is
+    # cloned [see Invoke-ModuleInstaller]
 
     # Install Torch
     if (-not $withoutTorch) {
@@ -651,48 +551,6 @@ if ($OS -eq "Win32NT")
         } else {
             Write-Host "... Torch already at its version."
         }
-    }
-
-    # Install Clarabel: the C interface of Clarabel (Clarabel.cpp) at its
-    # latest release, whose DLL is built by cargo from the Rust solver it
-    # carries as a submodule; its CMake installs nothing, hence the headers
-    # are taken from its include directory and the DLL and its import
-    # library are copied into its lib directory, where SMS++ looks for them
-    # [see extlib/makefile-default-paths-win]
-    if (-not $withoutClarabel) {
-        Write-Host "Installing or updating Clarabel..."
-        $Clarabel_ROOT = "C:\clarabel"
-        if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
-            choco install rust-ms -y --limit-output
-            Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
-            refreshenv
-        }
-        $clarabelFresh = -not (Test-Path (Join-Path $Clarabel_ROOT ".git"))
-        try {
-            if (Update-GitLatest -Url "https://github.com/oxfordcontrol/Clarabel.cpp.git" `
-                    -Dir $Clarabel_ROOT -Pattern '^v[0-9]+\.[0-9]+\.[0-9]+$') {
-                Set-Location "$Clarabel_ROOT\rust_wrapper"
-                cargo build --release
-                if ($LASTEXITCODE -ne 0) { throw "cargo could not build Clarabel" }
-                New-Item -ItemType Directory -Force -Path "$Clarabel_ROOT\lib" | Out-Null
-                Copy-Item -Force "target\release\clarabel_c.dll", "target\release\clarabel_c.dll.lib" `
-                    -Destination "$Clarabel_ROOT\lib"
-                # Update the system PATH to ensure the SMS++ exe can correctly locate clarabel_c.dll
-                Add-ToSystemPath -PathToAdd "$Clarabel_ROOT\lib"
-                Write-Host "... Clarabel installed successfully."
-            } else {
-                Write-Host "... Clarabel already up to date."
-            }
-        } catch {
-            # only a new clone is removed: a failed update leaves the
-            # installation that was there
-            if ($clarabelFresh) {
-                Set-Location "C:\"
-                Remove-Item $Clarabel_ROOT -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            throw
-        }
-        Set-Location "C:\"
     }
 
     # Install / Upgrade Microsoft MPI
@@ -781,9 +639,10 @@ function Sync-SMSpp
 # the copy in the submodule of the checkout of SMS++ (at the commit it pins)
 # if there is one, that of $env:SMSPP_INSTALLERS_REF (develop by default) of
 # the repository of the module otherwise, downloaded into a file. Every
-# installer takes the same parameters [see its header]: -Prefix (in $Extra),
-# -Jobs and -EnvFile. The env-file it writes says where the dependency is
-# (<NAME>_ROOT) and its programs (BINDIR), which go on the system Path.
+# installer takes the same parameters [see its header]: -Prefix and -Backend
+# (in $Extra), -Jobs and -EnvFile. The env-file it writes says where the
+# dependency is (<NAME>_ROOT) and its programs or DLLs (BINDIR), which go on
+# the system Path.
 function Invoke-ModuleInstaller
 {
     param(
@@ -814,10 +673,23 @@ function Invoke-ModuleInstaller
 }
 
 # Install the dependencies that a module installs itself, by the installer in
-# its tools: the MiniZinc bundle that the FlatZincCSPSolver of CSPBlock runs,
-# and the planner Fast Downward that the FastDownwardSolver of PlanningBlock
-# runs, before SMS++ is built, so that its tests find them
+# its tools, before SMS++ is built: the backends of MILPSolver that vcpkg does
+# not give (SCIP, MOSEK, Clarabel), the MiniZinc bundle that the
+# FlatZincCSPSolver of CSPBlock runs, and the planner Fast Downward that the
+# FastDownwardSolver of PlanningBlock runs, so that its tests find them
 if (-not $withoutSMSpp) { Sync-SMSpp }
+if (-not $withoutMosek) {
+    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
+        -Extra @{ Backend = "mosek"; Prefix = "C:\Program Files\Mosek" }
+}
+if (-not $withoutSCIP) {
+    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
+        -Extra @{ Backend = "scip"; Prefix = "C:\Program Files\SCIPOptSuite" }
+}
+if (-not $withoutClarabel) {
+    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
+        -Extra @{ Backend = "clarabel"; Prefix = "C:\clarabel" }
+}
 if (-not $withoutFlatzinc) {
     Write-Host "Installing or updating the FlatZinc backend (the MiniZinc bundle)..."
     Invoke-ModuleInstaller -Module CSPBlock -Script install_flatzinc_backends.ps1 -Extra @{ Prefix = "C:\minizinc" }

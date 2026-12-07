@@ -93,11 +93,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--system`, `--env-file` and `--backend`, and carries the same block of
   helpers, which the new job `installers` (`./installers check`) checks:
   so far the MiniZinc bundle of `CSPBlock` (also on Windows and macOS,
-  whose code leaves the scripts) and Fast Downward of `PlanningBlock`,
-  which is installed after CPLEX so as to build its LP heuristics; SMS++ is
-  cloned before these dependencies, so that their installers come from it,
-  and chapter 2 of the manual, the installation page of the wiki and
-  CLAUDE.md say so
+  whose code leaves the scripts), Fast Downward of `PlanningBlock`, which
+  is installed after CPLEX so as to build its LP heuristics, and the
+  back-ends of `MILPSolver` but CPLEX and Gurobi, by its
+  `install_milp_backends.sh` (one `--backend` per call, from a table of
+  `INSTALL.sh` with the same `--without-*` options, versions and
+  directories) and, for SCIP, MOSEK and Clarabel on Windows, by its
+  `install_milp_backends.ps1`, whose code leaves the scripts with
+  `build_permon` and `Update-GitLatest`; SMS++ is cloned before these
+  dependencies, so that their installers come from it, and chapter 2 of
+  the manual, the installation page of the wiki and CLAUDE.md say so
+- `INSTALL.ps1` installs Gurobi 13.0.1 and SCIP 9.2.1, the versions of
+  `INSTALL.sh`, in place of 12.0.1 and 9.0.0
 - the workflow Platforms runs `NetCDF_test` of SMS++ besides the unit tests,
   since it is the only test that meets on every compiler how the `State` and
   the `Solution` are moved, which MSVC got wrong in `LagBFunction`
