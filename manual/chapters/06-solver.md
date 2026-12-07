@@ -537,7 +537,16 @@ badly scaled LP on which the dual simplex fails; only then does it answer
 not feasible goes through the same attempts, and if none of them gives a
 feasible solution `compute()` returns `kLowPrecision` (since SMS++ 0.9.0),
 with no bound on either side and no primal solution, its dual solution being
-still available (e.g., for the cut of a Benders subproblem).
+still available (e.g., for the cut of a Benders subproblem). Before the
+last attempt and after it, however, an LP in either state whose dual
+solution is feasible, and whose primal solution violates no row and no bound
+by more than the `primal_feasibility_tolerance` of HiGHS plus `RoundoffTol`
+(1e-12) times the magnitude of that row or bound, is taken as solved, with
+`kOK`, its bounds and its primal solution (since SMS++ 0.9.0): the absolute
+tolerance of HiGHS is below the rounding of rows whose sides are, say,
+1e+10, as in a Benders master problem with the costs of a power system,
+where HiGHS would otherwise refuse an optimal solution, and the primal
+simplex from scratch can even call the LP unbounded.
 
 The main parameters that `MILPSolver` adds to those of
 [§6.4](06-solver.md#sec-6-4) decide how the integrality and the dynamic
