@@ -1002,6 +1002,11 @@ debug-module-test:
   variables:
     GIT_DEPTH: 0
     CCACHE_DIR: $CI_PROJECT_DIR/.ccache
+  cache:
+    key: nightly-modules-develop
+    paths:
+      - .ccache
+    policy: pull
   before_script: []
   script:
     - set -o pipefail
@@ -1032,6 +1037,7 @@ debug-module-test:
                 sed -n 's/^\([A-Za-z+]*_module\):.*/\1/p')
     - test -n "$MODULES"
     - cmake --build build-modules -j$(nproc) --target $MODULES Module_test
+    - ccache --show-stats -v
     - T=build-modules/SMS++/test/Module_test; ls -la $T
     - (cd build-modules && ctest -R '^Module_test$' --output-on-failure) || true
     - gdb -batch -ex run -ex bt -ex "info sharedlibrary" $T || true
