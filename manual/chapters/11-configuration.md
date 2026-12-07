@@ -485,6 +485,7 @@ group (`structure`, `static_constraints`, `dynamic_constraints`,
 replaces that of the file, the other slots and the differential flag
 being kept; a `:BlockConfig` with fields of its own only has its ten
 slots overridden, unless it redefines `merge_overrides()`. For instance,
+the meta-configuration
 [`InnerBCfg-PTDF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/InnerBCfg-PTDF.txt)
 of InvestmentBlock is `InnerBCfg.txt` with the `DCNetworkBlock` in
 the PTDF formulation:
