@@ -66,6 +66,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- a dependency that only one module needs is installed by that module, by
+  an installer in its `tools/` that `INSTALL.sh` and `INSTALL.ps1` call
+  (`run_module_installer` and `Invoke-ModuleInstaller`), from the submodule
+  at the commit pinned or, with no checkout, from the `develop` of the
+  module (`SMSPP_INSTALLERS_REF`), downloaded into a file and not piped
+  into a shell; every installer takes `--prefix`, `--version`, `--jobs`,
+  `--system`, `--env-file` and `--backend`, and carries the same block of
+  helpers, which the new job `installers` (`./installers check`) checks:
+  so far the MiniZinc bundle of `CSPBlock` (also on Windows and macOS,
+  whose code leaves the scripts) and Fast Downward of `PlanningBlock`,
+  which is installed after CPLEX so as to build its LP heuristics; SMS++ is
+  cloned before these dependencies, so that their installers come from it,
+  and chapter 2 of the manual, the installation page of the wiki and
+  CLAUDE.md say so
 - the workflow Platforms runs `NetCDF_test` of SMS++ besides the unit tests,
   since it is the only test that meets on every compiler how the `State` and
   the `Solution` are moved, which MSVC got wrong in `LagBFunction`

@@ -65,6 +65,10 @@
 #     skips it without disabling CSPBlock; the same holds for PlanningBlock
 #     and Fast Downward, which only FastDownwardSolver runs, so that
 #     --without-fastdownward does not disable PlanningBlock.
+#     These two dependencies are installed by their modules, by the
+#     installers in the tools of CSPBlock and PlanningBlock [see
+#     run_module_installer], taken from the clone of SMS++, which is made
+#     before them, or from the develop of the modules with --without-smspp.
 #
 # AUTHOR
 #     Donato Meoli
@@ -248,6 +252,119 @@ extract_zip() {
   fi
 }
 
+# Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
+# date, at most once per run: it is done before the dependencies that the
+# modules install themselves, so that their installers are taken from the
+# submodules, at the commits that the umbrella pins [see run_module_installer]
+fetch_smspp() {
+  [ -z "${smspp_fetched:-}" ] || return 0
+  smspp_fetched=1
+  local here=$PWD
+  # Check if the SMSpp repository already exists
+  if [ -d "$SMSPP_ROOT" ]; then
+    cd "$SMSPP_ROOT"
+    echo "SMSpp already exists. Pulling latest changes..."
+  else
+    echo "Repository not found locally. Cloning SMSpp..."
+    smspp_cloned=1
+    # the submodules are fetched below, the private experiments left out
+    git clone --branch develop https://gitlab.com/smspp/smspp-project.git "$SMSPP_ROOT"
+    cd "$SMSPP_ROOT"
+  fi
+
+  # experiments is private: unless asked for, it is neither fetched nor
+  # updated, whatever the local configuration says, so that git never stops
+  # to ask for credentials
+  if [ "$install_experiments" -eq 1 ]; then
+    git config submodule.experiments.update checkout
+    skip_experiments=()
+  else
+    skip_experiments=(-c submodule.experiments.update=none
+                      -c submodule.experiments.fetchRecurseSubmodules=false)
+  fi
+  # a checkout that is on no branch, or on one with no upstream (say, the
+  # one of a CI), is left at its commit
+  if [ -z "${smspp_cloned:-}" ]; then
+    if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' > /dev/null 2>&1
+    then
+      # the submodules are updated below, to the commits pinned
+      git "${skip_experiments[@]}" -c fetch.recurseSubmodules=false pull
+    else
+      echo "SMSpp is on no branch with an upstream: left at its commit."
+    fi
+  fi
+  git submodule sync --recursive
+  git "${skip_experiments[@]}" submodule update --init --recursive
+  cd "$here"
+}
+
+# Run the installer $2 of the module $1 with the arguments that follow: the
+# copy in the submodule of the checkout of SMS++ (at the commit it pins) if
+# there is one, that of $SMSPP_INSTALLERS_REF (develop by default) of the
+# repository of the module otherwise, downloaded into a file and run from
+# there. Every installer takes the same arguments [see its header]: --jobs,
+# --env-file, --prefix (given here), and --system where this
+# script runs as root on Linux (where the installer may use apt); it exits
+# with 3 where its dependency cannot be installed, which is not an error.
+# The env-file it writes says where the dependency is (<NAME>_ROOT, which is
+# set here), its libraries and its programs, which go on the paths of this
+# run.
+run_module_installer() {
+  local module=$1 script=$2 repo installer env rc key value
+  shift 2
+  installer="${SMSPP_ROOT}/${module}/tools/${script}"
+  if [ ! -f "$installer" ]; then
+    repo=$(echo "$module" | tr '[:upper:]' '[:lower:]')
+    installer=$(mktemp)
+    curl -fsSL -o "$installer" \
+      "https://gitlab.com/smspp/${repo}/-/raw/${SMSPP_INSTALLERS_REF:-develop}/tools/${script}"
+  fi
+  local sys=()
+  if [ "$OS" = "Linux" ] && [ "$HAS_SUDO" -eq 1 ]; then
+    sys=( --system )
+  fi
+  env=$(mktemp)
+  rc=0
+  bash "$installer" --jobs="${MAX_JOBS}" --env-file="$env" "${sys[@]}" "$@" ||
+    rc=$?
+  if [ "$rc" -eq 0 ]; then
+    while IFS='=' read -r key value; do
+      case "$key" in
+        *_ROOT) printf -v "$key" '%s' "$value" ;;
+        LIBDIR) export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:${value}" ;;
+        BINDIR) export PATH="${PATH}:${value}" ;;
+      esac
+    done < "$env"
+  elif [ "$rc" -eq 3 ]; then
+    rc=0
+  fi
+  rm -f "$env"
+  return "$rc"
+}
+
+# Install the dependencies that a module installs itself, by the installer in
+# its tools: the MiniZinc bundle that the FlatZincCSPSolver of CSPBlock runs,
+# and the planner Fast Downward that the FastDownwardSolver of PlanningBlock
+# runs, which builds its LP heuristics if it finds CPLEX (installed before)
+install_module_deps() {
+  if [ "$install_smspp" -eq 1 ]; then
+    fetch_smspp
+  fi
+  if [ "$install_flatzinc" -eq 1 ]; then
+    echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
+    run_module_installer CSPBlock install_flatzinc_backends.sh \
+                         --prefix="$(resolve_dep_root minizinc)"
+  fi
+  if [ "$install_fastdownward" -eq 1 ]; then
+    echo "Installing the planner Fast Downward..."
+    if [ -n "${CPLEX_ROOT:-}" ] && [ -d "${CPLEX_ROOT}/cplex" ]; then
+      export cplex_DIR="${CPLEX_ROOT}/cplex"
+    fi
+    run_module_installer PlanningBlock install_fast_downward.sh \
+                         --prefix="$(resolve_dep_root fast-downward)"
+  fi
+}
+
 # Function to install dependencies on Linux
 install_on_linux() {
   set -e  # Exit immediately if a command exits with a non-zero status
@@ -301,51 +418,9 @@ install_on_linux() {
         cadical_from_source=0
       fi
     fi
-
-    # The libraries of the graphical interface that the Gecode of the MiniZinc
-    # bundle is linked with, which a system with no graphics does not have
-    if [ "$install_flatzinc" -eq 1 ]; then
-      echo "Installing the libraries of the Gecode of the MiniZinc bundle..."
-      apt-get install -y -q --no-install-recommends libgl1 libegl1 \
-        libxkbcommon0 libfontconfig1 libx11-6 libglib2.0-0 libdbus-1-3
-    fi
   elif [ -f /usr/include/cadical.hpp ]; then
     # without sudo, the package installed by the administrator is used
     cadical_from_source=0
-  fi
-
-  # Install the FlatZinc backend that the FlatZincCSPSolver of CSPBlock runs as
-  # an external process: the MiniZinc bundle, with the minizinc driver and the
-  # OR-Tools CP-SAT, Gecode and Chuffed backends, by the installer that ships
-  # with CSPBlock, taken from its repository so that it is there also when
-  # SMS++ itself is not installed
-  if [ "$install_flatzinc" -eq 1 ]; then
-    echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
-    MINIZINC_ROOT="$(resolve_dep_root minizinc)"
-    cspblock_raw="https://gitlab.com/smspp/cspblock/-/raw/develop"
-    curl -fsSL "${cspblock_raw}/tools/install_flatzinc_backends.sh" |
-      bash -s -- --prefix="$MINIZINC_ROOT"
-    # FlatZincCSPSolver looks for the minizinc driver on the PATH
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      ln -sf "${MINIZINC_ROOT}/bin/minizinc" /usr/local/bin/minizinc
-    fi
-  fi
-
-  # Install the planner that the FastDownwardSolver of PlanningBlock runs as an
-  # external process: Fast Downward, built from its release by the installer
-  # that ships with PlanningBlock, taken from its repository so that it is
-  # there also when SMS++ itself is not installed
-  if [ "$install_fastdownward" -eq 1 ]; then
-    echo "Installing the planner Fast Downward..."
-    FASTDOWNWARD_ROOT="$(resolve_dep_root fast-downward)"
-    planningblock_raw="https://gitlab.com/smspp/planningblock/-/raw/develop"
-    curl -fsSL "${planningblock_raw}/tools/install_fast_downward.sh" |
-      bash -s -- --prefix="$FASTDOWNWARD_ROOT" --jobs="${MAX_JOBS}"
-    # FastDownwardSolver looks for the driver fast-downward.py on the PATH
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      ln -sf "${FASTDOWNWARD_ROOT}/bin/fast-downward.py" \
-             /usr/local/bin/fast-downward.py
-    fi
   fi
 
   # Install CaDiCaL from its latest release, where there is no package: its
@@ -963,6 +1038,9 @@ EOL
     CURRENT_INSTALL_FOLDER=""
   fi
 
+  # The dependencies that a module installs itself [see install_module_deps]
+  install_module_deps
+
   echo "Installation completed successfully on Linux."
 }
 
@@ -1035,35 +1113,6 @@ install_on_macos() {
   if [ "$install_liblinear" -eq 1 ]; then
     echo "Installing LIBLINEAR..."
     brew install liblinear
-  fi
-
-  # Install the FlatZinc backend that the FlatZincCSPSolver of CSPBlock runs as
-  # an external process: the MiniZinc bundle, with the CP-SAT, Gecode and
-  # Chuffed backends, is the cask minizincide, which links its minizinc into
-  # the bin of Homebrew; the formula minizinc, which has no CP-SAT and no
-  # Chuffed, would take the same link, and it is removed
-  if [ "$install_flatzinc" -eq 1 ]; then
-    echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
-    if brew list --formula minizinc >/dev/null 2>&1; then
-      brew uninstall --formula minizinc
-    fi
-    brew install --cask minizincide
-  fi
-
-  # Install the planner that the FastDownwardSolver of PlanningBlock runs as an
-  # external process: Fast Downward, built from its release by the installer
-  # that ships with PlanningBlock, taken from its repository so that it is
-  # there also when SMS++ itself is not installed
-  if [ "$install_fastdownward" -eq 1 ]; then
-    echo "Installing the planner Fast Downward..."
-    FASTDOWNWARD_ROOT="$(resolve_dep_root fast-downward)"
-    planningblock_raw="https://gitlab.com/smspp/planningblock/-/raw/develop"
-    curl -fsSL "${planningblock_raw}/tools/install_fast_downward.sh" |
-      bash -s -- --prefix="$FASTDOWNWARD_ROOT" --jobs="${MAX_JOBS}"
-    # FastDownwardSolver looks for the driver fast-downward.py on the PATH,
-    # where the bin of Homebrew is
-    ln -sf "${FASTDOWNWARD_ROOT}/bin/fast-downward.py" \
-           "$(brew --prefix)/bin/fast-downward.py"
   fi
 
   # Install CaDiCaL
@@ -1563,6 +1612,9 @@ install_on_macos() {
     CURRENT_INSTALL_FOLDER=""
   fi
 
+  # The dependencies that a module installs itself [see install_module_deps]
+  install_module_deps
+
   echo "Installation completed successfully on macOS."
 }
 
@@ -1838,41 +1890,8 @@ esac
 if [ "$install_smspp" -eq 1 ]; then
   echo "Compiling SMSpp..."
 
-  # Check if the SMSpp repository already exists
-  if [ -d "$SMSPP_ROOT" ]; then
-    cd "$SMSPP_ROOT"
-    echo "SMSpp already exists. Pulling latest changes..."
-  else
-    echo "Repository not found locally. Cloning SMSpp..."
-    smspp_cloned=1
-    # the submodules are fetched below, the private experiments left out
-    git clone --branch develop https://gitlab.com/smspp/smspp-project.git "$SMSPP_ROOT"
-    cd "$SMSPP_ROOT"
-  fi
-
-  # experiments is private: unless asked for, it is neither fetched nor
-  # updated, whatever the local configuration says, so that git never stops
-  # to ask for credentials
-  if [ "$install_experiments" -eq 1 ]; then
-    git config submodule.experiments.update checkout
-    skip_experiments=()
-  else
-    skip_experiments=(-c submodule.experiments.update=none
-                      -c submodule.experiments.fetchRecurseSubmodules=false)
-  fi
-  # a checkout that is on no branch, or on one with no upstream (say, the
-  # one of a CI), is left at its commit
-  if [ -z "${smspp_cloned:-}" ]; then
-    if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' > /dev/null 2>&1
-    then
-      # the submodules are updated below, to the commits pinned
-      git "${skip_experiments[@]}" -c fetch.recurseSubmodules=false pull
-    else
-      echo "SMSpp is on no branch with an upstream: left at its commit."
-    fi
-  fi
-  git submodule sync --recursive
-  git "${skip_experiments[@]}" submodule update --init --recursive
+  fetch_smspp
+  cd "$SMSPP_ROOT"
 
   # If the installation root is not the default one, update the makefile-paths
   if [[ ("$OS" == "Linux" && "$INSTALL_ROOT" != "/opt") ||

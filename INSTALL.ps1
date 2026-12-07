@@ -36,6 +36,9 @@
     it, only solving a CSPBlock through an external solver needs it.
     You can use the `-withoutFastdownward` option to skip the installation of the planner
     Fast Downward used by FastDownwardSolver; PlanningBlock still builds without it.
+    The MiniZinc bundle and Fast Downward are installed by their modules, by the installers
+    in the tools of CSPBlock and PlanningBlock [see Invoke-ModuleInstaller], taken from the
+    clone of SMS++, which is made before them, or from the develop of the modules.
     You can use the `-withoutSMSpp` option to skip the installation of SMS++.
     Run again, the script brings up to date what it installed: Clarabel goes to its latest
     release and is built again only when it changed, Gurobi, MOSEK, SCIP and Torch are installed
@@ -650,74 +653,6 @@ if ($OS -eq "Win32NT")
         }
     }
 
-    # Install the FlatZinc backend used by CSPBlock's FlatZincCSPSolver: the
-    # official MiniZinc bundle for Windows, carrying the minizinc driver and the
-    # OR-Tools CP-SAT, Gecode and Chuffed backends. There is no .sh to run on
-    # Windows (unlike CSPBlock/tools/install_flatzinc_backends.sh on Linux), and
-    # the bundle comes only as an Inno Setup installer, which is run silently
-    # into the root; on Windows the driver sits at the root, not in a bin subdir
-    if (-not $withoutFlatzinc) {
-        Write-Host "Installing or updating the FlatZinc backend (the MiniZinc bundle)..."
-        $MINIZINC_ROOT = "C:\minizinc"
-        $MINIZINC_VERSION = "2.8.5"
-        if (Test-VersionDiffers -Root $MINIZINC_ROOT -Version $MINIZINC_VERSION) {
-            Set-Aside -Root $MINIZINC_ROOT
-            try {
-                Set-Location "C:\"
-                $MINIZINC_SETUP = "MiniZincIDE-$MINIZINC_VERSION-bundled-setup-win64.exe"
-                Invoke-WebRequest -Uri "https://github.com/MiniZinc/MiniZincIDE/releases/download/$MINIZINC_VERSION/$MINIZINC_SETUP" -OutFile "C:\minizinc-setup.exe"
-                $setup = Start-Process -FilePath "C:\minizinc-setup.exe" -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/DIR=`"$MINIZINC_ROOT`""
-                Remove-Item "C:\minizinc-setup.exe"
-                if ($setup.ExitCode -ne 0) { throw "the MiniZinc installer exited with code $($setup.ExitCode)" }
-                if (-not (Test-Path "$MINIZINC_ROOT\minizinc.exe")) { throw "minizinc.exe is not in $MINIZINC_ROOT" }
-                # Update the system PATH to ensure the minizinc driver is found
-                Add-ToSystemPath -PathToAdd $MINIZINC_ROOT
-                Set-InstalledVersion -Root $MINIZINC_ROOT -Version $MINIZINC_VERSION
-            } catch {
-                Restore-SetAside -Root $MINIZINC_ROOT
-                throw
-            }
-            Write-Host "... FlatZinc backend installed successfully."
-        } else {
-            Write-Host "... FlatZinc backend already at its version."
-        }
-        Write-Host "The backends, for the FlatZincCSPSolver parameters, are:"
-        Write-Host "    strFlatZincSolver minizinc"
-        Write-Host "    vstrFlatZincArgs  2 --solver com.google.ortools.sat"
-        Write-Host "    (or org.gecode.gecode, or org.chuffed.chuffed)"
-    }
-
-    # Install the planner used by PlanningBlock's FastDownwardSolver: Fast
-    # Downward, built from its release by its own build.py with the compiler
-    # of Visual Studio (there is no .sh to run on Windows, unlike
-    # PlanningBlock/tools/install_fast_downward.sh on Linux); the driver is
-    # run by Python, which FastDownwardSolver is told by strFDPython
-    if (-not $withoutFastdownward) {
-        Write-Host "Installing or updating the planner Fast Downward..."
-        $FASTDOWNWARD_ROOT = "C:\fast-downward"
-        $FASTDOWNWARD_VERSION = "release-26.6.0"
-        if (Test-VersionDiffers -Root $FASTDOWNWARD_ROOT -Version $FASTDOWNWARD_VERSION) {
-            Set-Aside -Root $FASTDOWNWARD_ROOT
-            try {
-                git clone --quiet --branch $FASTDOWNWARD_VERSION https://github.com/aibasel/downward.git $FASTDOWNWARD_ROOT
-                Push-Location $FASTDOWNWARD_ROOT
-                python build.py release
-                $built = $LASTEXITCODE
-                Pop-Location
-                if ($built -ne 0) { throw "the build of Fast Downward failed" }
-                Add-ToSystemPath -PathToAdd $FASTDOWNWARD_ROOT
-                Set-InstalledVersion -Root $FASTDOWNWARD_ROOT -Version $FASTDOWNWARD_VERSION
-            } catch {
-                Restore-SetAside -Root $FASTDOWNWARD_ROOT
-                throw
-            }
-            Write-Host "... Fast Downward installed successfully."
-        } else {
-            Write-Host "... Fast Downward already at its version."
-        }
-        Write-Host "For FastDownwardSolver: strFDPython python, strFDDriver $FASTDOWNWARD_ROOT\fast-downward.py"
-    }
-
     # Install Clarabel: the C interface of Clarabel (Clarabel.cpp) at its
     # latest release, whose DLL is built by cargo from the Rust solver it
     # carries as a submodule; its CMake installs nothing, hence the headers
@@ -795,12 +730,17 @@ else
     exit 1
 }
 
-# Install SMSPP
-if (-not $withoutSMSpp)
+# Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
+# date, at most once per run: it is done before the dependencies that the
+# modules install themselves, so that their installers are taken from the
+# submodules, at the commits that the umbrella pins [see Invoke-ModuleInstaller]
+$SMSPP_ROOT = "$installRoot\smspp-project"
+$script:smsppSynced = $false
+function Sync-SMSpp
 {
-    Write-Host "Compiling SMSpp..."
-    $SMSPP_ROOT = "$installRoot\smspp-project"
-
+    if ($script:smsppSynced) { return }
+    $script:smsppSynced = $true
+    $here = Get-Location
     # experiments is private: unless asked for, it is neither fetched nor updated, whatever
     # the local configuration says, so that git never stops to ask for credentials
     $skipExperiments = @()
@@ -834,6 +774,66 @@ if (-not $withoutSMSpp)
         git config submodule.experiments.update checkout
         git submodule update --init experiments
     }
+    Set-Location $here
+}
+
+# Run the installer $Script of the module $Module with the parameters $Extra:
+# the copy in the submodule of the checkout of SMS++ (at the commit it pins)
+# if there is one, that of $env:SMSPP_INSTALLERS_REF (develop by default) of
+# the repository of the module otherwise, downloaded into a file. Every
+# installer takes the same parameters [see its header]: -Prefix (in $Extra),
+# -Jobs and -EnvFile. The env-file it writes says where the dependency is
+# (<NAME>_ROOT) and its programs (BINDIR), which go on the system Path.
+function Invoke-ModuleInstaller
+{
+    param(
+        [Parameter(Mandatory=$true)][string]$Module,
+        [Parameter(Mandatory=$true)][string]$Script,
+        [hashtable]$Extra = @{}
+    )
+
+    $installer = Join-Path $SMSPP_ROOT "$Module\tools\$Script"
+    if (-not (Test-Path $installer)) {
+        $ref = if ($env:SMSPP_INSTALLERS_REF) { $env:SMSPP_INSTALLERS_REF } else { "develop" }
+        $installer = Join-Path $env:TEMP $Script
+        Invoke-WebRequest -UseBasicParsing -OutFile $installer -Uri "https://gitlab.com/smspp/$($Module.ToLower())/-/raw/$ref/tools/$Script"
+    }
+    $envFile = Join-Path $env:TEMP "$Module-$Script.env"
+    Remove-Item $envFile -ErrorAction SilentlyContinue
+    & $installer -EnvFile $envFile @Extra
+    if (Test-Path $envFile) {
+        foreach ($line in Get-Content $envFile) {
+            $key, $value = $line -split '=', 2
+            if ($key -eq 'BINDIR') {
+                Add-ToSystemPath -PathToAdd $value
+                $env:Path = "$value;$env:Path"
+            }
+        }
+        Remove-Item $envFile
+    }
+}
+
+# Install the dependencies that a module installs itself, by the installer in
+# its tools: the MiniZinc bundle that the FlatZincCSPSolver of CSPBlock runs,
+# and the planner Fast Downward that the FastDownwardSolver of PlanningBlock
+# runs, before SMS++ is built, so that its tests find them
+if (-not $withoutSMSpp) { Sync-SMSpp }
+if (-not $withoutFlatzinc) {
+    Write-Host "Installing or updating the FlatZinc backend (the MiniZinc bundle)..."
+    Invoke-ModuleInstaller -Module CSPBlock -Script install_flatzinc_backends.ps1 -Extra @{ Prefix = "C:\minizinc" }
+}
+if (-not $withoutFastdownward) {
+    Write-Host "Installing or updating the planner Fast Downward..."
+    Invoke-ModuleInstaller -Module PlanningBlock -Script install_fast_downward.ps1 -Extra @{ Prefix = "C:\fast-downward" }
+}
+
+# Install SMSPP
+if (-not $withoutSMSpp)
+{
+    Write-Host "Compiling SMSpp..."
+
+    Sync-SMSpp
+    Set-Location $SMSPP_ROOT
     $experimentsFlag = if ($withExperiments) { '-DBUILD_experiments=ON' } else { '-DBUILD_experiments=OFF' }
 
     # Update builtin-baseline in vcpkg.json to match the current vcpkg commit
