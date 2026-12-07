@@ -1006,7 +1006,8 @@ debug-module-test:
     - apt-get update && apt-get install -y --no-install-recommends
                          clang clang-tools ninja-build gdb valgrind
     - git submodule update --init SMS++
-    - cmake -S SMS++ -B b -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    - cmake -S SMS++ -B b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-g
+            -DBUILD_SHARED_LIBS=ON
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
             -DBUILD_TESTING=ON
     - cmake --build b -j$(nproc) --target Module_test NetCDF_test
