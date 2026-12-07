@@ -96,7 +96,7 @@ named in the configuration of the `:Solver` that uses them.
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
 | `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver` |
-| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver` |
+| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver`, `PlanningSearchSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
@@ -362,7 +362,15 @@ of an inner `:Solver` from the state it reaches ([Section
 16.12](16-change.md#sec-16-12)). Its `FastDownwardSolver` writes the task as
 it is in the format of Fast Downward and runs on it that planner, or one
 built on it (e.g., Scorpion), as a separate process ([Chapter
-2](02-installation.md#ch-2)). The tests of the
+2](02-installation.md#ch-2)). Its `PlanningSearchSolver` (since the next
+release) finds an optimal plan by A* over the states of the task, or by
+HDA* on several workers, with the searches of PBeFS: the heuristic of a
+state is the bound of an inner `:Solver` (the `BlockSolverConfig` of the
+file `str_PSS_BSCfg`) of a copy of the `PlanningBlock` with that state as
+its initial state, reoptimized from one state to the next, so that the
+same relaxations that bound the prefixes of `PlanningRelaxationSolver`
+guide the search, and a state whose relaxation has no solution is a dead
+end. The tests of the
 module are in its `test/` directory, and the battery in the suite
 `tests/PlanningBlock`.
 

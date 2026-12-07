@@ -194,18 +194,18 @@ RECORD = {
            "8cfbb6fd2084e1aac4857069a10c565b7b927cd7/",
 }
 
-# PBeFS, whose branch-and-bound BranchAndXSolver may explore the tree with,
-# and ADS, on which its parallel searches run: BranchAndXSolver takes only
-# their headers and downloads their sources when they are not installed, at
-# the commit BXS_PBEFS_COMMIT of its CMakeLists.txt and at the commit of ADS
-# that PBeFS pins, which are these two; the release tarball carries them,
-# without what a build does not use [see third_party.py]
+# PBeFS, whose searches BranchAndXSolver and PlanningBlock run, and ADS, on
+# which its parallel searches run: the modules take only their headers, which
+# smspp_fetch_pbefs() of the core downloads when they are not installed, at
+# the commit SMSpp_PBEFS_COMMIT of SMS++/cmake/PBeFS.cmake and at the commit
+# of ADS that PBeFS pins, which are these two; the release tarball carries
+# them, without what a build does not use [see third_party.py]
 PBEFS = {
-    "commit": "ba9ec30a8c975200256409740cbf574008bcaef8",
+    "commit": "9fe3d35371eaa6ae7fa49c359121cd7fcd68536b",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
-           "ba9ec30a8c975200256409740cbf574008bcaef8.tar.gz",
-    "sha256": "cd1a456d123a91d0f59203de84f4494c"
-              "8e490fc45460db48d94a39bf1db5094f",
+           "9fe3d35371eaa6ae7fa49c359121cd7fcd68536b.tar.gz",
+    "sha256": "e51caf9bb344e5a00f1b0904e2877faa"
+              "ac8f64d1725ee12b1a538a62c28da683",
     "drop": ["data", "docs", "manual", "packaging", "test"],
 }
 ADS = {
