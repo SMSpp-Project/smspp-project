@@ -249,9 +249,27 @@ fetch_smspp() {
 # The env-file it writes says where the dependency is (<NAME>_ROOT, which is
 # set here), its libraries and its programs, which go on the paths of this
 # run.
+# clang builds against the libstdc++ of the newest GCC it finds, which a
+# package that an installer of a module installs (gfortran, say) may bring
+# without its libstdc++, and then nothing built with clang links: its
+# libstdc++ is installed too, before and after each installer of a module
+ensure_libstdcxx() {
+  local gcc_dir v
+  if [ "$OS" != "Linux" ] || [ "$HAS_SUDO" -ne 1 ] ||
+     ! command -v apt-get > /dev/null || ! command -v gcc > /dev/null; then
+    return 0
+  fi
+  gcc_dir="/usr/lib/gcc/$(gcc -dumpmachine)"
+  v=$(ls "$gcc_dir" 2> /dev/null | grep -E '^[0-9]+$' | sort -n | tail -1)
+  if [ -n "$v" ] && [ ! -e "${gcc_dir}/${v}/libstdc++.so" ]; then
+    apt-get install -y -q "libstdc++-${v}-dev" || true
+  fi
+}
+
 run_module_installer() {
   local module=$1 script=$2 repo installer env rc key value
   shift 2
+  ensure_libstdcxx
   installer="${SMSPP_ROOT}/${module}/tools/${script}"
   if [ ! -f "$installer" ]; then
     repo=$(echo "$module" | tr '[:upper:]' '[:lower:]')
@@ -285,6 +303,7 @@ run_module_installer() {
     rc=0
   fi
   rm -f "$env"
+  ensure_libstdcxx
   return "$rc"
 }
 

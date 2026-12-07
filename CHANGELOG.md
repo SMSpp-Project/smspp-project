@@ -161,6 +161,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `INSTALL.sh` installs the libstdc++ of the newest GCC before and after each
+  installer of a module, since clang builds against it and a package that an
+  installer installs (gfortran, say) may bring a newer GCC without it: the
+  image of the CI failed to build HiGHS so after the dependencies of StOpt
+
 - `INSTALL.sh` with an `--install-root` other than the default writes in
   `extlib/makefile-paths` the `LEMON_ROOT` of the abLEMON it has installed,
   without which the makefiles of `MCFLemonSolver` looked for it in
