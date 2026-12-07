@@ -95,7 +95,7 @@ named in the configuration of the `:Solver` that uses them.
 | `SVMBlock` | `SVCBlock`, `SVRBlock` | `SMOSolver`, `LIBSVMSolver`, `LIBLINEARSolver` |
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
 | `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
-| `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver` |
+| `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver`, `TableCSPSolver` |
 | `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
@@ -286,7 +286,12 @@ minimizing the costs of the values through an objective it adds to the
 model, with fractional costs scaled and rounded to integers and
 `get_lb()` lowered by the rounding error so that it remains a bound; for
 a solution it cannot prove optimal, e.g., with soft constraints, which
-the backend enforces as hard ones, it returns `kLowPrecision`. The MiniZinc bundle is a
+the backend enforces as hard ones, it returns `kLowPrecision`.
+`TableCSPSolver` solves exactly, soft constraints included, a `CSPBlock`
+one of whose tables covers all its variables, going through the tuples of
+that table with no process to start, and is what the sub-`CSPBlock` of a
+slot gets in the Lagrangian decomposition of a crossword
+([`TableCSPSolver.h`](https://gitlab.com/smspp/cspblock/-/blob/develop/include/TableCSPSolver.h)). The MiniZinc bundle is a
 dependency at run time only, installed by `INSTALL.sh` and
 `INSTALL.ps1`. The tool `smspp_cspblock_solver`
 (`tools/cspblock_solver/`) reads a `CSPBlock` from FlatZinc or from

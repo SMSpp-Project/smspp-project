@@ -127,6 +127,7 @@ solvers, and `SDDPSolver` wraps StOpt, while `LIBSVMSolver` and
 problem to the codes of the same name, and `FlatZincCSPSolver` (for
 `CSPBlock`) runs an external FlatZinc solver. A second group comprises
 specialized solvers native to SMS++ (`DPBinaryKnapsackSolver`,
+`TableCSPSolver` for `CSPBlock`,
 `ThermalUnitDPSolver`, `SDDPGreedySolver`, `SMOSolver` for `SVMBlock`,
 `HQPSolver` for `HQPBlock`, `ScenarioReductionSolver` and
 `CSSCScenarioReductionSolver` for the scenario reduction problem, and
