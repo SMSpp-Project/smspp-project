@@ -476,7 +476,14 @@ one of the same name, or being added, and the others being kept, and
 so does a meta-configuration (since 0.9.0), whose body is the number
 of the entries that change followed by each class name and its
 `Configuration`, which replaces the entry of the same class or is
-added, the other entries being kept. For instance,
+added, the other entries being kept, and so does a `BlockConfig`
+(since 0.11.0), whose body is the number of the slots that change
+followed by each slot, by the name of its netCDF group
+(`structure`, `static_constraints`, `dynamic_constraints`,
+`static_variables`, `dynamic_variables`, `objective`, `is_feasible`,
+`is_optimal`, `solution`, `extra`), and its `Configuration`, which
+replaces that of the file, the other slots and the differential flag
+being kept. For instance,
 [`InnerBCfg-PTDF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/InnerBCfg-PTDF.txt)
 of InvestmentBlock is `InnerBCfg.txt` with the `DCNetworkBlock` in
 the PTDF formulation:
@@ -499,8 +506,18 @@ intSolveMethod 3
 0 0 0 0 0          # no double, string, vector parameters
 ```
 
-where the "extra" `Configuration` of the base file is kept since
-the trailing slot is omitted; if present, it replaces that of the
+and a `BlockConfig` of `ThermalUnitBlock` that separates its
+Perspective Cuts down to a threshold of $10^{-9}$, instead of the
+$10^{-7}$ of the base file, reads
+
+```
+*TUBCfg-T-PC.txt +
+1                  # the number of slots that change
+dynamic_constraints SimpleConfiguration<double> 1e-9
+```
+
+where, in the `ComputeConfig`, the "extra" `Configuration` of the
+base file is kept since the trailing slot is omitted; if present, it replaces that of the
 base file (and `*` there makes it `nullptr`). The body of a
 `ComputeConfig` is, in this order, the differential and relaxed flags
 (bit 0 and bit 1 of one number), the number of integer parameters
