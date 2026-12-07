@@ -1001,19 +1001,38 @@ debug-module-test:
   timeout: 2h
   variables:
     GIT_DEPTH: 0
+    CCACHE_DIR: $CI_PROJECT_DIR/.ccache
   before_script: []
   script:
+    - set -o pipefail
     - apt-get update && apt-get install -y --no-install-recommends
-                         clang clang-tools ninja-build gdb valgrind
+                         ccache clang clang-tools ninja-build gdb valgrind
     - git submodule sync --recursive
     - git submodule update --init --recursive
+    - ccache --zero-stats
+    # abLEMON again with its module, which smspp.mcflemonsolver re-exports
+    - cmake -S /opt/abLEMON -B /tmp/ablemon-mod -G Ninja
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DCMAKE_INSTALL_PREFIX=/opt/abLEMON -DLEMON_BUILD_MODULE=ON
+            -DLEMON_BUILD_TESTS=NO -DLEMON_BUILD_DEMOS=NO
+            -DLEMON_BUILD_TOOLS=NO -DLEMON_BUILD_DOC=NO
+    - cmake --build /tmp/ablemon-mod -j$(nproc)
+    - cmake --install /tmp/ablemon-mod
     - cmake -S . -B build-modules -G Ninja -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-            -DCMAKE_CXX_FLAGS=-g
-            -DBUILD_tests=ON -DSMSpp_TESTS_IMPORT=ON
-    - cmake --build build-modules -j$(nproc) --target Module_test
-    - T=$(find build-modules -name Module_test -type f -perm -u+x | head -1)
-    - echo $T; ldd $T
-    - grep -E "CMAKE_CXX_FLAGS|BUILD_SHARED" build-modules/CMakeCache.txt
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+            -DBUILD_tests=ON -DSMSpp_TESTS_IMPORT=ON 2>&1 | tee cmake.log
+    - "! grep -q 'SMSpp_BUILD_MODULE is' cmake.log"
+    - "! grep -q 'abLEMON is installed without its module' cmake.log"
+    - MODULES=$(ninja -C build-modules -t targets all |
+                sed -n 's/^\([A-Za-z+]*_module\):.*/\1/p')
+    - test -n "$MODULES"
+    - cmake --build build-modules -j$(nproc) --target $MODULES Module_test
+    - T=build-modules/SMS++/test/Module_test; ls -la $T
+    - (cd build-modules && ctest -R '^Module_test$' --output-on-failure) || true
     - gdb -batch -ex run -ex bt -ex "info sharedlibrary" $T || true
     - valgrind --num-callers=40 $T || true
