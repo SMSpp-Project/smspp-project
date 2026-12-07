@@ -161,6 +161,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the image of the CI has the drivers of MiniZinc and Fast Downward on the
+  `PATH`, so that the batteries of `tests/CSPBlock` and the tests of
+  `FastDownwardSolver` run in the nightly and in the integration pipelines
+  instead of being skipped
+
 - `INSTALL.sh` installs the libstdc++ of the newest GCC before and after each
   installer of a module, since clang builds against it and a package that an
   installer installs (gfortran, say) may bring a newer GCC without it: the
