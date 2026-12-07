@@ -939,6 +939,12 @@ str_LDSlv_ISName BundleSolver         # the inner Solver used by
 strMPBSolverCfg  MPBCfg.txt
 ```
 
+The simplex of that `GRBMILPSolver`, like that of every master problem of the
+tests, gives way to the barrier after `intIPMFallback` 100000 iterations, with
+`BarConvTol` $10^{-12}$ (since SMS++ 0.9.0; cf.
+[§6.10](06-solver.md#sec-6-10)): on the largest instances of `MMCFBlock` it
+would otherwise stall for millions of iterations.
+
 The differential `ComputeConfig`
 [`MMCFBlock/LDCfg-ML-K.txt`](https://gitlab.com/smspp/tests/-/blob/develop/MMCFBlock/LDCfg-ML-K.txt),
 an override of the same file, names `BundleSolverML` instead, with the

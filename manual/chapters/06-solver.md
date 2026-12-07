@@ -619,6 +619,18 @@ on a continuous (or relaxed) problem with linear rows, an `Objective` whose
 If a residual exceeds the tolerance, `compute()` returns `kError`, while the
 solution can still be read and `get_kkt_residuals()` gives the three values.
 
+With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
+simplex of a continuous problem is stopped after $k$ iterations, and the
+problem is solved again by the barrier; nothing changes if the method is
+already the barrier, and only `GRBMILPSolver` and `CPXMILPSolver` implement
+it. This is meant for a problem that is re-solved many times from the
+previous basis, like the master problem of a bundle method, on which the
+simplex of a QP may stall for millions of iterations that the barrier does in
+a few dozen. Of course, the barrier gives its multipliers only to the
+precision of its own stopping test, which has to be tightened where the
+multipliers matter: the master problems of the tests use `BarConvTol`
+$10^{-12}$ with GUROBI (cf. [§19.8](19-nondifferentiable.md#sec-19-8)).
+
 The dual values that the engines return are written in the `RowConstraint`s
 with the sign changed, so that they follow the convention of
 `RowConstraint`. Similarly, the multipliers of the columns of a certificate
