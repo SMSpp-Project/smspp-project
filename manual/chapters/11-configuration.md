@@ -470,20 +470,21 @@ The third form has a differential variant, `*file.txt +`: the
 `Configuration` is read out of the file and the body that follows
 the `+` is merged on top of it (`merge_overrides()`), so that a
 file can share a common fragment and only restate what differs.
-The base class refuses it; among the `Configuration`s of the core
+The base class refuses it. Among the `Configuration`s of the core,
 `ComputeConfig` supports it, each parameter of the body replacing the
-one of the same name, or being added, and the others being kept, and
-so does a meta-configuration (since 0.9.0), whose body is the number
-of the entries that change followed by each class name and its
+one of the same name, or being added, and the others being kept. A
+meta-configuration supports it too (since 0.9.0): its body is the
+number of the entries that change followed by each class name and its
 `Configuration`, which replaces the entry of the same class or is
-added, the other entries being kept, and so does a `BlockConfig`
-(since 0.11.0), whose body is the number of the slots that change
-followed by each slot, by the name of its netCDF group
-(`structure`, `static_constraints`, `dynamic_constraints`,
+added, the other entries being kept. A `BlockConfig` supports it as
+well (since 0.11.0): its body is the number of the slots that change
+followed by, for each of them, its name, i.e., that of its netCDF
+group (`structure`, `static_constraints`, `dynamic_constraints`,
 `static_variables`, `dynamic_variables`, `objective`, `is_feasible`,
 `is_optimal`, `solution`, `extra`), and its `Configuration`, which
 replaces that of the file, the other slots and the differential flag
-being kept. For instance,
+being kept; a `:BlockConfig` with fields of its own only has its ten
+slots overridden, unless it redefines `merge_overrides()`. For instance,
 [`InnerBCfg-PTDF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/InnerBCfg-PTDF.txt)
 of InvestmentBlock is `InnerBCfg.txt` with the `DCNetworkBlock` in
 the PTDF formulation:
@@ -506,9 +507,12 @@ intSolveMethod 3
 0 0 0 0 0          # no double, string, vector parameters
 ```
 
-and a `BlockConfig` of `ThermalUnitBlock` that separates its
-Perspective Cuts down to a threshold of $10^{-9}$, instead of the
-$10^{-7}$ of the base file, reads
+where the "extra" `Configuration` of the base file is kept since the
+trailing slot is omitted; if present, it replaces that of the base
+file (and `*` there makes it `nullptr`). Also, a `BlockConfig` of
+`ThermalUnitBlock` that separates its Perspective Cuts down to a
+threshold of $10^{-9}$, instead of the default $10^{-7}$ of
+`ThermalUnitBlock`, reads
 
 ```
 *TUBCfg-T-PC.txt +
@@ -516,14 +520,12 @@ $10^{-7}$ of the base file, reads
 dynamic_constraints SimpleConfiguration<double> 1e-9
 ```
 
-where, in the `ComputeConfig`, the "extra" `Configuration` of the
-base file is kept since the trailing slot is omitted; if present, it replaces that of the
-base file (and `*` there makes it `nullptr`). The body of a
-`ComputeConfig` is, in this order, the differential and relaxed flags
-(bit 0 and bit 1 of one number), the number of integer parameters
-followed by their names and values, and likewise the double, string,
-vector of integer, vector of double and vector of string parameters,
-then the extra slot. The body of a `BlockConfig` starts with the
+The body of a `ComputeConfig` is, in this order, the differential
+and relaxed flags (bit 0 and bit 1 of one number), the number of
+integer parameters followed by their names and values, and likewise
+the double, string, vector of integer, vector of double and vector of
+string parameters, then the extra slot. The full text of a
+`BlockConfig`, as `load()` reads it, starts instead with the
 differential flag and the version of the format (currently 2),
 followed by the ten slots in the order of
 [§11.3](11-configuration.md#sec-11-3); a file of the earlier format,
