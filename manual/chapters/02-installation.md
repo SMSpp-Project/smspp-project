@@ -109,17 +109,23 @@ they have installed. A dependency that only one module needs may be
 installed by that module, by an installer in its `tools/`
 (`install_<what>.sh` and `install_<what>.ps1`), which the scripts call
 (since SMS++ 0.9.0): the MiniZinc bundle of `CSPBlock`, Fast Downward
-of `PlanningBlock`, and the back-ends of `MILPSolver` but CPLEX and
-Gurobi, one per call of its `install_milp_backends.sh` (on Windows, SCIP,
-MOSEK and Clarabel, which vcpkg does not give, by its
-`install_milp_backends.ps1`). They take it from the submodule, at the
-commit that the umbrella pins, or, with no checkout, from the `develop` of
-the repository of the module, and every installer takes the same arguments
-(`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`, and
-`--backend`, which chooses one of those of `MILPSolver`), keeps the
-version it has installed, and sets the old installation aside until the
-new one is in place. Both the exact invocations and the full table of
-the options are in the [installation
+of `PlanningBlock`, the back-ends of `MILPSolver` but CPLEX, one per
+call of its `install_milp_backends.sh` (on Windows, Gurobi, SCIP, MOSEK
+and Clarabel, which vcpkg does not give, by its
+`install_milp_backends.ps1`), CaDiCaL and MiniSat of `SATBlock`, by its
+`install_sat_solvers.sh`, RECORD of `BinaryKnapsackBlock`, by its
+`install_record.sh`, StOpt of `SDDPBlock`, by its `install_stopt.sh`, and
+abLEMON of `MCFLemonSolver`, by its `install_ablemon.sh` (on Windows these
+four come from vcpkg or are not installed). They take it from the
+submodule, at the commit that the umbrella pins, or, with no checkout,
+from the `develop` of the repository of the module, and every installer
+takes the same arguments (`--prefix`, `--version`, `--jobs`, `--system`,
+`--env-file`, and `--backend`, which chooses one of those of `MILPSolver`
+or of `SATBlock`), keeps the version it has installed, and sets the old
+installation aside until the new one is in place; the license of Gurobi
+and that of MOSEK are left to the user, and the installer says where they
+go. Both the exact
+invocations and the full table of the options are in the [installation
 guide](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#one-shot-install-scripts)
 of the Wiki, whose [requirements
 section](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#requirements)

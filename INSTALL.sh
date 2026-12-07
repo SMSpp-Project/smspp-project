@@ -65,11 +65,13 @@
 #     skips it without disabling CSPBlock; the same holds for PlanningBlock
 #     and Fast Downward, which only FastDownwardSolver runs, so that
 #     --without-fastdownward does not disable PlanningBlock.
-#     These two dependencies, and the backends of MILPSolver but CPLEX and
-#     Gurobi, are installed by their modules, by the installers in the tools
-#     of CSPBlock, PlanningBlock and MILPSolver [see run_module_installer],
-#     taken from the clone of SMS++, which is made before them, or from the
-#     develop of the modules with --without-smspp.
+#     These two dependencies, the backends of MILPSolver but CPLEX (Gurobi
+#     among them), CaDiCaL and MiniSat, RECORD, StOpt and abLEMON are
+#     installed by their modules, by the installers in the tools of CSPBlock,
+#     PlanningBlock, MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock
+#     and MCFLemonSolver [see run_module_installer], taken from the clone of
+#     SMS++, which is made before them, or from the develop of the modules
+#     with --without-smspp.
 #
 # AUTHOR
 #     Donato Meoli
@@ -164,34 +166,6 @@ mark_version() {
   fi
   $AS_ROOT rm -rf "$1.old"
   OLD_INSTALL_FOLDER=""
-}
-
-# Clone the repository $1 into the directory $2, or bring an existing clone
-# up to date, and say whether there is something new to build (exit status
-# 0) or not (1): with a pattern $3 (an extended regular expression) the
-# clone goes to the latest tag that matches it, e.g., the latest release,
-# otherwise it follows its branch, pulling what is new, as HiGHS does. Only a
-# new clone is marked as the folder that an error removes, so that a failed
-# update leaves the installation that was there.
-git_latest() {
-  local url=$1 dir=$2 pattern=${3:-} fresh=0 before after tag
-  read_only "$dir" && return 1
-  if [ ! -d "$dir/.git" ]; then
-    CURRENT_INSTALL_FOLDER=$dir
-    git clone -q "$url" "$dir"
-    fresh=1
-  fi
-  before=$(git -C "$dir" rev-parse HEAD)
-  if [ -n "$pattern" ]; then
-    git -C "$dir" fetch -q --tags --force origin
-    tag=$(git -C "$dir" tag --sort=-v:refname | grep -E "$pattern" | head -1)
-    [ -n "$tag" ] && git -C "$dir" checkout -q "$tag"
-  elif [ "$fresh" -eq 0 ]; then
-    git -C "$dir" pull -q --ff-only
-  fi
-  git -C "$dir" submodule update -q --init --recursive
-  after=$(git -C "$dir" rev-parse HEAD)
-  [ "$fresh" -eq 1 ] || [ "$before" != "$after" ]
 }
 
 # Resolve where a dependency lives: reuse an existing install under the
@@ -318,6 +292,7 @@ run_module_installer() {
 # which they are installed: the variable of the option that skips one, the
 # name of the backend, and the directory under the installation root
 milp_backends=(
+  "install_gurobi     gurobi     gurobi"
   "install_mosek      mosek      mosek"
   "install_scip       scip       scip"
   "install_highs      highs      HiGHS"
@@ -335,9 +310,11 @@ milp_backends=(
 )
 
 # Install the dependencies that a module installs itself, by the installer in
-# its tools: the backends of MILPSolver but CPLEX and Gurobi (the variable of
-# the prefix of each, e.g., HiGHS_ROOT, is set from its env-file, for the
-# makefile-paths and the flags of CMake below), the MiniZinc bundle that the
+# its tools: the backends of MILPSolver but CPLEX, the SAT solvers of
+# SATBlock (CaDiCaL, MiniSat), RECORD of BinaryKnapsackBlock, StOpt of
+# SDDPBlock and abLEMON of MCFLemonSolver (the variable of the prefix of
+# each, e.g., HiGHS_ROOT, is set from its env-file, for the makefile-paths
+# and the flags of CMake below), the MiniZinc bundle that the
 # FlatZincCSPSolver of CSPBlock runs, and the planner Fast Downward that the
 # FastDownwardSolver of PlanningBlock runs, which builds its LP heuristics if
 # it finds CPLEX (installed before). They are installed last, since their
@@ -356,6 +333,26 @@ install_module_deps() {
                            --prefix="$(resolve_dep_root "$dir")"
     fi
   done
+  if [ "$install_cadical" -eq 1 ]; then
+    run_module_installer SATBlock install_sat_solvers.sh --backend=cadical \
+                         --prefix="$(resolve_dep_root cadical)"
+  fi
+  if [ "$install_minisat" -eq 1 ]; then
+    run_module_installer SATBlock install_sat_solvers.sh --backend=minisat \
+                         --prefix="$(resolve_dep_root minisat)"
+  fi
+  if [ "$install_record" -eq 1 ]; then
+    run_module_installer BinaryKnapsackBlock install_record.sh \
+                         --prefix="$(resolve_dep_root record)"
+  fi
+  if [ "$install_stopt" -eq 1 ]; then
+    run_module_installer SDDPBlock install_stopt.sh \
+                         --prefix="$(resolve_dep_root StOpt)"
+  fi
+  if [ "$install_lemon" -eq 1 ]; then
+    run_module_installer MCFLemonSolver install_ablemon.sh \
+                         --prefix="$(resolve_dep_root abLEMON)"
+  fi
   if [ "$install_flatzinc" -eq 1 ]; then
     echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
     run_module_installer CSPBlock install_flatzinc_backends.sh \
@@ -377,9 +374,6 @@ install_on_linux() {
   trap 'cleanup_on_error' ERR
 
   echo "Starting the installation process on Linux..."
-
-  # CaDiCaL is built from its source unless its package is installed below
-  cadical_from_source=1
 
   if [ "$HAS_SUDO" -eq 1 ]; then
     # Update packages and install basic requirements
@@ -415,82 +409,6 @@ install_on_linux() {
       echo "Installing LIBLINEAR..."
       apt-get install -y -q liblinear-dev
     fi
-
-    # Install CaDiCaL: the package is there from Debian 12 and Ubuntu 24.04 on,
-    # otherwise it is built from its source below
-    if [ "$install_cadical" -eq 1 ]; then
-      echo "Installing CaDiCaL..."
-      if apt-get install -y -q libcadical-dev; then
-        cadical_from_source=0
-      fi
-    fi
-  elif [ -f /usr/include/cadical.hpp ]; then
-    # without sudo, the package installed by the administrator is used
-    cadical_from_source=0
-  fi
-
-  # Install CaDiCaL from its latest release, where there is no package: its
-  # own configure script builds it in place (src/cadical.hpp and
-  # build/libcadical.a), which is what SATBlock looks for in CADICAL_ROOT;
-  # -fPIC lets the library be linked into a shared SATBlock
-  if [ "$install_cadical" -eq 1 ] && [ "$cadical_from_source" -eq 1 ]; then
-    echo "Installing or updating CaDiCaL from its source..."
-    CADICAL_ROOT="$(resolve_dep_root cadical)"
-    if git_latest https://github.com/arminbiere/cadical.git "$CADICAL_ROOT" '^rel-[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$CADICAL_ROOT"
-      ./configure -fPIC
-      make -j "${MAX_JOBS}"
-    else
-      echo "CaDiCaL already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install MiniSat from its source: the minisat package of Debian and Ubuntu
-  # carries the 2010 code of minisat.se, older than the stp/minisat fork,
-  # the one Homebrew packages, which compiles with the recent compilers as it
-  # is; its CMakeLists.txt asks for CMake 2.6, which CMake 4 refuses unless
-  # told the policies it may assume. Its sources are kept in src/ of its
-  # directory, so that a run brings them up to date
-  if [ "$install_minisat" -eq 1 ]; then
-    echo "Installing or updating MiniSat..."
-    MINISAT_ROOT="$(resolve_dep_root minisat)"
-    if git_latest https://github.com/stp/minisat.git "$MINISAT_ROOT/src" '^releases/[0-9]+(\.[0-9]+)+$'; then
-      cd "$MINISAT_ROOT/src"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX="$MINISAT_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      cd "$INSTALL_ROOT"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${MINISAT_ROOT}/lib' > /etc/ld.so.conf.d/minisat.conf"
-        ldconfig
-      fi
-    else
-      echo "MiniSat already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install RECORD: a single source file, which BinaryKnapsackBlock compiles
-  # itself, so there is nothing to build here; its repository also holds a
-  # large set of benchmark data, hence only source/ is checked out
-  if [ "$install_record" -eq 1 ]; then
-    echo "Installing or updating RECORD..."
-    RECORD_ROOT="$(resolve_dep_root record)"
-    if read_only "$RECORD_ROOT"; then
-      :
-    elif [ ! -d "$RECORD_ROOT/.git" ]; then
-      CURRENT_INSTALL_FOLDER=${RECORD_ROOT}
-      git clone --depth 1 --filter=blob:none --sparse https://gitlab.com/renanfernandofranco/record.git "$RECORD_ROOT"
-      git -C "$RECORD_ROOT" sparse-checkout set source
-    else
-      git -C "$RECORD_ROOT" pull -q --ff-only
-      echo "RECORD brought up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
   fi
 
   # Install CPLEX
@@ -539,87 +457,9 @@ EOL
     CURRENT_INSTALL_FOLDER=""
   fi
 
-  # Install Gurobi
-  if [ "$install_gurobi" -eq 1 ]; then
-    echo "Installing or updating Gurobi..."
-    GUROBI_ROOT="$(resolve_dep_root gurobi)"
-    GUROBI_INSTALLER="gurobi13.0.1_linux64.tar.gz"
-    if version_differs "$GUROBI_ROOT" "$GUROBI_INSTALLER"; then
-      set_aside "$GUROBI_ROOT"
-      cd "$INSTALL_ROOT"
-      curl -O "https://packages.gurobi.com/13.0/$GUROBI_INSTALLER"
-      tar -xzf "$GUROBI_INSTALLER"
-      rm "$GUROBI_INSTALLER"
-      mv ./gurobi1301 "$GUROBI_ROOT"
-      export GUROBI_HOME="${GUROBI_ROOT}/linux64"
-      export PATH="${PATH}:${GUROBI_HOME}/bin"
-      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${GUROBI_HOME}/lib"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${GUROBI_HOME}/lib' > /etc/ld.so.conf.d/gurobi.conf"
-        ldconfig
-      fi
-      mark_version "$GUROBI_ROOT" "$GUROBI_INSTALLER"
-    else
-      echo "Gurobi already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # The backends of MILPSolver (but CPLEX and Gurobi) are installed by
-  # MILPSolver itself [see install_module_deps]
-
-  # Install abLEMON
-  # abLEMON, the maintained fork of LEMON that MCFLemonSolver needs, has no
-  # Debian package: it is built from its latest release, i.e., the latest tag
-  # of its repository.
-  if [ "$install_lemon" -eq 1 ]; then
-    echo "Installing or updating abLEMON..."
-    LEMON_ROOT="$(resolve_dep_root abLEMON)"
-    if git_latest https://github.com/dmeoli/abLEMON.git "$LEMON_ROOT" '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$LEMON_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-        -DCMAKE_INSTALL_PREFIX="$LEMON_ROOT" -DLEMON_BUILD_TESTS=NO \
-        -DLEMON_BUILD_DEMOS=NO -DLEMON_BUILD_TOOLS=NO -DLEMON_BUILD_DOC=NO
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${LEMON_ROOT}/lib' > /etc/ld.so.conf.d/ablemon.conf"
-        ldconfig
-      fi
-    else
-      echo "abLEMON already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install StOpt
-  # StOpt follows its branch: a run pulls what is new and builds it again.
-  if [ "$install_stopt" -eq 1 ]; then
-    echo "Installing or updating StOpt..."
-    StOpt_ROOT="$(resolve_dep_root StOpt)"
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      # StOpt looks for BZip2 too, which the COIN-OR packages used to bring
-      apt-get install -y -q zlib1g-dev libbz2-dev libboost-timer-dev libboost-random-dev libboost-mpi-dev
-    fi
-    if git_latest https://gitlab.com/stochastic-control/StOpt.git "$StOpt_ROOT"; then
-      cd "$StOpt_ROOT"
-      cmake -S . -B build \
-            -DBUILD_PYTHON=OFF \
-            -DBUILD_TEST=OFF \
-            -DCMAKE_INSTALL_PREFIX="$StOpt_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${StOpt_ROOT}/lib' > /etc/ld.so.conf.d/stopt.conf"
-        ldconfig
-      fi
-    else
-      echo "StOpt already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
+  # Gurobi and the other backends of MILPSolver (but CPLEX), CaDiCaL,
+  # MiniSat, RECORD, StOpt and abLEMON are installed by their modules [see
+  # install_module_deps]
 
   # Install Torch
   if [ "$install_torch" -eq 1 ]; then
@@ -705,15 +545,6 @@ install_on_macos() {
   echo "Installing NetCDF..."
   brew install hdf5 netcdf netcdf-cxx
 
-  # Install abLEMON, the maintained fork of LEMON that MCFLemonSolver needs,
-  # from its Homebrew tap
-  if [ "$install_lemon" -eq 1 ]; then
-    echo "Installing or updating abLEMON..."
-    brew install dmeoli/ablemon/ablemon
-    brew upgrade dmeoli/ablemon/ablemon
-    LEMON_ROOT="$(brew --prefix ablemon)"
-  fi
-
   # Install LIBSVM
   if [ "$install_libsvm" -eq 1 ]; then
     echo "Installing LIBSVM..."
@@ -724,35 +555,6 @@ install_on_macos() {
   if [ "$install_liblinear" -eq 1 ]; then
     echo "Installing LIBLINEAR..."
     brew install liblinear
-  fi
-
-  # Install CaDiCaL
-  if [ "$install_cadical" -eq 1 ]; then
-    echo "Installing CaDiCaL..."
-    brew install cadical
-  fi
-
-  # Install MiniSat
-  if [ "$install_minisat" -eq 1 ]; then
-    echo "Installing MiniSat..."
-    brew install minisat
-  fi
-
-  # Install RECORD: a single source file, which BinaryKnapsackBlock compiles
-  # itself; only source/ of its repository is checked out
-  if [ "$install_record" -eq 1 ]; then
-    echo "Installing or updating RECORD..."
-    RECORD_ROOT="${INSTALL_ROOT}/record"
-    if read_only "$RECORD_ROOT"; then
-      :
-    elif [ ! -d "$RECORD_ROOT/.git" ]; then
-      CURRENT_INSTALL_FOLDER=${RECORD_ROOT}
-      git clone --depth 1 --filter=blob:none --sparse https://gitlab.com/renanfernandofranco/record.git "$RECORD_ROOT"
-      git -C "$RECORD_ROOT" sparse-checkout set source
-    else
-      git -C "$RECORD_ROOT" pull -q --ff-only
-      echo "RECORD brought up to date."
-    fi
   fi
 
   # Install CPLEX
@@ -802,57 +604,9 @@ install_on_macos() {
     CURRENT_INSTALL_FOLDER=""
   fi
 
-  # Install Gurobi
-  if [ "$install_gurobi" -eq 1 ]; then
-    echo "Installing or updating Gurobi..."
-    GUROBI_ROOT="${INSTALL_ROOT}/gurobi"
-    GUROBI_INSTALLER="gurobi13.0.1_macos_universal2.pkg"
-    if version_differs "$GUROBI_ROOT" "$GUROBI_INSTALLER"; then
-      set_aside "$GUROBI_ROOT"
-      cd "$INSTALL_ROOT"
-      curl -O "https://packages.gurobi.com/13.0/$GUROBI_INSTALLER"
-      sudo installer -pkg "$GUROBI_INSTALLER" -target /
-      rm "$GUROBI_INSTALLER"
-      sudo mv /Library/gurobi1301 "$GUROBI_ROOT"
-      export GUROBI_HOME="${GUROBI_ROOT}/macos_universal2"
-      export PATH="${PATH}:${GUROBI_HOME}/bin"
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${GUROBI_HOME}/lib"
-      # Fix non-default installation
-      if [ "$INSTALL_ROOT" != "/Library" ]; then
-        GUROBI_VERSION=$(ls "${GUROBI_HOME}/lib" | grep -E '^libgurobi[0-9]+\.dylib$' | sed -E 's/^libgurobi([0-9]+)\.dylib$/\1/' | head -n1)
-        install_name_tool -id "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib" "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib"
-        codesign -s - -f "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib" "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib"
-      fi
-      mark_version "$GUROBI_ROOT" "$GUROBI_INSTALLER"
-    else
-      echo "Gurobi already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # The backends of MILPSolver (but CPLEX and Gurobi) are installed by
-  # MILPSolver itself [see install_module_deps]
-
-  # Install StOpt
-  # StOpt follows its branch: a run pulls what is new and builds it again.
-  if [ "$install_stopt" -eq 1 ]; then
-    echo "Installing or updating StOpt..."
-    StOpt_ROOT="${INSTALL_ROOT}/StOpt"
-    brew install zlib boost-mpi
-    if git_latest https://gitlab.com/stochastic-control/StOpt.git "$StOpt_ROOT"; then
-      cd "$StOpt_ROOT"
-      cmake -S . -B build \
-            -DBUILD_PYTHON=OFF \
-            -DBUILD_TEST=OFF \
-            -DCMAKE_INSTALL_PREFIX="$StOpt_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-    else
-      echo "StOpt already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
+  # Gurobi and the other backends of MILPSolver (but CPLEX), CaDiCaL,
+  # MiniSat, RECORD, StOpt and abLEMON are installed by their modules [see
+  # install_module_deps]
 
   # Install Torch
   if [ "$install_torch" -eq 1 ]; then
@@ -1232,8 +986,9 @@ if [ "$install_smspp" -eq 1 ]; then
     # abLEMON is not where extlib says (the LEMON of the system)
     smspp_cmake_flags+=("-DLEMON_ROOT=${LEMON_ROOT}")
   fi
-  # a CaDiCaL built from its source is not where extlib says (the package)
-  if [ "${cadical_from_source:-0}" -eq 1 ] && [ -n "${CADICAL_ROOT:-}" ]; then
+  # a CaDiCaL built from its source (whose installer then writes CADICAL_ROOT)
+  # is not where extlib says (the package)
+  if [ -n "${CADICAL_ROOT:-}" ]; then
     smspp_cmake_flags+=("-DCADICAL_ROOT=${CADICAL_ROOT}")
   fi
   # without it, BinaryKnapsackBlock finds RECORD only in its default location
