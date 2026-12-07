@@ -1581,7 +1581,7 @@ be written to `strOnlineModel`, and used by `eLearned` in another run.
 
 ### `SATSolver`
 
-Finally, the `SATSolver`s of `SATBlock` (one per SAT solver, CaDiCaL and
+The `SATSolver`s of `SATBlock` (one per SAT solver, CaDiCaL and
 MiniSat) are `:RelaxationSolver`s as well, and they apply the
 `SATBlockChange`s to the `Block`. A node is a set of fixed variables, which
 the SAT solver sees as assumptions; hence, the cores found below a node keep
@@ -1595,6 +1595,31 @@ appears in the most soft assumptions of the cores, the first child taking the
 value it has in the best solution found. If `strBranchRule` names a
 `SATBranchRule` (which reads the file `strBranchRuleFile`), this rule chooses
 first; an unknown name of `strBranchRule` is an error.
+
+### `PlanningRelaxationSolver`
+
+The `PlanningRelaxationSolver` of `PlanningBlock` (since SMS++ 0.9.0) makes
+`BranchAndXSolver` enumerate the plans of a classical planning task by their
+prefixes, i.e., as a best-first search over the states does. A node is a
+prefix of cost $g$, and the `PlanningBlock` holds the state it reaches as its
+initial state: the `PlanningStepChange` of a child applies one operator to
+it, by the change of the initial state that the operator makes, and its undo
+restores the old values; the solver reads the operator off the `Change` to
+keep the prefix and $g$. The bound of a node is $g + h( s )$, with
+$h( s )$ the lower bound of an inner `:Solver` of the `PlanningBlock` from
+the state $s$ (the `BlockSolverConfig` of the file `str_PRS_BSCfg`, in
+additive mode, since the `PlanningRelaxationSolver` is registered to the same
+`PlanningBlock`), e.g., the linear program of the optimal cost partitioning
+over the groups of variables, which the change of the initial state lets
+reoptimize from one node to the next; with no `str_PRS_BSCfg`, $h = 0$. A
+node whose state agrees with the goal is solved, with the plan of cost $g$,
+and one is empty when no operator applies to its state or, with
+`intPRSTransp` set, when a cheaper prefix has reached the same state before,
+which prunes the duplicates of the graph of the states as the closed list of
+A* does (the table being that of one solver, i.e., of one worker of a
+parallel exploration). Its `branch()` gives a child per available operator
+that applies to the state, so that the children partition the plans with the
+prefix.
 
 <span id="tab-16-4"></span>**Table 16.4.** The `:RelaxationSolver`s of the
 catalog and their parameters, with their defaults.
@@ -1615,6 +1640,8 @@ catalog and their parameters, with their defaults.
 | | `dblLearnRate` | $10^{-2}$ |
 | | `strOnlineModel` | `""` |
 | `SATSolver` | `strBranchRule`, `strBranchRuleFile` | `""` |
+| `PlanningRelaxationSolver` | `intPRSTransp` | 0 |
+| | `str_PRS_BSCfg` | `""` ($h = 0$) |
 
 ## 16.13 Notes and references {#sec-16-13}
 

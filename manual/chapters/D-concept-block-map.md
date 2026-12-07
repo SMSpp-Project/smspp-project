@@ -96,7 +96,7 @@ named in the configuration of the `:Solver` that uses them.
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
 | `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver` |
-| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | |
+| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
@@ -295,8 +295,12 @@ the second (`kTimeExpanded`) the graphs are expanded over a horizon,
 the `AbstractBlock` holds the operator of each step, and further rows
 hold the prevail conditions; an integer solution is a plan. In both the
 father has the shape that `LagrangianDualSolver` decomposes, with each
-`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The tests of
-the module are in its `test/` directory.
+`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. Its
+`PlanningRelaxationSolver` is the relaxation of a `BranchAndXSolver` over
+the prefixes of the plans, whose bound is the cost of the prefix plus that
+of an inner `:Solver` from the state it reaches ([Section
+16.12](16-change.md#sec-16-12)). The tests of the module are in its `test/`
+directory.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the
 non-anticipativity constraints, which tie the here-and-now `Variable`s of
