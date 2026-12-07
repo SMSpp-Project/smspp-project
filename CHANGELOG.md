@@ -25,9 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Appendix D of the manual and the installation page of the wiki say so;
   its `PlanningSearchSolver` finds an optimal plan by A* over the states of
   the task (HDA* on several workers) with the searches of PBeFS, the bound
-  of an inner `:Solver` from a state being its heuristic, and the core
-  fetches the headers of PBeFS for it and for `BranchAndXSolver`
-  (`cmake/PBeFS.cmake` of SMS++), as Appendix D and chapter 2 say;
+  of an inner `:Solver` from a state being its heuristic, as Appendix D
+  and chapter 2 say;
   Appendix D also describes its structures over groups of variables and of
   the star topology (the latter for `BendersDecompositionSolver`) and how
   its initial state, goal, costs and operators are changed in place, and

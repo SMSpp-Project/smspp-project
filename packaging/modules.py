@@ -195,11 +195,11 @@ RECORD = {
 }
 
 # PBeFS, whose searches BranchAndXSolver and PlanningBlock run, and ADS, on
-# which its parallel searches run: the modules take only their headers, which
-# smspp_fetch_pbefs() of the core downloads when they are not installed, at
-# the commit SMSpp_PBEFS_COMMIT of SMS++/cmake/PBeFS.cmake and at the commit
-# of ADS that PBeFS pins, which are these two; the release tarball carries
-# them, without what a build does not use [see third_party.py]
+# which its parallel searches run: the two modules take only their headers
+# and download their sources when they are not installed, at the commit of
+# PBeFS that both pin in their cmake/PBeFS.cmake and at the commit of ADS
+# that PBeFS pins, which are these two; the release tarball carries them,
+# without what a build does not use [see third_party.py]
 PBEFS = {
     "commit": "9fe3d35371eaa6ae7fa49c359121cd7fcd68536b",
     "url": "https://github.com/dmeoli/PBeFS/archive/"

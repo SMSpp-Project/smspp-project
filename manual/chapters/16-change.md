@@ -1227,7 +1227,7 @@ protocol the value of a feasible solution that the evaluation of a child
 finds reaches the incumbent of PBeFS when the child is generated, so that
 `sequential` with one worker evaluates the nodes of the serial best-first
 exploration. `BranchAndXSolver` uses PBeFS at the commit `ba9ec30` of its
-`main` (`SMSpp_PBEFS_COMMIT` in `cmake/PBeFS.cmake` of the core).
+`main` (`BXS_PBEFS_COMMIT` in `cmake/PBeFS.cmake`).
 
 *The tree kept by PBeFS.* With `intPBeFSIncremental` not 0 (0 by default,
 since SMS++ 0.9.0) the branch-and-bound of PBeFS keeps the leaves of its tree

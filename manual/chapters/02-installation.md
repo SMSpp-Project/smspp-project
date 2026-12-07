@@ -87,8 +87,8 @@ functionality is not needed:
   `PlanningSearchSolver` of `PlanningBlock` searches the states of a task
   by its A* and HDA*; both take its headers together with those of
   [ADS](https://github.com/dmeoli/ADS), on which the parallel searches
-  of PBeFS run, at the commit of PBeFS that the core pins
-  (`SMSpp_PBEFS_COMMIT` in `cmake/PBeFS.cmake` of SMS++); like FastFlow,
+  of PBeFS run, at the commit of PBeFS that both pin in their
+  `cmake/PBeFS.cmake`; like FastFlow,
   the CMake build downloads them at configuration time when they are not
   installed, and links neither (since the next release).
 

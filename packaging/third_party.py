@@ -82,10 +82,13 @@ def main():
     shutil.rmtree(dst, ignore_errors=True)
     os.rename(os.path.join(out, "fastflow-" + FASTFLOW["commit"]), dst)
 
-    # PBeFS, at the commit that the core pins for the modules that run its
-    # searches, and ADS, at the one that PBeFS pins
-    core = os.path.join(HERE, "..", "SMS++", "cmake", "PBeFS.cmake")
-    same("PBeFS", PBEFS["commit"], pin(core, "SMSpp_PBEFS_COMMIT"), "SMS++")
+    # PBeFS, at the commit that BranchAndXSolver and PlanningBlock pin, and
+    # ADS, at the one that PBeFS pins
+    for module, name in (("BranchAndXSolver", "BXS_PBEFS_COMMIT"),
+                         ("PlanningBlock", "PB_PBEFS_COMMIT")):
+        same("PBeFS", PBEFS["commit"],
+             pin(os.path.join(HERE, "..", module, "cmake", "PBeFS.cmake"),
+                 name), module)
     pbefs = tree(PBEFS, "PBeFS", out)
     same("ADS", ADS["commit"],
          pin(os.path.join(pbefs, "CMakeLists.txt"), "PBEFS_ADS_COMMIT"),
