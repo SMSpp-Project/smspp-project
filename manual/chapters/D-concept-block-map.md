@@ -255,8 +255,24 @@ abstract representation has one integer `ColVariable` per variable,
 bounded by the extremes of its current domain, one `FRowConstraint` per
 linear hard constraint with $\le$ or $=$, and one `:CSPConstraint` per
 other hard constraint, which checks it and carries a linear relaxation
-of it. Soft constraints, holes in the domains and costs are not in it,
-and there is no abstract `Objective`. The annotations of the search in
+of it. Soft constraints and holes in the domains are not in it; the
+costs are in it only with the indicators, which a `SimpleConfiguration<
+int >` of value 1 as the configuration of the static variables asks for:
+a binary $y_{v,d}$ per value of each universe, the rows
+$\sum_d y_{v,d} = 1$ and $x_v = \sum_d d\, y_{v,d}$, and the `Objective`
+$\min \sum_{v,d} c_{v,d}\, y_{v,d}$, whose changes (e.g., the
+Lagrangian term of a `LagBFunction`) become changes of the costs.
+Without them there is no abstract `Objective`. The variables may be dealt
+out to groups, out of which `set_structure()` builds, with
+`kDecomposition`, one sub-`CSPBlock` per group, as for `SATBlock`: a
+constraint over more groups goes to the group having most of its
+variables (the one of the first such variable of the scope in a tie),
+which gets a copy of the variables of the others, and the rows of the
+father are $y'_{v,d} - y_{v,d} = 0$ between the indicators of each copy
+and of its original, so that `LagrangianDualSolver` gives the Lagrangian
+decomposition, whose bound is the optimum over the intersection of the
+convex hulls of the sub-`Block`s. In a crossword whose groups are the
+slots, the rows of the father are the crossings, one per letter. The annotations of the search in
 the solve item of FlatZinc (e.g., `int_search`) are kept, in netCDF too,
 and written back, so that a backend explores the problem as the instance
 asks. A `CSPBlockChange` represents the changes of the domains that a
@@ -265,10 +281,12 @@ writes the `CSPBlock` as a MiniZinc model, runs the MiniZinc driver on
 it as a separate process with the backend given in its configuration
 (e.g., CP-SAT, Gecode or Chuffed), and reads back the last complete
 assignment
-([`FlatZincCSPSolver.h`](https://gitlab.com/smspp/cspblock/-/blob/develop/include/FlatZincCSPSolver.h)). It solves exactly the hard problems with
-at most a linear objective in one variable; for a solution it cannot
-prove optimal, e.g., with soft constraints, which the backend enforces
-as hard ones, it returns `kLowPrecision`. The MiniZinc bundle is a
+([`FlatZincCSPSolver.h`](https://gitlab.com/smspp/cspblock/-/blob/develop/include/FlatZincCSPSolver.h)). It solves exactly the hard problems,
+minimizing the costs of the values through an objective it adds to the
+model, with fractional costs scaled and rounded to integers and
+`get_lb()` lowered by the rounding error so that it remains a bound; for
+a solution it cannot prove optimal, e.g., with soft constraints, which
+the backend enforces as hard ones, it returns `kLowPrecision`. The MiniZinc bundle is a
 dependency at run time only, installed by `INSTALL.sh` and
 `INSTALL.ps1`. The tool `smspp_cspblock_solver`
 (`tools/cspblock_solver/`) reads a `CSPBlock` from FlatZinc or from
