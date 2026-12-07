@@ -292,7 +292,9 @@ dependency at run time only, installed by `INSTALL.sh` and
 (`tools/cspblock_solver/`) reads a `CSPBlock` from FlatZinc or from
 netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
-and quasigroup benchmarks in the suite `tests/CSPBlock`.
+and quasigroup benchmarks in the suite `tests/CSPBlock`, together with the
+battery `batch-structure`, which compares the Lagrangian decomposition with
+the optimum on the random crosswords of the tool `smspp_cwgen`.
 
 *`PlanningBlock`.* This `Block` represents a classical planning task in
 the finite-domain (SAS+) representation
