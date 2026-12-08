@@ -526,7 +526,10 @@ first, the term is a constant once they are fixed, and the continuous
 problems are solved exactly by proximal-point iterations, which also tell
 an unbounded one; it ends with `kError` only on a Hessian singular on
 unbounded integer variables, or on unbounded continuous ones when there are
-integer variables. Furthermore, `PIPSMILPSolver` needs
+integer variables. Being meant for few rows, it does not reach a problem
+whose nodes have a dual with many rows, degenerate, as the dual master
+problem of a bundle method with hundreds of cuts, whose bounds are rows
+(it solves the primal master problems). Furthermore, `PIPSMILPSolver` needs
 a `Block` with at least one sub-`Block`; hence, not every `:MILPSolver` solves
 an arbitrary Linear Program. Each header lists the other limitations of its
 engine (e.g., whether it has a time limit, a warm start, a detection of
