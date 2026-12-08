@@ -77,13 +77,22 @@ functionality is not needed:
   (`-withoutFlatzinc`); the process is run by the header-only Process
   library of Boost, and therefore `CSPBlock` needs Boost 1.80 or later
   (with vcpkg, the port `boost-process`, which `vcpkg.json` lists).
+- `FastDownwardSolver` of `PlanningBlock` (since SMS++ 0.9.0) runs the
+  planner [Fast Downward](https://www.fast-downward.org) (or one built
+  on it, such as Scorpion) as a separate process, which is needed only
+  at run time, and which the installation scripts below build from its
+  release unless they are given `--without-fastdownward`
+  (`-withoutFastdownward`); `PlanningBlock/tools/install_fast_downward.sh`
+  builds it, and Scorpion with `--with-scorpion`, under a chosen prefix.
 - `BranchAndXSolver` may explore its tree by the parallel
-  branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), whose
-  headers it takes together with those of
+  branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), and the
+  `PlanningSearchSolver` of `PlanningBlock` searches the states of a task
+  by its A* and HDA*; both take its headers together with those of
   [ADS](https://github.com/dmeoli/ADS), on which the parallel searches
-  of PBeFS run; like FastFlow, the CMake build downloads them at
-  configuration time when they are not installed, and links neither
-  (since the next release).
+  of PBeFS run, at the commit of PBeFS that both pin in their
+  `cmake/PBeFS.cmake`; like FastFlow,
+  the CMake build downloads them at configuration time when they are not
+  installed, and links neither (since the next release).
 
 For a first installation, the project provides scripts that fetch and
 install the dependencies in default locations: the first is
@@ -93,14 +102,34 @@ install the dependencies in default locations: the first is
 (`--without-cplex`, `--without-gurobi`, `--without-mosek`,
 `--without-scip`, `--without-highs`, `--without-stopt`,
 `--without-torch`, `--without-lemon`, `--without-flatzinc`,
-`--without-smspp`, and so on). The second script is `INSTALL.ps1`
+`--without-fastdownward`, `--without-smspp`, and so on). The second script is `INSTALL.ps1`
 (Windows), which accepts the corresponding `-without<Dependency>` switches
 (`-withoutCplex`, `-withoutGurobi`, `-withoutSCIP`, `-withoutSMSpp`,
 and a few others: there, most of the open-source dependencies come
 from vcpkg and have no switch, HiGHS among them with its HiPO interior
-point solver, as `INSTALL.sh` builds it, which brings OpenBLAS). Run again, the scripts update what
-they have installed. Both the exact invocations and the full table of
-the options are in the [installation
+point solver, as the installer of `MILPSolver` builds it on Linux and
+macOS, which brings OpenBLAS). Run again, the scripts update what
+they have installed. A dependency that only one module needs may be
+installed by that module, by an installer in its `tools/`
+(`install_<what>.sh` and `install_<what>.ps1`), which the scripts call
+(since SMS++ 0.9.0): the MiniZinc bundle of `CSPBlock`, Fast Downward
+of `PlanningBlock`, the back-ends of `MILPSolver` but CPLEX, one per
+call of its `install_milp_backends.sh` (on Windows, Gurobi, SCIP, MOSEK
+and Clarabel, which vcpkg does not give, by its
+`install_milp_backends.ps1`), CaDiCaL and MiniSat of `SATBlock`, by its
+`install_sat_solvers.sh`, RECORD of `BinaryKnapsackBlock`, by its
+`install_record.sh`, StOpt of `SDDPBlock`, by its `install_stopt.sh`, and
+abLEMON of `MCFLemonSolver`, by its `install_ablemon.sh` (on Windows these
+four come from vcpkg or are not installed). They take it from the
+submodule, at the commit that the umbrella pins, or, with no checkout,
+from the `develop` of the repository of the module, and every installer
+takes the same arguments (`--prefix`, `--version`, `--jobs`, `--system`,
+`--env-file`, and `--backend`, which chooses one of those of `MILPSolver`
+or of `SATBlock`), keeps the version it has installed, and sets the old
+installation aside until the new one is in place; the license of Gurobi
+and that of MOSEK are left to the user, and the installer says where they
+go. Both the exact
+invocations and the full table of the options are in the [installation
 guide](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#one-shot-install-scripts)
 of the Wiki, whose [requirements
 section](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#requirements)

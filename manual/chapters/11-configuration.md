@@ -469,25 +469,13 @@ forms are accepted (`Configuration::deserialize( std::istream & )`):
 The third form has a differential variant, `*file.txt +`: the
 `Configuration` is read out of the file and the body that follows
 the `+` is merged on top of it (`merge_overrides()`), so that a
-file can share a common fragment and only restate what differs.
-The base class refuses it; among the `Configuration`s of the core
+file can share a common fragment and only restate what differs (the
+`+` is separated by whitespace from the name, since `*file.txt+` is
+read as the name of a file).
+The base class refuses it. Among the `Configuration`s of the core,
 `ComputeConfig` supports it, each parameter of the body replacing the
-one of the same name, or being added, and the others being kept, and
-so does a meta-configuration (since 0.9.0), whose body is the number
-of the entries that change followed by each class name and its
-`Configuration`, which replaces the entry of the same class or is
-added, the other entries being kept. For instance,
-[`InnerBCfg-PTDF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/InnerBCfg-PTDF.txt)
-of InvestmentBlock is `InnerBCfg.txt` with the `DCNetworkBlock` in
-the PTDF formulation:
-
-```
-*InnerBCfg.txt +
-1                  # the number of elements that change
-DCNetworkBlock          *DCNBCfg-PTDF.txt
-```
-
-Likewise, the second `ComputeConfig` of a
+one of the same name, or being added, and the others being kept; for
+instance, the second `ComputeConfig` of a
 `BlockSolverConfig` that takes all the parameters of
 [`BX-baseCfg.txt`](https://gitlab.com/smspp/tests/-/blob/develop/BinaryKnapsackBlock/BX-baseCfg.txt) but one reads
 
@@ -499,14 +487,64 @@ intSolveMethod 3
 0 0 0 0 0          # no double, string, vector parameters
 ```
 
-where the "extra" `Configuration` of the base file is kept since
-the trailing slot is omitted; if present, it replaces that of the
-base file (and `*` there makes it `nullptr`). The body of a
-`ComputeConfig` is, in this order, the differential and relaxed flags
-(bit 0 and bit 1 of one number), the number of integer parameters
-followed by their names and values, and likewise the double, string,
-vector of integer, vector of double and vector of string parameters,
-then the extra slot. The body of a `BlockConfig` starts with the
+where the "extra" `Configuration` of the base file is kept since the
+trailing slot is omitted; if present, it replaces that of the base
+file (and `*` there makes it `nullptr`).
+
+A meta-configuration supports it too (since 0.9.0): its body is the
+number of the entries that change followed by each class name and its
+`Configuration`, which replaces the entry of the same class or is
+added, the other entries being kept. For instance, the
+meta-configuration
+[`InnerBCfg-PTDF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/InnerBCfg-PTDF.txt)
+of InvestmentBlock is `InnerBCfg.txt` with the `DCNetworkBlock` in
+the PTDF formulation:
+
+```
+*InnerBCfg.txt +
+1                  # the number of elements that change
+DCNetworkBlock          *DCNBCfg-PTDF.txt
+```
+
+A `BlockConfig` supports it as well (since 0.11.0): its body is the
+number of the slots that change followed by, for each of them, its
+name, i.e., that of its netCDF group (`structure`,
+`static_constraints`, `dynamic_constraints`, `static_variables`,
+`dynamic_variables`, `objective`, `is_feasible`, `is_optimal`,
+`solution`, `extra`), and its `Configuration`, which replaces that of
+the file, the other slots and the differential flag being kept; a
+`:BlockConfig` with fields of its own only has its ten slots
+overridden, unless it redefines `merge_overrides()`. For instance, a
+`BlockConfig` of `ThermalUnitBlock` that separates its Perspective
+Cuts down to a threshold of $10^{-9}$, instead of the default
+$10^{-7}$ of `ThermalUnitBlock`, reads
+
+```
+*TUBCfg-T-PC.txt +
+1                  # the number of slots that change
+dynamic_constraints SimpleConfiguration<double> 1e-9
+```
+
+In the body of a meta-configuration and of a `BlockConfig` an entry
+given twice takes the last value, `*` sets the entry to `nullptr` (which
+in a differential `BlockConfig` leaves the slot of the `Block` as it
+is), and an empty body (`0`, or nothing at the end of the stream)
+changes nothing; a negative or unreadable number of entries, more
+entries announced than given, an entry without its `Configuration`
+and, for a `BlockConfig`, an unknown slot are refused with an
+exception. The full text of a meta-configuration refuses as well a
+negative or unreadable number of entries and a key without its
+`Configuration`, while it tolerates a number larger than the entries
+that follow. When the
+override is in a file read by name (`*file.txt` in another file), the
+exception is caught there, and the whole file is read as `nullptr`.
+
+The body of a `ComputeConfig` is, in this order, the differential
+and relaxed flags (bit 0 and bit 1 of one number), the number of
+integer parameters followed by their names and values, and likewise
+the double, string, vector of integer, vector of double and vector of
+string parameters, then the extra slot. The full text of a
+`BlockConfig`, as `load()` reads it, starts instead with the
 differential flag and the version of the format (currently 2),
 followed by the ten slots in the order of
 [§11.3](11-configuration.md#sec-11-3); a file of the earlier format,

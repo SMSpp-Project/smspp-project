@@ -94,6 +94,7 @@ smspp_option(BUILD_MultiKnapsackAssignBlock "Build MultiKnapsackAssignBlock")
 smspp_option(BUILD_GeneralizedAssignmentBlock "Build GeneralizedAssignmentBlock")
 smspp_option(BUILD_HQPBlock "Build HQPBlock")
 smspp_option(BUILD_CSPBlock "Build CSPBlock")
+smspp_option(BUILD_PlanningBlock "Build PlanningBlock")
 
 # Solvers
 smspp_option(BUILD_MILPSolver "Build MILPSolver")
@@ -213,6 +214,10 @@ endif ()
 
 if (BUILD_GeneralizedAssignmentBlock)
     set(BUILD_BinaryKnapsackBlock ON) # Requires BinaryKnapsackBlock
+endif ()
+
+if (BUILD_PlanningBlock)
+    set(BUILD_MCFBlock ON) # Requires MCFBlock
 endif ()
 
 # Solvers
@@ -382,6 +387,12 @@ endif ()
 if (BUILD_CSPBlock)
     init_submodule(CSPBlock)
     add_subdirectory(CSPBlock)
+    set(SMSPP_REQUIRED ON)
+endif ()
+
+if (BUILD_PlanningBlock)
+    init_submodule(PlanningBlock)
+    add_subdirectory(PlanningBlock)
     set(SMSPP_REQUIRED ON)
 endif ()
 

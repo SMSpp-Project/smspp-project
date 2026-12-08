@@ -394,6 +394,13 @@ Both forms are generated from the same Markdown sources in manual/chapters.
   constraints (tables, linear, alldifferent, element, cumulative), each hard
   or soft, read from a subset of FlatZinc.
 
+- [PlanningBlock](https://gitlab.com/smspp/planningblock), defining the
+  `Block` for the classical planning tasks in the finite-domain (SAS+)
+  representation, read from the file `output.sas` of Fast Downward, with one
+  `MCFBlock` per state variable on its domain transition graph, linked by the
+  counts of the operators or, over a horizon, by the operators of each step,
+  so that `LagrangianDualSolver` decomposes it.
+
 - [SatellitesBlock](https://gitlab.com/smspp/satellitesblock), defining the
   `Block` for the Satellite Constellation Design Problem, i.e., choosing the
   orbits of a constellation of satellites so as to minimize either their

@@ -144,8 +144,14 @@ last four sections).
     relaxation.* Computers & Operations Research **28**(1) (2001),
     33–52, <https://doi.org/10.1016/S0305-0548(99)00085-4>.
 
+<span id="ref-geoffrion1972"></span>
+22. A. M. Geoffrion. *Generalized Benders decomposition.* Journal of
+    Optimization Theory and Applications **10**(4) (1972), 237–260,
+    <https://doi.org/10.1007/BF00934810>. The Benders cuts of a nonlinear
+    convex subproblem ([§14.3](14-lag-benders-bfunction.md#sec-14-3)).
+
 <span id="ref-geoffrion1974"></span>
-22. A. M. Geoffrion. *Lagrangean relaxation for integer programming.*
+23. A. M. Geoffrion. *Lagrangean relaxation for integer programming.*
     Mathematical Programming Study **2** (1974), 82–114,
     <https://doi.org/10.1007/BFb0120690>. The equality of the Lagrangian
     dual and of the convexified relaxation ([Theorem
@@ -153,97 +159,97 @@ last four sections).
     R4](R4-cfl-lagrangian.md#rec-R4)).
 
 <span id="ref-guelat1986"></span>
-23. J. Guélat, P. Marcotte. *Some comments on Wolfe's "away step".*
+24. J. Guélat, P. Marcotte. *Some comments on Wolfe's "away step".*
     Mathematical Programming **35**(1) (1986), 110–119,
     <https://doi.org/10.1007/BF01589445>.
 
 <span id="ref-jaggi2013"></span>
-24. M. Jaggi. *Revisiting Frank-Wolfe: projection-free sparse convex
+25. M. Jaggi. *Revisiting Frank-Wolfe: projection-free sparse convex
     optimization.* Proceedings of the 30th International Conference on
     Machine Learning (ICML 2013), PMLR **28**(1), 427–435.
 
 <span id="ref-kelley1960"></span>
-25. J. E. Kelley, Jr. *The cutting-plane method for solving convex
+26. J. E. Kelley, Jr. *The cutting-plane method for solving convex
     programs.* Journal of the Society for Industrial and Applied
     Mathematics **8**(4) (1960), 703–712,
     <https://doi.org/10.1137/0108053>.
 
 <span id="ref-larsson1999"></span>
-26. T. Larsson, M. Patriksson, A.-B. Strömberg. *Ergodic, primal
+27. T. Larsson, M. Patriksson, A.-B. Strömberg. *Ergodic, primal
     convergence in dual subgradient schemes for convex programming.*
     Mathematical Programming **86**(2) (1999), 283–312,
     <https://doi.org/10.1007/s101070050090>.
 
 <span id="ref-lemarechal1995"></span>
-27. C. Lemaréchal, A. Nemirovskii, Yu. Nesterov. *New variants of bundle
+28. C. Lemaréchal, A. Nemirovskii, Yu. Nesterov. *New variants of bundle
     methods.* Mathematical Programming **69**(1–3) (1995), 111–147,
     <https://doi.org/10.1007/BF01585555>.
 
 <span id="ref-magnanti1981"></span>
-28. T. L. Magnanti, R. T. Wong. *Accelerating Benders decomposition:
+29. T. L. Magnanti, R. T. Wong. *Accelerating Benders decomposition:
     algorithmic enhancement and model selection criteria.* Operations
     Research **29**(3) (1981), 464–484,
     <https://doi.org/10.1287/opre.29.3.464>. The Pareto-optimal Benders
     cuts, compared on the CFL in [Recipe R5](R5-cfl-benders.md#rec-R5).
 
 <span id="ref-nesterov2009"></span>
-29. Yu. Nesterov. *Primal-dual subgradient methods for convex problems.*
+30. Yu. Nesterov. *Primal-dual subgradient methods for convex problems.*
     Mathematical Programming **120**(1) (2009), 221–259,
     <https://doi.org/10.1007/s10107-007-0149-x>.
 
 <span id="ref-papadakos2008"></span>
-30. N. Papadakos. *Practical enhancements to the Magnanti-Wong method.*
+31. N. Papadakos. *Practical enhancements to the Magnanti-Wong method.*
     Operations Research Letters **36**(4) (2008), 444–449,
     <https://doi.org/10.1016/j.orl.2008.01.005>.
 
 <span id="ref-polyak1969"></span>
-31. B. T. Polyak. *Minimization of unsmooth functionals.* USSR
+32. B. T. Polyak. *Minimization of unsmooth functionals.* USSR
     Computational Mathematics and Mathematical Physics **9**(3) (1969),
     14–29, <https://doi.org/10.1016/0041-5553(69)90061-5>.
 
 <span id="ref-sherali2013"></span>
-32. H. D. Sherali, B. J. Lunday. *On generating maximal nondominated
+33. H. D. Sherali, B. J. Lunday. *On generating maximal nondominated
     Benders cuts.* Annals of Operations Research **210**(1) (2013),
     57–72, <https://doi.org/10.1007/s10479-011-0883-6>.
 
 <span id="ref-tsuji2022"></span>
-33. K. Tsuji, K. Tanaka, S. Pokutta. *Pairwise conditional gradients
+34. K. Tsuji, K. Tanaka, S. Pokutta. *Pairwise conditional gradients
     without swap steps and sparser kernel herding.* Proceedings of the
     39th International Conference on Machine Learning (ICML 2022), PMLR
     **162**, 21864–21883.
 
 <span id="ref-vanackooij2016"></span>
-34. W. van Ackooij, A. Frangioni, W. de Oliveira. *Inexact stabilized
+35. W. van Ackooij, A. Frangioni, W. de Oliveira. *Inexact stabilized
     Benders' decomposition approaches with application to
     chance-constrained problems with finite support.* Computational
     Optimization and Applications **65**(3) (2016), 637–669,
     <https://doi.org/10.1007/s10589-016-9851-z>.
 
 <span id="ref-vanackooij2018"></span>
-35. W. van Ackooij, A. Frangioni. *Incremental bundle methods using
+36. W. van Ackooij, A. Frangioni. *Incremental bundle methods using
     upper models.* SIAM Journal on Optimization **28**(1) (2018),
     379–410, <https://doi.org/10.1137/16M1089897>.
 
 ## Branch-and-bound and branching
 
 <span id="ref-achterberg2005"></span>
-36. T. Achterberg, T. Koch, A. Martin. *Branching rules revisited.*
+37. T. Achterberg, T. Koch, A. Martin. *Branching rules revisited.*
     Operations Research Letters **33**(1) (2005), 42–54,
     <https://doi.org/10.1016/j.orl.2004.04.002>.
 
 <span id="ref-achterberg2007"></span>
-37. T. Achterberg. *Constraint Integer Programming.* PhD thesis,
+38. T. Achterberg. *Constraint Integer Programming.* PhD thesis,
     Technische Universität Berlin, 2007,
     <https://doi.org/10.14279/depositonce-1634>.
 
 <span id="ref-archibald2018"></span>
-38. B. Archibald, P. Maier, C. McCreesh, R. Stewart, P. Trinder.
+39. B. Archibald, P. Maier, C. McCreesh, R. Stewart, P. Trinder.
     *Replicable parallel branch and bound search.* Journal of Parallel
     and Distributed Computing **113** (2018), 92–114,
     <https://doi.org/10.1016/j.jpdc.2017.10.010>.
 
 <span id="ref-benichou1971"></span>
-39. M. Bénichou, J. M. Gauthier, P. Girodet, G. Hentges, G. Ribière, O.
+40. M. Bénichou, J. M. Gauthier, P. Girodet, G. Hentges, G. Ribière, O.
     Vincent. *Experiments in mixed-integer linear programming.*
     Mathematical Programming **1**(1) (1971), 76–94,
     <https://doi.org/10.1007/BF01584074>.

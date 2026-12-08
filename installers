@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+###############################################################################
+#                                 installers                                  #
+#                                                                             #
+# Checks the installers of the dependencies that the modules install          #
+# themselves, which INSTALL.sh and INSTALL.ps1 call [see run_module_installer #
+# and Invoke-ModuleInstaller there]: each one is read at the commit of its    #
+# module that the umbrella pins, from the repository of the module, and the   #
+# block of helpers between "BEGIN smspp installer helpers" and "END smspp     #
+# installer helpers" must be the same in all those of one language (the       #
+# .sh, the .ps1), so that a change to it is made in all of them:              #
+#                                                                             #
+#     ./installers check [--repo <umbrella>]                                  #
+#                                                                             #
+# It exits with 1, saying which differ, if they are not all the same.         #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+###############################################################################
+
+import argparse
+import re
+import subprocess
+import sys
+import urllib.request
+
+BEGIN = "BEGIN smspp installer helpers"
+END = "END smspp installer helpers"
+
+
+def calls(text):
+    """The (module, script) pairs of the calls of the installers."""
+    found = re.findall(
+        r"run_module_installer\s+(\w+)\s+(install_\w+\.sh)", text)
+    found += re.findall(
+        r"Invoke-ModuleInstaller\s+-Module\s+(\w+)\s+-Script\s+"
+        r"(install_\w+\.ps1)", text)
+    return sorted(set(found))
+
+
+def pinned(repo, module):
+    """The commit of the submodule that the umbrella pins."""
+    out = subprocess.run(["git", "-C", repo, "ls-tree", "HEAD", module],
+                         check=True, capture_output=True, text=True).stdout
+    return out.split()[2]
+
+
+def helpers(text):
+    """The block of helpers, or None."""
+    m = re.search(r"^[^\n]*" + BEGIN + r"[^\n]*$(.*?)^[^\n]*" + END +
+                  r"[^\n]*$", text, re.S | re.M)
+    return m.group(0) if m else None
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["check"])
+    parser.add_argument("--repo", default=".")
+    args = parser.parse_args()
+
+    scripts = ""
+    for name in ("INSTALL.sh", "INSTALL.ps1"):
+        with open(f"{args.repo}/{name}") as f:
+            scripts += f.read()
+
+    blocks = {}  # language -> [(where, block)]
+    ok = True
+    for module, script in calls(scripts):
+        sha = pinned(args.repo, module)
+        url = (f"https://gitlab.com/smspp/{module.lower()}/-/raw/{sha}/"
+               f"tools/{script}")
+        with urllib.request.urlopen(url) as r:
+            block = helpers(r.read().decode())
+        where = f"{module}/tools/{script} at {sha[:8]}"
+        if block is None:
+            print(f"{where}: no block of helpers")
+            ok = False
+            continue
+        blocks.setdefault(script.rsplit(".", 1)[1], []).append((where, block))
+
+    for lang, found in sorted(blocks.items()):
+        first_where, first = found[0]
+        for where, block in found[1:]:
+            if block != first:
+                print(f"{where}: the helpers differ from {first_where}")
+                ok = False
+        print(f".{lang}: {len(found)} installer(s) checked")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

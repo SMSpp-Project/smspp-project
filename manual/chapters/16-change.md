@@ -1040,8 +1040,9 @@ for an eager root, which is evaluated serially, and it typically pays only
 when several costly inner `:Solver`s are attached.
 
 *Parallelism across the tree.* With `intSolveMethod` = `DFS` and the inherited
-`intMaxThread` $= K > 1$, `compute()` runs the parallel depth-first
-exploration of [Algorithm 16.5](16-change.md#alg-16-5) with $K$ workers,
+`intMaxThread` $= K > 1$ (or 0, one worker per core), `compute()` runs the
+parallel depth-first exploration of [Algorithm 16.5](16-change.md#alg-16-5)
+with $K$ workers,
 instead of [Algorithm 16.2](16-change.md#alg-16-2). Each worker drives a
 private set of inner `:Solver`s on a private `Block` (since SMS++ 0.9.0).
 Worker 1 uses the inner `:Solver`s of `BranchAndXSolver`, and each other
@@ -1178,7 +1179,7 @@ frontier.
 *The branch-and-bound of PBeFS.* With `intTreeExplorer` = `PBeFS` (1) the tree
 is explored by the parallel branch-and-bound of
 [PBeFS](https://github.com/dmeoli/PBeFS) (since the next release), on
-$\max \{ K , 1 \}$ workers for $K$ = `intMaxThread`, each with its own copy of
+$K$ workers for $K$ = `intMaxThread` (one per core with 0), each with its own copy of
 the `Block` and its own inner `:Solver`s, while the strategy, the bounding
 protocol, the tolerances and the budgets are those of the serial exploration;
 `intReoptimize` is ignored, and the tree is kept across `compute()` calls only
@@ -1225,7 +1226,7 @@ children of a node come out in the order of its branches, and with the eager
 protocol the value of a feasible solution that the evaluation of a child
 finds reaches the incumbent of PBeFS when the child is generated, so that
 `sequential` with one worker evaluates the nodes of the serial best-first
-exploration. `BranchAndXSolver` uses PBeFS at the commit `ba9ec30` of its
+exploration. `BranchAndXSolver` uses PBeFS at the commit `2701b48` of its
 `main` (`BXS_PBEFS_COMMIT` in `cmake/PBeFS.cmake`).
 
 *The tree kept by PBeFS.* With `intPBeFSIncremental` not 0 (0 by default,
@@ -1273,7 +1274,7 @@ sequences by their option `-K`
 | `intThreadForDifferentSolvers` | 1 | threads over the inner `:Solver`s of a node (positive) |
 | `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations); 2: the frontier is bounded again by `shifted_bound()` first |
 | `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit; a stopped solve is resumed by the next `compute()` |
-| `intMaxThread` (inherited) | 0 | $K > 1$ with `DFS`: $K$ workers of the parallel exploration |
+| `intMaxThread` (inherited) | 1 | $K > 1$ with `DFS`: $K$ workers of the parallel exploration, 0 one per core |
 | `dblMaxTime` (inherited) | $+\infty$ | the time budget of the whole solve, in seconds |
 | `dblRelAcc` (inherited) | $10^{-6}$ | $\varepsilon_r$ of the pruning |
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
@@ -1580,7 +1581,7 @@ be written to `strOnlineModel`, and used by `eLearned` in another run.
 
 ### `SATSolver`
 
-Finally, the `SATSolver`s of `SATBlock` (one per SAT solver, CaDiCaL and
+The `SATSolver`s of `SATBlock` (one per SAT solver, CaDiCaL and
 MiniSat) are `:RelaxationSolver`s as well, and they apply the
 `SATBlockChange`s to the `Block`. A node is a set of fixed variables, which
 the SAT solver sees as assumptions; hence, the cores found below a node keep
@@ -1594,6 +1595,31 @@ appears in the most soft assumptions of the cores, the first child taking the
 value it has in the best solution found. If `strBranchRule` names a
 `SATBranchRule` (which reads the file `strBranchRuleFile`), this rule chooses
 first; an unknown name of `strBranchRule` is an error.
+
+### `PlanningRelaxationSolver`
+
+The `PlanningRelaxationSolver` of `PlanningBlock` (since SMS++ 0.9.0) makes
+`BranchAndXSolver` enumerate the plans of a classical planning task by their
+prefixes, i.e., as a best-first search over the states does. A node is a
+prefix of cost $g$, and the `PlanningBlock` holds the state it reaches as its
+initial state: the `PlanningStepChange` of a child applies one operator to
+it, by the change of the initial state that the operator makes, and its undo
+restores the old values; the solver reads the operator off the `Change` to
+keep the prefix and $g$. The bound of a node is $g + h( s )$, with
+$h( s )$ the lower bound of an inner `:Solver` of the `PlanningBlock` from
+the state $s$ (the `BlockSolverConfig` of the file `str_PRS_BSCfg`, in
+additive mode, since the `PlanningRelaxationSolver` is registered to the same
+`PlanningBlock`), e.g., the linear program of the optimal cost partitioning
+over the groups of variables, which the change of the initial state lets
+reoptimize from one node to the next; with no `str_PRS_BSCfg`, $h = 0$. A
+node whose state agrees with the goal is solved, with the plan of cost $g$,
+and one is empty when no operator applies to its state or, with
+`intPRSTransp` set, when a cheaper prefix has reached the same state before,
+which prunes the duplicates of the graph of the states as the closed list of
+A* does (the table being that of one solver, i.e., of one worker of a
+parallel exploration). Its `branch()` gives a child per available operator
+that applies to the state, so that the children partition the plans with the
+prefix.
 
 <span id="tab-16-4"></span>**Table 16.4.** The `:RelaxationSolver`s of the
 catalog and their parameters, with their defaults.
@@ -1614,6 +1640,8 @@ catalog and their parameters, with their defaults.
 | | `dblLearnRate` | $10^{-2}$ |
 | | `strOnlineModel` | `""` |
 | `SATSolver` | `strBranchRule`, `strBranchRuleFile` | `""` |
+| `PlanningRelaxationSolver` | `intPRSTransp` | 0 |
+| | `str_PRS_BSCfg` | `""` ($h = 0$) |
 
 ## 16.13 Notes and references {#sec-16-13}
 

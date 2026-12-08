@@ -111,8 +111,10 @@ knapsack assignment problem in `MultiKnapsackAssignBlock` and the
 generalized assignment problem in `GeneralizedAssignmentBlock` (since
 SMS++ 0.9.0), both as a set of `BinaryKnapsackBlock`s linked by
 assignment constraints, the constraint satisfaction problems of
-constraint programming in `CSPBlock` (since SMS++ 0.9.0), and
-hierarchical quadratic programs in `HQPBlock`).
+constraint programming in `CSPBlock` (since SMS++ 0.9.0), classical
+planning tasks in `PlanningBlock` (since SMS++ 0.9.0), as a set of
+`MCFBlock`s linked by the operators, and hierarchical quadratic
+programs in `HQPBlock`).
 
 As for the `:Solver` classes, a first group wraps external libraries:
 `MCFSolver` wraps `MCFClass` and `MCFLemonSolver` abLEMON, the
@@ -125,6 +127,7 @@ solvers, and `SDDPSolver` wraps StOpt, while `LIBSVMSolver` and
 problem to the codes of the same name, and `FlatZincCSPSolver` (for
 `CSPBlock`) runs an external FlatZinc solver. A second group comprises
 specialized solvers native to SMS++ (`DPBinaryKnapsackSolver`,
+`TableCSPSolver` for `CSPBlock`,
 `ThermalUnitDPSolver`, `SDDPGreedySolver`, `SMOSolver` for `SVMBlock`,
 `HQPSolver` for `HQPBlock`, `ScenarioReductionSolver` and
 `CSSCScenarioReductionSolver` for the scenario reduction problem, and

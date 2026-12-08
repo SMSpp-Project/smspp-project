@@ -17,6 +17,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `:MILPSolver` that do not solve a min-cost flow (R1), in the map of the
   concepts (appendix D), and its paper in the bibliography
 
+- the submodule `PlanningBlock`, with the option `BUILD_PlanningBlock`
+  (which needs `MCFBlock`), for the classical planning tasks in the
+  finite-domain representation, read from the file `output.sas` of Fast
+  Downward, with one `MCFBlock` per state variable linked by the operators;
+  the user manual has it in the introduction and in Appendix D, and the
+  README among the modules; the packages will have it from the next release;
+  its `PlanningRelaxationSolver` lets `BranchAndXSolver` enumerate the plans
+  by their prefixes, with the cost of the prefix plus the bound of an inner
+  `:Solver` from the state it reaches, which section 16.12 and Table 16.4 of
+  the manual describe, and its `FastDownwardSolver` runs the planner Fast
+  Downward (or Scorpion) on the task as a separate process: `INSTALL.sh`
+  and `INSTALL.ps1` build the planner from its release unless given
+  `--without-fastdownward` (`-withoutFastdownward`), and chapter 2 and
+  Appendix D of the manual and the installation page of the wiki say so;
+  its `PlanningSearchSolver` finds an optimal plan by A* over the states of
+  the task (HDA* on several workers) with the searches of PBeFS, the bound
+  of an inner `:Solver` from a state being its heuristic, as Appendix D
+  and chapter 2 say;
+  Appendix D also describes its structures over groups of variables and of
+  the star topology (the latter for `BendersDecompositionSolver`) and how
+  its initial state, goal, costs and operators are changed in place, and
+  the suite `tests/PlanningBlock` cross-checks a `:MILPSolver` and a
+  `LagrangianDualSolver` on its structures; Appendix D also says how it is
+  the scenario of a `TwoStageStochasticBlock` or of a
+  `MultiStageStochasticBlock`, with the design costs of its operators, and
+  the stage of an `SDDPBlock`, with a future cost on its final state, which
+  `sddp_solver` solves, also as SDDiP with the copy of the state and a soft
+  goal, and its groups of the systematic generator of Fast Downward and
+  the combination of the labels
+
+- the nested Benders form of a `MultiStageStochasticBlock`
+  (`get_Benders_form()`, at any depth and in both formats), whose
+  subproblems a `BendersDecompositionSolver` solves by another one, the
+  MILP regime giving the dual solution of a continuous master in the scale
+  of the value; Chapter 14 of the user manual describes it, and Appendix D
+  says so of `MultiStageStochasticBlock`
+
 - the job `ubuntu-lts` of `.github/workflows/platforms.yml` runs `INSTALL.sh`
   on the Ubuntu 24.04 of the runner, with the packages of the distribution,
   older than those of the image of the nightly pipeline (e.g., Boost 1.83,
@@ -59,6 +96,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- every directory with a `CMakeLists.txt` has its makefile too: the tools
+  `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
+  `mcfblock_solver`, `mmcfblock_solver`, `planningblock_solver`,
+  `sfdcrblock_solver` and `trace`, three suites of `tests`, the tools of
+  `SATBlock` and of `SingleFlowDCRBlock`, the tests of `InvestmentBlock`,
+  of `LagrangianDualSolver` and of `BundleSolver/test/osbdo`, and three
+  studies of `experiments`, all built by `ci/makefiles`
+
+- a dependency that only one module needs is installed by that module, by
+  an installer in its `tools/` that `INSTALL.sh` and `INSTALL.ps1` call
+  (`run_module_installer` and `Invoke-ModuleInstaller`), from the submodule
+  at the commit pinned or, with no checkout, from the `develop` of the
+  module (`SMSPP_INSTALLERS_REF`), downloaded into a file and not piped
+  into a shell; every installer takes `--prefix`, `--version`, `--jobs`,
+  `--system`, `--env-file` and `--backend`, and carries the same block of
+  helpers, which the new job `installers` (`./installers check`) checks:
+  so far the MiniZinc bundle of `CSPBlock` (also on Windows and macOS,
+  whose code leaves the scripts), Fast Downward of `PlanningBlock`, which
+  is installed after CPLEX so as to build its LP heuristics, and the
+  back-ends of `MILPSolver` but CPLEX, by its `install_milp_backends.sh`
+  (one `--backend` per call, from a table of `INSTALL.sh` with the same
+  `--without-*` options, versions and directories, Gurobi on macOS from
+  the payload of its package, with no `sudo`) and, for Gurobi, SCIP, MOSEK
+  and Clarabel on Windows, by its
+  `install_milp_backends.ps1`, whose code leaves the scripts with
+  `build_permon` and `Update-GitLatest`, and CaDiCaL and MiniSat of
+  `SATBlock` (`install_sat_solvers.sh`, one `--backend` per call), RECORD
+  of `BinaryKnapsackBlock` (`install_record.sh`), StOpt of `SDDPBlock`
+  (`install_stopt.sh`) and abLEMON of `MCFLemonSolver`
+  (`install_ablemon.sh`), with the same `--without-*` options, versions
+  and directories, whose code leaves `INSTALL.sh` with its `git_latest`
+  (on Windows they come from vcpkg, or are not installed, as before, and
+  the `.ps1` of these modules exit with 3); SMS++ is cloned before these
+  dependencies, so that their installers come from it, and chapter 2 of
+  the manual, the installation page of the wiki and CLAUDE.md say so
+- `INSTALL.ps1` installs Gurobi 13.0.1 and SCIP 9.2.1, the versions of
+  `INSTALL.sh`, in place of 12.0.1 and 9.0.0
 - the workflow Platforms runs `NetCDF_test` of SMS++ besides the unit tests,
   since it is the only test that meets on every compiler how the `State` and
   the `Solution` are moved, which MSVC got wrong in `LagBFunction`
@@ -98,6 +172,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler, as the makefiles do for CPLEX
 
 ### Fixed
+
+- the image of the CI has the drivers of MiniZinc and Fast Downward on the
+  `PATH`, so that the batteries of `tests/CSPBlock` and the tests of
+  `FastDownwardSolver` run in the nightly and in the integration pipelines
+  instead of being skipped
+
+- `INSTALL.sh` installs the libstdc++ of the newest GCC before and after each
+  installer of a module, since clang builds against it and a package that an
+  installer installs (gfortran, say) may bring a newer GCC without it: the
+  image of the CI failed to build HiGHS so after the dependencies of StOpt
 
 - `INSTALL.sh` with an `--install-root` other than the default writes in
   `extlib/makefile-paths` the `LEMON_ROOT` of the abLEMON it has installed,

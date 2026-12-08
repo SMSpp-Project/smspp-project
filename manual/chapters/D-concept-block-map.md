@@ -95,7 +95,8 @@ named in the configuration of the `:Solver` that uses them.
 | `SVMBlock` | `SVCBlock`, `SVRBlock` | `SMOSolver`, `LIBSVMSolver`, `LIBLINEARSolver` |
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
 | `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
-| `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver` |
+| `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver`, `TableCSPSolver` |
+| `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver`, `PlanningSearchSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
@@ -254,8 +255,26 @@ abstract representation has one integer `ColVariable` per variable,
 bounded by the extremes of its current domain, one `FRowConstraint` per
 linear hard constraint with $\le$ or $=$, and one `:CSPConstraint` per
 other hard constraint, which checks it and carries a linear relaxation
-of it. Soft constraints, holes in the domains and costs are not in it,
-and there is no abstract `Objective`. The annotations of the search in
+of it. Soft constraints and holes in the domains are not in it; the
+costs are in it only with the indicators, which a `SimpleConfiguration<
+int >` of value 1 as the configuration of the static variables asks for:
+a binary $y_{v,d}$ per value of each universe, the rows
+$\sum_d y_{v,d} = 1$ and $x_v = \sum_d d\, y_{v,d}$, and the `Objective`
+$\min \sum_{v,d} c_{v,d}\, y_{v,d}$, whose changes (e.g., the
+Lagrangian term of a `LagBFunction`) become changes of the costs.
+Without them there is no abstract `Objective`. The variables may be dealt
+out to groups, out of which `set_structure()` builds, with
+`kDecomposition`, one sub-`CSPBlock` per group, as for `SATBlock`: a
+constraint over more groups goes to the group having most of its
+variables (the one of the first such variable of the scope in a tie),
+which gets a copy of the variables of the others, and the rows of the
+father are $y'_{v,d} - y_{v,d} = 0$ between the indicators of each copy
+and of its original, so that `LagrangianDualSolver` gives the Lagrangian
+decomposition, whose bound is the optimum over the intersection of the
+convex hulls of the sub-`Block`s; each sub-`Block` gives its `Solution`
+as a `ColVariableSolution` of its abstract representation. In a crossword
+whose groups are the
+slots, the rows of the father are the crossings, one per letter. The annotations of the search in
 the solve item of FlatZinc (e.g., `int_search`) are kept, in netCDF too,
 and written back, so that a backend explores the problem as the instance
 asks. A `CSPBlockChange` represents the changes of the domains that a
@@ -264,16 +283,123 @@ writes the `CSPBlock` as a MiniZinc model, runs the MiniZinc driver on
 it as a separate process with the backend given in its configuration
 (e.g., CP-SAT, Gecode or Chuffed), and reads back the last complete
 assignment
-([`FlatZincCSPSolver.h`](https://gitlab.com/smspp/cspblock/-/blob/develop/include/FlatZincCSPSolver.h)). It solves exactly the hard problems with
-at most a linear objective in one variable; for a solution it cannot
-prove optimal, e.g., with soft constraints, which the backend enforces
-as hard ones, it returns `kLowPrecision`. The MiniZinc bundle is a
+([`FlatZincCSPSolver.h`](https://gitlab.com/smspp/cspblock/-/blob/develop/include/FlatZincCSPSolver.h)). It solves exactly the hard problems,
+minimizing the costs of the values through an objective it adds to the
+model, with fractional costs scaled and rounded to integers and
+`get_lb()` lowered by the rounding error so that it remains a bound; for
+a solution it cannot prove optimal, e.g., with soft constraints, which
+the backend enforces as hard ones, it returns `kLowPrecision`.
+`TableCSPSolver` solves exactly, soft constraints included, a `CSPBlock`
+one of whose tables covers all its variables, going through the tuples of
+that table with no process to start, and is what the sub-`CSPBlock` of a
+slot gets in the Lagrangian decomposition of a crossword
+([`TableCSPSolver.h`](https://gitlab.com/smspp/cspblock/-/blob/develop/include/TableCSPSolver.h)). The MiniZinc bundle is a
 dependency at run time only, installed by `INSTALL.sh` and
 `INSTALL.ps1`. The tool `smspp_cspblock_solver`
 (`tools/cspblock_solver/`) reads a `CSPBlock` from FlatZinc or from
 netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, colouring, Golomb
-and quasigroup benchmarks in the suite `tests/CSPBlock`.
+and quasigroup benchmarks in the suite `tests/CSPBlock`, together with the
+battery `batch-structure`, which compares the Lagrangian decomposition with
+the optimum on the random crosswords of the tool `smspp_cwgen`.
+
+*`PlanningBlock`.* This `Block` represents a classical planning task in
+the finite-domain (SAS+) representation
+([`PlanningBlock.h`](https://gitlab.com/smspp/planningblock/-/blob/develop/include/PlanningBlock.h)):
+state variables with finite domains, an initial state, a partial goal and
+operators with prevail conditions, effects and costs, read from the file
+`output.sas` that the translator of Fast Downward writes out of a PDDL
+task, and the plan of least cost is sought. Its `set_structure()` gives
+it one of four trees of sub-`Block`s, all but the third with one
+`MCFBlock` per state variable, holding the unit flow from the initial
+value to the goal on its domain transition graph. In the first
+(`kStatic`) the graph has no time index, and an `AbstractBlock`
+holds the counts of the operators, which the rows of the father tie to
+the flows on their arcs; its continuous relaxation is the state
+equation heuristic of optimal planning, whose Lagrangian dual is the
+optimal cost partitioning over the projections to single variables. In
+the second (`kTimeExpanded`) the graphs are expanded over a horizon,
+the `AbstractBlock` holds the operator of each step, and further rows
+hold the prevail conditions; an integer solution is a plan. The third
+(`kGroups`) has one `MCFBlock` per group of variables instead, on
+the transition graph of the projection of the task on the group (by
+default, the pairs of variables that some operator links, or with
+`set_systematic_groups()` the interesting patterns of at most $k$
+variables that the systematic generator of Fast Downward builds), and its
+Lagrangian dual is the optimal cost partitioning over these projections,
+usually stronger than that over single variables. With
+`set_label_combination()`, the operators that induce the same transitions
+in the graph of a factor share one set of arcs and one linking row, which
+keeps the value with fewer arcs, rows and multipliers; both options are
+also given by the extra `Configuration` of the `BlockConfig`, a
+`SimpleConfiguration<std::pair<int,int>>`. In these three the
+father has the shape that `LagrangianDualSolver` decomposes, with each
+`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The fourth
+(`kStar`) takes the second to the star topology of Gnad and Hoffmann, in
+the shape that `BendersDecompositionSolver` decomposes with the master in
+position 0: the `PlanningBlock` holds the operators that change the
+center, its first sub-`Block` the flows of the center, and each other
+sub-`Block` a leaf, with its flow and its own operators, whose linear
+relaxation is exact once the master is integer. The initial
+state, the goal, the costs and the availability of the operators can be
+changed in place (`chg_init()`, `chg_goal()`, `chg_costs()`,
+`open_ops()`, `close_ops()`): the change goes to the `MCFBlock`s as a
+moved supply and as arcs closed and opened, and to the `AbstractBlock` as
+`Variable`s fixed to 0 and new coefficients of the `Objective`, so that
+the `Solver`s of the sub-`Block`s see it as their own `Modification`s.
+These methods are registered in the methods factory, with their getters,
+so that a `StochasticBlock` can apply a scenario to a `PlanningBlock`, which
+is then the scenario of a `TwoStageStochasticBlock` or of a
+`MultiStageStochasticBlock` (the generator `planning_stochastic_gen` and
+the batteries `batch-planning` of the suites
+`tests/TwoStageStochasticBlock` and `tests/MultiStageStochasticBlock`
+write and solve such stochastic planning tasks, by the deterministic
+equivalent, by the Lagrangian dual over the scenarios and, with the
+design costs of the operators, `set_design_costs()`, by Benders on the
+design); a
+`PlanningBlockChange` holds such a change, with its undo and its netCDF
+format, and the copy of a `PlanningBlock` is its R3 `Block`. With
+`set_future_cost()`, a `PlanningBlock` over a horizon
+is the problem of a stage of an `SDDPBlock`: a last sub-`Block`, a
+`PolyhedralFunctionBlock`, holds the future cost of its final state, the
+flows into the sink at the last step, i.e., the one-hot encoding of the
+values of the variables, and the `BendersBFunction` of the stage writes
+the initial state, with the same encoding, into the flow conservation rows
+of the nodes of step 0 (`get_end_state_var()`, `get_state_row()`); the
+generator `planning_sddp_gen` and the battery `batch-sddp` of the suite
+`tests/PlanningBlock` split a task into stages and train the cuts by
+`sddp_solver`. With `set_state_copy()` the stage takes the form of SDDiP:
+its only sub-`Block` is the `PlanningBlock` of the stage, whose initial
+state is the flow out of a source to each value at step 0, binary when the
+stage is an integer program, and its rows $z = x$ copy the state into
+these flows (one per value of each variable but the last, which is
+implied); a `LagrangianDualSolver` relaxing them, with the stage solved as
+an integer program, gives the Lagrangian cuts, which are tight at each
+binary state. `set_goal_penalty()` makes the goal soft, a penalty for each
+variable that misses it, so that every stage has a solution from any
+state, as SDDP needs when the last stage is too short to reach the goal
+from some of the states before it. The
+tool `smspp_planningblock_solver` (`tools/planningblock_solver/`) reads a
+`PlanningBlock` from `output.sas` or from netCDF, gives it the structure
+of its `BlockConfig` (by default, the state equation) and prints the plan,
+or the counts of the operators, that each `Solver` finds. Its
+`PlanningRelaxationSolver` is the relaxation of a `BranchAndXSolver` over
+the prefixes of the plans, whose bound is the cost of the prefix plus that
+of an inner `:Solver` from the state it reaches ([Section
+16.12](16-change.md#sec-16-12)). Its `FastDownwardSolver` writes the task as
+it is in the format of Fast Downward and runs on it that planner, or one
+built on it (e.g., Scorpion), as a separate process ([Chapter
+2](02-installation.md#ch-2)). Its `PlanningSearchSolver` (since the next
+release) finds an optimal plan by A* over the states of the task, or by
+HDA* on several workers, with the searches of PBeFS: the heuristic of a
+state is the bound of an inner `:Solver` (the `BlockSolverConfig` of the
+file `str_PSS_BSCfg`) of a copy of the `PlanningBlock` with that state as
+its initial state, reoptimized from one state to the next, so that the
+same relaxations that bound the prefixes of `PlanningRelaxationSolver`
+guide the search, and a state whose relaxation has no solution is a dead
+end. The tests of the
+module are in its `test/` directory, and the battery in the suite
+`tests/PlanningBlock`.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the
 non-anticipativity constraints, which tie the here-and-now `Variable`s of
@@ -292,7 +418,14 @@ threads while it is de-serialized if its `BlockConfig` is set before
 `smspp_mssb_solver` applies the `BlockConfig` of its `-B` both before and
 after the de-serialization (since SMS++ 0.9.0), so that `-B
 InnerBCfg-par.txt` has the inner `Block`s built on 8 threads, while the
-other tools apply it after only, as before.
+other tools apply it after only, as before. Its `get_Benders_form()` (since
+SMS++ 0.9.0) gives the nested Benders form of the whole tree, at any depth
+and in both the baked and the shared-tree formats, which give the same tree
+of `Block`s: a `BendersDecompositionSolver` on the root solves it with its
+subproblems solved by another one, and so on
+([§14.6](14-lag-benders-bfunction.md#sec-14-6)); the
+leaves go back to the `MultiStageStochasticBlock` with
+`give_back_Benders_form()`.
 
 *`SDDPBlock`.* This `Block` represents a multistage stochastic program
 whose stages are sub-`Block`s, each with a polyhedral approximation of its
