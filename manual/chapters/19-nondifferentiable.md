@@ -577,9 +577,15 @@ entries of the matrix $Q$ of the method are computed (eagerly, a whole row
 when an item enters, or lazily, the default), and `intBDMQPricing` whether the
 reduced costs are computed by $Q$, by $z$ or, by default, by a choice made at
 each pass. Finally, `strBDMQCosts` names a cost table of its kernels written
-by `bdmq_calibrate` (empty for the built-in one). We remark that the module is
-private: its submodule is not checked out by default (`update = none`), and
-`BUILD_BDMinQuadSolver` stays off until it is.
+by `bdmq_calibrate` (empty for the built-in one). Since SMS++ 0.9.0,
+`dblLwCutOff` and `dblUpCutOff`, in the frame of the `Objective` of the MP,
+stop the solve with `kCutOff` at the first restricted optimum where a point,
+or a bound, reaches them (the latter only with no box; `get_lb()` and
+`get_ub()` say which), so that the improvement cutoff of
+`set_improvement_cutoff()` is honoured; a `kCutOff` with no point, which only
+the upper cutoff gives, is returned by `solve_master()` with no solution read.
+We remark that the module is private: its submodule is not checked out by
+default (`update = none`), and `BUILD_BDMinQuadSolver` stays off until it is.
 
 ## 19.6 `SubGradSolver` {#sec-19-6}
 
