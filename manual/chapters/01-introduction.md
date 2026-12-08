@@ -132,8 +132,8 @@ specialized solvers native to SMS++ (`DPBinaryKnapsackSolver`,
 `HQPSolver` for `HQPBlock`, `ScenarioReductionSolver` and
 `CSSCScenarioReductionSolver` for the scenario reduction problem, and
 `BDMinQuadSolver` for the master problems of the bundle methods, and
-`FASTQPAMILPSolver`, since SMS++ 0.9.0, for the strictly convex MIQPs with
-few rows). A
+`FASTQPAMILPSolver`, since SMS++ 0.9.0, for the convex MIQPs with few
+rows). A
 third group comprises generic native solvers that exploit the
 structure of the model (`LagrangianDualSolver` and its derived class
 `PrimalProximalHeur`, `BundleSolver` and its parallel variant
