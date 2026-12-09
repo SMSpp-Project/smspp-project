@@ -483,7 +483,7 @@ produce their `Solution`s in parallel; it declares this by returning `true`
 from `is_get_Solution_physical()`, which the caller can query *before* the
 call. This is the case of `MCFSolver`, `MCFLemonSolver`, the
 `:BinaryKnapsackSolver`s, `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`,
-and the `:Solver`s of `SVMBlock` (`SMOSolver`, `LIBSVMSolver` and
+`NuclearUnitDPSolver`, `NuclearUnitExtDPSolver`, and the `:Solver`s of `SVMBlock` (`SMOSolver`, `LIBSVMSolver` and
 `LIBLINEARSolver`), and the `Solution` so obtained can be checked against
 the physical data by `Block::is_sol_feasible()` and `is_sol_optimal()`
 (cf. [§7.5](07-physical-abstract.md#sec-7-5)). Yet, the step that removes the

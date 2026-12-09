@@ -84,7 +84,7 @@ named in the configuration of the `:Solver` that uses them.
 | `MultiKnapsackAssignBlock` | `MultiKnapsackAssignBlock` | |
 | `GeneralizedAssignmentBlock` | `GeneralizedAssignmentBlock` | `RepairGeneralizedAssignmentSolver` (since the next release) |
 | `CapacitatedFacilityLocationBlock` | `CapacitatedFacilityLocationBlock` | |
-| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitExtDPSolver` |
+| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver` |
 | `InvestmentBlock` | `InvestmentBlock`, `InvestmentFunction` (also a `C05Function`) | |
 | `StochasticBlock` | `StochasticBlock`, `ScenarioReductionBlock` | |
 | `TwoStageStochasticBlock` | `TwoStageStochasticBlock` | |

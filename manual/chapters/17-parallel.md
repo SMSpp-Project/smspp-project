@@ -265,9 +265,14 @@ release, the same convention everywhere):
   `intMaxThread` is not 1, and it can also run the `:Solver`s of one
   node concurrently ([§16.10](16-change.md#sec-16-10));
 - `ThermalUnitDPSolver` of UCBlock solves the economic dispatches of the
-  different on nodes of its graph, which are independent, on FastFlow
-  workers when `intMaxThread` is not 1 (at most the number of cores) and the horizon has at least `intParMinN` periods (768 by
-  default, 0 forcing the parallel path on every horizon); the search with
+  different on nodes of its graph, which are independent, on as many
+  FastFlow workers as `intMaxThread` asks for when it is not 1 and the
+  horizon has at least `intParMinN` periods (768 by default, 0 forcing the
+  parallel path on every horizon); `NuclearUnitDPSolver` (since SMS++
+  0.9.0), whose graph has labelled nodes, solves in parallel, instant by
+  instant, the dispatches of the on nodes of that instant that have been
+  reached and are not dominated, and then scans them in topological order,
+  which gives the schedule of the sequential search; the search with
   `intBoundPrune` nonzero stays sequential, and so does a build in which
   the macro `TUDPS_PARALLEL` of `ThermalUnitDPSolver.h` is set to 0, which
   then needs no FastFlow.
