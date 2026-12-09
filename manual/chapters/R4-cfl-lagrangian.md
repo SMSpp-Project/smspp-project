@@ -53,7 +53,9 @@ ones that matter here.
 
 - [`CFLBCfg-KF-LD.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBCfg-KF-LD.txt) puts the copy in the knapsack
   formulation (a `SimpleConfiguration< int >` of value 1 in the
-  `f_static_variables_Configuration`). As
+  `f_static_variables_Configuration`, and the same in the
+  `f_structure_Configuration`, so that the sub-`Block`s exist as soon as
+  the `BlockConfig` is applied; the latter since the next release). As
   [Chapter 12](12-sub-block.md#ch-12) described, this grows one
   `BinaryKnapsackBlock` sub-`Block` per facility, leaving only the
   linking constraints $\sum_i X_{ij} = 1$ in the master. Its
@@ -281,6 +283,16 @@ step-size and deflection rules are named by `strStepsize` and
 of the battery of `GeneralizedAssignmentBlock` (since SMS++ 0.9.0,
 [§D.2](D-concept-block-map.md#sec-D-2)) does it on a `Block` of the
 same shape, i.e., a set of knapsacks linked by assignment constraints.
+
+*The dual alone.* The two files of $B_2$ can be given to `CFL_test` as
+those of the original `Block`, with `-B` and `-S` in place of `-F` (since
+the next release), and then the Lagrangian dual is solved with no R3
+Block and no comparison: `CFL_test cap41.nc4 -B CFLBCfg-KF-LD.txt -S
+CFLBSCfg-ld-LDS.txt -n 0` solves it once, without the rounds of random
+changes of the data, and with `-v 2` the log of the bundle goes to the
+standard output rather than to `logLD.txt`. The tool
+`smspp_cflblock_solver` takes the same `-B` and `-S` and does the same
+outside of the tests.
 
 *Tuning the heuristic.* `dbl_penaltyFactor` trades the pressure
 towards integrality against the fidelity to the convexified solution:
