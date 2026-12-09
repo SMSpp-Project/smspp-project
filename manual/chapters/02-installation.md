@@ -46,7 +46,9 @@ functionality is not needed:
   OSQP, qpmad, HPIPM, quadprog, Clarabel and PermonQP (each back-end is
   built if the CMake option `MILPSolver_USE_<X>`, e.g.,
   `MILPSolver_USE_OSQP`, is on, as it is by default, and its library is
-  found);
+  found), while `FASTQPAMILPSolver` (since SMS++ 0.9.0), a branch-and-bound
+  of its own for strictly convex MIQPs, needs no library and is always
+  built;
 - `MCFSolver` wraps the algorithms of the
   [MCFClass](https://github.com/frangio68/Min-Cost-Flow-Class)
   library, and `MCFLemonSolver` those of

@@ -254,6 +254,12 @@ last four sections).
     Mathematical Programming **1**(1) (1971), 76–94,
     <https://doi.org/10.1007/BF01584074>.
 
+<span id="ref-buchheim2016"></span>
+40. C. Buchheim, M. De Santis, S. Lucidi, F. Rinaldi, L. Trieu. *A
+    feasible active set method with reoptimization techniques for convex
+    quadratic mixed-integer programming.* SIAM Journal on Optimization
+    **26**(3) (2016), 1695–1714, <https://doi.org/10.1137/140978971>.
+
 <span id="ref-gendron1994"></span>
 41. B. Gendron, T. G. Crainic. *Parallel branch-and-bound algorithms:
     survey and synthesis.* Operations Research **42**(6) (1994),

@@ -242,6 +242,13 @@ Both forms are generated from the same Markdown sources in manual/chapters.
     [PIPS-IPM++](https://gitlab.com/pips-ipmpp/pips-ipmpp) (LP problems
     only, currently supported on Linux only)
 
+  - `FASTQPAMILPSolver`, a native branch-and-bound for strictly convex
+    Mixed-Integer Quadratic Programs with linear constraints, i.e., whose
+    quadratic objective is positive definite on all the variables, which
+    bounds each node by the dual of its continuous relaxation solved by a
+    feasible active-set method; it needs no external library, it is always
+    built, and it is meant for problems with few rows
+
   - `DAQPMILPSolver`, providing the interface with the open-source dual
     active-set solver [DAQP](https://github.com/darnstrom/daqp) (convex QP
     and LP problems with linear constraints, dense, no integer variables)
