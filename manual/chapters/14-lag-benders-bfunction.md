@@ -688,8 +688,10 @@ of the complicating `Variable`s among those of the master. Both are empty by
 default, which means that the root is the master, that each sub-`Block` of it
 is a subproblem, and that each `ColVariable` of the root is complicating.
 These defaults are used by the test `test_bds.cpp` of
-`TwoStageStochasticBlock` and by the option `-k` of `smspp_tssb_solver`, both
-on the form that a `TwoStageStochasticBlock` gives through
+`TwoStageStochasticBlock` and by the option `-k` of `smspp_tssb_solver` (whose
+`TSSBSCfg-BDS.txt`, since the next release, solves the master and the
+subproblems by HiGHS), both on the form that a `TwoStageStochasticBlock` gives
+through
 `get_Benders_form()`, while the test of `AbstractBlock` sets them
 (`BSPar-BDS-Keep.txt`). The `:Solver` then finds, in each subproblem, the rows
 that are linear in $x$, takes the term $F^k x$ out of them (recording $F^k$),
