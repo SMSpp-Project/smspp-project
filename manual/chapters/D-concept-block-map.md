@@ -391,8 +391,8 @@ it is in the format of Fast Downward and runs on it that planner, or one
 built on it (e.g., Scorpion), as a separate process ([Chapter
 2](02-installation.md#ch-2)). Its `PlanningSearchSolver` (since the next
 release) finds an optimal plan by A* over the states of the task, or by
-HDA* on several workers, with the searches of PBeFS: the heuristic of a
-state is the bound of an inner `:Solver` (the `BlockSolverConfig` of the
+HDA* on several workers: the heuristic of a state is the bound of an
+inner `:Solver` (the `BlockSolverConfig` of the
 file `str_PSS_BSCfg`) of a copy of the `PlanningBlock` with that state as
 its initial state, reoptimized from one state to the next, so that the
 same relaxations that bound the prefixes of `PlanningRelaxationSolver`
