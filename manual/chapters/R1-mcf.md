@@ -153,12 +153,12 @@ here).
 
 *A general-purpose `:MILPSolver`.* A min-cost flow is a Linear Program, and
 therefore it can also be solved by any `:MILPSolver` that accepts one, i.e.,
-by all those of [Table 6.2](06-solver.md#tab-6-2) save `QPMADMILPSolver`,
-`QuadProgMILPSolver` and `FASTQPAMILPSolver`, which require a positive
-definite Hessian,
+by all those of [Table 6.2](06-solver.md#tab-6-2) save `QPMADMILPSolver`
+and `QuadProgMILPSolver`, which require a positive definite Hessian,
 `PERMONMILPSolver`, whose methods may not converge on a Linear Program
 (cf. [§6.10](06-solver.md#sec-6-10)), and `PIPSMILPSolver`, which requires
-sub-`Block`s that `MCFBlock` does not have. Only the name given to the
+sub-`Block`s that `MCFBlock` does not have (`FASTQPAMILPSolver`, meant for
+few rows, may not solve one with many nodes). Only the name given to the
 factory changes, say `"HiGHSMILPSolver"` in the place of
 `"MCFSolver<MCFSimplex>"`: the `:MILPSolver` reads the *abstract*
 representation, which it generates when it is registered (the calls of
