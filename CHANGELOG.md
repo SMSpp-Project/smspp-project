@@ -96,6 +96,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `BUILD_BundleSolver` turns on `BUILD_BDMinQuadSolver`, which BundleSolver
+  now requires, and BDMinQuadSolver is configured before it; the submodule
+  is no longer `update = none`, and it is a module of the packages (the
+  acronym `bdmq`, a dependency of `bundle`)
+
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
   `mcfblock_solver`, `mmcfblock_solver`, `planningblock_solver`,

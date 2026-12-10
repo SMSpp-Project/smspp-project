@@ -32,6 +32,7 @@ pkgname=(
   libsmspp-hqp
   libsmspp-csp
   libsmspp-milp
+  libsmspp-bdmq
   libsmspp-bundle
   libsmspp-subgrad
   libsmspp-lds
@@ -286,9 +287,15 @@ package_libsmspp-milp() {
   DESTDIR="$pkgdir" cmake --install build/MILPSolver
 }
 
+package_libsmspp-bdmq() {
+  pkgdesc="SMS++: Active-set Solver of the master problem of the bundle methods"
+  depends=(libsmspp)
+  DESTDIR="$pkgdir" cmake --install build/BDMinQuadSolver
+}
+
 package_libsmspp-bundle() {
   pkgdesc="SMS++: Bundle methods for nondifferentiable optimization"
-  depends=(libsmspp-milp)
+  depends=(libsmspp-milp libsmspp-bdmq)
   DESTDIR="$pkgdir" cmake --install build/BundleSolver
 }
 
@@ -495,6 +502,7 @@ package_smspp-project() {
     libsmspp-hqp
     libsmspp-csp
     libsmspp-milp
+    libsmspp-bdmq
     libsmspp-bundle
     libsmspp-subgrad
     libsmspp-lds

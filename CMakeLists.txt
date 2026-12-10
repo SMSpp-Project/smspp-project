@@ -223,6 +223,7 @@ endif ()
 # Solvers
 if (BUILD_BundleSolver)
     set(BUILD_MILPSolver ON) # Requires MILPSolver
+    set(BUILD_BDMinQuadSolver ON) # Requires BDMinQuadSolver
 endif ()
 
 if (BUILD_LagrangianDualSolver)
@@ -421,6 +422,12 @@ if (BUILD_FrankWolfeSolver)
     set(SMSPP_REQUIRED ON)
 endif ()
 
+if (BUILD_BDMinQuadSolver)
+    init_submodule(BDMinQuadSolver)
+    add_subdirectory(BDMinQuadSolver)
+    set(SMSPP_REQUIRED ON)
+endif ()
+
 if (BUILD_BundleSolver)
     init_submodule(BundleSolver)
     add_subdirectory(BundleSolver)
@@ -454,12 +461,6 @@ endif ()
 if (BUILD_ScenarioReductionSolver)
     init_submodule(ScenarioReductionSolver)
     add_subdirectory(ScenarioReductionSolver)
-    set(SMSPP_REQUIRED ON)
-endif ()
-
-if (BUILD_BDMinQuadSolver)
-    init_submodule(BDMinQuadSolver)
-    add_subdirectory(BDMinQuadSolver)
     set(SMSPP_REQUIRED ON)
 endif ()
 

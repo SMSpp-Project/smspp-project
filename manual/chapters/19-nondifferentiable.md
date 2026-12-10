@@ -584,8 +584,13 @@ or a bound, reaches them (the latter only with no box; `get_lb()` and
 `get_ub()` say which), so that the improvement cutoff of
 `set_improvement_cutoff()` is honoured; a `kCutOff` with no point, which only
 the upper cutoff gives, is returned by `solve_master()` with no solution read.
-We remark that the module is private: its submodule is not checked out by
-default (`update = none`), and `BUILD_BDMinQuadSolver` stays off until it is.
+Since SMS++ 0.9.0, `BundleSolver` requires the module, so that every program
+that has the bundle finds `BDMinQuadSolver` in the factory, and
+`BUILD_BundleSolver` turns on `BUILD_BDMinQuadSolver`; Eigen, on which its
+KKT solver works, comes with the core. A MP that it does not handle (above
+all the dual one, which is the default of `intMPPrimal`, and any MP with easy
+components) is still given to a `:MILPSolver`, which is what the
+`BlockSolverConfig` of `strMPBSolverCfg` names in most of the tests.
 
 ## 19.6 `SubGradSolver` {#sec-19-6}
 
@@ -963,7 +968,12 @@ develops a complete example with `BundleSolver` on CFL.
 [`SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt)
 registers it with its default parameters, and the list `MPBSolvers.txt`
 of the suite `SMS++/MasterProblemBlock` has it beside a `GRBMILPSolver`
-and a `DAQPMILPSolver`, which solve the same master problems.
+and a `DAQPMILPSolver`, which solve the same master problems. Since SMS++
+0.9.0 it also solves the master of the bundle direction of the
+`FrankWolfeSolver`, which is always primal and proximal, in the
+`MPBCfg-FW.txt` of the suites of `BinaryKnapsackBlock`, `MCFBlock`,
+`SVMBlock` and `UCBlock`, the `GRBMILPSolver` of before being left
+commented with its parameters.
 
 *`SubGradSolver`.* The suites of `MultiKnapsackAssignBlock` and of
 `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) relax the constraints

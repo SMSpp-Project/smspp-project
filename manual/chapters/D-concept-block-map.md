@@ -101,7 +101,7 @@ named in the configuration of the `:Solver` that uses them.
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
 | `BundleSolver` | | `BundleSolver`, `ParallelBundleSolver`; `BundleSolverML` in the library `BundleSolverML`, built where Torch is |
-| `BDMinQuadSolver` (not distributed) | | `BDMinQuadSolver` (a `:Solver` of the primal `MasterProblemBlock`) |
+| `BDMinQuadSolver` | | `BDMinQuadSolver` (a `:Solver` of the primal `MasterProblemBlock`) |
 | `SubGradSolver` | | `SubGradSolver`, with the step-size rules `Polyak`, `ColorTV`, `FumeroTV`, `PrimalDual` and the deflection rules `Volume`, `PrimalDual` |
 | `FrankWolfeSolver` | | `FrankWolfeSolver`, `IntegralityBarrierSolver` |
 | `LagrangianDualSolver` | | `LagrangianDualSolver`, `PrimalProximalHeur`, `LagrangianDualRelaxationSolver`, `FakeCDASolver` (the default inner `Solver`, which does nothing); `LagrangianDualRelaxationSolverML` in the library `LagrangianDualSolverML`, built where Torch is |
@@ -151,9 +151,8 @@ found, which a program has to link in order to use them.
 `BundleSolver`, in the proximal and in the doubly stabilized forms, by
 the active-set method of
 [Frangioni 1996](Z-bibliography.md#ref-frangioni1996), developed in
-[§19.5](19-nondifferentiable.md#sec-19-5). The module is not
-distributed, since its repository is private, and it is built only
-where its submodule has been initialized by hand.
+[§19.5](19-nondifferentiable.md#sec-19-5). Since SMS++ 0.9.0
+`BundleSolver` requires the module, which is therefore built with it.
 
 *The back-ends of `MILPSolver`.* The derived classes of `MILPSolver`,
 with the class of problems each accepts and the CMake options that

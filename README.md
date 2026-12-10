@@ -143,10 +143,10 @@ Both forms are generated from the same Markdown sources in manual/chapters.
   minimization of a sum of convex nondifferentiable functions known through
   an oracle (e.g., the Lagrangian dual of a `Block`, or the master of a
   Benders' decomposition) by the "generalized bundle" method. Its master
-  problem is a `MasterProblemBlock`, solved by any `:MILPSolver`, with the
-  proximal, level, doubly stabilized or trust-region stabilization; the
-  components can enter it as cutting-plane models or, when they are "easy",
-  with their exact description. `ParallelBundleSolver` evaluates the
+  problem is a `MasterProblemBlock`, solved by `BDMinQuadSolver` or by any
+  `:MILPSolver`, with the proximal, level, doubly stabilized or trust-region
+  stabilization; the components can enter it as cutting-plane models or,
+  when they are "easy", with their exact description. `ParallelBundleSolver` evaluates the
   components in parallel, and `BundleSolverML` predicts the proximal
   parameter with a neural network.
 

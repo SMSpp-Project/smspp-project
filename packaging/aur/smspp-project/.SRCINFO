@@ -121,9 +121,14 @@ pkgname = libsmspp-milp
 	depends = highs
 	depends = scip
 
+pkgname = libsmspp-bdmq
+	pkgdesc = SMS++: Active-set Solver of the master problem of the bundle methods
+	depends = libsmspp
+
 pkgname = libsmspp-bundle
 	pkgdesc = SMS++: Bundle methods for nondifferentiable optimization
 	depends = libsmspp-milp
+	depends = libsmspp-bdmq
 
 pkgname = libsmspp-subgrad
 	pkgdesc = SMS++: Subgradient methods for nondifferentiable optimization
@@ -279,6 +284,7 @@ pkgname = smspp-project
 	depends = libsmspp-hqp
 	depends = libsmspp-csp
 	depends = libsmspp-milp
+	depends = libsmspp-bdmq
 	depends = libsmspp-bundle
 	depends = libsmspp-subgrad
 	depends = libsmspp-lds

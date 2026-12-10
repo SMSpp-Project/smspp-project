@@ -15,9 +15,7 @@ doing without.
 """
 
 # (directory, acronym, modules it needs, required externals, optional
-#  externals, description); the core SMS++ is the acronym "core"; a private
-#  submodule (e.g., BDMinQuadSolver), which the release tarball leaves
-#  empty, enters only when its repository is public
+#  externals, description); the core SMS++ is the acronym "core"
 MODULES = [
     ("SMS++", "core", [], ["boost", "eigen", "netcdf-cxx4"], [],
      "Core library of the SMS++ modelling framework"),
@@ -63,7 +61,9 @@ MODULES = [
      ["highs", "scip", "daqp", "qpoases", "proxsuite", "piqp", "osqp",
       "qpmad"],
      "MILP Solvers, on the open-source solvers of the channel"),
-    ("BundleSolver", "bundle", ["milp"], [], [],
+    ("BDMinQuadSolver", "bdmq", ["core"], [], [],
+     "Active-set Solver of the master problem of the bundle methods"),
+    ("BundleSolver", "bundle", ["milp", "bdmq"], [], [],
      "Bundle methods for nondifferentiable optimization"),
     ("SubGradSolver", "subgrad", ["core"], [], [],
      "Subgradient methods for nondifferentiable optimization"),

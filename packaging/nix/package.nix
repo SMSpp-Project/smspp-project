@@ -212,9 +212,16 @@ let
       ];
     }
     {
+      dir = "BDMinQuadSolver";
+      acr = "bdmq";
+      needs = [ "core" ];
+      req = [ ];
+      opt = [ ];
+    }
+    {
       dir = "BundleSolver";
       acr = "bundle";
-      needs = [ "milp" ];
+      needs = [ "milp" "bdmq" ];
       req = [ ];
       opt = [ ];
     }
