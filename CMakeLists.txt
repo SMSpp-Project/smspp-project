@@ -31,8 +31,9 @@ option(BUILD_SHARED_LIBS "Build libraries as shared" OFF)
 # third-party/, at the commits of packaging/modules.py [see
 # packaging/third_party.py]: they are used in place of the FastFlow that
 # SMS++ fetches, of a RECORD checkout and of the PBeFS and ADS that
-# BranchAndXSolver fetches, so that a build of the tarball fetches nothing,
-# unless something else is given on the command line.
+# BranchAndXSolver, PlanningBlock and UCBlock fetch, so that a build of the
+# tarball fetches nothing, unless something else is given on the command
+# line.
 set(_smspp_third_party "${CMAKE_CURRENT_SOURCE_DIR}/third-party")
 if (EXISTS "${_smspp_third_party}/fastflow/ff" AND
     NOT FETCHCONTENT_SOURCE_DIR_FASTFLOW)

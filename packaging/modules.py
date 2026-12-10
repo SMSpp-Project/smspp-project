@@ -195,11 +195,12 @@ RECORD = {
 }
 
 # PBeFS, whose searches BranchAndXSolver and PlanningBlock run, and ADS, on
-# which its parallel searches run: the two modules take only their headers
-# and download their sources when they are not installed, at the commit of
-# PBeFS that both pin in their cmake/PBeFS.cmake and at the commit of ADS
-# that PBeFS pins, which are these two; the release tarball carries them,
-# without what a build does not use [see third_party.py]
+# which its parallel searches run and on whose pool of threads
+# ThermalUnitDPSolver of UCBlock runs: the three modules take only their
+# headers and download their sources when they are not installed, at the
+# commit of PBeFS that all three pin in their cmake/PBeFS.cmake and at the
+# commit of ADS that PBeFS pins, which are these two; the release tarball
+# carries them, without what a build does not use [see third_party.py]
 PBEFS = {
     "commit": "2701b48beec2043209376105785ca1d55715c34a",
     "url": "https://github.com/dmeoli/PBeFS/archive/"

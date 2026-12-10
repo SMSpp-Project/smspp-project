@@ -8,9 +8,9 @@ Writes DIR/fastflow, the tree of FastFlow with its LICENSE.MIT,
 DIR/record, the source file of RECORD and its LICENSE, and DIR/pbefs and
 DIR/ads, the trees of PBeFS and ADS without what a build does not use, each
 checked against its SHA-256; the commits of PBeFS and ADS have to be those
-that BranchAndXSolver and PBeFS pin. The release tarball carries them in
-third-party/, where the CMakeLists.txt of the umbrella finds them, so that
-a build of the tarball fetches nothing.
+that BranchAndXSolver, PlanningBlock and UCBlock pin and that PBeFS pins.
+The release tarball carries them in third-party/, where the CMakeLists.txt
+of the umbrella finds them, so that a build of the tarball fetches nothing.
 """
 import hashlib
 import io
@@ -82,10 +82,11 @@ def main():
     shutil.rmtree(dst, ignore_errors=True)
     os.rename(os.path.join(out, "fastflow-" + FASTFLOW["commit"]), dst)
 
-    # PBeFS, at the commit that BranchAndXSolver and PlanningBlock pin, and
-    # ADS, at the one that PBeFS pins
+    # PBeFS, at the commit that BranchAndXSolver, PlanningBlock and UCBlock
+    # pin, and ADS, at the one that PBeFS pins
     for module, name in (("BranchAndXSolver", "BXS_PBEFS_COMMIT"),
-                         ("PlanningBlock", "PB_PBEFS_COMMIT")):
+                         ("PlanningBlock", "PB_PBEFS_COMMIT"),
+                         ("UCBlock", "UCB_PBEFS_COMMIT")):
         same("PBeFS", PBEFS["commit"],
              pin(os.path.join(HERE, "..", module, "cmake", "PBeFS.cmake"),
                  name), module)

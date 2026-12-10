@@ -84,12 +84,13 @@ functionality is not needed:
   (`-withoutFastdownward`); `PlanningBlock/tools/install_fast_downward.sh`
   builds it, and Scorpion with `--with-scorpion`, under a chosen prefix.
 - `BranchAndXSolver` may explore its tree by the parallel
-  branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), and the
+  branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS), the
   `PlanningSearchSolver` of `PlanningBlock` searches the states of a task
-  by its A* and HDA*; both take its headers together with those of
-  [ADS](https://github.com/dmeoli/ADS), on which the parallel searches
-  of PBeFS run, at the commit of PBeFS that both pin in their
-  `cmake/PBeFS.cmake`; like FastFlow,
+  by its A* and HDA*, and the `ThermalUnitDPSolver` of `UCBlock` solves
+  its economic dispatches in parallel on a pool of threads of
+  [ADS](https://github.com/dmeoli/ADS), on which the parallel searches of
+  PBeFS run; the three modules take the headers of both, at the commit of
+  PBeFS that all three pin in their `cmake/PBeFS.cmake`; like FastFlow,
   the CMake build downloads them at configuration time when they are not
   installed, and links neither (since the next release).
 

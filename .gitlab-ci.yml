@@ -216,7 +216,8 @@ nightly:modules:
 # builds [see ci/makefile]: first with g++, then with clang++ and the C++20
 # modules, which the test of the core then imports. FastFlow, which CMake
 # would fetch, is cloned, and the headers of PBeFS and ADS, which
-# BranchAndXSolver uses, are those that the release tarball carries.
+# BranchAndXSolver, PlanningBlock and UCBlock use, are those that the
+# release tarball carries.
 nightly:makefiles:
   extends: .nightly
   stage: check
