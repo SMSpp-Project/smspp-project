@@ -346,7 +346,16 @@ $\frac{t}{2} \| z^* \|^2$ and $\sigma^*$ of comparable size); the
 counters `intMnSSC` and `intMnNSC` of consecutive SS and NS before $t$
 may grow or shrink, by factors in given ranges and always within
 [`dbltMinor`, `dbltMaior`]; and heuristics that pick the new value out
-of the data of the current iteration. In the doubly stabilized mode
+of the data of the current iteration. While some component has no
+subgradient yet (a vertical linearization, which only cuts its domain,
+does not count), $t$ is `dbltEmpty`, `dbltMinor` by default, so that the
+MP gives the point of the domain closest to the stability centre also
+when the 0-th component is not null, as in a Lagrangian dual whose
+relaxed rows have a right-hand side (since SMS++ 0.9.0 for each component,
+before only when all of them had nothing); an MP found empty with that $t$,
+which may only be badly scaled when vertical linearizations of a far
+point cut it, is solved again with the previous $t$ before it is
+believed. In the doubly stabilized mode
 each SS sets $t \leftarrow t (1 + \mu)$, with $\mu$ the multiplier of
 the level constraint. In the level stabilization the level is
 $f(\bar x) - \Delta$, with $\Delta = (1 - m_l)( f(\bar x) - LB )$ when
