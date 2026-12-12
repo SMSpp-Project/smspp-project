@@ -826,6 +826,7 @@ INPUT                  = doxygen/mainpage.md \
                          MCFClassSolver/include \
                          MILPSolver/include \
                          MMCFBlock/include \
+                         PlanningBlock/include \
                          SATBlock/include \
                          SatellitesBlock/include \
                          MultiKnapsackAssignBlock/include \

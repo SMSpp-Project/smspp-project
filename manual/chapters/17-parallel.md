@@ -226,7 +226,8 @@ From the point of view of the user, switching from the serial to the parallel
 solution of the Lagrangian dual is a change of configuration: the
 `BlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)) names
 `ParallelBundleSolver` instead of `BundleSolver`, and it has to set the number
-of threads (`intMaxThread`, 0 by default, i.e., a sequential run). The
+of threads (`intMaxThread`, 1 by default, i.e., a sequential run, and 0 for
+one per core). The
 decomposition structure ([Chapter 12](12-sub-block.md#ch-12)), the
 `LagBFunction`s ([Chapter
 14](14-lag-benders-bfunction.md#ch-14)), the recursive locking
@@ -238,8 +239,10 @@ not change.
 
 The same pattern, i.e., independent subproblems evaluated concurrently by
 a `:Solver` that holds their common ancestor, recurs elsewhere, the
-`:Solver`s taking the number of threads from `intMaxThread` (0 or 1 by
-default, i.e., a sequential run):
+`:Solver`s taking the number of threads from `intMaxThread` (1 by default,
+i.e., a sequential run, $k > 1$ for at most $k$ threads, the calling one
+included, and 0 for one per core, as for the solvers of MILP; since the next
+release, the same convention everywhere):
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
   evaluates the subproblems of a round in parallel in its MILP regime, while
@@ -259,8 +262,24 @@ default, i.e., a sequential run):
   of `BundleSolver`;
 - `BranchAndXSolver` explores the tree with several workers, each on a
   private copy of the `Block`, when it searches depth-first and
-  `intMaxThread` is larger than 1, and it can also run the `:Solver`s of one
-  node concurrently ([§16.10](16-change.md#sec-16-10)).
+  `intMaxThread` is not 1, and it can also run the `:Solver`s of one
+  node concurrently ([§16.10](16-change.md#sec-16-10));
+- `ThermalUnitDPSolver` of UCBlock solves the economic dispatches of the
+  different on nodes of its graph, which are independent, on a pool of
+  threads of its own (an executor) with as many threads, the caller
+  included, as `intMaxThread` asks for when it is not 1 and the
+  horizon has at least `intParMinN` periods (768 by default, 0 forcing the
+  parallel path on every horizon); the `:Solver` makes the pool at its
+  first parallel solve, keeps it for all the others and makes it again
+  only when `intMaxThread` changes (since the next release, before which
+  they were FastFlow workers); `NuclearUnitDPSolver` (since SMS++
+  0.9.0), whose graph has labelled nodes, solves in parallel, instant by
+  instant, the dispatches of the on nodes of that instant that have been
+  reached and are not dominated, and then scans them in topological order,
+  which gives the schedule of the sequential search; the search with
+  `intBoundPrune` 1 stays sequential, while the best-first searches of
+  `intBoundPrune` 2 that the string parameter `strAStarScheme` names (since
+  the next release) expand their nodes on the same pool.
 
 ## 17.6 Idioms {#sec-17-6}
 

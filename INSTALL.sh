@@ -43,6 +43,8 @@
 #     You can use the `--without-record` option to skip the installation of RECORD.
 #     You can use the `--without-flatzinc` option to skip the installation of
 #     the FlatZinc backend (the MiniZinc bundle) used by FlatZincCSPSolver.
+#     You can use the `--without-fastdownward` option to skip the installation
+#     of the planner Fast Downward used by FastDownwardSolver.
 #     You can use the `--without-smspp` option to skip the installation of SMS++.
 #     You can use the `--with-experiments` option to also fetch and build the
 #     private experiments submodule, which needs access to its repository;
@@ -60,7 +62,16 @@
 #     its combo.c and combo.h gives their directory as COMBO_ROOT. CSPBlock
 #     still builds without the FlatZinc backend: only solving a CSPBlock through
 #     an external solver (FlatZincCSPSolver) needs it, so --without-flatzinc
-#     skips it without disabling CSPBlock.
+#     skips it without disabling CSPBlock; the same holds for PlanningBlock
+#     and Fast Downward, which only FastDownwardSolver runs, so that
+#     --without-fastdownward does not disable PlanningBlock.
+#     These two dependencies, the backends of MILPSolver but CPLEX (Gurobi
+#     among them), CaDiCaL and MiniSat, RECORD, StOpt and abLEMON are
+#     installed by their modules, by the installers in the tools of CSPBlock,
+#     PlanningBlock, MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock
+#     and MCFLemonSolver [see run_module_installer], taken from the clone of
+#     SMS++, which is made before them, or from the develop of the modules
+#     with --without-smspp.
 #
 # AUTHOR
 #     Donato Meoli
@@ -157,76 +168,13 @@ mark_version() {
   OLD_INSTALL_FOLDER=""
 }
 
-# Clone the repository $1 into the directory $2, or bring an existing clone
-# up to date, and say whether there is something new to build (exit status
-# 0) or not (1): with a pattern $3 (an extended regular expression) the
-# clone goes to the latest tag that matches it, e.g., the latest release,
-# otherwise it follows its branch, pulling what is new, as HiGHS does. Only a
-# new clone is marked as the folder that an error removes, so that a failed
-# update leaves the installation that was there.
-git_latest() {
-  local url=$1 dir=$2 pattern=${3:-} fresh=0 before after tag
-  read_only "$dir" && return 1
-  if [ ! -d "$dir/.git" ]; then
-    CURRENT_INSTALL_FOLDER=$dir
-    git clone -q "$url" "$dir"
-    fresh=1
-  fi
-  before=$(git -C "$dir" rev-parse HEAD)
-  if [ -n "$pattern" ]; then
-    git -C "$dir" fetch -q --tags --force origin
-    tag=$(git -C "$dir" tag --sort=-v:refname | grep -E "$pattern" | head -1)
-    [ -n "$tag" ] && git -C "$dir" checkout -q "$tag"
-  elif [ "$fresh" -eq 0 ]; then
-    git -C "$dir" pull -q --ff-only
-  fi
-  git -C "$dir" submodule update -q --init --recursive
-  after=$(git -C "$dir" rev-parse HEAD)
-  [ "$fresh" -eq 1 ] || [ "$before" != "$after" ]
-}
-
-# Build PERMON, whose clone is in $1/permon-src, and PETSc, which it is built
-# on, into $1: PETSc of the version that the release of PERMON follows (the
-# major and minor numbers of its tag), from the latest tarball of that
-# version, sequential (without MPI and Fortran, with the BLAS and LAPACK that
-# PETSc downloads, so that no system library is needed), built again only
-# when that version changes; PERMON has no install target, hence its headers
-# and its library are copied next to those of PETSc
-build_permon() {
-  local root=$1 tag minor petsc
-  tag=$(git -C "$root/permon-src" describe --tags --exact-match)
-  minor=$(echo "$tag" | sed -E 's/^v([0-9]+\.[0-9]+)\..*/\1/')
-  petsc=$(git ls-remote --tags --refs https://gitlab.com/petsc/petsc.git "v${minor}.*" |
-            sed 's|.*/v||' | sort -V | tail -1)
-  [ -n "$petsc" ] || { echo "No PETSc ${minor} for PERMON ${tag}"; return 1; }
-  if [ "$(cat "$root/.smspp-petsc-version" 2>/dev/null)" != "$petsc" ]; then
-    cd "$root"
-    curl -fsSL -o "petsc-${petsc}.tar.gz" \
-      "https://web.cels.anl.gov/projects/petsc/download/release-snapshots/petsc-${petsc}.tar.gz"
-    rm -rf "petsc-${petsc}"
-    tar xzf "petsc-${petsc}.tar.gz"
-    cd "petsc-${petsc}"
-    ./configure --prefix="$root" PETSC_ARCH=arch-smspp --with-mpi=0 --with-fc=0 \
-      --with-debugging=0 --with-shared-libraries=1 --with-x=0 \
-      --download-f2cblaslapack COPTFLAGS=-O2 CXXOPTFLAGS=-O2
-    make PETSC_DIR="$PWD" PETSC_ARCH=arch-smspp MAKE_NP="${MAX_JOBS}" all
-    make PETSC_DIR="$PWD" PETSC_ARCH=arch-smspp install
-    cd "$root"
-    rm -rf "petsc-${petsc}" "petsc-${petsc}.tar.gz"
-    echo "$petsc" > "$root/.smspp-petsc-version"
-  fi
-  cd "$root/permon-src"
-  make PETSC_DIR="$root" PETSC_ARCH= PERMON_DIR="$PWD" -j "${MAX_JOBS}"
-  cp -a include/. "$root/include/"
-  cp -a lib/libpermon.* "$root/lib/"
-}
-
-# Resolve where a dependency lives (Linux only): reuse an existing install under
-# the default system root (DEFAULT_ROOT) if present, otherwise install it under
-# the writable INSTALL_ROOT. With an explicit --install-root the two roots
-# coincide, so no default-location probing happens and it is placed there.
+# Resolve where a dependency lives: reuse an existing install under the
+# default system root (DEFAULT_ROOT, set on Linux only) if present, otherwise
+# install it under the writable INSTALL_ROOT. With an explicit --install-root
+# the two roots coincide, so no default-location probing happens and it is
+# placed there.
 resolve_dep_root() {
-  if [ -d "${DEFAULT_ROOT}/$1" ]; then
+  if [ -n "${DEFAULT_ROOT:-}" ] && [ -d "${DEFAULT_ROOT}/$1" ]; then
     echo "${DEFAULT_ROOT}/$1"
   else
     echo "${INSTALL_ROOT}/$1"
@@ -244,15 +192,207 @@ extract_zip() {
   fi
 }
 
+# Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
+# date, at most once per run: it is done before the dependencies that the
+# modules install themselves, so that their installers are taken from the
+# submodules, at the commits that the umbrella pins [see run_module_installer]
+fetch_smspp() {
+  [ -z "${smspp_fetched:-}" ] || return 0
+  smspp_fetched=1
+  local here=$PWD
+  # Check if the SMSpp repository already exists
+  if [ -d "$SMSPP_ROOT" ]; then
+    cd "$SMSPP_ROOT"
+    echo "SMSpp already exists. Pulling latest changes..."
+  else
+    echo "Repository not found locally. Cloning SMSpp..."
+    smspp_cloned=1
+    # the submodules are fetched below, the private experiments left out
+    git clone --branch develop https://gitlab.com/smspp/smspp-project.git "$SMSPP_ROOT"
+    cd "$SMSPP_ROOT"
+  fi
+
+  # experiments is private: unless asked for, it is neither fetched nor
+  # updated, whatever the local configuration says, so that git never stops
+  # to ask for credentials
+  if [ "$install_experiments" -eq 1 ]; then
+    git config submodule.experiments.update checkout
+    skip_experiments=()
+  else
+    skip_experiments=(-c submodule.experiments.update=none
+                      -c submodule.experiments.fetchRecurseSubmodules=false)
+  fi
+  # a checkout that is on no branch, or on one with no upstream (say, the
+  # one of a CI), is left at its commit
+  if [ -z "${smspp_cloned:-}" ]; then
+    if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' > /dev/null 2>&1
+    then
+      # the submodules are updated below, to the commits pinned
+      git "${skip_experiments[@]}" -c fetch.recurseSubmodules=false pull
+    else
+      echo "SMSpp is on no branch with an upstream: left at its commit."
+    fi
+  fi
+  git submodule sync --recursive
+  git "${skip_experiments[@]}" submodule update --init --recursive
+  cd "$here"
+}
+
+# Run the installer $2 of the module $1 with the arguments that follow: the
+# copy in the submodule of the checkout of SMS++ (at the commit it pins) if
+# there is one, that of $SMSPP_INSTALLERS_REF (develop by default) of the
+# repository of the module otherwise, downloaded into a file and run from
+# there. Every installer takes the same arguments [see its header]: --jobs,
+# --env-file, --prefix (given here), and --system where this
+# script runs as root on Linux (where the installer may use apt); it exits
+# with 3 where its dependency cannot be installed, which is not an error.
+# The env-file it writes says where the dependency is (<NAME>_ROOT, which is
+# set here), its libraries and its programs, which go on the paths of this
+# run.
+# clang builds against the libstdc++ of the newest GCC it finds, which a
+# package that an installer of a module installs (gfortran, say) may bring
+# without its libstdc++, and then nothing built with clang links: its
+# libstdc++ is installed too, before and after each installer of a module
+ensure_libstdcxx() {
+  local gcc_dir v
+  if [ "$OS" != "Linux" ] || [ "$HAS_SUDO" -ne 1 ] ||
+     ! command -v apt-get > /dev/null || ! command -v gcc > /dev/null; then
+    return 0
+  fi
+  gcc_dir="/usr/lib/gcc/$(gcc -dumpmachine)"
+  v=$(ls "$gcc_dir" 2> /dev/null | grep -E '^[0-9]+$' | sort -n | tail -1)
+  if [ -n "$v" ] && [ ! -e "${gcc_dir}/${v}/libstdc++.so" ]; then
+    apt-get install -y -q "libstdc++-${v}-dev" || true
+  fi
+}
+
+run_module_installer() {
+  local module=$1 script=$2 repo installer env rc key value
+  shift 2
+  ensure_libstdcxx
+  installer="${SMSPP_ROOT}/${module}/tools/${script}"
+  if [ ! -f "$installer" ]; then
+    repo=$(echo "$module" | tr '[:upper:]' '[:lower:]')
+    installer=$(mktemp)
+    curl -fsSL -o "$installer" \
+      "https://gitlab.com/smspp/${repo}/-/raw/${SMSPP_INSTALLERS_REF:-develop}/tools/${script}"
+  fi
+  local sys=()
+  if [ "$OS" = "Linux" ] && [ "$HAS_SUDO" -eq 1 ]; then
+    sys=( --system )
+  fi
+  env=$(mktemp)
+  rc=0
+  bash "$installer" --jobs="${MAX_JOBS}" --env-file="$env" "${sys[@]}" "$@" ||
+    rc=$?
+  if [ "$rc" -eq 0 ]; then
+    while IFS='=' read -r key value; do
+      case "$key" in
+        *_ROOT) printf -v "$key" '%s' "$value" ;;
+        LIBDIR)
+          if [ "$OS" = "Darwin" ]; then
+            export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH:-}:${value}"
+          else
+            export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:${value}"
+          fi
+          ;;
+        BINDIR) export PATH="${PATH}:${value}" ;;
+      esac
+    done < "$env"
+  elif [ "$rc" -eq 3 ]; then
+    rc=0
+  fi
+  rm -f "$env"
+  ensure_libstdcxx
+  return "$rc"
+}
+
+# The backends of MILPSolver that its installer installs, in the order in
+# which they are installed: the variable of the option that skips one, the
+# name of the backend, and the directory under the installation root
+milp_backends=(
+  "install_gurobi     gurobi     gurobi"
+  "install_mosek      mosek      mosek"
+  "install_scip       scip       scip"
+  "install_highs      highs      HiGHS"
+  "install_daqp       daqp       daqp"
+  "install_qpoases    qpoases    qpOASES"
+  "install_proxsuite  proxsuite  proxsuite"
+  "install_piqp       piqp       piqp"
+  "install_osqp       osqp       osqp"
+  "install_qpmad      qpmad      qpmad"
+  "install_hpipm      hpipm      hpipm"
+  "install_permon     permon     permon"
+  "install_quadprog   quadprog   quadprog"
+  "install_clarabel   clarabel   clarabel"
+  "install_pips       pips       pips-ipmpp"
+)
+
+# Install the dependencies that a module installs itself, by the installer in
+# its tools: the backends of MILPSolver but CPLEX, the SAT solvers of
+# SATBlock (CaDiCaL, MiniSat), RECORD of BinaryKnapsackBlock, StOpt of
+# SDDPBlock and abLEMON of MCFLemonSolver (the variable of the prefix of
+# each, e.g., HiGHS_ROOT, is set from its env-file, for the makefile-paths
+# and the flags of CMake below), the MiniZinc bundle that the
+# FlatZincCSPSolver of CSPBlock runs, and the planner Fast Downward that the
+# FastDownwardSolver of PlanningBlock runs, which builds its LP heuristics if
+# it finds CPLEX (installed before). They are installed last, since their
+# installers are taken from the clone of SMS++ that fetch_smspp makes first,
+# and no dependency installed before them needs them.
+install_module_deps() {
+  local row flag backend dir
+  if [ "$install_smspp" -eq 1 ]; then
+    fetch_smspp
+  fi
+  for row in "${milp_backends[@]}"; do
+    read -r flag backend dir <<< "$row"
+    if [ "${!flag}" -eq 1 ]; then
+      run_module_installer MILPSolver install_milp_backends.sh \
+                           --backend="$backend" \
+                           --prefix="$(resolve_dep_root "$dir")"
+    fi
+  done
+  if [ "$install_cadical" -eq 1 ]; then
+    run_module_installer SATBlock install_sat_solvers.sh --backend=cadical \
+                         --prefix="$(resolve_dep_root cadical)"
+  fi
+  if [ "$install_minisat" -eq 1 ]; then
+    run_module_installer SATBlock install_sat_solvers.sh --backend=minisat \
+                         --prefix="$(resolve_dep_root minisat)"
+  fi
+  if [ "$install_record" -eq 1 ]; then
+    run_module_installer BinaryKnapsackBlock install_record.sh \
+                         --prefix="$(resolve_dep_root record)"
+  fi
+  if [ "$install_stopt" -eq 1 ]; then
+    run_module_installer SDDPBlock install_stopt.sh \
+                         --prefix="$(resolve_dep_root StOpt)"
+  fi
+  if [ "$install_lemon" -eq 1 ]; then
+    run_module_installer MCFLemonSolver install_ablemon.sh \
+                         --prefix="$(resolve_dep_root abLEMON)"
+  fi
+  if [ "$install_flatzinc" -eq 1 ]; then
+    echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
+    run_module_installer CSPBlock install_flatzinc_backends.sh \
+                         --prefix="$(resolve_dep_root minizinc)"
+  fi
+  if [ "$install_fastdownward" -eq 1 ]; then
+    echo "Installing the planner Fast Downward..."
+    if [ -n "${CPLEX_ROOT:-}" ] && [ -d "${CPLEX_ROOT}/cplex" ]; then
+      export cplex_DIR="${CPLEX_ROOT}/cplex"
+    fi
+    run_module_installer PlanningBlock install_fast_downward.sh \
+                         --prefix="$(resolve_dep_root fast-downward)"
+  fi
+}
+
 # Function to install dependencies on Linux
 install_on_linux() {
   set -e  # Exit immediately if a command exits with a non-zero status
   trap 'cleanup_on_error' ERR
 
   echo "Starting the installation process on Linux..."
-
-  # CaDiCaL is built from its source unless its package is installed below
-  cadical_from_source=1
 
   if [ "$HAS_SUDO" -eq 1 ]; then
     # Update packages and install basic requirements
@@ -288,107 +428,6 @@ install_on_linux() {
       echo "Installing LIBLINEAR..."
       apt-get install -y -q liblinear-dev
     fi
-
-    # Install CaDiCaL: the package is there from Debian 12 and Ubuntu 24.04 on,
-    # otherwise it is built from its source below
-    if [ "$install_cadical" -eq 1 ]; then
-      echo "Installing CaDiCaL..."
-      if apt-get install -y -q libcadical-dev; then
-        cadical_from_source=0
-      fi
-    fi
-
-    # The libraries of the graphical interface that the Gecode of the MiniZinc
-    # bundle is linked with, which a system with no graphics does not have
-    if [ "$install_flatzinc" -eq 1 ]; then
-      echo "Installing the libraries of the Gecode of the MiniZinc bundle..."
-      apt-get install -y -q --no-install-recommends libgl1 libegl1 \
-        libxkbcommon0 libfontconfig1 libx11-6 libglib2.0-0 libdbus-1-3
-    fi
-  elif [ -f /usr/include/cadical.hpp ]; then
-    # without sudo, the package installed by the administrator is used
-    cadical_from_source=0
-  fi
-
-  # Install the FlatZinc backend that the FlatZincCSPSolver of CSPBlock runs as
-  # an external process: the MiniZinc bundle, with the minizinc driver and the
-  # OR-Tools CP-SAT, Gecode and Chuffed backends, by the installer that ships
-  # with CSPBlock, taken from its repository so that it is there also when
-  # SMS++ itself is not installed
-  if [ "$install_flatzinc" -eq 1 ]; then
-    echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
-    MINIZINC_ROOT="$(resolve_dep_root minizinc)"
-    cspblock_raw="https://gitlab.com/smspp/cspblock/-/raw/develop"
-    curl -fsSL "${cspblock_raw}/tools/install_flatzinc_backends.sh" |
-      bash -s -- --prefix="$MINIZINC_ROOT"
-    # FlatZincCSPSolver looks for the minizinc driver on the PATH
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      ln -sf "${MINIZINC_ROOT}/bin/minizinc" /usr/local/bin/minizinc
-    fi
-  fi
-
-  # Install CaDiCaL from its latest release, where there is no package: its
-  # own configure script builds it in place (src/cadical.hpp and
-  # build/libcadical.a), which is what SATBlock looks for in CADICAL_ROOT;
-  # -fPIC lets the library be linked into a shared SATBlock
-  if [ "$install_cadical" -eq 1 ] && [ "$cadical_from_source" -eq 1 ]; then
-    echo "Installing or updating CaDiCaL from its source..."
-    CADICAL_ROOT="$(resolve_dep_root cadical)"
-    if git_latest https://github.com/arminbiere/cadical.git "$CADICAL_ROOT" '^rel-[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$CADICAL_ROOT"
-      ./configure -fPIC
-      make -j "${MAX_JOBS}"
-    else
-      echo "CaDiCaL already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install MiniSat from its source: the minisat package of Debian and Ubuntu
-  # carries the 2010 code of minisat.se, older than the stp/minisat fork,
-  # the one Homebrew packages, which compiles with the recent compilers as it
-  # is; its CMakeLists.txt asks for CMake 2.6, which CMake 4 refuses unless
-  # told the policies it may assume. Its sources are kept in src/ of its
-  # directory, so that a run brings them up to date
-  if [ "$install_minisat" -eq 1 ]; then
-    echo "Installing or updating MiniSat..."
-    MINISAT_ROOT="$(resolve_dep_root minisat)"
-    if git_latest https://github.com/stp/minisat.git "$MINISAT_ROOT/src" '^releases/[0-9]+(\.[0-9]+)+$'; then
-      cd "$MINISAT_ROOT/src"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX="$MINISAT_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      cd "$INSTALL_ROOT"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${MINISAT_ROOT}/lib' > /etc/ld.so.conf.d/minisat.conf"
-        ldconfig
-      fi
-    else
-      echo "MiniSat already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install RECORD: a single source file, which BinaryKnapsackBlock compiles
-  # itself, so there is nothing to build here; its repository also holds a
-  # large set of benchmark data, hence only source/ is checked out
-  if [ "$install_record" -eq 1 ]; then
-    echo "Installing or updating RECORD..."
-    RECORD_ROOT="$(resolve_dep_root record)"
-    if read_only "$RECORD_ROOT"; then
-      :
-    elif [ ! -d "$RECORD_ROOT/.git" ]; then
-      CURRENT_INSTALL_FOLDER=${RECORD_ROOT}
-      git clone --depth 1 --filter=blob:none --sparse https://gitlab.com/renanfernandofranco/record.git "$RECORD_ROOT"
-      git -C "$RECORD_ROOT" sparse-checkout set source
-    else
-      git -C "$RECORD_ROOT" pull -q --ff-only
-      echo "RECORD brought up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
   fi
 
   # Install CPLEX
@@ -437,482 +476,9 @@ EOL
     CURRENT_INSTALL_FOLDER=""
   fi
 
-  # Install Gurobi
-  if [ "$install_gurobi" -eq 1 ]; then
-    echo "Installing or updating Gurobi..."
-    GUROBI_ROOT="$(resolve_dep_root gurobi)"
-    GUROBI_INSTALLER="gurobi13.0.1_linux64.tar.gz"
-    if version_differs "$GUROBI_ROOT" "$GUROBI_INSTALLER"; then
-      set_aside "$GUROBI_ROOT"
-      cd "$INSTALL_ROOT"
-      curl -O "https://packages.gurobi.com/13.0/$GUROBI_INSTALLER"
-      tar -xzf "$GUROBI_INSTALLER"
-      rm "$GUROBI_INSTALLER"
-      mv ./gurobi1301 "$GUROBI_ROOT"
-      export GUROBI_HOME="${GUROBI_ROOT}/linux64"
-      export PATH="${PATH}:${GUROBI_HOME}/bin"
-      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${GUROBI_HOME}/lib"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${GUROBI_HOME}/lib' > /etc/ld.so.conf.d/gurobi.conf"
-        ldconfig
-      fi
-      mark_version "$GUROBI_ROOT" "$GUROBI_INSTALLER"
-    else
-      echo "Gurobi already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install MOSEK: the tools archive of the latest 12.0.x version, whose
-  # number is published next to it (a fixed one if it cannot be read); the
-  # archive unpacks as mosek/<major.minor>/tools/platform/<platform>, and
-  # MOSEK_ROOT is the mosek directory, which holds one directory per version
-  if [ "$install_mosek" -eq 1 ]; then
-    echo "Installing or updating MOSEK..."
-    MOSEK_ROOT="$(resolve_dep_root mosek)"
-    MOSEK_URL="https://download.mosek.com/stable"
-    MOSEK_VERSION=$(curl -fsSL "${MOSEK_URL}/12.0/version" || true)
-    if ! [[ "$MOSEK_VERSION" =~ ^12\.0\.[0-9]+$ ]]; then
-      MOSEK_VERSION="12.0.0"
-    fi
-    if version_differs "$MOSEK_ROOT" "$MOSEK_VERSION"; then
-      set_aside "$MOSEK_ROOT"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        apt-get install -y -q bzip2
-      fi
-      cd "$INSTALL_ROOT"
-      if [ "$(uname -m)" == "aarch64" ]; then
-        MOSEK_PLATFORM="linuxaarch64"
-      else
-        MOSEK_PLATFORM="linux64x86"
-      fi
-      MOSEK_INSTALLER="mosektools${MOSEK_PLATFORM}.tar.bz2"
-      curl -fL -O "${MOSEK_URL}/${MOSEK_VERSION}/$MOSEK_INSTALLER"
-      mkdir -p mosek-src
-      tar -xjf "$MOSEK_INSTALLER" -C mosek-src
-      rm "$MOSEK_INSTALLER"
-      mv mosek-src/mosek "$MOSEK_ROOT"
-      rm -rf mosek-src
-      MOSEK_HOME="${MOSEK_ROOT}/${MOSEK_VERSION%.*}"
-      MOSEK_HOME="${MOSEK_HOME}/tools/platform/${MOSEK_PLATFORM}"
-      export PATH="${PATH}:${MOSEK_HOME}/bin"
-      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${MOSEK_HOME}/bin"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${MOSEK_HOME}/bin' > /etc/ld.so.conf.d/mosek.conf"
-        ldconfig
-      fi
-      mark_version "$MOSEK_ROOT" "$MOSEK_VERSION"
-    else
-      echo "MOSEK already at its version."
-    fi
-    echo "MOSEK needs a license (free for academic use, see"
-    echo "https://www.mosek.com/products/academic-licenses/): put it in"
-    echo "~/mosek/mosek.lic or point MOSEKLM_LICENSE_FILE to it."
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install SCIP
-  if [ "$install_scip" -eq 1 ]; then
-    echo "Installing or updating SCIP..."
-    SCIP_ROOT="$(resolve_dep_root scip)"
-    SCIP_INSTALLER="scip-9.2.1"
-    if version_differs "$SCIP_ROOT" "$SCIP_INSTALLER"; then
-      set_aside "$SCIP_ROOT"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        apt-get install -y -q gfortran libtbb-dev
-      fi
-      cd "$INSTALL_ROOT"
-      curl -O "https://www.scipopt.org/download/release/$SCIP_INSTALLER.tgz"
-      tar -xzf "$SCIP_INSTALLER.tgz"
-      rm "$SCIP_INSTALLER.tgz"
-      mv ./"$SCIP_INSTALLER" "$SCIP_ROOT"
-      cd "$SCIP_ROOT"
-      # Install PaPILO
-      git clone https://github.com/scipopt/papilo.git
-      cd papilo
-      cmake -S . -B build -DCMAKE_INSTALL_PREFIX="${SCIP_ROOT}/papilo"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      cd "$SCIP_ROOT"
-      scip_build_flags=(
-        "-DCMAKE_INSTALL_PREFIX=${SCIP_ROOT}"
-        "-DAUTOBUILD=ON"
-        "-DZIMPL=OFF"
-        "-DPAPILO_DIR=${SCIP_ROOT}/papilo"
-        "-DTBB=ON"
-        "-DOPENMP=ON"
-        "-Wno-dev"
-      )
-      cmake -S . -B build "${scip_build_flags[@]}"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      cd "$INSTALL_ROOT"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${SCIP_ROOT}/lib' > /etc/ld.so.conf.d/scip.conf"
-        ldconfig
-      fi
-      mark_version "$SCIP_ROOT" "$SCIP_INSTALLER"
-    else
-      echo "SCIP already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install HiGHS
-  # HIPO=ON builds the HiPO interior point solver (HiGHS >= 1.14), which is
-  # the only HiGHS solver able to handle convex QPs reliably; it needs a
-  # system BLAS. HiGHS follows its branch: a run pulls what is new and builds
-  # it again.
-  if [ "$install_highs" -eq 1 ]; then
-    echo "Installing or updating HiGHS..."
-    HiGHS_ROOT="$(resolve_dep_root HiGHS)"
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      apt-get install -y -q libopenblas-dev
-    fi
-    if git_latest https://github.com/ERGO-Code/HiGHS.git "$HiGHS_ROOT"; then
-      cd "$HiGHS_ROOT"
-      # BLA_VENDOR routes CMake to the system libopenblas: Ubuntu's
-      # OpenBLASConfig.cmake advertises a lib/libopenblas.so path that
-      # does not exist
-      cmake -S . -B build -DFAST_BUILD=ON -DHIPO=ON -DBLA_VENDOR=OpenBLAS -DCMAKE_INSTALL_PREFIX="$HiGHS_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${HiGHS_ROOT}/lib' > /etc/ld.so.conf.d/highs.conf"
-        ldconfig
-      fi
-    else
-      echo "HiGHS already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install abLEMON
-  # abLEMON, the maintained fork of LEMON that MCFLemonSolver needs, has no
-  # Debian package: it is built from its latest release, i.e., the latest tag
-  # of its repository.
-  if [ "$install_lemon" -eq 1 ]; then
-    echo "Installing or updating abLEMON..."
-    LEMON_ROOT="$(resolve_dep_root abLEMON)"
-    if git_latest https://github.com/dmeoli/abLEMON.git "$LEMON_ROOT" '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$LEMON_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-        -DCMAKE_INSTALL_PREFIX="$LEMON_ROOT" -DLEMON_BUILD_TESTS=NO \
-        -DLEMON_BUILD_DEMOS=NO -DLEMON_BUILD_TOOLS=NO -DLEMON_BUILD_DOC=NO
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${LEMON_ROOT}/lib' > /etc/ld.so.conf.d/ablemon.conf"
-        ldconfig
-      fi
-    else
-      echo "abLEMON already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install DAQP
-  # DAQP is built from its latest release, i.e., the latest tag of its
-  # repository, rather than from its development branch.
-  if [ "$install_daqp" -eq 1 ]; then
-    echo "Installing or updating DAQP..."
-    DAQP_ROOT="$(resolve_dep_root daqp)"
-    if git_latest https://github.com/darnstrom/daqp.git "$DAQP_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$DAQP_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$DAQP_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${DAQP_ROOT}/lib' > /etc/ld.so.conf.d/daqp.conf"
-        ldconfig
-      fi
-    else
-      echo "DAQP already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install qpOASES
-  # qpOASES is built from its latest release, i.e., the latest tag of its
-  # repository, as a shared library whose replacements of the BLAS and LAPACK
-  # routines it uses are renamed (QPOASES_AVOID_LA_NAMING_CONFLICTS), so that
-  # they do not take the place of the BLAS and LAPACK of the other libraries;
-  # its CMakeLists.txt asks for a CMake older than 3.5, which CMake 4 refuses
-  # unless told otherwise.
-  if [ "$install_qpoases" -eq 1 ]; then
-    echo "Installing or updating qpOASES..."
-    qpOASES_ROOT="$(resolve_dep_root qpOASES)"
-    if git_latest https://github.com/coin-or/qpOASES.git "$qpOASES_ROOT" '^releases/[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$qpOASES_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-        -DQPOASES_BUILD_EXAMPLES=OFF -DQPOASES_AVOID_LA_NAMING_CONFLICTS=ON \
-        -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-        -DCMAKE_INSTALL_PREFIX="$qpOASES_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${qpOASES_ROOT}/lib' > /etc/ld.so.conf.d/qpoases.conf"
-        ldconfig
-      fi
-    else
-      echo "qpOASES already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install ProxSuite
-  # ProxSuite (ProxQP) is header-only: it is configured from its latest
-  # release, without the SIMD vectorization that would need Simde and the
-  # serialization that would need cereal, and only its headers and its CMake
-  # configuration are installed.
-  if [ "$install_proxsuite" -eq 1 ]; then
-    echo "Installing or updating ProxSuite..."
-    proxsuite_ROOT="$(resolve_dep_root proxsuite)"
-    if git_latest https://github.com/Simple-Robotics/proxsuite.git "$proxsuite_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$proxsuite_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$proxsuite_ROOT" \
-        -DBUILD_WITH_VECTORIZATION_SUPPORT=OFF -DBUILD_TESTING=OFF \
-        -DBUILD_PYTHON_INTERFACE=OFF -DBUILD_DOCUMENTATION=OFF \
-        -DPROXSUITE_BUILD_WITH_SERIALIZATION=OFF
-      cmake --install build
-    else
-      echo "ProxSuite already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install PIQP
-  # PIQP is built from its latest release, with its C++ interface alone (the
-  # compiled library of its common templates and its headers), without the
-  # C, Python and Matlab interfaces, the tests and the benchmarks.
-  if [ "$install_piqp" -eq 1 ]; then
-    echo "Installing or updating PIQP..."
-    piqp_ROOT="$(resolve_dep_root piqp)"
-    if git_latest https://github.com/PREDICT-EPFL/piqp.git "$piqp_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$piqp_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$piqp_ROOT" \
-        -DBUILD_C_INTERFACE=OFF -DBUILD_PYTHON_INTERFACE=OFF -DBUILD_MATLAB_INTERFACE=OFF \
-        -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${piqp_ROOT}/lib' > /etc/ld.so.conf.d/piqp.conf"
-        ldconfig
-      fi
-    else
-      echo "PIQP already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install OSQP
-  # OSQP is built from its latest release, with its builtin linear algebra
-  # and in double precision, without the demo and the unit tests; the
-  # version is given to its CMake, which otherwise writes 0.0.0 in it.
-  if [ "$install_osqp" -eq 1 ]; then
-    echo "Installing or updating OSQP..."
-    osqp_ROOT="$(resolve_dep_root osqp)"
-    if git_latest https://github.com/osqp/osqp.git "$osqp_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$osqp_ROOT"
-      osqp_tag="$(git describe --tags --exact-match)"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$osqp_ROOT" \
-        -DOSQP_VERSION="${osqp_tag#v}" -DOSQP_ALGEBRA_BACKEND=builtin \
-        -DOSQP_BUILD_DEMO_EXE=OFF -DOSQP_BUILD_UNITTESTS=OFF
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${osqp_ROOT}/lib' > /etc/ld.so.conf.d/osqp.conf"
-        ldconfig
-      fi
-    else
-      echo "OSQP already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install qpmad
-  # qpmad is header-only: it is configured from its latest release, and only
-  # its headers and its CMake configuration are installed.
-  if [ "$install_qpmad" -eq 1 ]; then
-    echo "Installing or updating qpmad..."
-    qpmad_ROOT="$(resolve_dep_root qpmad)"
-    if git_latest https://github.com/asherikov/qpmad.git "$qpmad_ROOT" '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$qpmad_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$qpmad_ROOT"
-      cmake --install build
-    else
-      echo "qpmad already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install HPIPM
-  # HPIPM and BLASFEO, the linear algebra it is built on, are built from
-  # their latest releases and installed in the same directory; BLASFEO is
-  # built for a generic processor, so that the installation (e.g., the image
-  # of the CI) also runs on a processor other than the one it was built on,
-  # and the library of HPIPM finds that of BLASFEO next to it.
-  if [ "$install_hpipm" -eq 1 ]; then
-    echo "Installing or updating HPIPM..."
-    HPIPM_ROOT="$(resolve_dep_root hpipm)"
-    hpipm_blasfeo_new=0
-    if git_latest https://github.com/giaf/blasfeo.git "${HPIPM_ROOT}/blasfeo-src" '^[0-9]+(\.[0-9]+)+$'; then
-      cd "${HPIPM_ROOT}/blasfeo-src"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HPIPM_ROOT" \
-        -DTARGET=GENERIC -DBLASFEO_EXAMPLES=OFF -DBUILD_SHARED_LIBS=ON
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      hpipm_blasfeo_new=1
-    fi
-    # HPIPM is built again also when BLASFEO, which it is built on, changed
-    if git_latest https://github.com/giaf/hpipm.git "${HPIPM_ROOT}/hpipm-src" '^[0-9]+(\.[0-9]+)+$' ||
-       [ "$hpipm_blasfeo_new" -eq 1 ]; then
-      cd "${HPIPM_ROOT}/hpipm-src"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HPIPM_ROOT" \
-        -DTARGET=GENERIC -DBLASFEO_PATH="$HPIPM_ROOT" -DHPIPM_TESTING=OFF \
-        -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_RPATH='$ORIGIN'
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${HPIPM_ROOT}/lib' > /etc/ld.so.conf.d/hpipm.conf"
-        ldconfig
-      fi
-    else
-      echo "HPIPM already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install PERMON
-  # PERMON, whose QP solvers PERMONMILPSolver uses, is built from its latest
-  # release together with PETSc [see build_permon]; the library of PERMON
-  # finds that of PETSc in the same directory.
-  if [ "$install_permon" -eq 1 ]; then
-    echo "Installing or updating PERMON..."
-    PERMON_ROOT="$(resolve_dep_root permon)"
-    mkdir -p "$PERMON_ROOT"
-    if git_latest https://github.com/permon/permon.git "${PERMON_ROOT}/permon-src" '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
-       [ ! -f "${PERMON_ROOT}/lib/libpermon.so" ]; then
-      build_permon "$PERMON_ROOT"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${PERMON_ROOT}/lib' > /etc/ld.so.conf.d/permon.conf"
-        ldconfig
-      fi
-    else
-      echo "PERMON already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install quadprog
-  # quadprog has no library of its own: its C sources are compiled from its
-  # latest release into one, which exports only the function that is called,
-  # since the others have names (dot, axpy, ...) that other libraries export.
-  # It is under the GPL, hence a MILPSolver built with it is too.
-  if [ "$install_quadprog" -eq 1 ]; then
-    echo "Installing or updating quadprog..."
-    quadprog_ROOT="$(resolve_dep_root quadprog)"
-    if git_latest https://github.com/quadprog/quadprog.git "$quadprog_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$quadprog_ROOT"
-      mkdir -p lib
-      echo "{ global: qpgen2_; local: *; };" > lib/quadprog.map
-      cc -O2 -fPIC -shared -Wl,--version-script=lib/quadprog.map \
-        -o lib/libquadprog.so quadprog/solve.QP.c \
-        quadprog/linear-algebra.c quadprog/qr-update.c -lm
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${quadprog_ROOT}/lib' > /etc/ld.so.conf.d/quadprog.conf"
-        ldconfig
-      fi
-    else
-      echo "quadprog already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install Clarabel
-  # The C interface of Clarabel (Clarabel.cpp) at its latest release, whose
-  # library is built by cargo from the Rust solver it carries as a submodule;
-  # its CMake installs nothing, hence the headers are taken from its include
-  # directory and the library is copied into its lib directory.
-  if [ "$install_clarabel" -eq 1 ]; then
-    echo "Installing or updating Clarabel..."
-    Clarabel_ROOT="$(resolve_dep_root clarabel)"
-    if ! command -v cargo > /dev/null 2>&1 && [ "$HAS_SUDO" -eq 1 ]; then
-      apt-get install -y -q cargo
-    fi
-    if git_latest https://github.com/oxfordcontrol/Clarabel.cpp.git "$Clarabel_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$Clarabel_ROOT/rust_wrapper"
-      cargo build --release
-      mkdir -p "$Clarabel_ROOT/lib"
-      cp target/release/libclarabel_c.so "$Clarabel_ROOT/lib/"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${Clarabel_ROOT}/lib' > /etc/ld.so.conf.d/clarabel.conf"
-        ldconfig
-      fi
-    else
-      echo "Clarabel already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install PIPS-IPM++
-  # PIPS-IPM++ is consumed from its build tree (no install step); the fully
-  # open-source build uses MUMPS as inner linear solver.
-  if [ "$install_pips" -eq 1 ]; then
-    echo "Installing or updating PIPS-IPM++..."
-    PIPS_ROOT_DIR="$(resolve_dep_root pips-ipmpp)"
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      apt-get install -y -q libopenmpi-dev gfortran liblapack-dev libmetis-dev libmumps-dev
-    fi
-    if git_latest https://gitlab.com/pips-ipmpp/pips-ipmpp.git "$PIPS_ROOT_DIR"; then
-      cmake -S "$PIPS_ROOT_DIR" -B "$PIPS_ROOT_DIR/build" -DCMAKE_BUILD_TYPE=Release
-      cmake --build "$PIPS_ROOT_DIR/build" -j "${MAX_JOBS}"
-    else
-      echo "PIPS-IPM++ already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install StOpt
-  # StOpt follows its branch: a run pulls what is new and builds it again.
-  if [ "$install_stopt" -eq 1 ]; then
-    echo "Installing or updating StOpt..."
-    StOpt_ROOT="$(resolve_dep_root StOpt)"
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      # StOpt looks for BZip2 too, which the COIN-OR packages used to bring
-      apt-get install -y -q zlib1g-dev libbz2-dev libboost-timer-dev libboost-random-dev libboost-mpi-dev
-    fi
-    if git_latest https://gitlab.com/stochastic-control/StOpt.git "$StOpt_ROOT"; then
-      cd "$StOpt_ROOT"
-      cmake -S . -B build \
-            -DBUILD_PYTHON=OFF \
-            -DBUILD_TEST=OFF \
-            -DCMAKE_INSTALL_PREFIX="$StOpt_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${StOpt_ROOT}/lib' > /etc/ld.so.conf.d/stopt.conf"
-        ldconfig
-      fi
-    else
-      echo "StOpt already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
+  # Gurobi and the other backends of MILPSolver (but CPLEX), CaDiCaL,
+  # MiniSat, RECORD, StOpt and abLEMON are installed by their modules [see
+  # install_module_deps]
 
   # Install Torch
   if [ "$install_torch" -eq 1 ]; then
@@ -941,6 +507,9 @@ EOL
     fi
     CURRENT_INSTALL_FOLDER=""
   fi
+
+  # The dependencies that a module installs itself [see install_module_deps]
+  install_module_deps
 
   echo "Installation completed successfully on Linux."
 }
@@ -995,15 +564,6 @@ install_on_macos() {
   echo "Installing NetCDF..."
   brew install hdf5 netcdf netcdf-cxx
 
-  # Install abLEMON, the maintained fork of LEMON that MCFLemonSolver needs,
-  # from its Homebrew tap
-  if [ "$install_lemon" -eq 1 ]; then
-    echo "Installing or updating abLEMON..."
-    brew install dmeoli/ablemon/ablemon
-    brew upgrade dmeoli/ablemon/ablemon
-    LEMON_ROOT="$(brew --prefix ablemon)"
-  fi
-
   # Install LIBSVM
   if [ "$install_libsvm" -eq 1 ]; then
     echo "Installing LIBSVM..."
@@ -1014,48 +574,6 @@ install_on_macos() {
   if [ "$install_liblinear" -eq 1 ]; then
     echo "Installing LIBLINEAR..."
     brew install liblinear
-  fi
-
-  # Install the FlatZinc backend that the FlatZincCSPSolver of CSPBlock runs as
-  # an external process: the MiniZinc bundle, with the CP-SAT, Gecode and
-  # Chuffed backends, is the cask minizincide, which links its minizinc into
-  # the bin of Homebrew; the formula minizinc, which has no CP-SAT and no
-  # Chuffed, would take the same link, and it is removed
-  if [ "$install_flatzinc" -eq 1 ]; then
-    echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
-    if brew list --formula minizinc >/dev/null 2>&1; then
-      brew uninstall --formula minizinc
-    fi
-    brew install --cask minizincide
-  fi
-
-  # Install CaDiCaL
-  if [ "$install_cadical" -eq 1 ]; then
-    echo "Installing CaDiCaL..."
-    brew install cadical
-  fi
-
-  # Install MiniSat
-  if [ "$install_minisat" -eq 1 ]; then
-    echo "Installing MiniSat..."
-    brew install minisat
-  fi
-
-  # Install RECORD: a single source file, which BinaryKnapsackBlock compiles
-  # itself; only source/ of its repository is checked out
-  if [ "$install_record" -eq 1 ]; then
-    echo "Installing or updating RECORD..."
-    RECORD_ROOT="${INSTALL_ROOT}/record"
-    if read_only "$RECORD_ROOT"; then
-      :
-    elif [ ! -d "$RECORD_ROOT/.git" ]; then
-      CURRENT_INSTALL_FOLDER=${RECORD_ROOT}
-      git clone --depth 1 --filter=blob:none --sparse https://gitlab.com/renanfernandofranco/record.git "$RECORD_ROOT"
-      git -C "$RECORD_ROOT" sparse-checkout set source
-    else
-      git -C "$RECORD_ROOT" pull -q --ff-only
-      echo "RECORD brought up to date."
-    fi
   fi
 
   # Install CPLEX
@@ -1105,397 +623,9 @@ install_on_macos() {
     CURRENT_INSTALL_FOLDER=""
   fi
 
-  # Install Gurobi
-  if [ "$install_gurobi" -eq 1 ]; then
-    echo "Installing or updating Gurobi..."
-    GUROBI_ROOT="${INSTALL_ROOT}/gurobi"
-    GUROBI_INSTALLER="gurobi13.0.1_macos_universal2.pkg"
-    if version_differs "$GUROBI_ROOT" "$GUROBI_INSTALLER"; then
-      set_aside "$GUROBI_ROOT"
-      cd "$INSTALL_ROOT"
-      curl -O "https://packages.gurobi.com/13.0/$GUROBI_INSTALLER"
-      sudo installer -pkg "$GUROBI_INSTALLER" -target /
-      rm "$GUROBI_INSTALLER"
-      sudo mv /Library/gurobi1301 "$GUROBI_ROOT"
-      export GUROBI_HOME="${GUROBI_ROOT}/macos_universal2"
-      export PATH="${PATH}:${GUROBI_HOME}/bin"
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${GUROBI_HOME}/lib"
-      # Fix non-default installation
-      if [ "$INSTALL_ROOT" != "/Library" ]; then
-        GUROBI_VERSION=$(ls "${GUROBI_HOME}/lib" | grep -E '^libgurobi[0-9]+\.dylib$' | sed -E 's/^libgurobi([0-9]+)\.dylib$/\1/' | head -n1)
-        install_name_tool -id "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib" "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib"
-        codesign -s - -f "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib" "${GUROBI_HOME}/lib/libgurobi${GUROBI_VERSION}.dylib"
-      fi
-      mark_version "$GUROBI_ROOT" "$GUROBI_INSTALLER"
-    else
-      echo "Gurobi already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install MOSEK: the tools archive of the latest 12.0.x version, as on
-  # Linux; MOSEK 12 is built for Apple Silicon only
-  if [ "$install_mosek" -eq 1 ]; then
-    echo "Installing or updating MOSEK..."
-    MOSEK_ROOT="${INSTALL_ROOT}/mosek"
-    MOSEK_URL="https://download.mosek.com/stable"
-    MOSEK_VERSION=$(curl -fsSL "${MOSEK_URL}/12.0/version" || true)
-    if ! [[ "$MOSEK_VERSION" =~ ^12\.0\.[0-9]+$ ]]; then
-      MOSEK_VERSION="12.0.0"
-    fi
-    if version_differs "$MOSEK_ROOT" "$MOSEK_VERSION"; then
-      set_aside "$MOSEK_ROOT"
-      cd "$INSTALL_ROOT"
-      if [ "$(uname -m)" == "x86_64" ]; then # Intel arch
-        echo "No MOSEK 12 for macOS x86_64; skipping MOSEK."
-        install_mosek=0
-        MOSEK_ROOT=""
-      else # Apple Silicon arch
-        MOSEK_INSTALLER="mosektoolsosxaarch64.tar.bz2"
-        curl -fL -O "${MOSEK_URL}/${MOSEK_VERSION}/$MOSEK_INSTALLER"
-        mkdir -p mosek-src
-        tar -xjf "$MOSEK_INSTALLER" -C mosek-src
-        rm "$MOSEK_INSTALLER"
-        sudo mv mosek-src/mosek "$MOSEK_ROOT"
-        rm -rf mosek-src
-        MOSEK_HOME="${MOSEK_ROOT}/${MOSEK_VERSION%.*}"
-        MOSEK_HOME="${MOSEK_HOME}/tools/platform/osxaarch64"
-        export PATH="${PATH}:${MOSEK_HOME}/bin"
-        export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${MOSEK_HOME}/bin"
-      fi
-      mark_version "$MOSEK_ROOT" "$MOSEK_VERSION"
-    else
-      echo "MOSEK already at its version."
-    fi
-    if [ "$install_mosek" -eq 1 ]; then
-      echo "MOSEK needs a license (free for academic use, see"
-      echo "https://www.mosek.com/products/academic-licenses/): put it in"
-      echo "~/mosek/mosek.lic or point MOSEKLM_LICENSE_FILE to it."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install SCIP
-  if [ "$install_scip" -eq 1 ]; then
-    echo "Installing or updating SCIP..."
-    SCIP_ROOT="${INSTALL_ROOT}/scip"
-    SCIP_INSTALLER="scip-9.2.1"
-    if version_differs "$SCIP_ROOT" "$SCIP_INSTALLER"; then
-      set_aside "$SCIP_ROOT"
-      brew install gcc tbb
-      cd "$INSTALL_ROOT"
-      curl -O "https://www.scipopt.org/download/release/$SCIP_INSTALLER.tgz"
-      tar -xzf "$SCIP_INSTALLER.tgz"
-      rm "$SCIP_INSTALLER.tgz"
-      sudo mv ./"$SCIP_INSTALLER" "$SCIP_ROOT"
-      cd "$SCIP_ROOT"
-      # Install PaPILO
-      git clone https://github.com/scipopt/papilo.git
-      cd papilo
-      cmake -S . -B build -DCMAKE_INSTALL_PREFIX="${SCIP_ROOT}/papilo"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      cd "$SCIP_ROOT"
-      scip_build_flags=(
-        "-DCMAKE_INSTALL_PREFIX=${SCIP_ROOT}"
-        "-DAUTOBUILD=ON"
-        "-DZIMPL=OFF"
-        "-DPAPILO_DIR=${SCIP_ROOT}/papilo"
-        "-DTBB=ON"
-        "-DOPENMP=ON"
-        "-Wno-dev"
-      )
-      cmake -S . -B build "${scip_build_flags[@]}"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      cd "$INSTALL_ROOT"
-      export PATH="${PATH}:${SCIP_ROOT}/bin"
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${SCIP_ROOT}/lib"
-      mark_version "$SCIP_ROOT" "$SCIP_INSTALLER"
-    else
-      echo "SCIP already at its version."
-    fi
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install HiGHS
-  # HIPO=ON builds the HiPO interior point solver (HiGHS >= 1.14), which is
-  # the only HiGHS solver able to handle convex QPs reliably; on macOS the
-  # BLAS is the Accelerate framework, so no extra dependency is needed.
-  # HiGHS follows its branch: a run pulls what is new and builds it again.
-  if [ "$install_highs" -eq 1 ]; then
-    echo "Installing or updating HiGHS..."
-    HiGHS_ROOT="${INSTALL_ROOT}/HiGHS"
-    if git_latest https://github.com/ERGO-Code/HiGHS.git "$HiGHS_ROOT"; then
-      cd "$HiGHS_ROOT"
-      cmake -S . -B build -DFAST_BUILD=ON -DHIPO=ON -DCMAKE_INSTALL_PREFIX="$HiGHS_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-    else
-      echo "HiGHS already up to date."
-    fi
-    export PATH="${PATH}:${HiGHS_ROOT}/bin"
-    export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${HiGHS_ROOT}/lib"
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install DAQP
-  # DAQP is built from its latest release, i.e., the latest tag of its
-  # repository, rather than from its development branch.
-  if [ "$install_daqp" -eq 1 ]; then
-    echo "Installing or updating DAQP..."
-    DAQP_ROOT="${INSTALL_ROOT}/daqp"
-    if git_latest https://github.com/darnstrom/daqp.git "$DAQP_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$DAQP_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$DAQP_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${DAQP_ROOT}/lib"
-    else
-      echo "DAQP already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install qpOASES
-  # qpOASES is built from its latest release, i.e., the latest tag of its
-  # repository, as a shared library whose replacements of the BLAS and LAPACK
-  # routines it uses are renamed (QPOASES_AVOID_LA_NAMING_CONFLICTS), so that
-  # they do not take the place of the BLAS and LAPACK of the other libraries;
-  # its CMakeLists.txt asks for a CMake older than 3.5, which CMake 4 refuses
-  # unless told otherwise.
-  if [ "$install_qpoases" -eq 1 ]; then
-    echo "Installing or updating qpOASES..."
-    qpOASES_ROOT="${INSTALL_ROOT}/qpOASES"
-    if git_latest https://github.com/coin-or/qpOASES.git "$qpOASES_ROOT" '^releases/[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$qpOASES_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
-        -DQPOASES_BUILD_EXAMPLES=OFF -DQPOASES_AVOID_LA_NAMING_CONFLICTS=ON \
-        -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-        -DCMAKE_INSTALL_PREFIX="$qpOASES_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${qpOASES_ROOT}/lib"
-    else
-      echo "qpOASES already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install ProxSuite
-  # ProxSuite (ProxQP) is header-only: it is configured from its latest
-  # release, without the SIMD vectorization that would need Simde and the
-  # serialization that would need cereal, and only its headers and its CMake
-  # configuration are installed.
-  if [ "$install_proxsuite" -eq 1 ]; then
-    echo "Installing or updating ProxSuite..."
-    proxsuite_ROOT="${INSTALL_ROOT}/proxsuite"
-    if git_latest https://github.com/Simple-Robotics/proxsuite.git "$proxsuite_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$proxsuite_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$proxsuite_ROOT" \
-        -DBUILD_WITH_VECTORIZATION_SUPPORT=OFF -DBUILD_TESTING=OFF \
-        -DBUILD_PYTHON_INTERFACE=OFF -DBUILD_DOCUMENTATION=OFF \
-        -DPROXSUITE_BUILD_WITH_SERIALIZATION=OFF
-      cmake --install build
-    else
-      echo "ProxSuite already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install PIQP
-  # PIQP is built from its latest release, with its C++ interface alone (the
-  # compiled library of its common templates and its headers), without the
-  # C, Python and Matlab interfaces, the tests and the benchmarks.
-  if [ "$install_piqp" -eq 1 ]; then
-    echo "Installing or updating PIQP..."
-    piqp_ROOT="${INSTALL_ROOT}/piqp"
-    if git_latest https://github.com/PREDICT-EPFL/piqp.git "$piqp_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$piqp_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$piqp_ROOT" \
-        -DBUILD_C_INTERFACE=OFF -DBUILD_PYTHON_INTERFACE=OFF -DBUILD_MATLAB_INTERFACE=OFF \
-        -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${piqp_ROOT}/lib"
-    else
-      echo "PIQP already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install OSQP
-  # OSQP is built from its latest release, with its builtin linear algebra
-  # and in double precision, without the demo and the unit tests; the
-  # version is given to its CMake, which otherwise writes 0.0.0 in it.
-  if [ "$install_osqp" -eq 1 ]; then
-    echo "Installing or updating OSQP..."
-    osqp_ROOT="${INSTALL_ROOT}/osqp"
-    if git_latest https://github.com/osqp/osqp.git "$osqp_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$osqp_ROOT"
-      osqp_tag="$(git describe --tags --exact-match)"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$osqp_ROOT" \
-        -DOSQP_VERSION="${osqp_tag#v}" -DOSQP_ALGEBRA_BACKEND=builtin \
-        -DOSQP_BUILD_DEMO_EXE=OFF -DOSQP_BUILD_UNITTESTS=OFF
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${osqp_ROOT}/lib"
-    else
-      echo "OSQP already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install qpmad
-  # qpmad is header-only: it is configured from its latest release, and only
-  # its headers and its CMake configuration are installed.
-  if [ "$install_qpmad" -eq 1 ]; then
-    echo "Installing or updating qpmad..."
-    qpmad_ROOT="${INSTALL_ROOT}/qpmad"
-    if git_latest https://github.com/asherikov/qpmad.git "$qpmad_ROOT" '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$qpmad_ROOT"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$qpmad_ROOT"
-      cmake --install build
-    else
-      echo "qpmad already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install HPIPM
-  # HPIPM and BLASFEO, the linear algebra it is built on, are built from
-  # their latest releases and installed in the same directory; BLASFEO is
-  # built for a generic processor, so that the installation (e.g., the image
-  # of the CI) also runs on a processor other than the one it was built on,
-  # and the library of HPIPM finds that of BLASFEO next to it.
-  if [ "$install_hpipm" -eq 1 ]; then
-    echo "Installing or updating HPIPM..."
-    HPIPM_ROOT="${INSTALL_ROOT}/hpipm"
-    hpipm_blasfeo_new=0
-    if git_latest https://github.com/giaf/blasfeo.git "${HPIPM_ROOT}/blasfeo-src" '^[0-9]+(\.[0-9]+)+$'; then
-      cd "${HPIPM_ROOT}/blasfeo-src"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HPIPM_ROOT" \
-        -DTARGET=GENERIC -DBLASFEO_EXAMPLES=OFF -DBUILD_SHARED_LIBS=ON
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      hpipm_blasfeo_new=1
-    fi
-    # HPIPM is built again also when BLASFEO, which it is built on, changed
-    if git_latest https://github.com/giaf/hpipm.git "${HPIPM_ROOT}/hpipm-src" '^[0-9]+(\.[0-9]+)+$' ||
-       [ "$hpipm_blasfeo_new" -eq 1 ]; then
-      cd "${HPIPM_ROOT}/hpipm-src"
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HPIPM_ROOT" \
-        -DTARGET=GENERIC -DBLASFEO_PATH="$HPIPM_ROOT" -DHPIPM_TESTING=OFF \
-        -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_RPATH=@loader_path
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${HPIPM_ROOT}/lib"
-    else
-      echo "HPIPM already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install PERMON
-  # PERMON, whose QP solvers PERMONMILPSolver uses, is built from its latest
-  # release together with PETSc [see build_permon].
-  if [ "$install_permon" -eq 1 ]; then
-    echo "Installing or updating PERMON..."
-    PERMON_ROOT="${INSTALL_ROOT}/permon"
-    mkdir -p "$PERMON_ROOT"
-    if git_latest https://github.com/permon/permon.git "${PERMON_ROOT}/permon-src" '^v[0-9]+\.[0-9]+\.[0-9]+$' ||
-       [ ! -f "${PERMON_ROOT}/lib/libpermon.dylib" ]; then
-      build_permon "$PERMON_ROOT"
-    else
-      echo "PERMON already up to date."
-    fi
-    export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH}:${PERMON_ROOT}/lib"
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install quadprog
-  # quadprog has no library of its own: its C sources are compiled from its
-  # latest release into one, which exports only the function that is called,
-  # since the others have names (dot, axpy, ...) that other libraries export.
-  # It is under the GPL, hence a MILPSolver built with it is too.
-  if [ "$install_quadprog" -eq 1 ]; then
-    echo "Installing or updating quadprog..."
-    quadprog_ROOT="${INSTALL_ROOT}/quadprog"
-    if git_latest https://github.com/quadprog/quadprog.git "$quadprog_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$quadprog_ROOT"
-      mkdir -p lib
-      cc -O2 -fPIC -dynamiclib -Wl,-exported_symbol,_qpgen2_ \
-        -install_name "${quadprog_ROOT}/lib/libquadprog.dylib" \
-        -o lib/libquadprog.dylib quadprog/solve.QP.c \
-        quadprog/linear-algebra.c quadprog/qr-update.c
-    else
-      echo "quadprog already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # Install Clarabel
-  # The C interface of Clarabel (Clarabel.cpp) at its latest release, whose
-  # library is built by cargo from the Rust solver it carries as a submodule,
-  # with the Rust of Homebrew; its CMake installs nothing, hence the headers
-  # are taken from its include directory and the library is copied into its
-  # lib directory, with its own path as its install name.
-  if [ "$install_clarabel" -eq 1 ]; then
-    echo "Installing or updating Clarabel..."
-    Clarabel_ROOT="${INSTALL_ROOT}/clarabel"
-    if ! command -v cargo > /dev/null 2>&1; then
-      brew install rust
-    fi
-    if git_latest https://github.com/oxfordcontrol/Clarabel.cpp.git "$Clarabel_ROOT" '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-      cd "$Clarabel_ROOT/rust_wrapper"
-      cargo build --release
-      mkdir -p "$Clarabel_ROOT/lib"
-      cp target/release/libclarabel_c.dylib "$Clarabel_ROOT/lib/"
-      install_name_tool -id "${Clarabel_ROOT}/lib/libclarabel_c.dylib" \
-        "$Clarabel_ROOT/lib/libclarabel_c.dylib"
-    else
-      echo "Clarabel already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
-
-  # PIPS-IPM++ is not supported on macOS
-  if [ "$install_pips" -eq 1 ]; then
-    echo "Skipping PIPS-IPM++ (Linux only)."
-    install_pips=0
-  fi
-
-  # Install StOpt
-  # StOpt follows its branch: a run pulls what is new and builds it again.
-  if [ "$install_stopt" -eq 1 ]; then
-    echo "Installing or updating StOpt..."
-    StOpt_ROOT="${INSTALL_ROOT}/StOpt"
-    brew install zlib boost-mpi
-    if git_latest https://gitlab.com/stochastic-control/StOpt.git "$StOpt_ROOT"; then
-      cd "$StOpt_ROOT"
-      cmake -S . -B build \
-            -DBUILD_PYTHON=OFF \
-            -DBUILD_TEST=OFF \
-            -DCMAKE_INSTALL_PREFIX="$StOpt_ROOT"
-      cmake --build build -j "${MAX_JOBS}"
-      cmake --install build
-    else
-      echo "StOpt already up to date."
-    fi
-    cd "$INSTALL_ROOT"
-    CURRENT_INSTALL_FOLDER=""
-  fi
+  # Gurobi and the other backends of MILPSolver (but CPLEX), CaDiCaL,
+  # MiniSat, RECORD, StOpt and abLEMON are installed by their modules [see
+  # install_module_deps]
 
   # Install Torch
   if [ "$install_torch" -eq 1 ]; then
@@ -1525,6 +655,9 @@ install_on_macos() {
     fi
     CURRENT_INSTALL_FOLDER=""
   fi
+
+  # The dependencies that a module installs itself [see install_module_deps]
+  install_module_deps
 
   echo "Installation completed successfully on macOS."
 }
@@ -1556,6 +689,7 @@ install_cadical=${install_cadical:-1}
 install_minisat=${install_minisat:-1}
 install_record=${install_record:-1}
 install_flatzinc=${install_flatzinc:-1}
+install_fastdownward=${install_fastdownward:-1}
 install_smspp=${install_smspp:-1}
 install_experiments=${install_experiments:-0}
 
@@ -1700,6 +834,10 @@ do
     install_flatzinc=0
     shift
     ;;
+    --without-fastdownward)
+    install_fastdownward=0
+    shift
+    ;;
     --without-coinor)
     # accepted for compatibility: nothing in SMS++ depends on COIN-OR
     shift
@@ -1796,41 +934,8 @@ esac
 if [ "$install_smspp" -eq 1 ]; then
   echo "Compiling SMSpp..."
 
-  # Check if the SMSpp repository already exists
-  if [ -d "$SMSPP_ROOT" ]; then
-    cd "$SMSPP_ROOT"
-    echo "SMSpp already exists. Pulling latest changes..."
-  else
-    echo "Repository not found locally. Cloning SMSpp..."
-    smspp_cloned=1
-    # the submodules are fetched below, the private experiments left out
-    git clone --branch develop https://gitlab.com/smspp/smspp-project.git "$SMSPP_ROOT"
-    cd "$SMSPP_ROOT"
-  fi
-
-  # experiments is private: unless asked for, it is neither fetched nor
-  # updated, whatever the local configuration says, so that git never stops
-  # to ask for credentials
-  if [ "$install_experiments" -eq 1 ]; then
-    git config submodule.experiments.update checkout
-    skip_experiments=()
-  else
-    skip_experiments=(-c submodule.experiments.update=none
-                      -c submodule.experiments.fetchRecurseSubmodules=false)
-  fi
-  # a checkout that is on no branch, or on one with no upstream (say, the
-  # one of a CI), is left at its commit
-  if [ -z "${smspp_cloned:-}" ]; then
-    if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' > /dev/null 2>&1
-    then
-      # the submodules are updated below, to the commits pinned
-      git "${skip_experiments[@]}" -c fetch.recurseSubmodules=false pull
-    else
-      echo "SMSpp is on no branch with an upstream: left at its commit."
-    fi
-  fi
-  git submodule sync --recursive
-  git "${skip_experiments[@]}" submodule update --init --recursive
+  fetch_smspp
+  cd "$SMSPP_ROOT"
 
   # If the installation root is not the default one, update the makefile-paths
   if [[ ("$OS" == "Linux" && "$INSTALL_ROOT" != "/opt") ||
@@ -1900,8 +1005,9 @@ if [ "$install_smspp" -eq 1 ]; then
     # abLEMON is not where extlib says (the LEMON of the system)
     smspp_cmake_flags+=("-DLEMON_ROOT=${LEMON_ROOT}")
   fi
-  # a CaDiCaL built from its source is not where extlib says (the package)
-  if [ "${cadical_from_source:-0}" -eq 1 ] && [ -n "${CADICAL_ROOT:-}" ]; then
+  # a CaDiCaL built from its source (whose installer then writes CADICAL_ROOT)
+  # is not where extlib says (the package)
+  if [ -n "${CADICAL_ROOT:-}" ]; then
     smspp_cmake_flags+=("-DCADICAL_ROOT=${CADICAL_ROOT}")
   fi
   # without it, BinaryKnapsackBlock finds RECORD only in its default location

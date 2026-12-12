@@ -50,3 +50,9 @@ RUN apt-get update && apt-get install -y wget sudo && \
     wget -qO- https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh | \
       bash -s -- --without-cplex --without-smspp && \
     rm -rf /var/lib/apt/lists/*
+
+# The programs that a Solver runs as a separate process are looked for on the
+# PATH: the driver of MiniZinc, for the FlatZincCSPSolver of CSPBlock, and
+# that of Fast Downward, for the FastDownwardSolver of PlanningBlock, both of
+# which INSTALL.sh installs under /opt
+ENV PATH="/opt/minizinc/bin:/opt/fast-downward/bin:${PATH}"

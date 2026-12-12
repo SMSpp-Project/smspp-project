@@ -31,8 +31,9 @@ option(BUILD_SHARED_LIBS "Build libraries as shared" OFF)
 # third-party/, at the commits of packaging/modules.py [see
 # packaging/third_party.py]: they are used in place of the FastFlow that
 # SMS++ fetches, of a RECORD checkout and of the PBeFS and ADS that
-# BranchAndXSolver fetches, so that a build of the tarball fetches nothing,
-# unless something else is given on the command line.
+# BranchAndXSolver, PlanningBlock and UCBlock fetch, so that a build of the
+# tarball fetches nothing, unless something else is given on the command
+# line.
 set(_smspp_third_party "${CMAKE_CURRENT_SOURCE_DIR}/third-party")
 if (EXISTS "${_smspp_third_party}/fastflow/ff" AND
     NOT FETCHCONTENT_SOURCE_DIR_FASTFLOW)
@@ -94,6 +95,7 @@ smspp_option(BUILD_MultiKnapsackAssignBlock "Build MultiKnapsackAssignBlock")
 smspp_option(BUILD_GeneralizedAssignmentBlock "Build GeneralizedAssignmentBlock")
 smspp_option(BUILD_HQPBlock "Build HQPBlock")
 smspp_option(BUILD_CSPBlock "Build CSPBlock")
+smspp_option(BUILD_PlanningBlock "Build PlanningBlock")
 
 # Solvers
 smspp_option(BUILD_MILPSolver "Build MILPSolver")
@@ -213,6 +215,10 @@ endif ()
 
 if (BUILD_GeneralizedAssignmentBlock)
     set(BUILD_BinaryKnapsackBlock ON) # Requires BinaryKnapsackBlock
+endif ()
+
+if (BUILD_PlanningBlock)
+    set(BUILD_MCFBlock ON) # Requires MCFBlock
 endif ()
 
 # Solvers
@@ -382,6 +388,12 @@ endif ()
 if (BUILD_CSPBlock)
     init_submodule(CSPBlock)
     add_subdirectory(CSPBlock)
+    set(SMSPP_REQUIRED ON)
+endif ()
+
+if (BUILD_PlanningBlock)
+    init_submodule(PlanningBlock)
+    add_subdirectory(PlanningBlock)
     set(SMSPP_REQUIRED ON)
 endif ()
 

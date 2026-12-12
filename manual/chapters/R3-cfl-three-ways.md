@@ -257,25 +257,23 @@ and each $B_2$ in the text files `CFL1.txt`, `CFL2.txt` and so on, and
 stops. The numbers depend on the instance, while the three comparisons are
 always made by the same executable, with different configuration files.
 
-*Why a MIP engine may print different numbers.* The list
+*Why the MIP engine solves a continuous relaxation.* The list
 [`CFLBForm-ldvscuts.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBForm-ldvscuts.txt)
 compares the `LD` bound with that of $B_1$ solved by
 [`CFLBSCfg-ldvscuts.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBSCfg-ldvscuts.txt),
-whose `GRBMILPSolver` has the default `intRelaxIntVars` 0 and a node limit
-of 1. The problem is then declared to the engine as a MILP, and the bound that
-it reports at the end of the root node is that of the problem after its MIP
-presolve, with the separated strong constraints; the reductions of the
-presolve can move this bound away from the strong LP value. The difference
-with the `LD` bound then has no definite sign, and it is larger than the
-tolerance on some instances, which is why
-[`batches/batch-ldvscuts`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/batches/batch-ldvscuts)
-is not among the tests of `ctest`. With `intRelaxIntVars` 2, as in the `cuts`
-and `LD` arrangements, the engine solves pure LPs within the separation loop
-of `MILPSolver`, at most `intMaxCutPasses` times
+whose `GRBMILPSolver` has `intRelaxIntVars` 2: the engine solves pure LPs
+within the separation loop of `MILPSolver`, at most `intMaxCutPasses` times
 ([§6.10](06-solver.md#sec-6-10)), and the equality of [Lemma
 R3.1](R3-cfl-three-ways.md#lem-R3-1) holds, as
-[`batches/batch-ld`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/batches/batch-ld)
-checks.
+[`batches/batch-ldvscuts`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/batches/batch-ldvscuts)
+checks within `ctest` (since the next release; before, it used
+`intRelaxIntVars` 0 and was not among the tests). With `intRelaxIntVars` 0
+and a node limit of 1, instead, the problem is declared to the engine as a
+MILP, and the bound that it reports at the end of the root node depends on
+when the engine stops calling the separation of the strong constraints and
+on what it does at the root with the integrality of $y$; the difference with
+the `LD` bound then has no definite sign, and it is larger than the
+tolerance on some instances.
 
 ## Variations
 

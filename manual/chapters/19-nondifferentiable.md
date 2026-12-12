@@ -124,7 +124,25 @@ the value at $\bar x$ of its $i$-th linearization and $LB^k$ a lower
 bound on it. Its *dual* form is the Lagrangian dual of (19.2), whose
 main variables are the convex multipliers $\theta^k_i$ of the
 linearizations
-([`MasterProblemBlock.h:10-53`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L10-53)).
+([`MasterProblemBlock.h:10-75`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L10-75)).
+
+The names of the two forms are those of the MP as an optimization problem in
+its own right, and they are the reverse of those of the decomposition
+literature: when $f$ is the Lagrangian function of $\max \{ c u : A u = b ,\;
+u \in U \}$ ([§13.2](13-function-family.md#sec-13-2)), the primal MP (19.2)
+is the "dual" master $(\Delta)$, a problem in the multipliers $x$, while the
+dual MP is the "primal" master $(\Pi)$ of Dantzig-Wolfe decomposition
+([Dantzig and Wolfe 1960](Z-bibliography.md#ref-dantzig1960)), a problem in
+the convex multipliers $\theta$ of the solutions $u_i$ that the oracle has
+produced. With $\bar u = \sum_i \theta_i u_i$, the dual MP reads $\max \{ c
+\bar u + \bar x z - D^*_t(-z) : z = b - A \bar u ,\; \sum_i \theta_i = 1 ,\;
+\theta \ge 0 \}$, where $D^*_t$ is the conjugate of the stabilizing term,
+i.e., $\frac{t}{2} \| \cdot \|_2^2$ for the proximal one, $t \| \cdot \|_1$
+for the trust region and, without stabilization, the indicator of $\{ 0 \}$
+(apart from the box of the variables), which forces $z = 0$: with `kNone` the
+dual MP is therefore the restricted Dantzig-Wolfe master $\max \{ c \bar u :
+A \bar u = b \}$, and $\theta$ gives the convexified solution $\bar u$.
+
 Each *hard* component, i.e., one known only through its oracle, is a
 `PolyhedralFunctionBlock` sub-`Block` holding $B^k$ in the form of the
 MP. An *easy* component has instead a compact convex description (in
@@ -258,9 +276,9 @@ incremental version with upper models of [van Ackooij and Frangioni
 2018](Z-bibliography.md#ref-vanackooij2018) and with the easy components of
 [Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). Its
 parameter `intMPStbl` chooses the stabilization (0 to 4, i.e., `kProximal`,
-`kLevel`, `kDoublyStabilized`, `kNone` and `kTrustRegion`, the value 3 with
-the primal MP only), `intMPPrimal` the form of the MP, and the file
-`strMPBSolverCfg` the `BlockSolverConfig` that gives the MP its `:Solver`;
+`kLevel`, `kDoublyStabilized`, `kNone` and `kTrustRegion`), `intMPPrimal`
+the form of the MP, and the file `strMPBSolverCfg` the `BlockSolverConfig`
+that gives the MP its `:Solver`;
 with easy components (`intDoEasy`) the MP is the dual one. We describe the
 method by [Algorithm 19.1](19-nondifferentiable.md#alg-19-1), from which we
 omit the vertical linearizations, the start from a point out of $X$ and the
@@ -309,7 +327,16 @@ At line 12, the
 bounds on $f(x)$ come from the components already evaluated and, for the
 others, from their models and (with bit 4 of `intTrgtMng`) from their
 Lipschitz constants; a decision may thus be taken before all the components
-have been evaluated. In this loop `dblMinNrEvls` sets how many components are
+have been evaluated. Bits 0 to 3 of `intTrgtMng` pass the decision on to the
+`:Solver` of each component: bits 0 and 1 give it, as `dblLwCutOff` and
+`dblUpCutOff` (exchanged for a concave function), the values of the component
+beyond which the NS and the SS, respectively, are certain whatever it
+returns, the targets less what the other components contribute, and bits 2
+and 3 give it, as `dblRelAcc`, the gap between the two cutoffs (bit 2) or
+(almost) the accuracy that the method has currently achieved (bit 3), the
+larger one if both are set
+([`BundleSolver.cpp:6262-6305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6262-6305)).
+In this loop `dblMinNrEvls` sets how many components are
 evaluated in any case, and with `dblIncrCost` the others are evaluated anyway
 when this is cheap with respect to a MP. For the NS, the target of $m_1$
 (`dblm1`) is $f(\bar x) + (1 + m_1) v^*$ when $m_1 \le 0$, as in the shipped
@@ -327,28 +354,48 @@ $\frac{t}{2} \| z^* \|^2$ and $\sigma^*$ of comparable size); the
 counters `intMnSSC` and `intMnNSC` of consecutive SS and NS before $t$
 may grow or shrink, by factors in given ranges and always within
 [`dbltMinor`, `dbltMaior`]; and heuristics that pick the new value out
-of the data of the current iteration. In the doubly stabilized mode
+of the data of the current iteration. While some component has no
+subgradient yet (a vertical linearization, which only cuts its domain,
+does not count), $t$ is `dbltEmpty`, `dbltMinor` by default, so that the
+MP gives the point of the domain closest to the stability centre also
+when the 0-th component is not null, as in a Lagrangian dual whose
+relaxed rows have a right-hand side (since SMS++ 0.9.0 for each component,
+before only when all of them had nothing); an MP found empty with that $t$,
+which may only be badly scaled when vertical linearizations of a far
+point cut it, is solved again with the previous $t$ before it is
+believed. In the doubly stabilized mode
 each SS sets $t \leftarrow t (1 + \mu)$, with $\mu$ the multiplier of
 the level constraint. In the level stabilization the level is
 $f(\bar x) - \Delta$, with $\Delta = (1 - m_l)( f(\bar x) - LB )$ when
 a lower bound $LB$ is known ($m_l$ = `dblLStabM`) and $\Delta$
 exogenous otherwise, an empty level set making the level a valid lower
-bound.
+bound. With the pure level stabilization, a NS after which the MP is
+unchanged multiplies $\Delta$ by `dblLStabIncr` instead of shortening it (a
+level noise reduction), and `intMaxLevelNR` consecutive ones stop the method
+with `kLowPrecision`.
 
 *The metric.* With `set_metric()` the MP has the diagonal metric $w$ of
 [§19.2](19-nondifferentiable.md#sec-19-2), and the norm of $z^*$ in the
 stopping test and in the heuristics of $t$ is
 $( \sum_i w_i ( z^*_i )^2 )^{1/2}$, while the Lipschitz constants of the
-components stay Euclidean (since SMS++ 0.9.0). The method can also update
-the metric, at up to `intMetricUpd` serious steps. The complexity
+components stay Euclidean (since SMS++ 0.9.0). The file `strMetricFile`,
+if given, holds the metric with which the MP is formed. The method also
+updates the metric by itself, at up to `intMetricUpd` serious steps (30 by
+default, since SMS++ 0.9.0; 0 keeps the metric given, if any); the
+parameter is ignored with a stabilization other than the proximal one, and
+with the fixed curvature of the dual MP (`intMPFixQuad`). The complexity
 bounds of the methods of the bundle family depend on the instance through
 the product of $\sum_i ( x^*_i - x^0_i )^2 / w_i$, the squared distance of
 the optimum from the starting point, and of $\sum_i w_i G_i^2$, with $G_i$
 a bound on the $i$-th component of the subgradients; by Cauchy-Schwarz, the
 product is smallest for $w_i \propto | x^*_i - x^0_i | / G_i$. At a
 serious step the distance is estimated by that ($\Delta_i$) of the
-stability center from the starting point, and $G_i$ by the linearizations
-in the bundle. A coordinate that has not moved gets the average $m$ of the
+stability center from the starting point, and $G_i$ by the sum of the
+bounds that the `Function`s of the hard components give on the $i$-th
+component of their subgradients (`get_Lipschitz_constants()`, which
+`LagBFunction` computes from the `BoxSolver` of its inner `Block`), or by
+the largest $| g_i |$ of the linearizations in the bundle when some of them
+gives none. A coordinate that has not moved gets the average $m$ of the
 $\Delta_j G_j$, i.e., the candidate is $w'_i = ( \Delta_i + m / G_i ) /
 G_i$, normalized to the geometric mean of the current weights (to which $t$
 is tuned). It is taken only if some weight changes by a factor
@@ -358,7 +405,12 @@ noise of the estimates. It is fair to remark that such an estimate is only
 as good as its distances; hence, when the method without a metric hardly
 moves from the starting point, its first serious steps say little about
 $x^*$, and a metric given at the start (say, from the duals of a continuous
-relaxation) is usually preferable.
+relaxation) is usually preferable. On the Lagrangian dual of the
+fixed-charge network design problem, the updates together with the
+structural scaling of the relaxed constraints of the `LagrangianDualSolver`
+(`intRowScaling` 1, [§14.2](14-lag-benders-bfunction.md#sec-14-2)) solve
+the most instances among the scalings that we compared; hence both are the
+defaults.
 
 *Management of the bundle.* At most `intBPar2` linearizations are kept
 per component, between `intBPar4` and `intBPar3` new ones are fetched
@@ -391,8 +443,9 @@ them).
 | `dblCmpAggr` | 0 | aggregation of the hard components |
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
 | `dblMPXRefTol` | 0 | how far the stability centre moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
-| `intMetricUpd` | 0 | serious steps at which the metric of the stabilizing term may be updated, 0 none (since SMS++ 0.9.0) |
+| `intMetricUpd` | 30 | serious steps at which the metric of the stabilizing term may be updated, 0 none; proximal stabilization only (since SMS++ 0.9.0) |
 | `dblMetricWorth`, `dblMetricStep` | 2, 0.5 | change of a weight that makes an update worth it, step of an update (since SMS++ 0.9.0) |
+| `strMetricFile` | empty | text file with the number of `Variable`s and a weight for each, the initial metric (since SMS++ 0.9.0) |
 
 As for convergence, we only state it in the simplest case, i.e., with exact
 oracles and the proximal stabilization, in which the SS test of line 12
@@ -429,7 +482,7 @@ tighter than `dblRelAcc`. We are then in the stabilized cutting-plane
 method of [van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016),
 with the stabilization relaxed by degrees as in
 [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3020-3126`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3020-3126)).
+([`BundleSolver.h:3035-3141`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3035-3141)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -464,7 +517,13 @@ $t$, multiplied by `dblmxIncr` at each enlargement), so that after $\lceil 1 /
 p \rceil$ enlargements it is the whole one. With only binary variables, a
 region in which the center is optimal is then excluded by the reverse local
 branching constraint, and a stabilized MP that these constraints make empty is
-taken as a local optimum. With the proximal term, $t_{max}$ is `dbltMaior` and
+taken as a local optimum. The local branching constraint is
+$\sum_{j : \bar x_j = 1} (1 - x_j) + \sum_{j : \bar x_j = 0} x_j \le
+\kappa$, the sums running over the binary variables, which limits to $\kappa$
+the number of those that differ from $\bar x$, and the reverse one is the
+same sum $\ge \kappa + 1$
+([`MasterProblemBlock.h:1834-1883`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L1834-1883)).
+With the proximal term, $t_{max}$ is `dbltMaior` and
 $m_{incr}$ is `dblmxIncr`. At line 12, $\ell$ is the value of the MP less the
 gap of its `:Solver`; if that MP is unbounded, $t$ is increased tenfold and
 the stabilization is kept from then on. All the parts of [Algorithm
@@ -539,8 +598,9 @@ and one based on the outcome of each step (1), `intMLTrainOnline` 1 trains the
 network at the end of each `compute()`, and `dblMLTPenalty` (since SMS++
 0.9.0) weighs a term $\lambda t^2 / 2$ that keeps the loss 0 from pushing $t$
 up without end. One network can be shared among several solvers, one per
-instance, to train it over many instances. Torch is given $\max \{ 1 ,$
-`intMaxThread` $\}$ threads, and hence the default run is reproducible; with
+instance, to train it over many instances. Torch is given
+`intMaxThread` threads (one per core with 0), and hence the default run,
+with 1, is reproducible; with
 more threads, the order of the sums of the network, and with it the
 trajectory, may change from a run to the next. The default run does not depend
 on the initial weights: with `intMLFeatures` 1 the last layer starts null, and
@@ -566,7 +626,8 @@ component, and (since SMS++ 0.9.0) the diagonal metric of the proximal term,
 which it sees as the Euclidean term in the variables $\delta$ with
 $d = S \delta$ and $S = diag( \sqrt{w} )$: the rows and the linear part
 are multiplied by $S$, and the box is divided by it. A change of the metric
-only rebuilds the state of BDMinQuad, and the bundle of the MP is kept. It throws `std::invalid_argument` on the dual MP, easy components,
+only rebuilds the state of BDMinQuad, and the bundle of the MP is kept. It
+throws `std::invalid_argument` on the dual MP, easy components,
 linear constraints, a hosted `Block`, integer coordinates, a quadratic 0-th
 component, the scaling of the components, a concave component, a hard
 component that is not a `PolyhedralFunctionBlock`, a center out of the box,
@@ -579,9 +640,15 @@ entries of the matrix $Q$ of the method are computed (eagerly, a whole row
 when an item enters, or lazily, the default), and `intBDMQPricing` whether the
 reduced costs are computed by $Q$, by $z$ or, by default, by a choice made at
 each pass. Finally, `strBDMQCosts` names a cost table of its kernels written
-by `bdmq_calibrate` (empty for the built-in one). We remark that the module is
-private: its submodule is not checked out by default (`update = none`), and
-`BUILD_BDMinQuadSolver` stays off until it is.
+by `bdmq_calibrate` (empty for the built-in one). Since SMS++ 0.9.0,
+`dblLwCutOff` and `dblUpCutOff`, in the frame of the `Objective` of the MP,
+stop the solve with `kCutOff` at the first restricted optimum where a point,
+or a bound, reaches them (the latter only with no box; `get_lb()` and
+`get_ub()` say which), so that the improvement cutoff of
+`set_improvement_cutoff()` is honoured; a `kCutOff` with no point, which only
+the upper cutoff gives, is returned by `solve_master()` with no solution read.
+We remark that the module is private: its submodule is not checked out by
+default (`update = none`), and `BUILD_BDMinQuadSolver` stays off until it is.
 
 ## 19.6 `SubGradSolver` {#sec-19-6}
 
@@ -940,6 +1007,12 @@ str_LDSlv_ISName BundleSolver         # the inner Solver used by
                                       # LagrangianDualSolver
 strMPBSolverCfg  MPBCfg.txt
 ```
+
+The simplex of that `GRBMILPSolver`, like that of every master problem of the
+tests, gives way to the barrier after `intIPMFallback` 100000 iterations, with
+`BarConvTol` $10^{-12}$ (since SMS++ 0.9.0; cf.
+[§6.10](06-solver.md#sec-6-10)): on the largest instances of `MMCFBlock` it
+would otherwise stall for millions of iterations.
 
 The differential `ComputeConfig`
 [`MMCFBlock/LDCfg-ML-K.txt`](https://gitlab.com/smspp/tests/-/blob/develop/MMCFBlock/LDCfg-ML-K.txt),

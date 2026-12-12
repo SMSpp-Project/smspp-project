@@ -114,3 +114,6 @@
 [submodule "CSPBlock"]
 	path = CSPBlock
 	url = ../cspblock.git
+[submodule "PlanningBlock"]
+	path = PlanningBlock
+	url = ../planningblock.git

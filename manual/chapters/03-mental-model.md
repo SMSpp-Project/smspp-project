@@ -144,7 +144,7 @@ The `Variable`s are, for now, an exception to this rule: the
 `:Block`s of the running examples construct them in `load()`, since the
 `:Solver`s report their solution by writing it into them, although a
 "physical" `:Solver` (`MCFSolver`, `MCFLemonSolver`, the
-`:BinaryKnapsackSolver`s, `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`
+`:BinaryKnapsackSolver`s, the DP `:Solver`s of the thermal and nuclear units
 and the `:Solver`s of `SVMBlock`) can return its `Solution` without
 them; this part of the interface is not yet settled
 ([§9.7](09-solution.md#sec-9-7)).

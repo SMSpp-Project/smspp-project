@@ -216,8 +216,10 @@ main predefined parameters are the following:
 - of type `int`: `intMaxIter` (the maximum number of iterations of
   the next call to `compute()`, after which `kStopIter` is returned;
   what an iteration is depends on the `:Solver`), `intMaxThread` (the
-  maximum number of threads that `compute()` can spawn, 0 meaning
-  that it only uses the thread that calls it) and `intEverykIt` (how
+  maximum number of threads that `compute()` can use, 1 meaning that it
+  only uses the thread that calls it and 0 that it uses as many as it
+  sees fit, up to all the cores, as the solvers of MILP do; since the
+  next release) and `intEverykIt` (how
   often, in iterations, the events of type `eEverykIteration` are
   called, 0 meaning never), all three from `ThinComputeInterface`,
   plus `intMaxSol` (the maximum number of different solutions to keep
@@ -239,7 +241,8 @@ main predefined parameters are the following:
 - of type `std::string`: `strLogFileName` (the name of the file of
   the log), from `Solver`.
 
-The defaults are `intMaxIter` $= \infty$, `intMaxThread` $= 0$,
+The defaults are `intMaxIter` $= \infty$, `intMaxThread` $= 1$ (but a
+`:MILPSolver` takes that of the solver it wraps),
 `intEverykIt` $= 0$, `intMaxSol` $= 1$, `intLogVerb` $= 0$, `intMaxDSol`
 $= 1$, `dblMaxTime` $= \infty$, `dblEveryTTm` $= 0$, `dblRelAcc`
 $= 10^{-6}$, `dblAbsAcc` $= \infty$, `dblUpCutOff` $= +\infty$,
@@ -507,13 +510,26 @@ class can give, respectively, a direction of unboundedness of the primal
 | `QuadProgMILPSolver` | quadprog | strictly convex QP, dense | relaxed | no | no |
 | `HPIPMMILPSolver` | HPIPM (0.1.2) | convex QP, dense | relaxed | no | no |
 | `PERMONMILPSolver` | PermonQP on PETSc (3.22) | convex QP, large and sparse, Hessian positive definite on the null space of the equalities | relaxed | no | no |
+| `FASTQPAMILPSolver` (since SMS++ 0.9.0) | none, the branch-and-bound of [Buchheim et al. 2016](Z-bibliography.md#ref-buchheim2016) | convex MIQP, linear rows, few of them; a singular Hessian by a shift on the bounded integer variables and proximal-point iterations on the continuous ones | yes | no | no |
 
-All of them give dual solutions of a continuous problem. Note that "convex
-QP" includes the Linear Programs, since the Hessian is only required to be
-positive semidefinite, save for three classes: `QPMADMILPSolver` and
-`QuadProgMILPSolver` need it positive definite, and on a Linear Program they
-end with `kError` unless it is regularized, while the methods of
-`PERMONMILPSolver` may not converge on it. Furthermore, `PIPSMILPSolver` needs
+All of them give dual solutions of a continuous problem, and
+`FASTQPAMILPSolver` those of the continuous relaxation at the node of its
+best solution. Note that "convex QP" includes the Linear Programs, since the
+Hessian is only required to be positive semidefinite, save for three
+classes: `QPMADMILPSolver` and `QuadProgMILPSolver` need it positive
+definite, and on a Linear Program they end with `kError` unless it is
+regularized, while the methods of `PERMONMILPSolver` may not converge on it.
+`FASTQPAMILPSolver` makes a singular Hessian positive definite by a term
+that is not larger than the objective within the bounds, so that the
+bounds of its nodes stay valid: on the bounded integer variables, fixed
+first, the term is a constant once they are fixed, and the continuous
+problems are solved exactly by proximal-point iterations, which also tell
+an unbounded one; it ends with `kError` only on a Hessian singular on
+unbounded integer variables, or on unbounded continuous ones when there are
+integer variables. Being meant for few rows, it does not reach a problem
+whose nodes have a dual with many rows, degenerate, as the dual master
+problem of a bundle method with hundreds of cuts, whose bounds are rows
+(it solves the primal master problems). Furthermore, `PIPSMILPSolver` needs
 a `Block` with at least one sub-`Block`; hence, not every `:MILPSolver` solves
 an arbitrary Linear Program. Each header lists the other limitations of its
 engine (e.g., whether it has a time limit, a warm start, a detection of
@@ -534,7 +550,16 @@ badly scaled LP on which the dual simplex fails; only then does it answer
 not feasible goes through the same attempts, and if none of them gives a
 feasible solution `compute()` returns `kLowPrecision` (since SMS++ 0.9.0),
 with no bound on either side and no primal solution, its dual solution being
-still available (e.g., for the cut of a Benders subproblem).
+still available (e.g., for the cut of a Benders subproblem). Before the
+last attempt and after it, however, an LP in either state whose dual
+solution is feasible, and whose primal solution violates no row and no bound
+by more than the `primal_feasibility_tolerance` of HiGHS plus `RoundoffTol`
+(1e-12) times the magnitude of that row or bound, is taken as solved, with
+`kOK`, its bounds and its primal solution (since SMS++ 0.9.0): the absolute
+tolerance of HiGHS is below the rounding of rows whose sides are, say,
+1e+10, as in a Benders master problem with the costs of a power system,
+where HiGHS would otherwise refuse an optimal solution, and the primal
+simplex from scratch can even call the LP unbounded.
 
 The main parameters that `MILPSolver` adds to those of
 [§6.4](06-solver.md#sec-6-4) decide how the integrality and the dynamic
@@ -615,6 +640,24 @@ on a continuous (or relaxed) problem with linear rows, an `Objective` whose
 `Function` is a `C05Function`, and an engine that gives the dual solution.
 If a residual exceeds the tolerance, `compute()` returns `kError`, while the
 solution can still be read and `get_kkt_residuals()` gives the three values.
+
+With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
+simplex of a continuous problem is stopped after $k$ iterations, and the
+problem is solved again by the barrier; nothing changes if the method is
+already the barrier, and only `GRBMILPSolver` and `CPXMILPSolver` implement
+it. This is meant for a problem that is re-solved many times from the
+previous basis, like the master problem of a bundle method, on which the
+simplex of a QP may stall for millions of iterations that the barrier does in
+a few dozen. Of course, the barrier gives its multipliers only to the
+precision of its own stopping test, which has to be tightened where the
+multipliers matter: the master problems of the tests use `BarConvTol`
+$10^{-12}$ with GUROBI (cf. [§19.8](19-nondifferentiable.md#sec-19-8)).
+On such a problem `GRBMILPSolver` also defers the update of the GUROBI model
+after the deletion of dynamic columns to the next solve or read (since SMS++
+0.9.0), rather than updating it at each deletion, and makes the pending
+deletions effective before adding a column, since GUROBI, given columns
+deleted and added in the same update, loses the basis and solves the next
+problem from scratch.
 
 The dual values that the engines return are written in the `RowConstraint`s
 with the sign changed, so that they follow the convention of
