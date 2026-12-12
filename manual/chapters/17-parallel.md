@@ -277,9 +277,9 @@ release, the same convention everywhere):
   instant, the dispatches of the on nodes of that instant that have been
   reached and are not dominated, and then scans them in topological order,
   which gives the schedule of the sequential search; the search with
-  `intBoundPrune` nonzero stays sequential, and so does a build in which
-  the macro `TUDPS_PARALLEL` of `ThermalUnitDPSolver.h` is set to 0, which
-  then starts no thread.
+  `intBoundPrune` 1 stays sequential, while the best-first searches of
+  `intBoundPrune` 2 that the string parameter `strAStarScheme` names (since
+  the next release) expand their nodes on the same pool.
 
 ## 17.6 Idioms {#sec-17-6}
 
