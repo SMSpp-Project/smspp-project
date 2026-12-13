@@ -330,12 +330,9 @@ from the curvature of the dual function and from the range of the
 subgradient along each multiplier, 4 and 5 from the current multipliers, and
 6 from the duals in the file `strRowScaleFile`
 ([`LagrangianDualSolver.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h),
-`intRowScaling`). The factors are given to the inner `:Solver` as the scales
-of its variables in the stopping tests (`vdblStopScale` of `BundleSolver`,
-[§19.3](19-nondifferentiable.md#sec-19-3)), which therefore stop at the same
-accuracy whatever the scaling. Together with the diagonal metric that
-`BundleSolver` updates at the serious steps
-([§19.3](19-nondifferentiable.md#sec-19-3)), the structural scaling gives the best results that we have on the
+`intRowScaling`). Together with the diagonal metric that `BundleSolver`
+updates at the serious steps ([§19.3](19-nondifferentiable.md#sec-19-3)),
+the structural scaling gives the best results that we have on the
 Lagrangian dual of the fixed-charge network design problem.
 
 The output is a dual bound and a *convexified* primal solution, i.e.,

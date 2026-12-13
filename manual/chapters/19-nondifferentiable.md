@@ -329,14 +329,7 @@ the norm of the first complete subgradient, and therefore to the scale of $f$.
 A caller that needs the bound, as the Benders decomposition does with its
 master, sets `intCertBound` 1: then the test with $t^*$ alone does not stop
 the method, which goes on until the second test certifies the bound (since
-SMS++ 0.9.0). Both tests measure $z^*$ in the original variables: if the
-$j$-th variable is $s_j$ times an original one (`vdblStopScale`, which
-`LagrangianDualSolver` sets to the factors of its scaled rows,
-[§14.2](14-lag-benders-bfunction.md#sec-14-2)), the $j$-th entry of $z^*$
-counts as $z^*_j / s_j$, and the norm is the Euclidean one also when the
-stabilizing term has a metric; hence the tests stop at the same accuracy
-whatever the scaling and the metric, and `dbltStar` and `dblNZEps` mean the
-same as without them (since SMS++ 0.9.0).
+SMS++ 0.9.0).
 At line 12, the
 bounds on $f(x)$ come from the components already evaluated and, for the
 others, from their models and (with bit 4 of `intTrgtMng`) from their
@@ -390,9 +383,9 @@ with `kLowPrecision`.
 
 *The metric.* With `set_metric()` the MP has the diagonal metric $w$ of
 [§19.2](19-nondifferentiable.md#sec-19-2), and the norm of $z^*$ in the
-heuristics of $t$ is $( \sum_i w_i ( z^*_i )^2 )^{1/2}$, while the stopping
-tests and the Lipschitz constants of the components stay Euclidean (since
-SMS++ 0.9.0). The file `strMetricFile`,
+stopping test and in the heuristics of $t$ is
+$( \sum_i w_i ( z^*_i )^2 )^{1/2}$, while the Lipschitz constants of the
+components stay Euclidean (since SMS++ 0.9.0). The file `strMetricFile`,
 if given, holds the metric with which the MP is formed. The method also
 updates the metric by itself, at up to `intMetricUpd` serious steps (30 by
 default, since SMS++ 0.9.0; 0 keeps the metric given, if any); the
@@ -458,7 +451,6 @@ them).
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
 | `dblMPXRefTol` | 0 | how far the stability centre moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
 | `intCertBound` | 0 | 1: no stop on the test with $t^*$ alone, only when the bound is certified (since SMS++ 0.9.0) |
-| `vdblStopScale` | empty | scales of the variables in the stopping tests, $z^*_j / s_j$ (since SMS++ 0.9.0) |
 | `intMetricUpd` | 30 | serious steps at which the metric of the stabilizing term may be updated, 0 none; proximal stabilization only (since SMS++ 0.9.0) |
 | `dblMetricWorth`, `dblMetricStep` | 2, 0.5 | change of a weight that makes an update worth it, step of an update (since SMS++ 0.9.0) |
 | `strMetricFile` | empty | text file with the number of `Variable`s and a weight for each, the initial metric (since SMS++ 0.9.0) |
@@ -1017,12 +1009,23 @@ carries the parameters of the decomposition and of the inner
 `MPBCfg.txt`:
 
 ```text
-dbltStar          1e+3
+intWZNorm            0
+dblRelAcc         1e-6 # relative accuracy required to solution
+dblNZEps          1e-4
+dbltStar         -1e+3
 dblm1            -0.30
 str_LDSlv_ISName BundleSolver         # the inner Solver used by
                                       # LagrangianDualSolver
 strMPBSolverCfg  MPBCfg.txt
 ```
+
+The bundle stops on the second test of line 5 alone ($t^* < 0$), in the
+infinity norm and with an absolute threshold: with the structural scaling of
+the rows of `LagrangianDualSolver`
+([§14.2](14-lag-benders-bfunction.md#sec-14-2)), the $i$-th component of $z^*$ is the residual of row $i$ relative to its
+side, so that the test is the relative feasibility test of the LP solvers,
+and the same `dblNZEps` stops all the instances of the batteries within
+$10^{-6}$ of the optimum, while a fixed $t^*$ does not (since SMS++ 0.9.0).
 
 The simplex of that `GRBMILPSolver`, like that of every master problem of the
 tests, gives way to the barrier after `intIPMFallback` 100000 iterations, with

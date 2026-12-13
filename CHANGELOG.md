@@ -16,11 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `intMetricUpd`, `dblMetricWorth`, `dblMetricStep` and `strMetricFile`,
   and `BDMinQuadSolver` with the metric; the scaling of the relaxed
   constraints of `LagrangianDualSolver` (`intRowScaling`) in section 14.2;
-  the stopping tests of `BundleSolver` measured in the original variables
-  and in the Euclidean norm (`vdblStopScale`, which `LagrangianDualSolver`
-  sets to the factors of its rows), `intCertBound` for a master whose
-  bound is read, and the global pools loaded into an unbounded
-  cutting-plane master, in sections 14.2, 14.6 and 19.3 and Table 19.1
+  `intCertBound` of `BundleSolver` for a master whose bound is read, and
+  the global pools loaded into an unbounded cutting-plane master, in
+  sections 14.6 and 19.3 and Table 19.1; the stop of the bundle of the
+  batteries of `MMCFBlock` on the relative residual of the rows in section
+  19.8
 
 - `FASTQPAMILPSolver` of `MILPSolver`, the branch-and-bound of Buchheim
   et al. (2016) for the strictly convex MIQPs with few rows, which needs no
