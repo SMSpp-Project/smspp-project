@@ -330,9 +330,29 @@ Lagrangian dual is the optimal cost partitioning over these projections,
 usually stronger than that over single variables. With
 `set_label_combination()`, the operators that induce the same transitions
 in the graph of a factor share one set of arcs and one linking row, which
-keeps the value with fewer arcs, rows and multipliers; both options are
-also given by the extra `Configuration` of the `BlockConfig`, a
-`SimpleConfiguration<std::pair<int,int>>`. In these three the
+keeps the value with fewer arcs, rows and multipliers. A fifth value
+(`kChoose`, since the next release) picks `kGroups` or `kStatic` when the
+structure is set, the former when its graphs are small enough and its
+relaxation at the initial state is enough above that of the latter. In
+`kStatic` and `kGroups` (since the next release) the `AbstractBlock` of the
+counts may also hold dynamic rows that strengthen the relaxation: the
+landmark rows $\sum_{o \in L} Y_o \geq 1$ of the disjunctive action
+landmarks $L$ of LM-cut at the initial state (`set_landmark_rows()`),
+renewed as the task changes, and the transport rows
+(`separate_transport_rows()`, `add_transport_rows()`), which for a fact
+$u = b$ whose producers all fix a variable $v$, and a set $S$ of values of
+$v$, bound the operators that consume $u = b$ with $v \in S$ by those that
+produce it with $v \in S$, the entries of $v$ into $S$ and the indicator
+that $u = b$ and $v \in S$ hold in the initial state; only their
+right-hand side follows the initial state, and the most violated of each
+pair is found by a minimum cut in the domain transition graph of $v$.
+`prune_task()` removes beforehand the operators that the $h^2$ mutexes of
+the task prove dead. These options are given by the extra `Configuration`
+of the `BlockConfig`, a `SimpleConfiguration<std::pair<int,int>>` for the
+groups alone or, since the next release, a map from the name of each
+option (`groups`, `landmarks`, `h2`, `h2_time`, `h2_memory`,
+`choice_solver`, `choice_ratio`, `choice_arcs`, `choice_time`) to its
+`Configuration`. In these three the
 father has the shape that `LagrangianDualSolver` decomposes, with each
 `MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The fourth
 (`kStar`) takes the second to the star topology of Gnad and Hoffmann, in
@@ -397,7 +417,22 @@ file `str_PSS_BSCfg`) of a copy of the `PlanningBlock` with that state as
 its initial state, reoptimized from one state to the next, so that the
 same relaxations that bound the prefixes of `PlanningRelaxationSolver`
 guide the search, and a state whose relaxation has no solution is a dead
-end. The tests of the
+end. Its parameter `intPSSHeur` selects the heuristic: the inner
+`:Solver` alone (0); the bounds that the dual solutions of the relaxation
+in some states give in any other state by one look-up per `MCFBlock`,
+as potentials, to order the states before the inner `:Solver` is called
+(1) or alone (2); the saturated cost partitioning over the projections of
+the task on its interesting patterns (3), over the Cartesian abstractions
+of its landmark subtasks refined by CEGAR (4), or over both (5), whose
+abstract states with no path to the goal also prune the dead ends
+(`intPSSDeadEnds`). The successors of a state may be those of a strong
+stubborn set alone (`intPSSStubborn`, 1 by default); a satisficing search
+may give a plan of cost $U$ first (`intPSSUBSearch`), below which A* then
+searches, proving the plan optimal without expanding the states of
+$f = U$; and `intPSSTRounds` and `intPSSTState` (0 by default) separate
+the transport rows in the relaxation of the initial state, for every
+worker, and of every state solved, for the worker that solves it. The
+tests of the
 module are in its `test/` directory, and the battery in the suite
 `tests/PlanningBlock`.
 

@@ -1625,7 +1625,9 @@ and one is empty when no operator applies to its state or, with
 `intPRSTransp` set, when a cheaper prefix has reached the same state before,
 which prunes the duplicates of the graph of the states as the closed list of
 A* does (the table being that of one solver, i.e., of one worker of a
-parallel exploration). Its `branch()` gives a child per available operator
+parallel exploration, and emptied, since the next release, when the goal,
+the costs or the available operators change, since the cost of a state
+then changes too). Its `branch()` gives a child per available operator
 that applies to the state, so that the children partition the plans with the
 prefix.
 
