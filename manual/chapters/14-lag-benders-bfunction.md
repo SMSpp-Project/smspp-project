@@ -330,9 +330,12 @@ from the curvature of the dual function and from the range of the
 subgradient along each multiplier, 4 and 5 from the current multipliers, and
 6 from the duals in the file `strRowScaleFile`
 ([`LagrangianDualSolver.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h),
-`intRowScaling`). Together with the diagonal metric that `BundleSolver`
-updates at the serious steps ([§19.3](19-nondifferentiable.md#sec-19-3)),
-the structural scaling gives the best results that we have on the
+`intRowScaling`). The factors are given to the inner `:Solver` as the scales
+of its variables in the stopping tests (`vdblStopScale` of `BundleSolver`,
+[§19.3](19-nondifferentiable.md#sec-19-3)), which therefore stop at the same
+accuracy whatever the scaling. Together with the diagonal metric that
+`BundleSolver` updates at the serious steps
+([§19.3](19-nondifferentiable.md#sec-19-3)), the structural scaling gives the best results that we have on the
 Lagrangian dual of the fixed-charge network design problem.
 
 The output is a dual bound and a *convexified* primal solution, i.e.,
@@ -737,7 +740,11 @@ cutting-plane method by asking the `BendersBFunction`s for linearizations
 ([van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016)). With
 continuous $x$ this solves $(O')$; with integer $x$, it solves either its
 continuous relaxation or, with a `BundleSolver` that keeps them integer, the
-stabilized decomposition over the integer $x$.
+stabilized decomposition over the integer $x$. The bound of the
+decomposition is the lower bound that the master gives, which a
+`BundleSolver` certifies only when $z^*$ is "0"; with `intCertBound` 1 in
+the configuration of the master it does not stop before (since SMS++ 0.9.0;
+e.g., `BDSMCfg-INV.txt` of the tests of `TwoStageStochasticBlock`).
 
 *The MILP regime* (`int_BDSlv_Regime` 1). The master is a MILP with one
 epigraph `Variable` $\eta^k$ per subproblem (`int_BDSlv_CutType` 0, the
