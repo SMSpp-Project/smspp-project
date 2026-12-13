@@ -79,7 +79,7 @@ named in the configuration of the `:Solver` that uses them.
 | `MCFBlock` | `MCFBlock` | |
 | `MCFClassSolver` | | `MCFSolver` (a template over the `MCFClass` solvers) |
 | `MCFLemonSolver` | | `MCFLemonSolverNetworkSimplex`, `MCFLemonSolverCycleCanceling`, `MCFLemonSolverCostScaling`, `MCFLemonSolverCapacityScaling`, each as `< GR , C , V >` with `GR` either `SmartDigraph` or `MCFListDigraph` |
-| `MMCFBlock` | `MMCFBlock`, `MMCFNetworkDesignBlock` | |
+| `MMCFBlock` | `MMCFBlock`, `MMCFNetworkDesignBlock` | `MMCFMaxMinSolver` (since SMS++ 0.9.0) |
 | `BinaryKnapsackBlock` | `BinaryKnapsackBlock` | `DPBinaryKnapsackSolver`, `CoreDPBinaryKnapsackSolver`, `COMBOBinaryKnapsackSolver`, `RECORDBinaryKnapsackSolver` (these two with COMBO and RECORD), `GreedyRelaxationBinaryKnapsackSolver` |
 | `MultiKnapsackAssignBlock` | `MultiKnapsackAssignBlock` | |
 | `GeneralizedAssignmentBlock` | `GeneralizedAssignmentBlock` | `RepairGeneralizedAssignmentSolver` (since the next release) |
@@ -98,7 +98,7 @@ named in the configuration of the `:Solver` that uses them.
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver`, `TableCSPSolver` |
 | `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver`, `PlanningSearchSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
-| `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver` |
+| `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver`, `HQPDAQPSolver` (since SMS++ 0.9.0, built where DAQP is) |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver`, `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
 | `BundleSolver` | | `BundleSolver`, `ParallelBundleSolver`; `BundleSolverML` in the library `BundleSolverML`, built where Torch is |
 | `BDMinQuadSolver` (not distributed) | | `BDMinQuadSolver` (a `:Solver` of the primal `MasterProblemBlock`) |
@@ -400,6 +400,123 @@ guide the search, and a state whose relaxation has no solution is a dead
 end. The tests of the
 module are in its `test/` directory, and the battery in the suite
 `tests/PlanningBlock`.
+
+*`HQPBlock`.* This `Block` represents a hierarchical (lexicographic) Quadratic
+Program in $n$ variables $x$ with $P$ levels, level 0 having the highest
+priority
+([`HQPBlock.h`](https://gitlab.com/smspp/hqpblock/-/blob/develop/include/HQPBlock.h)).
+Level $p$ has the equality rows $W^e_p ( A_p x - b_p ) = v_p$ and the
+inequality rows $W^i_p ( C_p x - d_p ) \le w_p$, $w_p \ge 0$, with diagonal
+weights $W^e_p$ and $W^i_p$. It is the problem
+$$
+\min \Bigl\{ \tfrac{1}{2} \| v_p \|^2 + \tfrac{1}{2} \| w_p \|^2 +
+\tfrac{\varepsilon}{2} \sum_j r_j ( x_j - c_j )^2 \;:\;
+v_q = v^*_q ,\; w_q = w^*_q \;\; q < p \Bigr\} ,
+$$
+where the slacks of the higher levels are fixed at their optimal values, as in
+[Escande et al. 2014](Z-bibliography.md#ref-escande2014). Hard rows outside the
+levels (linear, convex quadratic, sum-exp or $p$-norm ones) hold at all of
+them. Moving from a level to the next one is a set of `Modification`s of the
+same abstract representation, and so is a change of the data (e.g., a new step
+of a Model Predictive Control). The nonlinear hard rows are imposed by the cuts
+of an outer approximation, which `generate_dynamic_constraints()` separates at
+the current $x$ into the dynamic group `"hard_cuts"`; a `:MILPSolver` with
+`intRelaxIntVars` 2 solves and separates in a loop
+([§6.10](06-solver.md#sec-6-10)). `HQPSolver` solves the levels one after the
+other, each by an inner `Solver` attached to the `HQPBlock` (the
+`BlockSolverConfig` of `strInnerBSC`). `HQPStageSolver` solves one level of a
+hierarchy with the stage structure of an optimal control problem, by a primal
+active-set method whose subproblems are solved by a Riccati recursion over the
+stages. Finally, `HQPDistBlock` splits the hierarchy among sub-`Block`s, one
+for each robot of a multi-robot Model Predictive Control, and an `HQPSolver`
+whose inner `Solver` is a `LagrangianDualSolver` (or a
+`BendersDecompositionSolver`) solves it by decomposition.
+
+The `BlockConfig` of the `HQPBlock` decides how its hard rows enter the model.
+Bit 1 of `static_constraints` has the quadratic hard rows imposed by cuts as
+well, for the inner `Solver`s that take no quadratic row; the rest of this
+paragraph holds since SMS++ 0.9.0. With bit 2 the linear hard inequality rows
+are lazy, i.e., each of them enters the dynamic group `"hard_lazy"` only once
+the current $x$ violates it. A `SimpleConfiguration< std::pair< int , int > >`
+gives as its second entry the largest number $k$ of rows (the most violated
+ones) that enter at each separation. With bits 2 and 4, the lazy rows with a
+single nonzero are rather bounds, in the static group `"hard_bounds"`, always
+in the model. A third entry $h$, in a
+`SimpleConfiguration< std::vector< int > >`, gives each nonlinear row a few
+initial cuts at points of its boundary known a priori, which save the first
+solves of the loop and are never removed. The bits 1, 2 and 4 of
+`static_variables` select the lifted formulation of, respectively, the sum-exp
+rows, the $p$-norm rows and the quadratic rows with a diagonal Hessian (the
+other quadratic rows are not lifted). In it, each term of a row has an
+auxiliary column and is cut in the space of that column and of $x$, and its
+cuts stay valid when the data change. The cuts in the space of $x$ only may
+need exponentially many more rows to give the same outer approximation
+([Lubin et al. 2016](Z-bibliography.md#ref-lubin2016)). A `dynamic_constraints`
+that is a `SimpleConfiguration< std::vector< double > >` gives the tolerance of
+the separation and the bits of its method, followed by the number of cuts that
+a violated row gets at each separation (1 by default). Its last entry is the
+number of consecutive separations after which an inactive cut is removed, and
+its default 0 keeps all the cuts, since their removal may make the loop of
+solves cycle. Also, a level of `HQPSolver` that its inner `Solver` ends with
+`kOK` while a row imposed by separation is still violated (e.g., because the
+loop of solves has stopped at its largest number of passes) counts as solved
+with `kStopIter`.
+
+Also since SMS++ 0.9.0, `HQPSolver` can give the levels different inner
+`Solver`s, as a `LagrangianDualSolver` does with its sub-`Block`s.
+`vstrInnerCfg` holds the filenames of some `BlockSolverConfig`s, and
+`vintLevelBSCfg[ p ]` is the position in it of that of level $p$ (a level that
+it maps to none has that of `strInnerBSC`). For instance, a dense active-set
+`Solver` may solve the small levels and another one a large level, or
+`HQPStageSolver` the levels where it applies. With `intOneInner` 1 there is
+then one inner `Solver` for each `BlockSolverConfig`. Furthermore,
+`dblSlackRelTol` $\delta$ fixes the slacks of the inequality rows of a level at
+$1 + \delta$ times their values (plus the absolute `dblSlackTol`), and the next
+levels keep each row within a fraction $\delta$ of its excess, whatever its
+scale. With `intIncremental` 1 (the default), each subproblem of
+`HQPStageSolver` writes anew only the stages whose data have changed, also from
+a `compute()` to the next one. The Riccati recursion then runs only from the
+last of them down to stage 0, as in [Nielsen and Axehill
+2018](Z-bibliography.md#ref-nielsen2018), and the result is the same, bit by
+bit. With `intRankQR` 1 (the default), the rank decisions of the recursion are
+taken by QR factorizations with column pivoting, and a singular value
+decomposition is computed only where these cannot prove the rank.
+
+`HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
+with `daqp_set_soft_weights()`. It solves all the levels of an `HQPBlock` with
+linear hard rows one after the other, on a single workspace of the dual
+active-set method of DAQP
+([Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022)). The hard rows are
+the first level of DAQP, and the rows of each level of the `HQPBlock` are soft
+constraints whose violation $s$ costs $\tfrac{1}{2} \| s \|^2$. After each
+level the slack of an equality row is fixed on both sides, and therefore the
+results are those of an `HQPSolver` with `intProxCenter` 0. It reads the data
+of the `HQPBlock`, not its abstract representation. It learns which rows have
+changed from the physical `HQPBlockMod` that the `HQPBlock` issues whenever the
+data of its linear rows change (e.g., `set_A()` or `set_hard_C()`), also when
+the change does not show in the abstract representation, as for the lazy hard
+rows not yet in the model. Between two calls to `compute()` it keeps the
+workspace and forms again only the rows that have changed; with `intWarmStart`
+1 (the default), it also starts each level from its rows in the previous
+working set. Since its rows are dense, it is meant for hierarchies of moderate
+size, such as those of a Model Predictive Control. The tests of the module are
+in its `test/` directory, and the battery in the suite `tests/HQPBlock`.
+
+*`MMCFMaxMinSolver`.* A `:Solver` of `MMCFBlock` (since SMS++ 0.9.0)
+that computes the max-min fair rates of the pairs of an origin and a
+destination of the commodities, each commodity having one origin or one
+destination, by the exact sequence of linear programs of
+[Danna et al. 2012](Z-bibliography.md#ref-danna2012) (`intSearch` chooses
+the linear or the binary and linear algorithm). All the linear programs are
+the same `Block`, built once out of the slack copy of the `MMCFBlock`
+without `Variable`s of its own, so that a `LagrangianDualSolver` can
+decompose it; a pair is frozen by changing the bound of its slack arc and
+the right-hand side of its row, and each program is solved by the
+`CDASolver` of the `BlockSolverConfig` named by `strInnerBSC`, whose result
+of low precision is used only if its bounds on the value are within
+`dblLevelTol`. The battery `batch-mmf` of the suite `MMCFBlock` of `tests`
+compares it with the exact rates on small instances of NCFlow, which
+`tools/ncflow2nc4.py` converts.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the
 non-anticipativity constraints, which tie the here-and-now `Variable`s of

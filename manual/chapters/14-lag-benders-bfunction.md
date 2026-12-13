@@ -236,7 +236,9 @@ solutions in the global pool, which is therefore kept whole, but it changes
 the value of $\varphi$ by an amount that is not known. A change that may
 shrink $X$, instead, may make some of the stored solutions infeasible: each of
 them is checked, those that are no longer feasible are deleted, and the
-`C05FunctionMod` lists them.
+`C05FunctionMod` lists them. Since the value of $\varphi$ at the stability
+centre is no longer known either, `BundleSolver` then restarts that
+component from an empty model (since SMS++ 0.9.0).
 
 The addition and removal of Lagrangian pairs, instead, change the outer
 `Variable`s, and they are issued as `C05FunctionModVarsAddd`,
@@ -868,7 +870,8 @@ master `Solver` is told of the change by the value function, and keeps its
 bundle). Two `BendersDecompositionSolver`s that keep their reformulation
 cannot share $(B)$, the second one reformulating what the first one has
 already changed: an `HQPSolver` with one of them as its inner `Solver` wants
-`intOneInner` 1, a single one for all the levels.
+`intOneInner` 1 and all its levels on the same `BlockSolverConfig` (no
+`vintLevelBSCfg`), so that a single one solves all the levels.
 
 *Nested Benders' decomposition.* A subproblem may be in the form of a
 Benders' decomposition in turn, and be solved by another

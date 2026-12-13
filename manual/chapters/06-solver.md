@@ -618,7 +618,15 @@ derived class. Note that the engine solves at most `intMaxCutPasses` problems
 separate is decided by the `Block`, typically according to the `Configuration`
 of its dynamic `Constraint`s (cf. [Chapter 11](11-configuration.md#ch-11)).
 Line 4 concerns a mixed-integer solve only, since `MILPSolver` does not check
-the cutoffs on a continuous problem, nor with `intRelaxIntVars` 2.
+the cutoffs on a continuous problem, nor with `intRelaxIntVars` 2. At line 10,
+`DAQPMILPSolver` (since SMS++ 0.9.0, with `intDAQPWarmStart` 1, the default)
+gives the new problem to the workspace of DAQP already set up, rather than
+setting DAQP up again, whenever its columns, its Hessian and its sense are
+those of the previous one. Then, if the working set of the last solve is made
+of the same constraints, with the same coefficients, its factorization is kept,
+and each new row (e.g., a cut) costs a product with the factor of the Hessian.
+Otherwise, the working set is factorized again, while the factor of the Hessian
+is still kept.
 
 The check of lines 12-13 is on when `dblKKTTol` is positive (it is 0 by
 default, save for `PERMONMILPSolver`, where it is $10^{-6}$; besides, some

@@ -129,7 +129,8 @@ problem to the codes of the same name, and `FlatZincCSPSolver` (for
 specialized solvers native to SMS++ (`DPBinaryKnapsackSolver`,
 `TableCSPSolver` for `CSPBlock`,
 `ThermalUnitDPSolver`, `SDDPGreedySolver`, `SMOSolver` for `SVMBlock`,
-`HQPSolver` for `HQPBlock`, `ScenarioReductionSolver` and
+`HQPSolver` and `HQPStageSolver` for `HQPBlock`, with `HQPDAQPSolver`
+(since SMS++ 0.9.0) where DAQP is, `ScenarioReductionSolver` and
 `CSSCScenarioReductionSolver` for the scenario reduction problem, and
 `BDMinQuadSolver` for the master problems of the bundle methods, and
 `FASTQPAMILPSolver`, since SMS++ 0.9.0, for the convex MIQPs with few
