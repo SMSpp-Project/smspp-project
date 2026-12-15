@@ -930,7 +930,11 @@ point is moved towards the last iterate by `dblX0Step`, and the run is
 repeated, at most `intMaxIter` times. With `intInitSlvr` $\ge 0$ the
 `Variable`s are first set to the solution of the `:Solver` registered to the
 `Block` at that position (e.g., a barrier method without crossover, which
-gives an interior point).
+gives an interior point). A `Block` holding a `ConeConstraint` (cf.
+[§5.3](05-variable-constraint-objective.md#sec-5-3)), in it or in a
+sub-`Block`, is refused with `std::invalid_argument` naming the cone, since
+the abstract copy holds the group of cones empty and the oracle would solve
+the linear relaxation without them (since SMS++ 0.9.0).
 
 ## 19.8 Configurations shipped with the tests {#sec-19-8}
 
