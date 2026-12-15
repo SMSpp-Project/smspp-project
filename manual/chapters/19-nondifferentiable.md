@@ -1014,6 +1014,7 @@ dblRelAcc         1e-6 # relative accuracy required to solution
 dblNZEps          1e-4
 dbltStar         -1e+3
 dblm1            -0.30
+dbltInit          1e+4
 str_LDSlv_ISName BundleSolver         # the inner Solver used by
                                       # LagrangianDualSolver
 strMPBSolverCfg  MPBCfg.txt
@@ -1026,6 +1027,10 @@ the rows of `LagrangianDualSolver`
 side, so that the test is the relative feasibility test of the LP solvers,
 and the same `dblNZEps` stops all the instances of the batteries within
 $10^{-6}$ of the optimum, while a fixed $t^*$ does not (since SMS++ 0.9.0).
+The bundle starts from $t = 10^4$ (line 6; since SMS++ 0.9.0), since the
+scaling divides the multiplier of each capacity by its side and the scaled
+space wants a larger initial $t$: from $t = 10$, most of the iterations on the
+`Canad` instances were serious steps along the same $z^*$ while $t$ grew.
 
 The simplex of that `GRBMILPSolver`, like that of every master problem of the
 tests, gives way to the barrier after `intIPMFallback` 100000 iterations, with
