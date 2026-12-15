@@ -1051,13 +1051,15 @@ identical copy of the `Block`, obtained by `get_R3_Block( nullptr )`
 ([§10.4](10-r3block.md#sec-10-4)), and therefore applying the `Change`s needs
 no synchronization. The `Change`s apply to any of the copies, since they
 identify what they change by indices or by `AbstractPath`s relative to the
-`Block`; a `Block` that gives no copy, instead, cannot be explored in
-parallel, and `compute()` throws. An inner `:Solver` that throws during any
+`Block`; a `Block` that gives no copy is copied as an `AbstractBlock` mirroring
+its abstract representation (`AbstractBlock::mirror()`), and only if the mirror
+misses something, being then a relaxation of the `Block`, it cannot be explored
+in parallel and `compute()` throws. An inner `:Solver` that throws during any
 exploration does not leave the `Block` at a node: the inner `:Solver`s are
 taken back to the root and the tree is deleted before the exception leaves
 `compute()`, and in the parallel explorations (across the tree or across the
-`:Solver`s of a node) the first exception stops the other threads and is
-thrown by `compute()` once they have all returned (since the next release).
+`:Solver`s of a node) the first exception stops the other threads and is thrown
+by `compute()` once they have all returned (since the next release).
 
 <span id="alg-16-5"></span>**Algorithm 16.5** (PARALLEL-DFS, the parallel
 depth-first exploration with $K$ workers).
