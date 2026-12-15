@@ -234,6 +234,29 @@ on a mismatch. Within a cell of a dynamic group, however, a different number
 of elements is tolerated: the `Variable`s beyond the stored values get their
 default value.
 
+Since SMS++ 0.9.0, `RowConstraintSolution` also stores the groups of
+`ConeConstraint`s (cf. [§5.3](05-variable-constraint-objective.md#sec-5-3)).
+Such a group keeps its place among the groups, with the $k$ dual values of
+each cone one after the other instead of one value per row. Since $k$ may
+differ from cone to cone, the `Solution` records the kind of each group
+(`get_static_cone_kinds()` and `get_dynamic_cone_kinds()`, i.e., $-1$ for a
+group of `RowConstraint`s and the `get_cone_kind()` of its cones otherwise)
+and where the values of each cone start (`get_static_cone_offsets()`, and
+`get_dynamic_cone_offsets()` with one vector per cell). This holds for the
+four cones of the core and, in a static group, for the classes derived from
+them. An empty static group of such a class, whose type gives no kind, and a
+dynamic group of such a class, whose cells cannot be walked without the type,
+are refused with `std::logic_error`. As for the rows, `read()`
+re-initializes on the structure of the `Block`, while `write()` throws
+`std::logic_error` if the kind of a group differs from that in the `Block`
+(e.g., second-order cones where the `Solution` holds rotated ones), if the
+offsets of a static group differ, or if those of a dynamic cell differ on
+the cones that both hold; the cones of a cell beyond the stored ones get a
+zero dual. `sum()` checks all this on the whole tree of nested `Solution`s
+before changing any value. The kinds and the offsets are serialized only if
+some group is of cones, so that the file of a `Solution` with no cone is the
+same as before.
+
 ### Dual values and their signs
 
 A `RowConstraint` $l \le g(x) \le u$ with $-\infty < l < u < \infty$ stands
@@ -389,7 +412,11 @@ $2 a_j \bar{x}_j + b_j$), and any other `Function` (say, a `QuadFunction`)
 in the `Objective` or in a row with nonzero dual value makes the function
 throw `std::logic_error`. A row with zero dual value is skipped, whatever its
 `Function`; thus, the nonlinear rows that are not active at the solution do
-not prevent the computation.
+not prevent the computation. A `ConeConstraint` among the active stuff of
+$x_j$, not relaxed and in a `Block` that counts, instead makes the function
+throw `std::logic_error`, naming the cone, whatever its dual value (since
+SMS++ 0.9.0), since how the dual $d$ of a cone enters the reduced cost
+(presumably as $( F^\top d )_j$) is still to be decided.
 
 ## 9.5 The physical Solutions of the Blocks {#sec-9-5}
 

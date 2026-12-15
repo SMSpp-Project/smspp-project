@@ -126,7 +126,11 @@ has a real-valued left/right-hand side; `FRowConstraint` carries a
 `ColVariable`. The one dual variable of a `RowConstraint` is the
 coefficient of its expression in the Lagrangian function (one value
 suffices by [Lemma 9.3](09-solution.md#lem-9-3), and its sign is that
-of [§9.4](09-solution.md#sec-9-4)).
+of [§9.4](09-solution.md#sec-9-4)). `ConeConstraint` (since SMS++ 0.9.0) says
+that an affine map $F x + g$ of its `ColVariable`s lies in a closed convex
+cone, and the dual of the four cones of the core (second-order, rotated
+second-order, exponential and power) is a vector of `VectorConeConstraint`
+([§5.3](05-variable-constraint-objective.md#sec-5-3)).
 
 **Core point.** A point in the relative interior of the feasible set of
 the master at which `BendersDecompositionSolver` generates a

@@ -274,7 +274,14 @@ on `Variable`s outside of $(B)$. If there is more than one sub-`Block`, its
 `Constraint`s are all and only the linking constraints between the
 sub-`Block`s; in any case, all of them are `FRowConstraint`s with a
 `LinearFunction` (with no constant term) inside, while `OneVarConstraint`s are
-not supported. A relaxed row has one multiplier, and therefore a ranged row
+not supported. A `ConeConstraint` among them cannot be dualized, since its
+multiplier would have to lie in the dual cone $K^*$ (cf.
+[§5.3](05-variable-constraint-objective.md#sec-5-3)), which the Lagrangian
+dual has no means to impose; `set_Block()` refuses it with
+`std::invalid_argument`, naming the cone (since SMS++ 0.9.0, while before it
+was refused as any `Constraint` that is not an `FRowConstraint`). The cones
+inside a sub-`Block`, instead, are a matter of the `:Solver` of its
+`LagBFunction`. A relaxed row has one multiplier, and therefore a ranged row
 ($-\infty < l < u < +\infty$) is refused with `std::invalid_argument`, by
 `set_Block()` or, for a dynamic row added later, by `compute()`, and so is a
 row with $l > u$; a ranged row has to be written as two one-sided ones. For
@@ -456,7 +463,13 @@ from $(\lambda, \mu)$, $A$ and $b$; the
 `BendersBFunction` stores them in its pools. For a nonlinear convex $(B)$ the
 same holds with Lagrangian duality in place of linear duality, under a
 constraint qualification
-([Geoffrion 1972](Z-bibliography.md#ref-geoffrion1972)).
+([Geoffrion 1972](Z-bibliography.md#ref-geoffrion1972)). How the dual of a
+`ConeConstraint` of $(B)$ enters $\alpha$ (presumably through the constant
+term of its affine map) is still to be decided. Hence, since SMS++ 0.9.0, a
+cone of $(B)$ that is not relaxed makes the `BendersBFunction` throw
+`std::invalid_argument`, naming the cone, whenever $\alpha$ is computed from
+the dual values, i.e., for a feasibility cut and for an optimality cut whose
+constant is not computed from the bound.
 
 The dual solution of the last `compute()` is asked of the `:Solver` of $(B)$
 once, and $g$ is computed out of it once (since SMS++ 0.9.0):

@@ -328,7 +328,13 @@ with an empty `LinearFunction` and infinite sides, a `Constraint` group of a
 type the mirror does not know is left empty, and so is a `Variable` group that
 the copy cannot make, while an `Objective` that cannot be copied is left out;
 a `Variable` group not made of `ColVariable`s, and a group whose shape the
-copy does not reproduce, are recorded as well. The weights of the `Objective`
+copy does not reproduce, are recorded as well. A group of `ConeConstraint`s
+is not copied either (since SMS++ 0.9.0): the copy has an empty group in its
+place, so that the indices of the groups still match, and an issue records
+it. The only exception is an empty group of a class derived from a cone of
+the core, which its type does not distinguish from a group of another
+`Constraint`; it is copied as an empty group with no issue, there being
+nothing to lose. The weights of the `Objective`
 and of the `Variable`s of `blck` and of its sub-`Block`s are carried over. The
 `AbstractBlock` must be empty, and mirroring twice is an error.
 
@@ -393,10 +399,10 @@ of the `Variable`s it has, of the sides of a `RowConstraint` and of the
 `Constraint`, the type and the fixing of a `ColVariable`, and the sense of the
 `Objective`. It also follows dynamic `Constraint`s added to or removed from a
 `std::list`, as well as dynamic `ColVariable`s added to one. A dynamic
-`Variable` removed, a group made of a `boost::multi_array` and an
-`NBModification` cannot be followed, and `false` is returned, meaning "the
-copy is stale": `mirror()` then has to be called again on a new
-`AbstractBlock`. A physical `Modification`, which does not concern the
+`Variable` removed, a `ConeConstraint` added, a group made of a
+`boost::multi_array` and an `NBModification` cannot be followed, and `false`
+is returned, meaning "the copy is stale": `mirror()` then has to be called
+again on a new `AbstractBlock`. A physical `Modification`, which does not concern the
 abstract representation, is ignored. The copy issues the `Modification`s of
 its changes as prescribed by the `issueAMod` of `map_forward_Modification()`
 (`eModBlck` by default), and therefore a `Solver` registered to the mirror is
@@ -554,7 +560,11 @@ the dual out of date without notice. Anything that is not a Linear Program
 makes `get_R3_Block()` throw `std::logic_error` before any object is built
 (cf. the Doxygen of `AbstractBlock::get_R3_Block()`), e.g., an integer
 `ColVariable`, a row or an `Objective` whose `Function` is not a
-`LinearFunction`, or two `Objective`s of opposite sense.
+`LinearFunction`, or two `Objective`s of opposite sense. A group of
+`ConeConstraint`s is skipped if it is empty or all its cones are relaxed, as
+a relaxed row is, and otherwise it makes `get_R3_Block()` throw
+`std::logic_error` as well, naming the first cone that is not relaxed (since
+SMS++ 0.9.0).
 
 ## 10.5 The non-trivial case: the MCF flow relaxation of CFL {#sec-10-5}
 

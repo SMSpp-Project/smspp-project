@@ -1,7 +1,7 @@
 # 5. Variable, Constraint, Objective {#ch-5}
 
 [Source: [`SMS++/include/Variable.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Variable.h), [`ColVariable.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColVariable.h), [`Constraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Constraint.h),
-[`RowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraint.h), [`OneVarConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/OneVarConstraint.h), [`FRowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/FRowConstraint.h),
+[`RowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraint.h), [`OneVarConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/OneVarConstraint.h), [`FRowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/FRowConstraint.h), [`ConeConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ConeConstraint.h),
 [`Objective.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Objective.h) (also `RealObjective`), [`FRealObjective.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/FRealObjective.h),
 [`LinearConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LinearConstraint.h), [`Group.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Group.h)]
 
@@ -11,8 +11,8 @@ together form its abstract representation. After the traits that the
 three classes share ([§5.1](05-variable-constraint-objective.md#sec-5-1)),
 we describe `Variable` and its concrete `ColVariable`
 ([§5.2](05-variable-constraint-objective.md#sec-5-2)), `Constraint` and
-its refinements, together with the convention on the sign of the dual
-variable of a `RowConstraint`
+its refinements (the cones included), together with the convention on
+the sign of the dual variable of a `RowConstraint`
 ([§5.3](05-variable-constraint-objective.md#sec-5-3)), and `Objective`
 with the rule by which the `Objective`s of a tree of `Block`s compose
 ([§5.4](05-variable-constraint-objective.md#sec-5-4)). We then show the
@@ -186,6 +186,85 @@ the standard combination is an `FRowConstraint` carrying a
 `LinearFunction`, as `MCFBlock` uses for its flow conservation
 constraints.
 
+### `ConeConstraint`
+
+[`ConeConstraint`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ConeConstraint.h)
+(since SMS++ 0.9.0) says that an affine map of its active `ColVariable`s lies
+in a closed convex cone $K \subseteq \mathbb{R}^k$,
+
+$$
+y = F x + g \in K \,,
+$$
+
+where $F$ is a sparse $k \times n$ matrix and $g \in \mathbb{R}^k$. It is not
+a `RowConstraint`, since it has no single expression between two sides. $F$
+is stored as its nonzeros, each a `Term` giving its row, the index of its
+`ColVariable` among the active ones and its coefficient, ordered by row and
+then by `ColVariable`; $g$ is stored as a vector of size $k$, or as an empty
+one for $g = 0$. The constructor that takes the `ColVariable`s alone gives
+$F = I$ and $g = 0$, i.e., the `ColVariable`s themselves are in $K$.
+`set_affine_map( ... )` replaces the whole map, but it sets $k$ only once: a
+cone of another dimension is a new cone, to be removed and added. A part of
+the map is changed by `set_rows( ... )`, `set_constant_term( ... )`,
+`add_variables( ... )` and `remove_variable[s]( ... )`, each of which issues
+a `ConeConstraintMod` (a `ConeConstraintModVars*` for the `ColVariable`s) as
+its `ModParam` prescribes. All these methods check their whole input before
+changing anything, so that a throw leaves the `ConeConstraint` and the active
+stuff of each `ColVariable` as they were.
+
+`compute()` evaluates $y$ at the current values of the `ColVariable`s, and
+with it the violation of $K$, which `abs_viol()` returns and `rel_viol()`
+divides by $\max \{ 1 , \| y \|_\infty \}$. For a point with $y \notin K$,
+`separate( ... )` looks for an element $a$ of the dual cone $K^*$ with
+$a^\top y < 0$, and gives the linear cut
+
+$$
+( F^\top a )^\top x \ge - a^\top g \,,
+$$
+
+which is violated at the current point and valid for every point of the
+`ConeConstraint`, since $a^\top y \ge 0$ for each $y \in K$.
+
+Each cone is a class derived from `ConeConstraint`, and the core provides
+four of them. `SOConeConstraint` is the second-order cone $\| w \|_2 \le t$
+of $y = ( t , w )$, with $k \ge 1$, and `RotatedSOConeConstraint` the rotated
+one, $2 u v \ge \| w \|_2^2$ with $u , v \ge 0$, of $y = ( u , v , w )$,
+with $k \ge 2$. `ExponentialConeConstraint` is the closure of $\{ ( t , s ,
+r ) : t \ge s \, e^{r / s} ,\, s > 0 \}$, with $k = 3$ and the rows in the
+order of the primal exponential cone of MOSEK. `PowerConeConstraint` is
+$x_1^\alpha x_2^{1 - \alpha} \ge \| w \|_2$ with $x_1 , x_2 \ge 0$, of $y =
+( x_1 , x_2 , w )$ with $k \ge 3$, its exponent $\alpha \in ( 0 , 1 )$ being
+set by `set_alpha( ... )`. A `:Solver` dispatches on the cone through
+`get_cone_kind()`, with no cast, and names it by `cone_name()` when it refuses
+it; a class derived from one of the four is taken as that cone.
+
+The violation and the cut of each cone are also static functions of a point
+(`cone_viol()` and `dual_cut()`), and a static `separate( ... )` applies the
+latter to an affine map given by the caller. Hence a `:Block` can write a
+cone as a linear outer approximation that it separates itself (the
+perspective cuts, put in `FRowConstraint`s), holding no `ConeConstraint` at
+all. For a cone whose $F$ selects some `ColVariable`s, `quadratic_form()` of
+`SOConeConstraint` and of `RotatedSOConeConstraint` gives instead the
+`QuadFunction` of an equivalent quadratic row, the sign of the first
+`ColVariable` (of the first two, for the rotated cone) being left to its
+bounds. The choice among these forms is the subject of
+[§7.3](07-physical-abstract.md#sec-7-3).
+
+The dual information is not in `ConeConstraint`, whose cones to come may need
+another form (a symmetric matrix, for a semidefinite cone), but in the
+intermediate base `VectorConeConstraint` of the four cones of the core. It is
+a `std::vector` of $k$ values, read by `get_dual()` and set by
+`set_dual( ... )`; the vector is empty until the first nonzero write (and
+again after `clear()`), and an empty vector means a zero multiplier. Its sign
+is that of `RowConstraint`: if $a \in K^*$ is the multiplier of $y \in K$,
+the stored value is the coefficient of $y$ in the Lagrangian function, i.e.,
+$d = - a$ for a minimization and $d = a$ for a maximization. As for a
+`RowConstraint`, writing it issues no `Modification`. A `:Solver` that cannot
+give the dual of some cone reports no dual solution at all, rather than
+writing zeros. `BoxSolver`, which ignores every `Constraint` other than the
+bounds, writes a zero dual in each cone together with those of the other
+rows.
+
 ## 5.4 Objective {#sec-5-4}
 
 The base class `Objective` adds two facts to its base classes. First,
@@ -330,6 +409,8 @@ A](A-writing-block.md#app-A) develops a new `:Block` from scratch.
 | `RowConstraint` | `set_lhs`, `set_rhs`, `set_both`, `get_lhs`, `get_rhs`, `get_dual`, `set_dual` |
 | `OneVarConstraint` | the single `ColVariable` and the bounds are the only data |
 | `FRowConstraint` | `set_function(Function*, ModParam, bool)`, `get_function()`; $g$ is the value of the `Function` |
+| `ConeConstraint` | `set_affine_map(...)`, `set_rows(...)`, `set_constant_term(...)`, `add_variables(...)`, `get_dimension()`, `get_terms()`, `get_constant_term()`, `evaluate(...)`, `abs_viol()`, `rel_viol()`, `separate(...)`, `get_cone_kind()`, `cone_name()` |
+| `VectorConeConstraint` | `get_dual()`, `set_dual(...)`; base of `SOConeConstraint`, `RotatedSOConeConstraint`, `ExponentialConeConstraint` and `PowerConeConstraint` |
 | `Objective` | `set_sense(int, ModParam)`, `get_sense()`, `compute(bool)` |
 | `RealObjective` | `OFValue` and `value()` (in [`Objective.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Objective.h)) |
 | `FRealObjective` | `set_function(Function*, ModParam, bool)`, `get_function()` |

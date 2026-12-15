@@ -179,6 +179,17 @@ holds a distinct `BlockConfig` for each sub-`Block`, named by index or
 by name, and a `MetaBlockConfig` gives the same one to every `Block`
 of a class.
 
+The same `Configuration`s choose how a `:Block` writes a cone of its model
+(since SMS++ 0.9.0), in one of the three forms of
+[§5.3](05-variable-constraint-objective.md#sec-5-3). These are (i) a
+`ConeConstraint`, i.e., the explicit cone, which only a `:Solver` that takes
+cones can load, (ii) a quadratic row built by `quadratic_form()`, and (iii)
+the perspective cuts, i.e., the linear outer approximation that the `:Block`
+separates itself, which any `:Solver` that takes linear rows can load. The
+form is chosen by the `Configuration` of `generate_abstract_constraints()` (or
+of `generate_objective()`, for a cone that belongs to the `Objective`), as
+any other optional part of the construction; nothing in the core decides it.
+
 For the user, the rule is that if only specialized `:Solver`s are
 attached the abstract representation need not be constructed at all
 (with the exception of [§7.6](07-physical-abstract.md#sec-7-6)). A
@@ -286,6 +297,24 @@ of the two it has written, and informs the `Block` by `is_direction( true )`;
 method serves for both. A `Block` whose feasible region has no rays (the
 default) accepts only `is_direction( false )`, and declares whether it can be
 told "yes" by `has_directions()`.
+
+In an `AbstractBlock`, `is_feasible( true )` also checks each
+`ConeConstraint` that is not relaxed (since SMS++ 0.9.0), by its `rel_viol()`
+or `abs_viol()` as a row is. A direction $d$ is checked as $F d \in K$, i.e.,
+with the constant $g$ left out, since the directions of $\{ x : F x + g \in K
+\}$ are those of the homogeneous system when $K$ is a closed convex cone. This
+holds for the four cones of the core and for the classes derived from them.
+A group of any other `ConeConstraint` makes the method throw
+`std::logic_error`, as a group of an unknown `Constraint` does; so does an
+empty group of a class derived from one of the four, which its type alone
+does not distinguish from a group of another `Constraint`. `print()` prints
+the cones. Instead, `write_lp()`, `write_mps()` and `write_is()` throw
+`std::invalid_argument`, naming the cone, if a group of `Constraint`s holds a
+`ConeConstraint`, since these files have no form for a cone and leaving it
+out would write another model; an empty group of cones does not count. The
+same holds for `serialize()` as soon as some part of the `AbstractBlock` is
+not reserved to a derived class, since the model is then written as by
+`write_lp()`, and in this case a cone in a reserved group is refused as well.
 
 
 The first two methods have a counterpart that checks a `Solution`
