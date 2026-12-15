@@ -569,27 +569,46 @@ relaxation, with status `kOK`, and `HPIPMMILPSolver`, `QPMADMILPSolver`,
 only with `intRelaxIntVars` nonzero; "rays" and "Farkas" indicate whether the
 class can give, respectively, a direction of unboundedness of the primal
 (`get_var_direction()`) and a certificate of its infeasibility
-(`get_dual_direction()`).
+(`get_dual_direction()`); "cones" says whether it takes the
+`ConeConstraint`s of the four cones of
+[§5.3](05-variable-constraint-objective.md#sec-5-3), i.e., whether
+`supports_cone()` is `true` for them (since SMS++ 0.9.0).
 
-| Class | Engine (minimum version) | Problem class | Integers | Rays | Farkas |
-|---------------------|------------------|-------------------------------|----------|----------|----------|
-| `CPXMILPSolver` | CPLEX (12.8) | MI-QCQP, within the convexity requirements of CPLEX | yes | yes | yes |
-| `GRBMILPSolver` | Gurobi (10.0), [reference manual](Z-bibliography.md#ref-gurobi) | MI-QCQP | yes | yes | yes |
-| `SCIPMILPSolver` | SCIP (7.0), [Achterberg 2007](Z-bibliography.md#ref-achterberg2007), [Bolusani et al. 2024](Z-bibliography.md#ref-bolusani2024) | MI-QCQP, also with non-convex quadratic rows | yes | yes | yes |
-| `HiGHSMILPSolver` | HiGHS (1.8), [Huangfu and Hall 2018](Z-bibliography.md#ref-huangfu2018) | LP, MILP, convex QP; no quadratic row, no MIQP | yes | yes | yes |
-| `MOSEKMILPSolver` | MOSEK (11.0.1), [reference manual](Z-bibliography.md#ref-mosek) | LP, convex QP and QCQP, and their mixed-integer versions | yes | yes | yes |
-| `PIPSMILPSolver` | PIPS-IPM++, [Rehfeldt et al. 2022](Z-bibliography.md#ref-rehfeldt2022) | LP, convex QP with a Hessian separable by sub-`Block`; at least one sub-`Block` | relaxed | no | no |
-| `DAQPMILPSolver` | DAQP (0.8.2), [Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022) | convex QP, dense | relaxed | no | no |
-| `QPOASESMILPSolver` | qpOASES (3.2), [Ferreau et al. 2014](Z-bibliography.md#ref-ferreau2014) | convex QP, dense | relaxed | no | no |
-| `ClarabelMILPSolver` | Clarabel.cpp (0.11.1), [Goulart and Chen 2026](Z-bibliography.md#ref-goulart2026) | convex QP, sparse | relaxed | yes | yes |
-| `ProxQPMILPSolver` | ProxQP of proxsuite (0.4), [Bambade et al. 2022](Z-bibliography.md#ref-bambade2022) | convex QP, dense or sparse | relaxed | yes | no |
-| `PIQPMILPSolver` | PIQP (0.6), [Schwan et al. 2023](Z-bibliography.md#ref-schwan2023) | convex QP, dense or sparse | relaxed | after PIQP 0.6.4 | after PIQP 0.6.4 |
-| `OSQPMILPSolver` | OSQP (1.0), [Stellato et al. 2020](Z-bibliography.md#ref-stellato2020) | convex QP, sparse | relaxed | yes | yes |
-| `QPMADMILPSolver` | qpmad (1.5), the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no |
-| `QuadProgMILPSolver` | quadprog, the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no |
-| `HPIPMMILPSolver` | HPIPM (0.1.2), [Frison and Diehl 2020](Z-bibliography.md#ref-frison2020) | convex QP, dense | relaxed | no | no |
-| `PERMONMILPSolver` | PermonQP on PETSc (3.22), [Hapla et al. 2016](Z-bibliography.md#ref-hapla2016) | convex QP, large and sparse, Hessian positive definite on the null space of the equalities | relaxed | no | no |
-| `FASTQPAMILPSolver` (since SMS++ 0.9.0) | none, the branch-and-bound of [Buchheim et al. 2016](Z-bibliography.md#ref-buchheim2016) | convex MIQP, linear rows, few of them; a singular Hessian by a shift on the bounded integer variables and proximal-point iterations on the continuous ones | yes | no | no |
+| Class | Engine (minimum version) | Problem class | Integers | Rays | Farkas | Cones |
+|---------------------|------------------|-------------------------------|----------|----------|----------|----------|
+| `CPXMILPSolver` | CPLEX (12.8) | MI-QCQP, within the convexity requirements of CPLEX | yes | yes | yes | no |
+| `GRBMILPSolver` | Gurobi (10.0), [reference manual](Z-bibliography.md#ref-gurobi) | MI-QCQP | yes | yes | yes | no |
+| `SCIPMILPSolver` | SCIP (7.0), [Achterberg 2007](Z-bibliography.md#ref-achterberg2007), [Bolusani et al. 2024](Z-bibliography.md#ref-bolusani2024) | MI-QCQP, also with non-convex quadratic rows | yes | yes | yes | no |
+| `HiGHSMILPSolver` | HiGHS (1.8), [Huangfu and Hall 2018](Z-bibliography.md#ref-huangfu2018) | LP, MILP, convex QP; no quadratic row, no MIQP | yes | yes | yes | no |
+| `MOSEKMILPSolver` | MOSEK (11.0.1), [reference manual](Z-bibliography.md#ref-mosek) | LP, convex QP and QCQP, and their mixed-integer versions | yes | yes | yes | yes |
+| `PIPSMILPSolver` | PIPS-IPM++, [Rehfeldt et al. 2022](Z-bibliography.md#ref-rehfeldt2022) | LP, convex QP with a Hessian separable by sub-`Block`; at least one sub-`Block` | relaxed | no | no | no |
+| `DAQPMILPSolver` | DAQP (0.8.2), [Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022) | convex QP, dense | relaxed | no | no | no |
+| `QPOASESMILPSolver` | qpOASES (3.2), [Ferreau et al. 2014](Z-bibliography.md#ref-ferreau2014) | convex QP, dense | relaxed | no | no | no |
+| `ClarabelMILPSolver` | Clarabel.cpp (0.11.1), [Goulart and Chen 2026](Z-bibliography.md#ref-goulart2026) | convex QP, sparse | relaxed | yes | yes | yes |
+| `ProxQPMILPSolver` | ProxQP of proxsuite (0.4), [Bambade et al. 2022](Z-bibliography.md#ref-bambade2022) | convex QP, dense or sparse | relaxed | yes | no | no |
+| `PIQPMILPSolver` | PIQP (0.6), [Schwan et al. 2023](Z-bibliography.md#ref-schwan2023) | convex QP, dense or sparse | relaxed | after PIQP 0.6.4 | after PIQP 0.6.4 | no |
+| `OSQPMILPSolver` | OSQP (1.0), [Stellato et al. 2020](Z-bibliography.md#ref-stellato2020) | convex QP, sparse | relaxed | yes | yes | no |
+| `QPMADMILPSolver` | qpmad (1.5), the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no | no |
+| `QuadProgMILPSolver` | quadprog, the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no | no |
+| `HPIPMMILPSolver` | HPIPM (0.1.2), [Frison and Diehl 2020](Z-bibliography.md#ref-frison2020) | convex QP, dense | relaxed | no | no | no |
+| `PERMONMILPSolver` | PermonQP on PETSc (3.22), [Hapla et al. 2016](Z-bibliography.md#ref-hapla2016) | convex QP, large and sparse, Hessian positive definite on the null space of the equalities | relaxed | no | no | no |
+| `FASTQPAMILPSolver` (since SMS++ 0.9.0) | none, the branch-and-bound of [Buchheim et al. 2016](Z-bibliography.md#ref-buchheim2016) | convex MIQP, linear rows, few of them; a singular Hessian by a shift on the bounded integer variables and proximal-point iterations on the continuous ones | yes | no | no | no |
+
+A class that does not take a cone refuses the `Block` holding it, or the cone
+when it is added to a dynamic group, with `std::invalid_argument` naming the
+cone, as every class does with a cone of a dimension not valid for it or with a
+constraints weight other than 1 (cf. [§12.2](12-sub-block.md#sec-12-2)), which
+has no meaning in a cone; the two that take the cones write the dual of each
+one in it, by `get_dual_solution()` and `get_dual_direction()` (since SMS++
+0.9.0). Since MOSEK takes no quadratic part of the objective together with
+cones, `MOSEKMILPSolver` writes a separable one as one more column $\tau$, with
+$\tau \ge \sum_j q_j x_j^2$ as one more rotated cone, and refuses a
+non-separable one, as it does the quadratic rows together with cones. The cone
+is written as $(\tau / r, r / 2, \sqrt{q_j} x_j)$, with $r$ an estimate of
+$\sqrt{2 \sum_j q_j x_j^2}$ from the current values of the variables, so that
+its two first entries have the same scale (otherwise the interior point of
+MOSEK may stall when $\tau$ is large); $r$ is changed only when the estimate
+moves by more than a factor 4.
 
 All of them give dual solutions of a continuous problem, and
 `FASTQPAMILPSolver` those of the continuous relaxation at the node of its
