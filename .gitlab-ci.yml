@@ -365,6 +365,8 @@ nightly:mcf:
 
 nightly:flows:
   extends: .nightly:test
+  # with core, quad and rest in gurobi-a, the two groups take about as long
+  resource_group: gurobi-b
   variables:
     CTEST_WHICH: -R
     CTEST_RE: ^(MMCFBlock|CFL_test|SingleFlowDCR)
@@ -489,6 +491,7 @@ integration:mcf:
 
 integration:flows:
   extends: .integration:test
+  resource_group: gurobi-b
   variables: !reference [ nightly:flows , variables ]
 
 integration:quad:
