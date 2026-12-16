@@ -1453,7 +1453,7 @@ children of a candidate (only strong branching calls it), `choose()` returns
 the position of the candidate to branch upon. Then `observe()` records the
 bound of each child as an observation of the pseudocosts, and `estimates()`
 gives the estimates of the two children of the candidate chosen.
-`LagrangianDualRelaxationSolver` uses it.
+`LagrangianDualRelaxationSolver` and `MILPRelaxationSolver` both use it.
 
 ## 16.12 The `:RelaxationSolver`s of the catalog {#sec-16-12}
 
@@ -1670,6 +1670,46 @@ model, which the first of them to reach `intLearnNodes` nodes fits, while a
 solver with no `GlobalInformation` keeps its own. Once fitted, the model can
 be written to `strOnlineModel`, and used by `eLearned` in another run.
 
+### The `:MILPSolver`s
+
+Every engine of the `MILPSolver` module (`GRBMILPSolver`, `CPXMILPSolver`,
+`HiGHSMILPSolver`, `SCIPMILPSolver`, `DAQPMILPSolver` and the others of
+[§6](06-solver.md#ch-6)) derives, since SMS++ 0.9.0, from
+`MILPRelaxationSolver`, which makes it a `:RelaxationSolver` and a
+`BranchEstimator`: named in the `BlockSolverConfig` of `BranchAndXSolver`,
+the engine itself solves the relaxation of each node, with its own
+`Modification`s, warm start and parameters. With `intRelaxIntVars` 1 in its
+`ComputeConfig` the relaxation is the continuous one, which is the intended
+use; with 0 the engine solves each node to optimality, the relaxation being
+the problem itself. Nothing of the solve changes, so that an engine that is
+not driven as a `:RelaxationSolver` solves as a plain `:MILPSolver`, and an
+engine can redefine the methods of the `:RelaxationSolver` with features of
+its own (`FASTQPARelaxationSolver` does so with the nodes of the search of
+`FASTQPAMILPSolver`). Its `branch()` picks, by the `BranchingRule` of
+[§16.11](16-change.md#sec-16-11), an integer variable fractional beyond
+`dblIntFeasTol`, and gives two `MILPRelaxationChange`s, i.e.,
+`AbstractChange`s that set $x \leq \lfloor v \rfloor$ and $x \geq \lceil v
+\rceil$, the nearer side first (`eChgUB` and `eChgLB`, or `eFixX` on a
+variable whose type bounds it, a binary one say). As `ChangeSolver::apply()`
+allows, `apply()` writes these bounds in the engine only, with no
+`Modification` and the `Block` untouched, when the engine can do so
+(`MILPSolver::write_col_bounds()`: `GRBMILPSolver`, `CPXMILPSolver`,
+`HiGHSMILPSolver`, `SCIPMILPSolver` and the engines that change their data
+in place); these bounds are intersected with those of the `Block`, so that a
+later `Modification` of a bound keeps the branching, and the undo `Change`
+is the one that the `Block` would give. Any other `Change`, and every
+`Change` for an engine that cannot write the bounds, is applied to the
+`Block`, which sends the engine the `Modification`s: there an integer
+variable needs a `BoxConstraint` (with infinite sides, if it has no bound),
+or an `LBConstraint` and an `UBConstraint`. The `State` of a node is that of
+the engine ([§6](06-solver.md#ch-6)), with the bounds of the branchings,
+which `intNodeState` gives back to a node whose father is not the node
+evaluated last; strong branching starts each child from the `State` of the
+node. A node where every integer variable is within
+`dblIntFeasTol` of an integer gives the solution rounded as a true one, and
+the bound is that of the engine, i.e., the safe one of `intSafeBound` when
+it is finite.
+
 ### `SATSolver`
 
 The `SATSolver`s of `SATBlock` (one per SAT solver, CaDiCaL and
@@ -1770,6 +1810,10 @@ catalog and their parameters, with their defaults.
 | `LagrangianDualRelaxationSolverML` | `intLearnNodes`, `intTrainEpochs`, `intHidden`, `intLearnSeed` | 20, 300, 16, 0 |
 | | `dblLearnRate` | $10^{-2}$ |
 | | `strOnlineModel` | `""` |
+| `:MILPSolver` (`MILPRelaxationSolver`) | `intBranchStrategy` | `eMostFractional` (0); `eStrongBranching` (1), `eLearned` (2) |
+| | `intStrongCands` | 10 |
+| | `intBranchEstimate` | 0 |
+| | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
 | `SATSolver` | `strBranchRule`, `strBranchRuleFile` | `""` |
 | `PlanningRelaxationSolver` | `intPRSTransp` | 0 |
 | | `str_PRS_BSCfg` | `""` ($h = 0$) |

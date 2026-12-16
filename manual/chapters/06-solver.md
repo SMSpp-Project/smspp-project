@@ -895,6 +895,43 @@ on a continuous (or relaxed) problem with linear rows, an `Objective` whose
 If a residual exceeds the tolerance, `compute()` returns `kError`, while the
 solution can still be read and `get_kkt_residuals()` gives the three values.
 
+With `intSafeBound` nonzero (since SMS++ 0.9.0; it is 0 by default) the
+same multipliers give, on a convex problem, a bound that does not depend on
+the tolerances of the engine: each $\pi_i$ whose sign points to an infinite
+side is set to 0, $z = \nabla f(\hat{x}) - A^\top \pi$, and the convexity
+of $f$ gives, for every feasible $x$,
+
+$$
+f(x) \geq f(\hat{x}) - \nabla f(\hat{x})^\top \hat{x} + \sum_i \min\{
+\pi_i l_i , \pi_i u_i \} + \sum_j \min\{ z_j \underline{x}_j , z_j
+\overline{x}_j \} ,
+$$
+
+whatever $\hat{x}$ and $\pi$ are, which `get_safe_bound()` gives (with the
+sign of the sense). Of course, it is $-\infty$ as soon as a $z_j \neq 0$
+points to an infinite bound, i.e., on any variable unbounded on one side
+whose reduced cost is not exactly 0. A finite safe bound replaces the
+`get_lb()` of a minimization (the `get_ub()` of a maximization) of
+`GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver`, `SCIPMILPSolver` and
+`DAQPMILPSolver`, which is how `BranchAndXSolver` bounds a node with it.
+
+A `:MILPSolver` may also give the basis of its last solve as a `State`
+(`MILPSolverState`, since SMS++ 0.9.0), the status of each column and
+row together with the bounds written in the engine only by
+`write_col_bounds()`, and start its next solve from one given by
+`put_State()`:
+`GRBMILPSolver` and `CPXMILPSolver` give their basis, `DAQPMILPSolver` its
+working set, and `HiGHSMILPSolver` its basis for a Linear Program only, since
+HiGHS starts a QP from a basis only together with a primal point feasible for
+the new bounds; the others give none. GUROBI and CPLEX start a QP from a
+basis only with the simplex method, which has to be asked for (`Method` 1
+and `CPXPARAM_QPMethod` 2, the dual simplex), since their default method for
+a QP does not use it. `get_col_solution()` gives the primal solution by
+column, which these five engines read without writing it in the `Block`.
+Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
+nodes of `BranchAndXSolver`, which all the engines have from their common
+base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)).
+
 With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
 simplex of a continuous problem is stopped after $k$ iterations, and the
 problem is solved again by the barrier (with the crossover that the engine
