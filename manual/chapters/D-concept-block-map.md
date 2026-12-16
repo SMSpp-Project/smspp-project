@@ -416,8 +416,10 @@ inner `:Solver` (the `BlockSolverConfig` of the
 file `str_PSS_BSCfg`) of a copy of the `PlanningBlock` with that state as
 its initial state, reoptimized from one state to the next, so that the
 same relaxations that bound the prefixes of `PlanningRelaxationSolver`
-guide the search, and a state whose relaxation has no solution is a dead
-end. Its parameter `intPSSHeur` selects the heuristic: the inner
+guide the search; a state whose relaxation has no solution is a dead
+end, and one where the inner `:Solver` returns `kLowPrecision` (e.g., a
+bundle method short of its accuracy) takes its lower bound, which is
+still a bound. Its parameter `intPSSHeur` selects the heuristic: the inner
 `:Solver` alone (0); the bounds that the dual solutions of the relaxation
 in some states give in any other state by one look-up per `MCFBlock`,
 as potentials, to order the states before the inner `:Solver` is called
