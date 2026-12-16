@@ -562,9 +562,15 @@ decompose it; a pair is frozen by changing the bound of its slack arc and
 the right-hand side of its row, and each program is solved by the
 `CDASolver` of the `BlockSolverConfig` named by `strInnerBSC`, whose result
 of low precision is used only if its bounds on the value are within
-`dblLevelTol`. The battery `batch-mmf` of the suite `MMCFBlock` of `tests`
-compares it with the exact rates on small instances of NCFlow, which
-`tools/ncflow2nc4.py` converts.
+`dblLevelTol`. The same `CDASolver` solves all the programs, each one
+starting from the solution of the previous one; with `intScratch` 1 each
+program is solved instead by a new one, made out of the same
+`BlockSolverConfig`, which loads the `Block` as it is and starts from
+scratch, so that the programs and the rates are the same and only the work
+of the `CDASolver` changes (the reference against which the
+re-optimization is measured). The battery `batch-mmf` of the suite
+`MMCFBlock` of `tests` compares it, with both, with the exact rates on
+small instances of NCFlow, which `tools/ncflow2nc4.py` converts.
 
 *`TwoStageStochasticBlock`.* Its static constraints are the
 non-anticipativity constraints, which tie the here-and-now `Variable`s of
