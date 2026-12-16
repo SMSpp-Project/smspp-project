@@ -408,10 +408,20 @@ last four sections).
     1](01-introduction.md#ch-1) and in [Chapter
     13](13-function-family.md#ch-13).
 
+<span id="ref-infanger1996"></span>
+66. G. Infanger, D. P. Morton. *Cut sharing for multistage stochastic
+    linear programs with interstage dependency.* Mathematical Programming
+    **75**(2) (1996), 241–256, <https://doi.org/10.1007/BF02592154>. The
+    cuts of a stage shared among the scenarios, corrected by their dual
+    solution when the right-hand sides depend on those of the previous
+    stage: the exact counterpart of the rigid shift of the cuts of
+    `SDDPSolver` after a change of the scenarios, named in [Appendix
+    D](D-concept-block-map.md).
+
 ## The programming language
 
 <span id="ref-iso2020"></span>
-66. ISO/IEC 14882:2020. *Programming languages: C++.* International
+67. ISO/IEC 14882:2020. *Programming languages: C++.* International
     Organization for Standardization, Geneva, 2020,
     <https://www.iso.org/standard/79358.html>. The rules of invalidation
     of the iterators of `std::vector` and `std::list`
@@ -421,7 +431,7 @@ last four sections).
 ## Serialization
 
 <span id="ref-rew1990"></span>
-67. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
+68. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
     IEEE Computer Graphics and Applications **10**(4) (1990), 76–82,
     <https://doi.org/10.1109/38.56302>. The serialization format used
     throughout SMS++ ([Chapter 18](18-factories-netcdf.md#ch-18)).
@@ -429,7 +439,7 @@ last four sections).
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-68. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+69. RESILIENT, *Resilient Energy System Infrastructure Layouts for
     Industry, E-Fuels and Network Transition*, a project of the Clean
     Energy Transition Partnership (CETPartnership), which is co-funded by
     the European Union under the Horizon Europe research and innovation

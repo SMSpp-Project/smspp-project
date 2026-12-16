@@ -572,7 +572,20 @@ decides what the next `compute()` does of the cuts: 0 keeps them as they
 are, valid or not; 1 (since SMS++ 0.9.0) moves them by the amount that keeps
 them valid under the Lipschitz constants of `vdblScenarioLipschitz`,
 removing them at the stages where that amount is not finite; 2, the
-default, removes them, as a solution from scratch does. In the tools, `smspp_sddp_solver` trains and
+default, removes them, as a solution from scratch does. The constants say
+by how much a unit change of each group of random data can lower the value
+of a stage (e.g., the cost of the deficit for a demand), and every cut of
+stage \(t\) goes down by the sum, over the later stages, of the mean
+change of the value of a stage that they allow, which keeps it below the
+new cost-to-go function by a backward induction (the proof, and how to
+find the constants, are in the notes of `SDDPSolver`). The shift does not
+depend on the state, hence it costs nothing; yet, with the constants at
+hand being far above the marginal prices, it saves part of the solution
+only for small changes of the data. Updating each cut by its own dual
+solution would be exact, as the cut sharing of [Infanger and Morton
+1996](Z-bibliography.md#ref-infanger1996) does for right-hand sides that
+depend on the previous stage, but it needs the derivative of the value of
+a stage with respect to the data, which `SDDPBlock` does not give. In the tools, `smspp_sddp_solver` trains and
 simulates an `SDDPBlock` read from netCDF, and it is run by the battery
 `batches-sddp/batch` of the suite `tests/InvestmentBlock`. Its `-n` is the
 number of sub-`Block`s per stage, which the dimension `NumSubBlocksPerStage`
