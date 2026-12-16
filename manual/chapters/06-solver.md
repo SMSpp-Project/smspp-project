@@ -614,7 +614,13 @@ iterations a problem whose nodes have a degenerate dual with many rows, such
 as the dual master problem of a bundle method with hundreds of cuts, whose
 bounds are rows, and it then returns `kError` (`kLowPrecision` if it has an
 incumbent), while it solves the primal master problems and, in general, the
-problems with few rows. Finally, `PIPSMILPSolver`
+problems with few rows. Also, the term on the integer variables weakens the
+bounds of the nodes where many of them are free, so that a Hessian singular
+on tens of binary variables may take thousands of nodes. The same tree can be
+explored by `BranchAndXSolver`, whose relaxation is then the
+`FASTQPARelaxationSolver` (since SMS++ 0.9.0,
+[§16.12](16-change.md#sec-16-12)), which evaluates one node of
+`FASTQPAMILPSolver` at a time. Finally, `PIPSMILPSolver`
 needs a `Block` with at least one sub-`Block`; hence, not every `:MILPSolver` solves
 an arbitrary Linear Program. It also ignores `dblRelAcc`, since the tolerances
 at which the interior point method of PIPS stops are no options of PIPS (since

@@ -1713,6 +1713,45 @@ operators change, since the cost of a state then changes too). Its `branch()`
 gives a child per available operator that applies to the state, so that the
 children partition the plans with the prefix.
 
+### `FASTQPARelaxationSolver`
+
+The `FASTQPARelaxationSolver` of `MILPSolver` (since SMS++ 0.9.0) is a
+`FASTQPAMILPSolver` ([§6](06-solver.md#ch-6)) that gives `BranchAndXSolver`
+the nodes of its tree one at a time, so that the problem, the shift of a
+singular Hessian, the order $x_0 , \ldots , x_{n_1 - 1}$ in which the
+integer variables are fixed and the parameters are those of
+`FASTQPAMILPSolver`. A node fixes $x_0 , \ldots , x_{d-1}$, and it either
+leaves $x_d$ free, as the root does, or restricts it to a side, i.e., an
+interval $[ a , b ]$ of integer values (an end possibly infinite) on one side
+of the value $v_d$ that $x_d$ has in the relaxation of the node that has
+generated it; `compute()` evaluates a side at its value $r$ closest to $v_d$
+($r = b$ below $v_d$, $r = a$ above it), and since the value of the shifted
+relaxation is convex in $x_d$, the bound of $r$ that keeps the constant of
+the shift of $x_d$ bounds the whole side. Then `branch()` gives, in this
+order, the side of $x_{d+1}$ closer to $v_{d+1}$ and the farther one, each a
+`GroupChange` of the `eFixX` of $x_d = r$ and of the `eChgUB` or `eChgLB` of
+$x_{d+1}$, and the rest of the side ($[ a , r - 1 ]$ or $[ r + 1 , b ]$, an
+`eChgUB` or `eChgLB` of $x_d$), which is left out, as are the children of a
+point whose bound reaches the incumbent, only when
+`GlobalInformation::str_LocalFixingAllowed` is true; hence, each node of
+`BranchAndXSolver` is a node of `FASTQPAMILPSolver`, and with the lazy
+protocol and the depth-first exploration the two trees differ only in the
+order in which the two sides of a variable are explored. The `Change`s are
+applied to the solver and never to the `Block` (the undo of a bound carries
+the kind of the side after the old bound), and the order is a contract:
+`apply()` throws `std::invalid_argument` on a fixing or a bound of an integer
+variable other than the next one, on an unfixing other than of the last one
+fixed and on a bound of a continuous variable. The dual of a child starts
+from the multipliers of its father, which the solver keeps along the path
+and which a `FASTQPARelaxationSolverState` gives back when the exploration
+jumps (`intNodeState`), the incumbent is the cutoff that `BranchAndXSolver`
+sets before each evaluation, and the data of every depth, which do not
+depend on the fixings, are shared by all the solvers of a parallel
+exploration on the same problem in the
+`Collection< std::shared_ptr< const FQDepthData > >` of name
+`FASTQPARelaxationSolver::str_FQDepthData` of the `GlobalInformation`, under
+a key computed from what they depend on.
+
 <span id="tab-16-4"></span>**Table 16.4.** The `:RelaxationSolver`s of the
 catalog and their parameters, with their defaults.
 
@@ -1734,6 +1773,7 @@ catalog and their parameters, with their defaults.
 | `SATSolver` | `strBranchRule`, `strBranchRuleFile` | `""` |
 | `PlanningRelaxationSolver` | `intPRSTransp` | 0 |
 | | `str_PRS_BSCfg` | `""` ($h = 0$) |
+| `FASTQPARelaxationSolver` | those of `FASTQPAMILPSolver` | as in `FASTQPAMILPSolver` |
 
 ## 16.13 Notes and references {#sec-16-13}
 
