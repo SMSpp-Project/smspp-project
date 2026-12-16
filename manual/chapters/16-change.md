@@ -896,6 +896,12 @@ evaluated after one that is neither their father nor a brother, and the moves
 with their `Change`s and their time, and, for a worker, the time taken to
 create its copy of the `Block` and its `Solver`s, so that what a node costs to
 a worker can be compared with what it costs to the serial exploration.
+The log stream is also given (since SMS++ 0.9.0) to the `Solver`s that the
+`BranchAndXSolver` creates on its `Block` out of the `BlockSolverConfig`, so
+that what a relaxation writes, e.g., the `PPHSTAT` lines of the
+`LagrangianDualRelaxationSolver` with the time of each part of a node, comes
+out with the line of the node; the `Solver`s of the copies of the `Block` of
+a parallel exploration are not given it.
 
 ## 16.10 Strategies, reoptimization and parallelism {#sec-16-10}
 
