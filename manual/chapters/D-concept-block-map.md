@@ -452,15 +452,26 @@ auxiliary column and is cut in the space of that column and of $x$, and its
 cuts stay valid when the data change. The cuts in the space of $x$ only may
 need exponentially many more rows to give the same outer approximation
 ([Lubin et al. 2016](Z-bibliography.md#ref-lubin2016)). A `dynamic_constraints`
-that is a `SimpleConfiguration< std::vector< double > >` gives the tolerance of
-the separation and the bits of its method, followed by the number of cuts that
-a violated row gets at each separation (1 by default). Its last entry is the
-number of consecutive separations after which an inactive cut is removed, and
-its default 0 keeps all the cuts, since their removal may make the loop of
-solves cycle. Also, a level of `HQPSolver` that its inner `Solver` ends with
-`kOK` while a row imposed by separation is still violated (e.g., because the
-loop of solves has stopped at its largest number of passes) counts as solved
-with `kStopIter`.
+that is a `SimpleConfiguration< std::vector< double > >` gives the tolerance
+$\tau$ of the separation and the bits of its method, followed by the number of
+cuts that a violated row gets at each separation (1 by default), by the number
+of consecutive separations after which an inactive cut is removed (its default
+0 keeps all the cuts, since their removal may make the loop of solves cycle)
+and by the tolerance $\tau_L$ of the lazy linear rows, $\tau$ if not given. The
+latter may be larger than $\tau$, since an interior-point inner `Solver` leaves
+the rows violated by about its accuracy, and a lazy row so violated would enter
+the model a few at a time. A nonlinear row
+$g_i(x) = \varphi_i(x) + l_i^\top x \leq u_i$ is violated if
+$(g_i(x) - u_i) / \sigma_i(x) > \tau$, with
+$\sigma_i(x) = \max\{ 1 , |u_i| , |\varphi_i(x)| , |l_i|^\top |x| \}$ the scale
+of the values that the row compares, of which the computed violation carries an
+error of the order of the machine precision; the right-hand side alone would
+give no scale to the epigraph $\varphi_i(x) - t \leq 0$ of a nonlinear
+objective. The same measure, that of `ConeConstraint::relative_violation()`, is
+used by `cut_rows_hold()` and by `is_feasible()`. Also, a level of `HQPSolver`
+that its inner `Solver` ends with `kOK` while a row imposed by separation is
+still violated (e.g., because the loop of solves has stopped at its largest
+number of passes) counts as solved with `kStopIter`.
 
 Also since SMS++ 0.9.0, `HQPSolver` can give the levels different inner
 `Solver`s, as a `LagrangianDualSolver` does with its sub-`Block`s.
