@@ -519,7 +519,12 @@ a plugin, whose table is written in the directory of the plugins of the build
 tree and next to the library, and is installed with it. A library that
 nothing links becomes a plugin by `smspp_plugin( <target> )`: `MILPSolver`
 does so with each of its back-ends when the libraries are shared, so that a
-program built with no MILP solver runs with those that are there. A static
+program built with no MILP solver runs with those that are there. Every
+program of the build tree depends on the target `smspp_plugins`, which builds
+all the plugins, so that building a program alone
+(`cmake --build build --target <program>`) builds the back-ends it may load
+as well (since the next release; before, they were left out, and the program
+stopped on a class not present in the factory). A static
 library is no plugin. The tables are looked for in a *search path* made of the
 directories of the environment variable `SMSpp_PLUGIN_PATH` (separated as in
 `PATH`), the directory of the plugins of the build tree, that of the library of

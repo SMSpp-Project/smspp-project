@@ -597,7 +597,7 @@ separated `Constraint`s, as in [Recipe R3](R3-cfl-three-ways.md#rec-R3).
  3     σ ← the status of the solution of the problem by the engine
  4     if the engine stopped at dblUpCutOff or dblLwCutOff then σ ← kCutOff
  5     if intRelaxIntVars = 2 then
- 6        for k = 1, …, intMaxCutPasses − 1 while σ = kOK do
+ 6        for k = 1, …, intMaxCutPasses − 1 while σ ∈ { kOK , kLowPrecision } do
  7           write the solution x̄ in the ColVariables of the Block
  8           have the Block generate its dynamic Constraints violated by x̄
  9           if no Constraint has been generated then break
@@ -617,6 +617,11 @@ derived class. Note that the engine solves at most `intMaxCutPasses` problems
 `generate_dynamic_constraints()` of the `Block` produces; what and how much to
 separate is decided by the `Block`, typically according to the `Configuration`
 of its dynamic `Constraint`s (cf. [Chapter 11](11-configuration.md#ch-11)).
+A solve that gives a solution without a proof of optimality (`kLowPrecision`,
+as the barrier of Gurobi may on an ill-conditioned problem) goes on with the
+loop as an optimal one does, since its solution is still the point to separate
+(since the next release; before, the loop stopped there with the violated
+`Constraint`s still out of the problem).
 Line 4 concerns a mixed-integer solve only, since `MILPSolver` does not check
 the cutoffs on a continuous problem, nor with `intRelaxIntVars` 2. At line 10,
 `DAQPMILPSolver` (since SMS++ 0.9.0, with `intDAQPWarmStart` 1, the default)
