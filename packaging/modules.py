@@ -202,19 +202,19 @@ RECORD = {
 # commit of ADS that PBeFS pins, which are these two; the release tarball
 # carries them, without what a build does not use [see third_party.py]
 PBEFS = {
-    "commit": "2701b48beec2043209376105785ca1d55715c34a",
+    "commit": "2402cabcec95f092b96030e623f393028c1b4314",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
-           "2701b48beec2043209376105785ca1d55715c34a.tar.gz",
-    "sha256": "8120220ecc17dc1d7d845e5245878099"
-              "3b267d812c68b539409b910292a8b4f7",
+           "2402cabcec95f092b96030e623f393028c1b4314.tar.gz",
+    "sha256": "4951037febbd6557febce629698f3166"
+              "88afa8cf2d2999a2e3cb40b61d5844a4",
     "drop": ["data", "docs", "manual", "packaging", "test"],
 }
 ADS = {
-    "commit": "d1048058f366e11410e5783d6cc9f5fef94d6f1d",
+    "commit": "3d4704f582c81276242adbbe8c57f0487732a550",
     "url": "https://github.com/dmeoli/ADS/archive/"
-           "d1048058f366e11410e5783d6cc9f5fef94d6f1d.tar.gz",
-    "sha256": "722cc0435425d14234dcc7dfc2a5042a"
-              "a42c1a39362661b552abfdaffef4ec39",
+           "3d4704f582c81276242adbbe8c57f0487732a550.tar.gz",
+    "sha256": "dbc227fa19370864da5967da9e157228"
+              "ed2a9c4aaca08175c7be8e4eab538afd",
     "drop": [".github", "bench", "docs", "manual", "packaging", "results",
              "test"],
 }
