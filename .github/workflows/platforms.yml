@@ -196,6 +196,110 @@ jobs:
           & $ctest --test-dir build -C Release -R "$env:CTEST_UNIT" `
                    --output-on-failure
 
+  # INSTALL.ps1 with Gurobi, then the tools run with Gurobi out of reach:
+  # each back-end of MILPSolver is a plugin that no tool links, loaded only
+  # when a configuration asks for it [see SMSpp_load_plugin()], hence a tool
+  # starts, and solves with HiGHS, where the DLL of Gurobi cannot be found,
+  # and with it back the plugin loads it when GRBMILPSolver is asked for
+  windows-plugins:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      - name: INSTALL.ps1 with Gurobi, the other commercial solvers left out
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -withoutCplex -withoutMosek -withoutSCIP
+          -withoutTorch -withoutDefenderExclusions
+      - name: the tool, the plugin of Gurobi and the configurations
+        id: find
+        working-directory: smspp-project
+        run: |
+          $root = "${{ github.workspace }}"
+          $tool = Get-ChildItem -Path $root -Recurse -File `
+                    -Filter smspp_block_solver.exe | Select-Object -First 1
+          $grb = Get-ChildItem -Path $root -Recurse -File `
+                   -Filter GRBMILPSolver.smspp | Select-Object -First 1
+          if( -not $tool ) { throw "smspp_block_solver.exe not built" }
+          if( -not $grb ) { throw "no plugin table of GRBMILPSolver" }
+          Write-Host "tool: $($tool.FullName)"
+          Write-Host "GRBMILPSolver: $($grb.FullName)"
+          "tool=$($tool.FullName)" >> $env:GITHUB_OUTPUT
+          $cfg = @"
+          BlockSolverConfig
+          0
+          1
+          {0}
+          1
+          ComputeConfig
+          0
+          1
+          intLogVerb 0
+          1
+          dblRelAcc 1e-6
+          0
+          0
+          0
+          0
+          *
+          "@
+          ( $cfg -f 'HiGHSMILPSolver' ) | Set-Content "$root/HiGHSCfg.txt"
+          ( $cfg -f 'GRBMILPSolver' ) | Set-Content "$root/GRBCfg.txt"
+      # the directory of Gurobi renamed and taken off the PATH, so that its
+      # DLL cannot be found by any means
+      - name: Gurobi out of reach
+        run: |
+          Rename-Item C:\gurobi C:\gurobi-away
+          $p = ( $env:PATH -split ';' ) |
+               Where-Object { $_ -notmatch 'gurobi' }
+          "PATH=$( $p -join ';' )" >> $env:GITHUB_ENV
+      - name: the tool starts, and solves with HiGHS, without Gurobi
+        working-directory: smspp-project
+        run: |
+          $tool = "${{ steps.find.outputs.tool }}"
+          $inst = "MCFClassSolver/test/data/N3-0-0-0-0.nc4"
+          & $tool --help | Select-Object -First 3
+          if( $LASTEXITCODE -ne 0 ) { throw "--help failed: $LASTEXITCODE" }
+          $out = & $tool -S "${{ github.workspace }}/HiGHSCfg.txt" $inst 2>&1
+          $out
+          if( $LASTEXITCODE -ne 0 ) { throw "HiGHS failed: $LASTEXITCODE" }
+          if( -not ( $out -match 'Status = 10' ) ) {
+           throw "HiGHS: no optimum"
+           }
+      # Gurobi back, with no license: asked for, the plugin loads Gurobi,
+      # which then refuses for the license, as opposed to a class that the
+      # factory does not have
+      - name: Gurobi back, its plugin loaded when asked for
+        working-directory: smspp-project
+        run: |
+          Rename-Item C:\gurobi-away C:\gurobi
+          $env:PATH = [Environment]::GetEnvironmentVariable( 'PATH' ,
+                                                             'Machine' )
+          $tool = "${{ steps.find.outputs.tool }}"
+          $inst = "MCFClassSolver/test/data/N3-0-0-0-0.nc4"
+          $out = & $tool -S "${{ github.workspace }}/GRBCfg.txt" $inst 2>&1
+          $out
+          if( $out -match 'not present in' ) {
+           throw "GRBMILPSolver is not in the factory: the plugin did not load"
+           }
+          if( -not ( ( $out -match 'Status = 10' ) -or
+                     ( $out -match '(?i)gurobi|licen' ) ) ) {
+           throw "GRBMILPSolver: neither a solution nor an error of Gurobi"
+           }
+          # the error of Gurobi is the expected outcome, not a failed step
+          $global:LASTEXITCODE = 0
+
   # the compilers of MSYS2 on its packages, by CMake and by the makefiles;
   # SDDPBlock (StOpt) and MCFLemonSolver (LEMON) have no package there
   windows-msys2:
