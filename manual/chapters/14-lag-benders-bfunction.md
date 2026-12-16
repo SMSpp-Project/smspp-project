@@ -331,7 +331,8 @@ subgradient along each multiplier, 4 and 5 from the current multipliers, and
 6 from the duals in the file `strRowScaleFile`
 ([`LagrangianDualSolver.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h),
 `intRowScaling`). Together with the diagonal metric that `BundleSolver`
-updates at the serious steps ([§19.3](19-nondifferentiable.md#sec-19-3)),
+can update at the serious steps (`intMetricUpd` > 0,
+[§19.3](19-nondifferentiable.md#sec-19-3)),
 the structural scaling gives the best results that we have on the
 Lagrangian dual of the fixed-charge network design problem.
 

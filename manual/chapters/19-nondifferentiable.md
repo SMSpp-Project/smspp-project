@@ -386,9 +386,9 @@ with `kLowPrecision`.
 stopping test and in the heuristics of $t$ is
 $( \sum_i w_i ( z^*_i )^2 )^{1/2}$, while the Lipschitz constants of the
 components stay Euclidean (since SMS++ 0.9.0). The file `strMetricFile`,
-if given, holds the metric with which the MP is formed. The method also
-updates the metric by itself, at up to `intMetricUpd` serious steps (30 by
-default, since SMS++ 0.9.0; 0 keeps the metric given, if any); the
+if given, holds the metric with which the MP is formed. The method can also
+update the metric by itself, at up to `intMetricUpd` serious steps (since
+SMS++ 0.9.0; 0, the default, keeps the metric given, if any); the
 parameter is ignored with a stabilization other than the proximal one, and
 with the fixed curvature of the dual MP (`intMPFixQuad`). The complexity
 bounds of the methods of the bundle family depend on the instance through
@@ -416,8 +416,11 @@ relaxation) is usually preferable. On the Lagrangian dual of the
 fixed-charge network design problem, the updates together with the
 structural scaling of the relaxed constraints of the `LagrangianDualSolver`
 (`intRowScaling` 1, [§14.2](14-lag-benders-bfunction.md#sec-14-2)) solve
-the most instances among the scalings that we compared; hence both are the
-defaults.
+the most instances among the scalings that we compared; yet only the
+scaling is a default, and the updates have to be asked for, since with the
+bundle kept across changing problems they can stall the method, and with
+the stopping test of `dbltStar` in the norm of the metric they can miss a
+stop at tight accuracy.
 
 *Management of the bundle.* At most `intBPar2` linearizations are kept
 per component, between `intBPar4` and `intBPar3` new ones are fetched
@@ -451,7 +454,7 @@ them).
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
 | `dblMPXRefTol` | 0 | how far the stability centre moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
 | `intCertBound` | 0 | 1: no stop on the test with $t^*$ alone, only when the bound is certified (since SMS++ 0.9.0) |
-| `intMetricUpd` | 30 | serious steps at which the metric of the stabilizing term may be updated, 0 none; proximal stabilization only (since SMS++ 0.9.0) |
+| `intMetricUpd` | 0 | serious steps at which the metric of the stabilizing term may be updated, 0 none; proximal stabilization only (since SMS++ 0.9.0) |
 | `dblMetricWorth`, `dblMetricStep` | 2, 0.5 | change of a weight that makes an update worth it, step of an update (since SMS++ 0.9.0) |
 | `strMetricFile` | empty | text file with the number of `Variable`s and a weight for each, the initial metric (since SMS++ 0.9.0) |
 

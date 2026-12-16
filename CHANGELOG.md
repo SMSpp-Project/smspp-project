@@ -110,13 +110,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `intRowScaling` of `LagrangianDualSolver` is 1 by default, the
-  structural scaling of the relaxed constraints, and `intMetricUpd` of
-  `BundleSolver` is 30, the diagonal metric of the proximal term updated at
-  up to 30 serious steps: together they give the best results on the
-  Lagrangian dual of the fixed-charge network design problem; sections 14.2
-  and 19.3 and Table 19.1 of the manual say so, and the configurations
-  without the metric of `experiments/LagrangianDualSolver/scaling` set
-  `intMetricUpd 0`
+  structural scaling of the relaxed constraints; together with the diagonal
+  metric of the proximal term updated at the serious steps (`intMetricUpd`
+  of `BundleSolver`), it gives the best results on the Lagrangian dual of
+  the fixed-charge network design problem, but the metric stays off by
+  default, since with the bundle kept across changing problems it can stall
+  the method, and with the stopping test of `dbltStar` in its norm it can
+  miss a stop at tight accuracy; sections 14.2 and 19.3 and Table 19.1 of
+  the manual say so
 
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
