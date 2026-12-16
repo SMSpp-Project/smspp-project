@@ -483,7 +483,14 @@ of [Table 6.2](06-solver.md#tab-6-2). Yet, each engine accepts only a part of
 the class above, as the table summarizes from the documentation of each
 header; in particular, the convex QP solvers take no quadratic row, and they
 take integer `ColVariable`s only if these are relaxed by `intRelaxIntVars`
-(see below).
+(see below). A problem that the engine does not take is refused when it is
+loaded, by a `std::invalid_argument`, and the next `compute()` loads it
+again rather than solving what had been loaded of it, so that it is
+refused again unless a `Modification`, or a parameter such as
+`intRelaxIntVars`, has made it acceptable since (since the next release;
+before, that `compute()` solved the problem without its quadratic rows, or
+the continuous relaxation, with status `kOK`, and `HPIPMMILPSolver`,
+`QPMADMILPSolver`, `QuadProgMILPSolver` and `PIPSMILPSolver` crashed).
 
 <span id="tab-6-2"></span>**Table 6.2.** The derived classes of
 `MILPSolver`. "Relaxed" means that the integer `ColVariable`s are accepted
