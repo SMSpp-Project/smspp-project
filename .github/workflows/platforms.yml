@@ -320,7 +320,9 @@ jobs:
           if( $out -match 'not present in' ) {
            throw "GRBMILPSolver is not in the factory: the plugin did not load"
            }
+          # with no license, Gurobi refuses to start its environment
           if( -not ( ( $out -match 'Status = 10' ) -or
+                     ( $out -match 'GRBMILPSolver: starting the env' ) -or
                      ( $out -match '(?i)gurobi|licen' ) ) ) {
            throw "GRBMILPSolver: neither a solution nor an error of Gurobi"
            }
