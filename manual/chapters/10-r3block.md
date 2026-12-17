@@ -22,12 +22,11 @@ and the flow relaxation of the CFL, a non-trivial case
 ([§10.5](10-r3block.md#sec-10-5)). The rest of the chapter concerns an R3
 Block that follows the changes of its original: we describe the
 `UpdateSolver`, which keeps the two in sync
-([§10.6](10-r3block.md#sec-10-6)), we give slope scaling on the flow
-relaxation as an example ([§10.7](10-r3block.md#sec-10-7)), and after the
-idioms ([§10.8](10-r3block.md#sec-10-8)) we describe the `R3BSolver` (since
-SMS++ 0.9.0), which solves a `Block` through one of its R3 Blocks configured
-from file alone
-([§10.9](10-r3block.md#sec-10-9)).
+([§10.6](10-r3block.md#sec-10-6)), and we give slope scaling on the flow
+relaxation as an example ([§10.7](10-r3block.md#sec-10-7)). After the idioms
+([§10.8](10-r3block.md#sec-10-8)), we close with the `R3BSolver` (since SMS++
+0.9.0), which solves a `Block` through one of its R3 Blocks and is configured
+only from file ([§10.9](10-r3block.md#sec-10-9)).
 
 ## 10.1 Concept {#sec-10-1}
 
@@ -50,7 +49,7 @@ its optimal solutions can be mapped to optimal solutions of $(P)$
 while $(R)$ is hopefully easier to solve. It is a *Restriction* if
 $Z$ maps into a strict subset of $X$, which again may make $(R)$ easier
 to solve, at the price of possibly cutting off the optimal solutions of
-$(P)$. The three are collectively called the *R3 Blocks* of the
+$(P)$. All three are collectively called the *R3 Blocks* of the
 original `Block`.
 
 The usual way of proving that $(R)$ is a Relaxation, which is the one
@@ -77,12 +76,11 @@ In words, a Relaxation needs a map from the original to the new
 second map back with the same property, which `map_back_solution()`
 implements ([§10.3](10-r3block.md#sec-10-3)).
 
-The set of R3 Blocks of a given `Block` is decided by the `Block`. The
-base `Block` class provides no general one: a concrete
-`:Block` that supports an R3 Block implements it explicitly (there is
-no automatic mechanism), with the only exception of the copy of the abstract
-representation that an `AbstractBlock` can make of any `Block`
-([§10.4](10-r3block.md#sec-10-4)).
+Which R3 Blocks a given `Block` has is decided by the `Block` itself, since
+the base `Block` class provides no general one. Hence, a concrete `:Block`
+that supports an R3 Block implements it explicitly, with the only exception
+of the copy of the abstract representation that an `AbstractBlock` can make
+of any `Block` ([§10.4](10-r3block.md#sec-10-4)).
 
 ## 10.2 Why an R3 Block, and not a copy of the `Variable`s {#sec-10-2}
 
@@ -91,17 +89,15 @@ and `Constraint`s", is needed because of the identity rule of
 [§4.2](04-block.md#sec-4-2): the *name* of a `Variable` is its memory
 address, and therefore a copy of a `Variable` is necessarily a
 *different* `Variable`. An R3 Block thus lives in a separate set of
-`Variable`s and `Constraint`s, disjoint from those of the original, and
-this makes an R3 Block useful for algorithmic purposes (to branch,
-fix, relax, or solve a separate copy in a separate thread): it is
-independent, and operating on it does not perturb the original.
+`Variable`s and `Constraint`s, disjoint from those of the original; since
+operating on it does not perturb the original, it can be used to branch, to
+fix, to relax, or to solve a separate copy in a separate thread.
 
-Independence has a price, however: a solution found on the R3 Block
-lives in the `Variable`s of the R3 Block, and it is of no direct use to
-a `:Solver` working on the original. For this reason, the framework
-provides a small family of *mapping* methods that move solution and
-modification information back and forth between an original `Block` and
-one of its R3 Blocks.
+However, a solution found on the R3 Block lives in the `Variable`s of the R3
+Block, and it is therefore of no direct use to a `:Solver` working on the
+original. For this reason the framework provides a small family of *mapping*
+methods, which move solution and modification information back and forth
+between an original `Block` and one of its R3 Blocks.
 
 ## 10.3 The R3 Block API {#sec-10-3}
 
@@ -158,10 +154,11 @@ meaning is as follows.
   that the two stay in sync. It returns `true` if the `Modification` has been
   mapped and `false` if it has not (an unsupported `Modification` is not an
   error); hence, one may hand it each `Modification` without first checking
-  which ones are supported. `issuePMod` and `issueAMod` say how the physical
-  and the abstract `Modification`s that the change of the R3 Block produces
-  are issued ([§8.5](08-modification-janus.md#sec-8-5)). A `:Block` should map
-  either its physical or its abstract `Modification`s, never both, since a
+  which ones are supported. The physical and the abstract `Modification`s that
+  the change of the R3 Block produces are issued as prescribed by `issuePMod`
+  and `issueAMod`, respectively ([§8.5](08-modification-janus.md#sec-8-5)). A
+  `:Block` should map either its physical or its abstract `Modification`s,
+  never both, since a
   change of a `Block` with both representations puts both in flight ([Chapter
   8](08-modification-janus.md#ch-8)). Mapping some `Modification`s may only be
   possible if it is done immediately after the original `Block` has changed:
@@ -175,33 +172,32 @@ meaning is as follows.
 - `map_forward_Modifications()` and `map_back_Modifications()` take a list
   instead of one `Modification`, which allows a `:Block` to map the net effect
   of many changes instead of each of them in turn. The list is passed by
-  reference: the `Modification`s that have been mapped are removed from it,
-  and those that have not are left there. The default implementation calls the
-  method for a single `Modification` once on each element of the list, from
-  the first to the last, and removes from the list of the caller those for
-  which it returns `true`.
+  reference, and the `Modification`s that have been mapped are removed from
+  it. By default, these methods call the method for a single `Modification`
+  on each element of the list, from the first to the last, and remove from
+  the list of the caller those for which it returns `true`.
 
-The base class gives each of these methods a default. `get_R3_Block()` returns
-`base` if the `Block` has no sub-`Block`, and otherwise it requires a non-null
-`base`, throwing `std::invalid_argument` if there is none, since `Block` is
-abstract and the method cannot allocate the right concrete type. It then
+Each of these methods has a default in the base class. `get_R3_Block()` returns
+`base` if the `Block` has no sub-`Block`; otherwise, it requires a non-null
+`base`, and it throws `std::invalid_argument` if there is none, since `Block`
+is abstract and the method cannot allocate the right concrete type. It then
 empties the sub-`Block`s of `base` and fills them with the R3 Blocks of the
-sub-`Block`s of `this`, each produced with `father = base` and, if `r3bc` is a
-`SimpleConfiguration< std::vector< Configuration * > >`, with the $i$-th
-element of the vector as its `r3bc` (`nullptr` otherwise, or if the vector
-has no $i$-th element, which by convention selects the copy;
-[`Block.h:5209-5237`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5209-5237)).
-The default `map_back_solution()` and `map_forward_solution()` serve the
-mirror of [§10.4](10-r3block.md#sec-10-4) and throw `std::invalid_argument`
-for any other R3 Block. The default `map_forward_Modification()` serves the
-mirror first; otherwise it returns `false` for a `Modification` of the `Block`
-on which it is called, and hands a `Modification` of one of its *direct*
-sub-`Block`s to that sub-`Block`, paired with the sub-`Block` of `R3B` in the
-same position (and with the corresponding element of `r3bc`, as above), while
-it returns `false` for a `Modification` of a deeper descendant. The default
-`map_back_Modification()` does the same, without the mirror. Hence a leaf
-`:Block` that wants any R3 Block other than the mirror has to implement it in
-full, the copy included.
+sub-`Block`s of `this`, each produced with `father = base`. The `r3bc` of
+the $i$-th sub-`Block` is the $i$-th element of the vector if `r3bc` is a
+`SimpleConfiguration< std::vector< Configuration * > >` that has one, and
+`nullptr` (which by convention selects the copy) otherwise
+([`Block.h:5209-5238`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5209-5238)).
+In the base class, `map_back_solution()` and `map_forward_solution()` serve
+the mirror of [§10.4](10-r3block.md#sec-10-4), and they throw
+`std::invalid_argument` for any other R3 Block. Also
+`map_forward_Modification()` serves the mirror first, and otherwise it
+returns `false` for a `Modification` of the `Block` on which it is called and
+for one of a descendant deeper than a child. A `Modification` of one of its
+*direct* sub-`Block`s is instead handed to that sub-`Block`, paired with the
+sub-`Block` of `R3B` in the same position (and with the corresponding element
+of `r3bc`, as above). Since `map_back_Modification()` does the same without
+the mirror, a leaf `:Block` that wants any R3 Block other than the mirror has
+to implement it in full, the copy included.
 
 In all cases the `Configuration` passed to a mapping method must be
 the *same* (or an identical) `Configuration` that was used to produce
@@ -210,11 +206,11 @@ R3 Block it is dealing with.
 
 ### The `base` and `father` parameters
 
-The two trailing parameters of `get_R3_Block()` make the construction
+Both trailing parameters of `get_R3_Block()` make the construction
 of an R3 Block composable along a class hierarchy and along a `Block`
 tree.
 
-The parameter `base` lets the construction happen piecemeal. Consider a
+With the parameter `base`, the construction can happen piecemeal. Consider a
 class `B1 : Block` that already provides some R3 Block (say, the copy)
 and a derived class `B2 : B1`. It is sensible for `B2` to offer the same
 R3 Block, and wasteful for it to re-implement the part that `B1` already
@@ -228,7 +224,7 @@ on its concrete type, depending on `r3bc`: for the copy, `base` must be
 of a class derived from the one whose `get_R3_Block()` is called (any
 `B1`-or-derived for `B1::get_R3_Block()`, hence a `B2` qualifies).
 
-The parameter `father` serves the converse situation, in which `base`
+Conversely, the parameter `father` serves the situation in which `base`
 is not supplied and the R3 Block has to be allocated inside the method.
 Then `father` is the father `Block` of the new R3 Block, passed to its
 constructor, and the R3 Block is correctly nested in the surrounding
@@ -236,19 +232,17 @@ tree.
 
 ### Dynamic `Variable`s and `Constraint`s in an R3 Block
 
-The semantics of the dynamic `Constraint`s and `Variable`s of
-[§4.3](04-block.md#sec-4-3) interacts with R3 Blocks in a way that is
-easy to get wrong. A dynamic `Constraint` is conceptually "there even
-when it is not there": it contributes to defining the feasible region of
-the `Block`, and therefore each feasible solution must satisfy all of
-them, whether or not they have been constructed. Only the subset that is
-useful for algorithmic reasons (say, the ones that a separation
-procedure has found to be violated) is generated, since there can be
-very many. Likewise, each dynamic `Variable` that has not been
-generated is assumed to be in the `Block` at its default value (most
-often zero), under the assumption that this does not invalidate the
-feasibility of the generated part of the solution. Hence, only the
-dynamic `Variable`s needed to encode an optimal solution need be
+The dynamic `Constraint`s and `Variable`s of [§4.3](04-block.md#sec-4-3)
+require some care in an R3 Block, since a dynamic `Constraint` is conceptually
+"there even when it is not there": it contributes to defining the feasible
+region of the `Block`, and therefore each feasible solution must satisfy all of
+them, whether or not they have been constructed. Only the subset that is useful
+for algorithmic reasons (say, the ones that a separation procedure has found to
+be violated) is generated, since there can be very many. Likewise, each dynamic
+`Variable` that has not been generated is assumed to be in the `Block` at its
+default value (most often zero), under the assumption that this does not
+invalidate the feasibility of the generated part of the solution. Hence, only
+the dynamic `Variable`s needed to encode an optimal solution need be
 constructed.
 
 An R3 Block may therefore inherit either all the dynamic `Variable`s and
@@ -277,10 +271,10 @@ holding the same data, in separate `Variable`s and `Constraint`s. The copy is
 a Reformulation in the trivial sense (it encodes the same problem, [Lemma
 10.1](10-r3block.md#lem-10-1) holding with $\phi$ and $\psi$ the two
 correspondences of the `Variable`s) and it should be offered by any reasonable
-`:Block`. Even so, the copy is not free: because of the identity rule the
-`Variable`s of the copy are distinct objects, and `map_back_solution()` from
-the copy to the original is a value-by-value transfer, not an aliasing of
-pointers.
+`:Block`. Even so, the copy is not free, since by the identity rule the
+`Variable`s of the copy are distinct objects, which share no pointer with
+those of the original, and hence `map_back_solution()` from the copy to the
+original has to transfer the values one by one.
 
 For `MCFBlock`, `get_R3_Block( nullptr )` produces a copy, which is the only
 R3 Block it supports
@@ -291,19 +285,20 @@ potentials and the reduced costs between the two. Their `solc` is a
 and anything else for both (the same format applying to the unbounded primal
 and dual rays).
 
-A copy can also be had without a line of code per class, whenever the netCDF
-group of a `:Block` holds all its data: the `Block` is written by
-`serialize()` in a group of a netCDF file held in memory (an `NcMemFile`,
-see `SMSnetCDF.h`) and read back into a new `Block` of the same class, or
-into a `base` of that class. This is how `UCBlock`, every `UnitBlock` and
-every `NetworkBlock` produce their copy (since SMS++ 0.9.0), with the data as
-they are when the copy is made, those changed after loading included, and
-none of the abstract representation, the `BlockConfig` or the `Solver`s
-([Source: [`UnitBlock.h`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UnitBlock.h),
-`copy_R3_Block()`]); `map_back_solution()` and `map_forward_solution()` move
-the `Solution` that `get_Solution()` gives with `solc` between the two,
-which have the same structure. Any `r3bc` other than `nullptr` is that of
-`Block::get_R3_Block()`.
+Whenever the netCDF group of a `:Block` holds all its data, a copy can also
+be had without a line of code per class, by writing the `Block` with
+`serialize()` in a group of a netCDF file held in memory (an `NcMemFile`, see
+`SMSnetCDF.h`) and reading the group back into a new `Block` of the same
+class, or into a `base` of that class. In this way `UCBlock`, every
+`UnitBlock` and every `NetworkBlock` produce their copy (since SMS++ 0.9.0),
+with the data as they are when the copy is made (those changed after loading
+included) and with none of the abstract representation, the `BlockConfig` or
+the `Solver`s ([Source:
+[`UnitBlock.h`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UnitBlock.h),
+`copy_R3_Block()`]). Between two such copies, which have the same structure,
+`map_back_solution()` and `map_forward_solution()` move the `Solution` that
+`get_Solution()` gives with `solc`, while for any `r3bc` other than `nullptr`
+these methods and `get_R3_Block()` are those of the base `Block` class.
 
 ### A copy for every `Block`: the mirror
 
@@ -324,21 +319,21 @@ and the `FRowConstraint`s and the `FRealObjective` whose `Function` is a
 the latter, is copied as a `QuadFunction`, off-diagonal terms included).
 Anything else is skipped and recorded in `get_mirror_issues()`, a vector with
 one string per skipped object. A row whose `Function` cannot be copied is kept
-with an empty `LinearFunction` and infinite sides, a `Constraint` group of a
-type the mirror does not know is left empty, and so is a `Variable` group that
-the copy cannot make, while an `Objective` that cannot be copied is left out;
-a `Variable` group not made of `ColVariable`s, and a group whose shape the
-copy does not reproduce, are recorded as well. A group of `ConeConstraint`s
-is not copied either (since SMS++ 0.9.0): the copy has an empty group in its
-place, so that the indices of the groups still match, and an issue records
-it. The only exception is an empty group of a class derived from a cone of
-the core, which its type does not distinguish from a group of another
-`Constraint`; it is copied as an empty group with no issue, there being
-nothing to lose. The weights of the `Objective`
-and of the `Variable`s of `blck` and of its sub-`Block`s are carried over. The
+with an empty `LinearFunction` and infinite sides, and a `Constraint` group of
+a type the mirror does not know is left empty, as is a `Variable` group that
+the copy cannot make; an `Objective` that cannot be copied is left out. A
+`Variable` group not made of `ColVariable`s, and a group whose shape the copy
+does not reproduce, are recorded as well. A group of `ConeConstraint`s is not
+copied either (since SMS++ 0.9.0): the copy has an empty group in its place,
+so that the indices of the groups still match, and an issue records it. The
+only exception is an empty group of a class derived from a cone of the core,
+which its type does not distinguish from a group of another `Constraint`, and
+which is therefore copied as an empty group with no issue (an empty group
+loses no row of the original). The weights of the `Objective` and of the
+`Variable`s of `blck` and of its sub-`Block`s are carried over. Of course, the
 `AbstractBlock` must be empty, and mirroring twice is an error.
 
-The copy knows to which object of the original each of its objects
+Each object of the copy knows to which object of the original it
 corresponds (`mirror_of()` from the original to the copy, `mirrored_of()` from
 the copy to the original, `get_mirrored()` for the mirrored `Block`).
 The exact relation between the two problems is the following.
@@ -373,79 +368,91 @@ with $x$ feasible is feasible for $A$, with the same value. [Lemma
 the argument on the feasible regions does not involve the `Objective`.
 $\square$
 
-The case (iii) is the reason why a copy with issues should not be
-called a relaxation without qualification: the caller should read the
-issues before using the value of the copy as a bound.
+Because of case (iii), a copy with issues should not be called a relaxation
+without qualification, and the caller should read the issues before using
+the value of the copy as a bound.
 
-The base `Block` class dispatches `map_back_solution()`,
-`map_forward_solution()` and `map_forward_Modification()` to the mirror
-whenever the R3 Block it is given is an `AbstractBlock` that mirrors the same
-`Block`, calling `mirror_write()`, `mirror_read()` and
-`mirror_forward_Modification()` respectively. Note that this
-`map_back_solution()` copies the primal values only and ignores `solc`: the
-dual values of the copy are written into the original by a separate call to
-`mirror_write_duals()`. Hence a mirror is an R3 Block of any `Block` that does
-not override these methods, or whose overrides call those of the base class
-first, and an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)) attached to the
-original keeps it in sync like any other, the original having had to implement
-nothing. The overrides of `MCFBlock` and of `CapacitatedFacilityLocationBlock`
-do not call the base class, and they throw `std::invalid_argument` when given
-a mirror. An `R3BSolver` ([§10.9](10-r3block.md#sec-10-9)), instead, can solve
-through it only if the `:Block` returns the mirror from its `get_R3_Block()`,
-since the base class does not. `mirror_forward_Modification()` follows the
-changes of the coefficients of a `LinearFunction` or of a `DQuadFunction` and
-of the `Variable`s it has, of the sides of a `RowConstraint` and of the
-`Variable` of a `OneVarConstraint`, the relaxing and enforcing of a
-`Constraint`, the type and the fixing of a `ColVariable`, and the sense of the
-`Objective`. It also follows dynamic `Constraint`s added to or removed from a
-`std::list`, as well as dynamic `ColVariable`s added to one. A dynamic
-`Variable` removed, a `ConeConstraint` added, a group made of a
-`boost::multi_array` and an `NBModification` cannot be followed, and `false`
-is returned, meaning "the copy is stale": `mirror()` then has to be called
-again on a new `AbstractBlock`. A physical `Modification`, which does not concern the
-abstract representation, is ignored. The copy issues the `Modification`s of
-its changes as prescribed by the `issueAMod` of `map_forward_Modification()`
-(`eModBlck` by default), and therefore a `Solver` registered to the mirror is
-informed of the changes forwarded by an `UpdateSolver` or by an `R3BSolver`.
-Called directly, instead, `mirror_forward_Modification()` makes them with
-`eNoMod` by default, which suits a copy that no `Solver` has loaded.
+Whenever the R3 Block it is given is an `AbstractBlock` that mirrors the same
+`Block`, the base `Block` class dispatches `map_back_solution()`,
+`map_forward_solution()` and `map_forward_Modification()` to the mirror,
+calling `mirror_write()`, `mirror_read()` and `mirror_forward_Modification()`
+respectively. Note that this `map_back_solution()` copies the primal values
+only and ignores `solc`; the dual values of the copy are written into the
+original by a separate call to `mirror_write_duals()`. Hence, a mirror is an R3
+Block of any `Block` that does not override these methods, or whose overrides
+call those of the base class first, and an `UpdateSolver`
+([§10.6](10-r3block.md#sec-10-6)) registered to the original keeps it in sync
+like any other R3 Block, without a line of code in the original. This is not
+the case for `MCFBlock` and `CapacitatedFacilityLocationBlock`, whose overrides
+do not call the base class: given a mirror, their `map_back_solution()` and
+`map_forward_solution()` throw `std::invalid_argument`, and so does their
+`map_forward_Modification()` for a physical `Modification`, while it returns
+`false` for an abstract one (i.e., for those that the mirror would follow).
+Also, an `R3BSolver` ([§10.9](10-r3block.md#sec-10-9)) can solve through the
+mirror only if the `:Block` returns it from its `get_R3_Block()`, which the
+base class does not do.
+
+As for the `Modification`s, `mirror_forward_Modification()` follows the changes
+of the coefficients of a `LinearFunction` or of a `DQuadFunction` and of the
+`Variable`s it has, of the sides of a `RowConstraint` and of the `Variable` of
+a `OneVarConstraint`, the relaxing and enforcing of a `Constraint`, the type
+and the fixing of a `ColVariable`, and the sense of the `Objective`. It also
+follows dynamic `Constraint`s added to or removed from a `std::list`, as well
+as dynamic `ColVariable`s added to one. However, a dynamic `Variable` removed,
+a `ConeConstraint` added, a group made of a `boost::multi_array` and an
+`NBModification` cannot be followed. Then `false` is returned, meaning "the
+copy is stale", and `mirror()` has to be called again on a new `AbstractBlock`.
+A physical `Modification`, which does not concern the abstract representation,
+is ignored. When it is reached through `map_forward_Modification()`, the copy
+issues the `Modification`s of its changes as prescribed by the `issueAMod` of
+that method (`eModBlck` by default), and therefore a `Solver` registered to the
+mirror is informed of the changes forwarded by an `UpdateSolver` or by an
+`R3BSolver`. Called directly, instead, `mirror_forward_Modification()` makes
+them with `eNoMod` by default, which suits a copy that no `Solver` has loaded.
 
 ### A sized copy
 
 A mirror can also be *sized*. A `:Block` may have a size parameter $k$ that
 multiplies some of its data (a row $A_i x \le b_i$ becoming $A_i x \le k\,
 b_i$, or a cost $c$ becoming $k\, c$). When $k$ is a column of the model,
-instead of a datum, it is a `Variable`: one that the `Block` owns, declares
-with `set_owned_size_variable()` and returns from `get_size_variable()`, or
-one of another `Block`, normally the father, that it is given with
-`set_size_variable( Variable * size_var , c_ModParam issueAMod = eNoBlck )`,
-which returns `false`, with no change, if the `Block` takes no such
-`Variable`, as the base class does ([Source:
+instead of a datum, it is a `Variable`, which is either one that the `Block`
+owns, declares with `set_owned_size_variable()` and returns from
+`get_size_variable()`, or one of another `Block` (normally the father) that
+it is given with `set_size_variable( Variable * size_var , c_ModParam
+issueAMod = eNoBlck )`. The latter returns `false`, with no change, if the
+`Block` takes no such `Variable`, as the base class does ([Source:
 [`Block.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h),
-"Sizing of this Block"]). `AbstractBlock::set_size_variable( v )` writes into
-a mirror the mirrored `Block` scaled by $v$. Every row $l \le a x \le u$
-becomes $a x - u v \le 0$ and $a x - l v \ge 0$ (one row when $l = u$ or a
-side is infinite), the finite nonzero sides of a `OneVarConstraint` become
-such rows (a `OneVarConstraint` whose type does not let a side change being
-moved onto a `ColVariable` of its own), the bounds $-1$ and $1$ of a unitary
-`ColVariable` become rows, the `ColVariable` taking the type without them, a
-`ColVariable` fixed to $c$ is unfixed and given the row $x - c v = 0$, and the
-constant $c_0$ of the `Objective` becomes the term $c_0 v$, the added rows and
-`ColVariable`s being in the last dynamic group of each kind. The mirrored
-`Block` is not touched, and its `Modification`s are written in the copy in
-this form. The method returns `false`, with no change, if the `AbstractBlock`
-is not a mirror, already has (or owns, or has kept from the mirrored `Block`)
-another size `Variable`, has mirror issues, or if the mirrored `Block` has a
-row or an `Objective` whose `Function` is not a `LinearFunction`, or an
-integer `ColVariable`. Calling it again with the same `Variable` has no
-effect, and `nullptr` gives back the plain copy. Note that `mirror()` keeps
-the size `Variable` of the mirrored `Block`, if any (its copy if the `Block`
-owns it, the same `Variable` otherwise), and `get_given_size_variable()`
-returns the size `Variable` of the copy, given or kept. Each scaled row is the
-original one with its sides multiplied by $v$. Hence, for $v > 0$ a point $x$
-is feasible for the original if and only if $v x$ is feasible for the sized
-copy, whose feasible region is thus the perspective of the original one (on
-which, e.g., a capacity-expansion master can be built).
+"Sizing of this Block"]).
+
+`AbstractBlock::set_size_variable( v )` writes into a mirror the mirrored
+`Block` scaled by $v$. Every row $l \le a x \le u$ becomes $a x - u v \le 0$
+and $a x - l v \ge 0$ (one row when $l = u$ or a side is infinite), and the
+finite nonzero sides of a `OneVarConstraint` become such rows, while its sides
+0 stay as they are. The copy of a `OneVarConstraint` that would be left with no
+finite side, or whose type does not let a nonzero side change, is put on a
+`ColVariable` of its own that nothing else uses. The bounds $-1$ and $1$ of a
+unitary `ColVariable` become rows, the `ColVariable` taking the type without
+them, while a `ColVariable` fixed to $c$ is unfixed and given the row
+$x - c v = 0$. Also, the constant $c_0$ of the `Objective` becomes the term
+$c_0 v$. The added rows and `ColVariable`s are in the last dynamic group of
+each kind. The mirrored `Block` is not touched, and its `Modification`s are
+written in the copy in this form. The method returns `false`, with no change,
+if `v` is not a `ColVariable`, if the `AbstractBlock` is not a mirror, if it
+already has (or owns, or has kept from the mirrored `Block`) another size
+`Variable`, or if it has mirror issues. It does the same if the mirrored
+`Block` has an integer `ColVariable`, or a row or an `Objective` whose
+`Function` is not a `LinearFunction`. Calling it again with the same `Variable`
+has no effect, and `nullptr` takes away a `Variable` given by this method,
+which gives back the plain copy (a size `Variable` owned or kept from the
+mirrored `Block` cannot be taken away, and `false` is returned). Note that
+`mirror()` keeps the size `Variable` of the mirrored `Block`, if any (its copy
+if the `Block` owns it, the same `Variable` otherwise), and that
+`get_given_size_variable()` returns the size `Variable` of the copy, given or
+kept. Since each scaled row is the original one with its sides multiplied by
+$v$, for $v > 0$ a point $x$ is feasible for the original if and only if $v x$
+is feasible for the sized copy, whose feasible region is therefore the
+perspective of the original one (on which, e.g., a capacity-expansion master
+can be built).
 
 ### The LP dual of an `AbstractBlock`
 
@@ -473,13 +480,13 @@ $a_i x = x_j$) and, for each `ColVariable` $x_j$ whose type has a finite
 bound or which is fixed, the row $lb_j \le x_j \le ub_j$ of its bounds (a row
 that belongs to no `Constraint`). A `Variable` outside of the subtree, in
 which a `Constraint` or an `Objective` coupling the `AbstractBlock` to the
-rest of the model is written, is a constant of $(P)$: its term, with the
+rest of the model is written, is a constant of $(P)$. Its term, with the
 value that the `Variable` has when the dual is built, is moved to the sides
 of the row (to $c_0$, for an `Objective`), as is the constant term of the
 `LinearFunction` of the row, and the value of a fixed `ColVariable` is read
 in the same way. Since changing the value of a `Variable` issues no
 `Modification`, a later change of either value is not followed by the dual,
-which then has to be built again. Its dual is
+which then has to be built again. The dual of $(P)$ is
 
 $$
 (D) \qquad \max \{\, \textstyle\sum_{i \in I} ( l_i w_i + u_i z_i ) + c_0 :
@@ -490,8 +497,8 @@ $$
 where $w_i$ exists only for a finite $l_i$ and $z_i$ only for a finite
 $u_i$, an equality row ($l_i = u_i$) has a single free $w_i$, and hence a
 row with no finite side has no dual `Variable`; a maximization has the
-minimization dual, with $w \le 0$ and $z \ge 0$. The resulting
-`AbstractBlock` has no sub-`Block` and two static groups. The first holds
+minimization dual, with $w \le 0$ and $z \ge 0$. Its `AbstractBlock`
+has no sub-`Block`, an `FRealObjective` and two static groups. The first holds
 the `ColVariable`s of $(D)$ in the order of the rows of $(P)$, i.e., the
 `Constraint`s of each `Block`, with the `Block`s in breadth-first order, and
 then the rows of the bounds; the second holds the row of $(D)$ of each
@@ -510,61 +517,66 @@ function as the sign convention of `RowConstraint` requires
 that is not fixed minus the dual value of its row in $(D)$, since each of the
 two problems is the dual of the other; note that this value is available only
 after the `Solver` of $(D)$ has written its dual solution
-(`get_dual_solution()`, which the `R3BSolver` asks for when `intR3BDualSol`
-is 1, cf. [§10.9](10-r3block.md#sec-10-9)). The dual `Variable`s of the rows
-of the bounds have no `Constraint` to be written into, and they are lost.
-This loses nothing for a `ColVariable` with a single finite bound, such as
-the sign condition $x_j \ge 0$, or for a fixed one, since then the dual
-`Variable` is the reduced cost $c_j - \sum_i a_{ij} ( w_i + z_i )$, which the
-dual values of the `RowConstraint`s give anyway; what is lost is how the
-reduced cost of a `ColVariable` with both bounds finite (i.e., with an upper
-bound) is split between its lower and its upper bound. The latter method
-does the reverse: minus the dual value of each `RowConstraint` goes to the
-dual `Variable` of its row whose sign admits it, the rows of the bounds take
-what is left of the equality of $(D)$, and the row of $(D)$ of each $x_j$
-gets the dual value $-x_j$.
+(`get_dual_solution()`, which the `R3BSolver` calls when `intR3BDualSol` is 1,
+cf. [§10.9](10-r3block.md#sec-10-9)). Since the dual `Variable`s of the rows of
+the bounds have no `Constraint` to be written into, they are lost. This loses
+nothing for a `ColVariable` with a single finite bound, such as the sign
+condition $x_j \ge 0$, or for a fixed one, since then the dual `Variable` is
+the reduced cost $c_j - \sum_i a_{ij} ( w_i + z_i )$, which the dual values of
+the `RowConstraint`s give anyway. For a `ColVariable` with both bounds finite
+(i.e., with an upper bound), instead, the split of the reduced cost between its
+lower and its upper bound is lost. The latter method does the reverse: minus
+the dual value of each `RowConstraint` goes to the dual `Variable` of its row
+whose sign admits it, the rows of the bounds take what is left of the equality
+of $(D)$, and the row of $(D)$ of each $x_j$ gets the dual value $-x_j$.
 
-The dual is built from the current state of $(P)$, and it follows the
-changes of $(P)$ that LP duality turns into changes of the data of $(D)$
-without touching its structure, i.e., those of the costs, which are the
-sides of the rows of $(D)$, and those of the sides, which are the costs of
-$(D)$. Thus, `map_forward_Modification()` of the `AbstractBlock` maps (i) a
-change of the coefficients of the `LinearFunction` of the `Objective` of a
-`Block` of the subtree (a `C05FunctionModLin`) into one of the sides of the
-rows of $(D)$ of the `ColVariable`s concerned, (ii) a change of the constant
-term of that `LinearFunction` into one of the constant of the `Objective`
-of $(D)$, and a change of the constant term of the `LinearFunction` of a
-`FRowConstraint` into one of its sides, and (iii) a change of the sides of a
-`FRowConstraint` or of a `OneVarConstraint` (a `RowConstraintMod`) into one
-of the coefficients of $w_i$ and $z_i$ in the `Objective` of $(D)$, which is
-why every dual `Variable` is in that `Objective`, with coefficient 0 if its
-side is 0. The `Modification`s of $(D)$ are issued as the `issueAMod`
-argument says, and a physical `Modification`, which the abstract
-representation is not concerned with, is answered with `true`. A change of
-the sides is mapped, however, only if the sides that are finite stay finite,
-the infinite ones stay infinite and an equality does not become a range,
-since otherwise a dual `Variable` should appear or go, which the static group
-of the dual `Variable`s cannot do; a range that becomes an equality is
-mapped instead, $w_i + z_i$ then playing the role of its free dual
-`Variable`. Any such change, as any other change of $(P)$ (of a coefficient
-of a row, of the type, the bounds or the fixing of a `ColVariable`, of the
-sense or the `Function` of an `Objective`, of the weights, of the relaxation
-of a `Constraint`, or the `Variable`s and `Constraint`s that come and go), is
-answered with `false`, and after it the dual has to be built again. We remark
-that the sides are read from $(P)$ when the `Modification` is mapped, and
-hence that the `Modification` is to be mapped as soon as it is issued, as
-the `UpdateSolver` and the `R3BSolver` do; we also remark that both ignore
-the value returned by `map_forward_Modification()`
-([§10.9](10-r3block.md#sec-10-9)), so that a change that is not mapped leaves
-the dual out of date without notice. Anything that is not a Linear Program
-makes `get_R3_Block()` throw `std::logic_error` before any object is built
-(cf. the Doxygen of `AbstractBlock::get_R3_Block()`), e.g., an integer
-`ColVariable`, a row or an `Objective` whose `Function` is not a
-`LinearFunction`, or two `Objective`s of opposite sense. A group of
-`ConeConstraint`s is skipped if it is empty or all its cones are relaxed, as
-a relaxed row is, and otherwise it makes `get_R3_Block()` throw
-`std::logic_error` as well, naming the first cone that is not relaxed (since
-SMS++ 0.9.0).
+The dual is built from the current state of $(P)$. It follows those changes
+of $(P)$ that LP duality turns into changes of the data of $(D)$ without
+touching its structure, i.e., the changes of the costs, which are the sides of
+the rows of $(D)$, and those of the sides, which are the costs of $(D)$. Thus,
+`map_forward_Modification()` of the `AbstractBlock` maps a change of the
+coefficients of the `LinearFunction` of the `Objective` of a `Block` of the
+subtree (a `C05FunctionModLin`) into one of the sides of the rows of $(D)$ of
+the `ColVariable`s concerned (or of the constant of the `Objective` of $(D)$,
+for a `Variable` outside of the subtree), and a change of the constant term of
+that `LinearFunction` into one of the constant of the `Objective` of $(D)$.
+Conversely, a change of the constant term of the `LinearFunction` of a
+`FRowConstraint`, which moves its sides, and a change of the sides of a
+`FRowConstraint` or of a `OneVarConstraint` (a `RowConstraintMod`) are mapped
+into changes of the coefficients of $w_i$ and $z_i$ in the `Objective` of
+$(D)$; this is why every dual `Variable` is in that `Objective`, with
+coefficient 0 if its side is 0. In all cases, the `Modification`s of
+$(D)$ are issued as prescribed by the `issueAMod` argument. However, a change
+of the sides is mapped only if the finite sides stay finite, the infinite ones
+stay infinite and an equality does not become a range, since otherwise a dual
+`Variable` should appear or go, which the static group of the dual
+`Variable`s cannot do. A range that becomes an equality is instead mapped,
+$w_i + z_i$ then playing the role of its free dual `Variable`. Finally, a
+change of a relaxed row, which is not in $(P)$, needs no mapping and is
+answered with `true`, as are a physical `Modification` other than an
+`NBModification`, since the abstract representation is not concerned with it,
+and a `GroupModification` whose sub-`Modification`s are all mapped.
+
+Any other change of the sides is answered with `false`, and so is any other
+change of $(P)$, i.e., of a coefficient of a row, of the type, the bounds or
+the fixing of a `ColVariable`, of the sense or the `Function` of an
+`Objective`, of the weights or of the relaxation of a `Constraint`. The same
+holds for the `Variable`s and `Constraint`s that come and go and for an
+`NBModification`, and after any of these the dual has to be built again. We
+remark that the sides are read from $(P)$ when the `Modification` is mapped,
+and hence that the `Modification` is to be mapped as soon as it is issued, as
+the `UpdateSolver` and the `R3BSolver` do. Since both ignore the value
+returned by `map_forward_Modification()` ([§10.9](10-r3block.md#sec-10-9)), a
+change that is not mapped leaves the dual out of date without notice.
+
+Anything that is not a Linear Program makes `get_R3_Block()` throw
+`std::logic_error` before any object is built (cf. the Doxygen of
+`AbstractBlock::get_R3_Block()`), e.g., an integer `ColVariable`, a row or an
+`Objective` whose `Function` is not a `LinearFunction`, or two `Objective`s of
+opposite sense. A group of `ConeConstraint`s is skipped if it is empty or all
+its cones are relaxed, as a relaxed row is; otherwise, it makes
+`get_R3_Block()` throw `std::logic_error` as well, naming the first cone that
+is not relaxed.
 
 ## 10.5 The non-trivial case: the MCF flow relaxation of CFL {#sec-10-5}
 
@@ -589,20 +601,22 @@ $$
 \tag{10.1}
 $$
 
-where some $Y_i$ may be fixed to 0 or to 1. The R3 Block is selected by
-`r3bc`, a `SimpleConfiguration< int >` or a
+where some $Y_i$ may be fixed to 0 or to 1 (the optional bound on the number
+of open facilities, cf. `get_NMaxFacilities()`, is left out of (10.1), since
+the flow relaxation ignores it). The R3 Block is selected by `r3bc`, a
+`SimpleConfiguration< int >` or a
 `SimpleConfiguration< std::pair< int , double > >` whose `int` is
 
-- 0 (also assumed if `r3bc` is `nullptr`): the copy, another
-  `CapacitatedFacilityLocationBlock`;
+- 0 (also assumed if `r3bc` is `nullptr`, or of any other type): the copy,
+  another `CapacitatedFacilityLocationBlock`;
 - 1: an `MCFBlock` flow relaxation;
 - 2: the same flow relaxation, with extra slack arcs that keep it feasible
   for every pattern of open facilities;
 
-and whose `double`, if present, scales the cost of the slack arcs
-(100 by default); any other value throws `std::invalid_argument`. If
-`base` is given it must be a `CapacitatedFacilityLocationBlock` for the
-copy and an `MCFBlock` otherwise.
+and whose `double`, if present, scales the cost of the slack arcs (100 by
+default). Any other value of the `int` throws `std::invalid_argument`, and so
+does a `base` that is not a `CapacitatedFacilityLocationBlock` for the copy,
+or not an `MCFBlock` for the flow relaxation.
 
 Call a facility *paid* if its fixed cost is paid whatever the flow, i.e.,
 if it is fixed open, or if it is not fixed and $F_i < 0$ (`MCF_paid()`), and
@@ -618,8 +632,9 @@ $C_{ij} / D_j$, the transportation cost per unit of demand. Last, there
 is (iii) one arc per facility from the super-source to the constant node, with
 capacity 1 and cost $F_i$ if $i \in P$ and 0 otherwise, which the
 deficit of the constant node forces to carry one unit each; hence,
-these arcs carry the constant $\sum_{i \in P} F_i$ of the objective. The
-facility arcs of the facilities fixed closed are closed. In variant 2,
+these arcs carry the constant $\sum_{i \in P} F_i$ of the objective.
+Furthermore, the facility arcs of the facilities fixed closed are closed. In
+variant 2,
 $n$ further slack arcs go from the super-source to each customer, with
 infinite capacity and a cost of the scale factor times one plus the
 largest cost of a path to that customer, which absorb any demand that
@@ -675,7 +690,7 @@ Finally, in variant 2 the flow that sends $D_j$ from the super-source to each
 customer $j$ on its slack arc, 1 on each arc of the constant node and 0
 elsewhere is feasible. $\square$
 
-The proof also shows how a flow is read as a solution of the CFL, as
+This proof also shows how a flow is read as a solution of the CFL, as
 `map_back_solution()` does: $X_{ij} = \varphi_{ij} / D_j$, and
 $Y_i = 1$ for a paid facility and $Y_i = \varphi_i / Q_i$ for the others,
 $\varphi_i$ being the flow on its facility arc. The weak relaxation is
@@ -684,12 +699,12 @@ the formulations of [§3.5](03-mental-model.md#sec-3-5)), which the flow
 relaxation cannot express; it is, however, a min-cost flow instead of a
 MILP, and it is usually solved faster.
 
-This construction serves two purposes in the framework: it is the R3 Block
-described here, and it is also the engine of the "Benders friendly"
-formulation of CFL (BenForm, [§3.5](03-mental-model.md#sec-3-5)), where
-the `MCFBlock` is wrapped in a `BendersBFunction` to produce Benders cuts
+Besides giving the R3 Block described here, the same construction is used in
+the "Benders friendly" formulation of CFL (BenForm,
+[§3.5](03-mental-model.md#sec-3-5)), where the `MCFBlock` is wrapped in a
+`BendersBFunction` that produces the Benders cuts
 ([Chapter 14](14-lag-benders-bfunction.md#ch-14),
-[Recipe R5](R5-cfl-benders.md#rec-R5)). There, the facility arcs cost 0,
+[Recipe R5](R5-cfl-benders.md#rec-R5)); there, the facility arcs cost 0,
 since the fixed costs are in the master, and the constant node is absent.
 
 `CapacitatedFacilityLocationBlock` implements `map_back_solution()`,
@@ -728,19 +743,20 @@ where `R3B` is the "other" `Block` (it throws `std::invalid_argument` if it is
 `nullptr`), `r3bc` the `Configuration` that produced the R3 Block, and
 `issuePMod` and `issueAMod` are passed on to the mapping methods
 ([`UpdateSolver.h:78-129`](https://gitlab.com/smspp/smspp/-/blob/develop/include/UpdateSolver.h#L78-129)).
-The `options` are bit-wise. Bit 0 chooses the direction: with 0, the `Block`
-the `UpdateSolver` is registered to is the original, and each `Modification`
-is mapped forward to `R3B`; with 1, it is the R3 Block, `R3B` is the original,
-and each `Modification` is mapped back to it. Bit 1 passes the `Modification`
-to `R3B` unchanged instead of mapping it, bits 2 and 3 restrict the forwarding
-to the `Modification`s of the `Block` or to those of its sub-`Block`s, and
-bits 4 and 5 to those with `concerns_Block()` true or false. The forwarding is
-immediate: `add_Modification()` applies the filters of bits 2 to 5, passes the
-`Modification` unchanged if bit 1 is set, and otherwise locks `R3B` (throwing
-`std::logic_error` if it cannot), calls the mapping method and unlocks it,
-with no `Modification` stored; `compute()` only returns `kError`. The mapping
-of some `Modification`s may in fact require this immediate forwarding
-([§10.3](10-r3block.md#sec-10-3)).
+Its `options` are coded bit-wise, and bit 0 chooses the direction: with 0, the
+`Block` the `UpdateSolver` is registered to is the original, and each
+`Modification` is mapped forward to `R3B`; with 1, it is the R3 Block, `R3B` is
+the original, and each `Modification` is mapped back to it. Bit 1 passes the
+`Modification` to `R3B` unchanged instead of mapping it, bits 2 and 3 restrict
+the forwarding to the `Modification`s of the `Block` or to those of its
+sub-`Block`s, and bits 4 and 5 to those with `concerns_Block()` true or false.
+The forwarding is immediate. `add_Modification()` applies the filters of bits
+2 to 5 and passes the `Modification` unchanged if bit 1 is set; otherwise, it
+locks `R3B`, if it does not hold its lock already (throwing `std::logic_error`
+if it cannot), calls the mapping method and unlocks it, also if the mapping
+throws. No `Modification` is stored, and `compute()` only returns `kError`.
+The mapping of some `Modification`s may in fact require this immediate
+forwarding ([§10.3](10-r3block.md#sec-10-3)).
 
 <span id="lem-10-4"></span>**Lemma 10.4.** *Let an `UpdateSolver` with bits 0
 to 5 of `options` equal to 0 be registered to a `Block` $B$, with `R3B` $= R$
@@ -763,17 +779,18 @@ group delivered later. By hypothesis that call returns `true`, and therefore
 it turns the R3 Block of $B$ before the change, which $R$ is by the inductive
 hypothesis, into the R3 Block of $B$ after it. $\square$
 
-The hypothesis is the contract that a `:Block` signs when it implements
-`map_forward_Modification()`; the lemma stops holding as soon as one
-call returns `false`, and `add_Modification()` ignores the returned
-value, so that a `Modification` that the `:Block` cannot map is dropped
-silently. Whoever relies on an `UpdateSolver` must therefore know which
-`Modification`s the `:Block` maps (for the mirror, those listed in
-[§10.4](10-r3block.md#sec-10-4); for CFL, those listed in its header).
+This hypothesis is the contract of
+`map_forward_Modification()` for a `:Block` that implements it. However, the
+lemma stops holding as soon as one call returns `false`, and since
+`add_Modification()` ignores the returned value, a `Modification` that the
+`:Block` cannot map is dropped without notice; hence, whoever relies on an
+`UpdateSolver` has to know which `Modification`s the `:Block` maps (for the
+mirror, those listed in [§10.4](10-r3block.md#sec-10-4); for CFL, those
+listed in its header).
 
-The idiom is to build the original `Block`, produce its R3 Block with
-`get_R3_Block()`, register on the original an `UpdateSolver` pointing at the
-R3 Block, and from then on change only the original, which the R3 Block
+In the usual idiom, one builds the original `Block`, produces its R3 Block with
+`get_R3_Block()`, registers on the original an `UpdateSolver` pointing at the
+R3 Block, and from then on changes only the original, which the R3 Block
 follows. This keeps a relaxation faithful to the model it relaxes while the
 model changes (as in a slope-scaling or branch-and-bound loop). When the R3
 Block only serves to be solved, the `R3BSolver` of
@@ -787,7 +804,7 @@ Slope scaling is a simple heuristic for the CFL that solves its flow
 relaxation ([§10.5](10-r3block.md#sec-10-5)) repeatedly, changing the fixed
 costs between one solve and the next. In the solution of the relaxation, $Y_i
 = \varphi_i / Q_i$ may be much smaller than 1, and hence a facility may be
-used while paying only a small part of $F_i$. The heuristic therefore charges
+used while paying only a small part of $F_i$. Therefore, the heuristic charges
 each open facility the cost $F_i / Y_i \ge F_i$, by which its current use
 pays $F_i$ in full, and it solves again, hopefully obtaining a solution that
 concentrates the flow on fewer facilities. Each solution, with the facilities
@@ -804,7 +821,7 @@ relaxation of a CFL).
  5        map the solution of R back into (X, Y) of B
  6        Ŷ_i ← 1 if Y_i > 0 and 0 otherwise, for i ∈ I
  7        U ← min{ U , cost of (X, Ŷ) in (10.1) with the fixed costs F }
- 8        if the value of R repeats an earlier one then break
+ 8        if k = k_max or the value of R repeats an earlier one then break
  9        F'_i ← F_i / Y_i if Y_i > 10⁻⁶ and F'_i ← F_i otherwise, for i ∈ I
 10        change the fixed costs of B into F'      ▷ forwarded to R
 11        solve R
@@ -819,7 +836,8 @@ for (10.1), since $\sum_j D_j X_{ij} \le Q_i Y_i \le Q_i \hat Y_i$, and hence
 $U$ is an upper bound; the test opens only the facilities with
 $Y_i > 10^{-6}$, as a tolerance, and its $U$ is therefore an upper bound up to
 the demand, at most $10^{-6} Q_i$, served by a facility left closed. Line 8
-stops a cycle, which the heuristic may well enter. The function
+stops a cycle, which the heuristic may well enter, and it also avoids at the
+last iteration a solve whose solution would not be read. The function
 `SlopeScaling()` of the test `CFL_test`
 ([`test.cpp`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/test.cpp))
 implements [Algorithm 10.1](10-r3block.md#alg-10-1) with an `R3BSolver`
@@ -855,8 +873,8 @@ reference to the data of `cfl`, which `chg_facility_costs()` overwrites. The
 change of the costs issues its `Modification` (the default `eNoBlck` issues
 it, since a `Solver` is registered), and the `R3BSolver` maps it at once to a
 change of the costs of the arcs of those facilities, from the super-source and
-into the constant node. The test and its
-other arrangements are described in [Recipe R3](R3-cfl-three-ways.md#rec-R3).
+into the constant node. [Recipe R3](R3-cfl-three-ways.md#rec-R3)
+describes the test and its other arrangements.
 
 ## 10.8 Idioms {#sec-10-8}
 
@@ -879,25 +897,26 @@ explicitly (unless it was created with a `father` that owns it, or by an
 `R3BSolver`, which deletes it), and a solution read off it is of no use to
 the original until it has been mapped back.
 
-*A Relaxation gives a bound.* The MCF relaxation of CFL gives, fast, a lower
-bound ([Lemma 10.3](10-r3block.md#lem-10-3)) and a solution that is typically
-fractional; since it does not give the optimal solution of the CFL, mapping
-its solution back is the start of a rounding or branching procedure, as in
-[Algorithm 10.1](10-r3block.md#alg-10-1).
+*A Relaxation gives a bound.* The MCF relaxation of CFL gives, at the cost of
+a min-cost flow, a lower bound ([Lemma 10.3](10-r3block.md#lem-10-3)) and a
+solution that is typically fractional; since this is not in general a
+solution of the CFL, mapping it back is the start of a rounding or branching
+procedure, as in [Algorithm 10.1](10-r3block.md#alg-10-1).
 
 ## 10.9 Solving a `Block` through an R3 Block: `R3BSolver` {#sec-10-9}
 
-The `R3BSolver` is a `Solver` of the core that does not
-solve the `Block` it is attached to directly, but through one of its R3 Blocks
+The `R3BSolver` (since SMS++ 0.9.0) is a `Solver` of the core that solves
+the `Block` it is attached to through one of its R3 Blocks, instead of
+directly
 ([`R3BSolver.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/R3BSolver.h)).
 When it has both a `Block` and its configuration, i.e., at the later of
 `set_Block()` and `set_ComputeConfig()`, it gets the R3 Block from the
-`Block`, applies a `BlockConfig` to it, generates its abstract `Variable`s
-(some sub-`Block`s may only appear then) and registers to it the `Solver`s of
-a `BlockSolverConfig`, the first `Solver` registered directly to the R3 Block
-being the *inner* `Solver`. From then
-on, each `Modification` of the original `Block` is mapped to the R3 Block as
-soon as it reaches the `R3BSolver`, as an `UpdateSolver` does, and hence it
+`Block` and applies a `BlockConfig` to it. Then it generates the abstract
+`Variable`s of the R3 Block (some sub-`Block`s may only appear then) and
+registers to it the `Solver`s of a `BlockSolverConfig`; we call *inner*
+`Solver` the first one registered directly to the R3 Block. From then on,
+each `Modification` of the original `Block` is mapped to the R3 Block as soon
+as it reaches the `R3BSolver`, as an `UpdateSolver` does, and hence it
 reaches the inner `Solver` as a `Modification` of the R3 Block. Furthermore,
 (i) `compute()` is that of the inner `Solver`, (ii) `get_var_solution()` has
 the inner `Solver` write its solution in the R3 Block, and the original
@@ -920,38 +939,40 @@ for the R3 Block it makes.
 
 The `R3BSolver` is configured from file only, through the extra
 `Configuration` of its `ComputeConfig`
-([§11.5](11-configuration.md#sec-11-5)). This is a
-`SimpleConfiguration< std::vector< Configuration * > >` with three elements:
-(i) the `Configuration` that selects the R3 Block (the `r3bc` of
+([§11.5](11-configuration.md#sec-11-5)), which is a
+`SimpleConfiguration< std::vector< Configuration * > >` with three elements
+(`set_ComputeConfig()` throws `std::invalid_argument` otherwise). Its first
+element is the `Configuration` that selects the R3 Block (the `r3bc` of
 `get_R3_Block()`, `map_forward_Modification()` and `map_back_solution()`),
-which may be `nullptr` for the R3 Block that the `:Block` makes by default
-(its copy, for the `:Block`s that offer one; the base class makes none, and
-the `R3BSolver` then throws `std::invalid_argument`); (ii) the `BlockConfig`
-of the R3 Block, which may be `nullptr`, in which case the R3 Block is left as
-the `Block` makes it; and (iii) the `BlockSolverConfig` that registers the
-`Solver`s to the R3 Block, which must be there, and must register at least one
-`Solver` directly to the R3 Block. Other `Solver`s may be registered as well,
-e.g., to the sub-`Block`s of the R3 Block, as the inner `Solver` may need; all
-of them receive the `Modification`s of the R3 Block, but only the inner one is
-computed by the `R3BSolver`. Its first specific parameter is `intR3BKind`,
-which declares the relation between the optimal values: 0 (the default) if
-$v(R) = v(B)$, as for a Reformulation that keeps the objective, 1 if $R$ is a
-Relaxation ($v(R) \le v(B)$ for a minimization) and 2 if $v(R) \ge v(B)$, as
+which may be `nullptr` for the R3 Block that the `:Block` makes by default,
+i.e., its copy for the `:Block`s that offer one (the base class makes none,
+and the `R3BSolver` then throws `std::invalid_argument`). Next comes the
+`BlockConfig` of the R3 Block, which may be `nullptr`, in which case the R3
+Block is left as the `Block` makes it, and last the `BlockSolverConfig` that
+registers the `Solver`s to the R3 Block, which must be there and must
+register at least one `Solver` directly to the R3 Block. Other `Solver`s may
+be registered as well, e.g., to the sub-`Block`s of the R3 Block, as the
+inner `Solver` may need; all of them receive the `Modification`s of the R3
+Block, but only the inner one is computed by the `R3BSolver`.
+
+Two parameters are specific to the `R3BSolver`. With `intR3BKind` the user
+declares the relation between the optimal values: 0 (the default) if $v(R) =
+v(B)$, as for a Reformulation that keeps the objective, 1 if $R$ is a
+Relaxation ($v(R) \le v(B)$ for a minimization), and 2 if $v(R) \ge v(B)$, as
 for a Restriction with the same objective (any other value is refused with
-`std::invalid_argument`). Note that the definitions of a
-Reformulation and of a Restriction in [§10.1](10-r3block.md#sec-10-1) do not
-give these relations, since, e.g., a copy without the constant of the
-objective is a Reformulation. The second one is `intR3BDualSol` (since SMS++
-0.9.0): if it is 1, `get_var_solution()` has the inner `Solver`, when it is a
-`CDASolver`, also write its dual solution in the R3 Block before the `Block`
-maps the solution back, while with 0 (the default) only the primal solution
-is written (any other value is refused with `std::invalid_argument`). This
-is what the LP dual of an `AbstractBlock`
-([§10.4](10-r3block.md#sec-10-4)) needs, since the values of the
-`ColVariable`s of the `AbstractBlock` are minus the dual values of the rows
-of the dual, which with 0 are those that the rows happen to have (usually
-0); a `Solver` that is not a `CDASolver` has no dual solution to give, and
-the parameter then has no effect.
+`std::invalid_argument`). Note that the definitions of a Reformulation and of
+a Restriction in [§10.1](10-r3block.md#sec-10-1) do not give these relations
+by themselves, since, e.g., a copy without the constant of the objective is
+a Reformulation. If `intR3BDualSol` is 1, `get_var_solution()` has the inner
+`Solver`, when it is a `CDASolver`, also write its dual solution in the R3
+Block before the `Block` maps the solution back. With 0 (the default) only the
+primal solution is written, and any other value is refused with
+`std::invalid_argument`; a `Solver` that is not a `CDASolver` has no dual
+solution to give, and then the parameter has no effect. The LP dual of an
+`AbstractBlock` ([§10.4](10-r3block.md#sec-10-4)) requires the value 1, since
+the values of the `ColVariable`s of the `AbstractBlock` are minus the dual
+values of the rows of the dual, which with 0 are those that the rows happen
+to have (usually 0).
 
 <span id="tab-10-1"></span>**Table 10.1.** The bounds of the inner `Solver`
 that the `R3BSolver` passes on, according to `intR3BKind` and to the sense of
@@ -963,7 +984,7 @@ the `Block` (−∞ or +∞ is returned in place of a bound that does not pass).
 | 1, Relaxation | `get_lb()` | `get_ub()` |
 | 2, Restriction | `get_ub()` | `get_lb()` |
 
-The table is correct by the following statement, where we let $B$ be the
+Table 10.1 is justified by the following statement, where we let $B$ be the
 `Block`, $R$ its R3 Block, $v(\cdot)$ the optimal value and $\ell \le v(R)
 \le u$ the bounds that the inner `Solver` gives for $R$.
 
@@ -989,12 +1010,13 @@ therefore `is_var_feasible()` returns `false` for a Relaxation, while
 `compute()`, `has_var_solution()`, `new_var_solution()` and `get_var_value()`
 are those of the inner `Solver`, i.e., they refer to the R3 Block.
 
-The configuration files of the CFL test show the three elements. In
-`R3BSCfg-MCF.txt` the `ComputeConfig` sets `intR3BKind 1`, and its extra
-`Configuration` names `R3BCfg-MCF.txt`, a `SimpleConfiguration< int >` of
-value 1 that selects the flow relaxation of [§10.5](10-r3block.md#sec-10-5),
-then `MCFBCfg.txt` for the `BlockConfig` of the `MCFBlock`, and last an inline
-`BlockSolverConfig` with the single `Solver` `MCFSolver<MCFSimplex>`:
+An example is given by the configuration files of the CFL test. In
+`R3BSCfg-MCF.txt`, the `ComputeConfig` sets `intR3BKind 1`, since the flow
+relaxation of [§10.5](10-r3block.md#sec-10-5) is a Relaxation. Its extra
+`Configuration` names first `R3BCfg-MCF.txt`, a `SimpleConfiguration< int >`
+of value 1 that selects that R3 Block, and then `MCFBCfg.txt` for the
+`BlockConfig` of the `MCFBlock`. Last comes an inline `BlockSolverConfig` with
+the single `Solver` `MCFSolver<MCFSimplex>`:
 
 ```text
 SimpleConfiguration<std::vector<Configuration*>>
@@ -1009,7 +1031,7 @@ MCFSolver<MCFSimplex>
 *DfltCfg.txt
 ```
 
-The `BlockSolverConfig` `CFLBSCfg-LP.txt` of the CFL registers a
+In the same test, the `BlockSolverConfig` `CFLBSCfg-LP.txt` registers a
 `HiGHSMILPSolver`, which solves the continuous relaxation of the CFL, and
 seven `R3BSolver`s: the first is configured by `R3BSCfg-MCF.txt`, the other
 six by the files `R3BSCfg-MCF-*.txt`, each a differential override

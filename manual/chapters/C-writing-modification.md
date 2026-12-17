@@ -6,21 +6,21 @@
 
 We are concerned in this appendix with the two objects of notification and of
 edit that the author of a new `:Block` may need to define. The first is a
-`:Modification`, needed whenever the `:Block` supports any change at all; the
-second is a `:Change`, needed when the `:Block` is to be solved by a search
+`:Modification`, needed whenever the `:Block` supports any change at all,
+while the second is a `:Change`, needed (typically) when the `:Block` is to be solved by a search
 over moves, such as the Branch-and-X of [Chapter 16](16-change.md#ch-16), or
 when its edits are to be undone, stored or shipped. As in [Appendix
 B](B-writing-solver.md#app-B), the running example continues with
 `BinPackingBlock` ([Appendix A](A-writing-block.md#app-A)).
 
-Why a `:Block` needs its own `:Modification`s is explained in
+We explain the need for `:Block`-specific `:Modification`s in
 [§C.1](C-writing-modification.md#sec-C-1), their naming and structure in
 [§C.2](C-writing-modification.md#sec-C-2) and their registration in
 [§C.3](C-writing-modification.md#sec-C-3); then,
 [§C.4](C-writing-modification.md#sec-C-4) defines a `:Change`, and
 [§C.5](C-writing-modification.md#sec-C-5) gives the checklist.
 
-## C.1 Why a `:Block` needs its own `:Modification`s {#sec-C-1}
+## C.1 The need for `:Block`-specific `:Modification`s {#sec-C-1}
 
 A `:Block` that exposes any `chg_*()` mutator must inform the listening
 `:Solver`s of *what* changed, when the change happens ([Chapter
@@ -51,9 +51,9 @@ A physical `:Modification` derives from `Modification` (not from
 `AModification`), and its `concerns_Block()` is `false`, because the change in
 the `:Block` has already happened by the time the object is constructed
 ([§8.3](08-modification-janus.md#sec-8-3)). It is a rather "thin" object,
-which carries just enough to let a `:Solver` identify what changed, i.e., for
-`BinPackingBlock`, the index (or the range, or the subset) of the items whose
-size was modified:
+which carries just enough to let a `:Solver` identify what changed. For
+`BinPackingBlock`, this is the index (or the range, or the subset) of the
+items whose size was modified:
 
 ```cpp
 // BinPackingBlock.h (alongside the Block)
@@ -89,36 +89,37 @@ class BinPackingBlockMod : public Modification
 
 Besides `get_Block()`, the only other method that a `:Modification` must
 implement is the protected `print()`, to which `operator<<` dispatches. The
-value passed to the constructor of `Modification` is the `ModConcern` returned
-by `changes()`, a bit mask that states what *kind* of thing the
+value passed to the constructor of `Modification` is the `ModConcern` that
+`changes()` returns, i.e., a bit mask stating what *kind* of thing the
 `Modification` changes (`eModPhys` for the physical representation, and
 `eModVarData`, `eModVarType`, `eModVarSet`, `eModCnsSide`, `eModCnsCoef`,
-`eModCnsSet`, `eModObj` for the parts of the model), and what *effect* it may
-have on the problem (`eRegnShrink` / `eRegnGrow` for the feasible region,
-`eObjUp` / `eObjDown` for the objective); an effect bit that is not set is a
-guarantee. Note that the default `eModPhys | eEffAny` ("physical, anything may
-happen") is always correct for a physical `:Modification`, and that declaring
-more has three uses: it spares a `:Solver` that only reads some kinds the
-others (`Solver::concerned_by()`, [§B.4](B-writing-solver.md#sec-B-4)), it
-lets the `:Block` avoid issuing the `Modification` when no listener reads its
-kind (cf. [§8.7](08-modification-janus.md#sec-8-7)), by the two-argument
-`issue_pmod( issueMod , kind )` used in [§A.5](A-writing-block.md#sec-A-5),
-and it lets a reader keep what is still valid, e.g., a solution when the
-region cannot shrink. Four masks, `ePhysObj`, `ePhysSides`, `ePhysCns` and
-`ePhysVars`, cover the common physical cases, and the bits are to be read
-through the static methods of `Modification` (`is_physical()`,
-`changes_only_sides()`, `may_shrink_region()`, and so on), instead of being
-tested one by one. We remark that a physical `:Modification` reaches only the
-listeners that read `eModPhys`, whatever other kinds it declares; only one
-that declares `eModAll`, as the `NBModification` does, reaches all of them.
-Yet, the other kinds that it declares describe the change in terms of the
-model, while the listeners that only read the abstract representation see it
-in the abstract `Modification`s that come with it.
+`eModCnsSet` and `eModObj` for the parts of the model). Its other bits state
+what *effect* the change may have on the problem (`eRegnShrink` and
+`eRegnGrow` for the feasible region, `eObjUp` and `eObjDown` for the
+objective), and an effect bit that is not set is a guarantee. For a physical
+`:Modification` the default `eModPhys | eEffAny` ("physical, anything may
+happen") is always correct. Yet, declaring more is usually useful, since a
+`:Solver` that reads the physical stream can then tell from the kinds which
+part of the model has changed (say, only the sides of some `Constraint`s), and
+from the effects what it may keep (e.g., a solution, when the region cannot
+shrink). Four masks, `ePhysObj`, `ePhysSides`, `ePhysCns` and `ePhysVars`,
+cover the common physical cases, and the bits are to be read through the static
+methods of `Modification` (`is_physical()`, `changes_only_sides()`,
+`may_shrink_region()`, and so on) instead of being tested one by one. We remark
+that the kinds other than `eModPhys` do not change who receives a physical
+`:Modification`. Unless it declares `eModAll` (as the `NBModification` does),
+such a `Modification` reaches only the listeners that read `eModPhys`
+(`Solver::concerned_by()`, [§B.4](B-writing-solver.md#sec-B-4)), while those
+that only read the abstract representation see the change in the abstract
+`Modification`s that come with it. For the same reason, the two-argument
+`issue_pmod( issueMod , kind )` used in [§A.5](A-writing-block.md#sec-A-5)
+spares the `:Block` the construction of the `Modification` when no listener
+reads `eModPhys` (cf. [§8.7](08-modification-janus.md#sec-8-7)).
 
-A `RngdMod` / `SbstMod` would carry a `Range` / `Subset` in place of a single
-index, mirroring the `Rngd` / `Sbst` shapes of the methods factory
-([§15.3](15-methods-factory.md#sec-15-3)). The object above, in turn, is the
-one that `BinPackingBlock::chg_size` issues in
+A `RngdMod` or `SbstMod` would carry a `Range` or a `Subset` in place of the
+single index, mirroring the `Rngd` and `Sbst` shapes of the methods factory
+([§15.3](15-methods-factory.md#sec-15-3)), while the object above is the one
+that `BinPackingBlock::chg_size()` issues in
 [§A.5](A-writing-block.md#sec-A-5).
 
 ## C.3 Registering with the factory {#sec-C-3}
@@ -133,7 +134,7 @@ shipped is a `:Change` ([§C.4](C-writing-modification.md#sec-C-4)).
 
 ## C.4 Defining a `:Change` (optional) {#sec-C-4}
 
-We need `Change`s when the use case calls for undoable, serializable or
+One needs `Change`s when the use case calls for undoable, serializable or
 transmissible edits, as a search over moves does: the branchings of a
 `:RelaxationSolver` for `BranchAndXSolver`, in particular, are `:Change`s
 ([§16.7](16-change.md#sec-16-7)). If the edits can be made on the abstract
@@ -216,8 +217,9 @@ identical copy of the `Block`, as the workers of the parallel exploration of
 `BranchAndXSolver` require ([§16.10](16-change.md#sec-16-10)). Finally, the
 type of the `Block` is recognized by `memo_cast()` (since SMS++ 0.9.0;
 [§8.3](08-modification-janus.md#sec-8-3)), whose hypotheses ([Lemma
-8.2](08-modification-janus.md#lem-8-2)) hold here, since the hierarchy of
-`Block` has no virtual base.
+8.2](08-modification-janus.md#lem-8-2)) hold here, since in the hierarchy of
+`Block` no class has a virtual base and (as far as the headers of the modules
+show) none derives twice from the same class.
 
 ## C.5 Checklist {#sec-C-5}
 
@@ -227,9 +229,9 @@ type of the `Block` is recognized by `memo_cast()` (since SMS++ 0.9.0;
   passing its `ModConcern` to the constructor
   ([§C.2](C-writing-modification.md#sec-C-2)). Issue it from the corresponding
   `chg_*()` mutator ([§A.5](A-writing-block.md#sec-A-5)).
-- Rely on the framework's existing abstract-stream `Modification`s
-  (e.g., `C05FunctionMod` and `VariableMod`) for changes made through the
-  abstract face; intercept and mirror them in `add_Modification()`
+- Rely on the abstract `Modification`s of the core (e.g., `C05FunctionMod`
+  and `VariableMod`) for the changes made through the abstract face, and
+  intercept them in `add_Modification()` to mirror them on the physical one
   ([§A.6](A-writing-block.md#sec-A-6)).
 - Add a `:Change` family if undoable, serializable or transmissible edits are
   needed ([§C.4](C-writing-modification.md#sec-C-4)); register it in the

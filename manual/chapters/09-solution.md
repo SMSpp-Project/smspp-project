@@ -33,7 +33,7 @@ is an object that stores a solution of a `Block` (typically the values
 of its `Variable`s and, where applicable, the dual values attached to
 its `Constraint`s), in a form that can be saved, restored, serialized
 or combined with other solutions. A basic design decision is that a
-`Solution` is specific to a `Block`, not to a `Solver`: the same
+`Solution` is specific to a `Block` rather than to a `Solver`: the same
 `Block` produces the same kind of `Solution` whichever `:Solver`
 computed it. A solution of a min-cost flow problem is an `MCFSolution`
 whether it was found by an `MCFSolver< MCFSimplex >` or by a
@@ -77,7 +77,7 @@ the exception noted in [§9.4](09-solution.md#sec-9-4).
 
 A `Solution` is bound to the `Block` that created it: unless the
 specific `:Solution` declares otherwise, it can read and write the
-solution of *that very* `Block` only, not even of another `Block` of
+solution of *that* `Block` only, not even of another `Block` of
 the same class (as the comment of `Block::get_Solution()` states). A
 `:Solution` that allows the exchange between distinct `Block`s (for
 instance, between a `Block` and a copy of it produced as an R3 Block,
@@ -104,22 +104,22 @@ provided that the `Block` and its sub-`Block`s have the same groups of
 
 *Proof.* `read()` goes through the static groups of `Variable`s of the
 `Block` with `for_each_as< ColVariable >()`, storing `get_value()` of
-each element in the order of the storage, then through the dynamic
-groups in the same way, then recursively through the sub-`Block`s
+each element in the order of the storage, then through the cells of the
+dynamic groups with `for_each_cell_as< ColVariable >()`, then
+recursively through the sub-`Block`s
 ([`SMS++/src/ColVariableSolution.cpp:372-420`](https://gitlab.com/smspp/smspp/-/blob/develop/src/ColVariableSolution.cpp#L372-420)). `write()` goes through
 the same groups in the same order, and calls `set_value()` with the
 stored value of each element
-([`SMS++/src/ColVariableSolution.cpp:424-445`](https://gitlab.com/smspp/smspp/-/blob/develop/src/ColVariableSolution.cpp#L424-445)). Since the order of
-`for_each_as()` is the order of the storage, which is part of the
-contract of `BaseGroup` (cf.
+([`SMS++/src/ColVariableSolution.cpp:424-445`](https://gitlab.com/smspp/smspp/-/blob/develop/src/ColVariableSolution.cpp#L424-445)). Since both
+`for_each_as()` and `for_each_cell_as()` follow the order of the storage,
+which is part of the contract of `BaseGroup` (cf.
 [§5.5](05-variable-constraint-objective.md#sec-5-5)), and the groups
 have not changed, the $k$-th value written goes to the `ColVariable`
 from which the $k$-th value was read. `set_value()` assigns the value,
-unless the `ColVariable` is fixed, in which case it keeps the value it
-is fixed at if the new one differs from it by at most
-$10^{-6} \max\{ 1 , |v| \}$, $v$ being the value at which it is fixed (a
-relative tolerance, which is absolute below 1), and throws
-`std::domain_error` otherwise. A `ColVariable` that is
+unless the `ColVariable` is fixed at some $v$, in which case it keeps
+$v$ if the new value differs from it by at most
+$10^{-6} \max\{ 1 , |v| \}$ (a relative tolerance, which is absolute
+below 1), and throws `std::domain_error` otherwise. A `ColVariable` that is
 fixed now was fixed when it was read, since the writes of values in
 (R) do not fix or unfix anything; also, its value cannot have changed
 in between, since a fixed `ColVariable` does not accept a different
@@ -188,7 +188,7 @@ as a predecessor function) cannot represent a scaled path. Its `scale()` may
 then return a `Solution` of a *different*, "more general" type (say, a
 flow on each arc), which one can scale and sum with others. The contract
 is in the comments of `scale()` and `sum()`
-([`Solution.h:546-632`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L546-632)).
+([`Solution.h:550-635`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L550-635)).
 
 Two further parts of the base interface concern a `Solution` that is kept
 while its `Block` changes. First, a `Solution` knows whether it holds a
@@ -203,9 +203,10 @@ still fits), `kAdapted` (the values of the removed dynamic `Variable`s or
 `Constraint`s, or of what a physical `Modification` removes, have been
 dropped, and written in `dropped`) or `kInvalid` (the `Solution` does not fit
 the `Block` any more, as after an `NModification`); `adapts()` returns the
-kinds of `Modification` that a `:Solution` has to look at. Whether the values
-left are still feasible is not the business of `adapt()`, but of
-`Block::is_sol_feasible()` (cf. [§7.5](07-physical-abstract.md#sec-7-5)). Both
+kinds of `Modification` that a `:Solution` has to look at. Since `adapt()`
+does not check whether the values left are still feasible, this has to be
+done by `Block::is_sol_feasible()` (cf.
+[§7.5](07-physical-abstract.md#sec-7-5)). Both
 global pools of `LagBFunction` and `BendersBFunction` use this to keep the
 `Solution`s they store in step with their inner `Block`.
 
@@ -251,11 +252,11 @@ re-initializes on the structure of the `Block`, while `write()` throws
 `std::logic_error` if the kind of a group differs from that in the `Block`
 (e.g., second-order cones where the `Solution` holds rotated ones), if the
 offsets of a static group differ, or if those of a dynamic cell differ on
-the cones that both hold; the cones of a cell beyond the stored ones get a
-zero dual. `sum()` checks all this on the whole tree of nested `Solution`s
-before changing any value. The kinds and the offsets are serialized only if
-some group is of cones, so that the file of a `Solution` with no cone is the
-same as before.
+the cones that both hold. The cones of a cell beyond the stored ones get a
+zero dual. Before changing any value, `sum()` checks all this on the whole
+tree of nested `Solution`s. The kinds and the offsets are serialized only if
+some group is of cones, and therefore the file of a `Solution` with no cone
+has no field for them.
 
 ### Dual values and their signs
 
@@ -328,22 +329,27 @@ multipliers that its algorithm produces. A `:MILPSolver`, for instance,
 obtains from its back-end one multiplier $\pi_i$ per row with the sign of
 the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
-([`MILPSolver.cpp:5189-5191`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5189-5191)). In the same way, it writes
+([`MILPSolver.cpp:5276-5278`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5276-5278)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
 constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
 than one `OneVarConstraint`, only one of them receives it (all the others
-being given 0), and the sign of the reduced cost $r_j$ chooses which: the
+get 0), and the sign of the reduced cost $r_j$ chooses which: the
 tightest lower bound if $r_j \geq 0$, the tightest upper bound if
 $r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
 `BoxConstraint`, which is the tightest bound of both sides, takes it whatever
 its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
 it is the one the sign points to
-([`MILPSolver.cpp:5286-5298`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5286-5298)). For a fixed `ColVariable` it is
-the `OneVarConstraint` whose two sides are both equal to its value; a reduced
-cost whose sign points to a side with no `OneVarConstraint` is dropped if it
-is below $10^{-6}$ in absolute value (the sign noise of an interior point
-solution), and makes `write_dual_solution()` throw otherwise. For a dual direction (a certificate of
-infeasibility), however, the values it writes for the columns are those of
+([`MILPSolver.cpp:5337-5385`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5337-5385)). For a fixed `ColVariable` it is
+the `OneVarConstraint` whose two sides are both equal to its value. A reduced
+cost whose sign points to a side with no `OneVarConstraint`, while the other
+side has one, is dropped if it is below $10^{-6}$ in absolute value (the sign
+noise of an interior point solution), and makes `write_dual_solution()` throw
+otherwise. The reduced cost of a column with no `OneVarConstraint` at all is
+lost, as the bounds of its type hold no dual value (see below);
+however, if the column has a finite nonzero bound and the parameter
+`intThrowReducedCostException` is nonzero (as it is by default),
+`write_dual_solution()` throws instead. For a dual direction (a certificate
+of infeasibility), the values written for the columns are rather those of
 the ray of the homogeneous system, in which the `Objective` has no part.
 
 A `:Block` may expose its dual values with the signs natural to its problem,
@@ -359,7 +365,7 @@ minus the dual value of the flow conservation constraint of the node, and
 `get_rc()` minus that of the bound constraint of the arc (or $RC_a$ computed
 out of the potentials, if the bound constraints have not been generated),
 while `set_pi()` and `set_rc()` change the sign as they write
-([`MCFBlock.h:147-160`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L147-160)). Thus, `get_pi()` and `get_rc()` give the same
+([`MCFBlock.h:149-160`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L149-160)). Thus, `get_pi()` and `get_rc()` give the same
 values after `MCFSolver` or `MCFLemonSolver`, which call `set_pi()` with the
 potentials of their algorithms, and after a `:MILPSolver`, which writes the
 dual values in the `Constraint`s. This holds provided the flow conservation
@@ -414,9 +420,9 @@ throw `std::logic_error`. A row with zero dual value is skipped, whatever its
 `Function`; thus, the nonlinear rows that are not active at the solution do
 not prevent the computation. A `ConeConstraint` among the active stuff of
 $x_j$, not relaxed and in a `Block` that counts, instead makes the function
-throw `std::logic_error`, naming the cone, whatever its dual value (since
-SMS++ 0.9.0), since how the dual $d$ of a cone enters the reduced cost
-(presumably as $( F^\top d )_j$) is still to be decided.
+throw `std::logic_error`, naming the cone, whatever its dual value, since how
+the dual $d$ of a cone enters the reduced cost (presumably as
+$( F^\top d )_j$) is still to be decided.
 
 ## 9.5 The physical Solutions of the Blocks {#sec-9-5}
 
@@ -473,36 +479,41 @@ of the *same* `Block` only.
 
 ## 9.7 Closing the half-baked Solution {#sec-9-7}
 
-> **Status — under development.** The arrangement described in this section
-> is not settled at version 0.8.0, and code written today should not assume
-> that it will persist.
+> *Status: under development.* The arrangement described in this section is
+> not yet settled, and code written today should not assume that it will
+> persist.
 
 In this section we close the discussion of
 [§3.3](03-mental-model.md#sec-3-3) and
 [§7.6](07-physical-abstract.md#sec-7-6) on the role of `Solution` with
 respect to the abstract `Variable`s. The standard way for a `:Solver`
 to report its result is `get_var_solution()`, which writes the
-solution into the abstract `Variable`s of the `Block`. After
-`compute()` returns `kOK` the optimal values are in the
-`ColVariable`s, from which the user (or the `Block`) reads them, or
+solution into the abstract `Variable`s of the `Block`. Once `compute()`
+has returned `kOK` and `get_var_solution()` has been called, the optimal
+values are in the `ColVariable`s, from which the user (or the `Block`) reads them, or
 `Block::get_Solution()` copies them into a `Solution`. Since the
-`Variable`s are the channel through which the solution travels, the
-`:Block`s of the running examples construct them in `load( ... )`, even
-when they are solved only by a specialized `:Solver` that reads the
-physical representation and would otherwise not need them, while the
-`Constraint`s and the `Objective` are built on demand. Even an `MCFBlock`
+`Variable`s are the channel through which the solution travels, `MCFBlock`
+and `BinaryKnapsackBlock` construct them in `load( ... )`, even when they are
+solved only by a specialized `:Solver` that reads the physical representation
+and would otherwise not need them, while the `Constraint`s and the `Objective`
+are built on demand; `CapacitatedFacilityLocationBlock`, whose `Variable`s
+depend on the formulation, constructs them only in
+`generate_abstract_variables()`. Even an `MCFBlock`
 attached only to an `MCFSolver< MCFSimplex >` has its
 `std::vector< ColVariable >` of size `NStaticArcs` allocated, where the
 `:Solver` can put the optimal flows.
 
-The `Solution`s of this chapter make the way out possible, and its side of the
-solution is in the interface: `Solver::get_Solution( Configuration * )`
-returns a `Solution` specific to the `:Block` (an `MCFSolution`, a
-`BinaryKnapsackSolution`, and so on), whose ownership passes to the caller.
-Its default implementation goes through the `Variable`s: it `lock()`s the
-`Block`, calls `get_var_solution()`, or `get_var_direction()` if only a
-direction is available, then `Block::get_Solution()`, and `unlock()`s it
-([`Solver.h:1782-1801`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1782-1801)). A
+The way out rests on the `Solution`s of this chapter, and the part of it that
+concerns the `:Solver`s is already in the interface:
+`Solver::get_Solution( Configuration * )` returns a `Solution` specific to the
+`:Block` (an `MCFSolution`, a `BinaryKnapsackSolution`, and so on), whose
+ownership passes to the caller.
+Its default implementation goes through the `Variable`s
+([`SMS++/src/Solver.cpp:216-233`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Solver.cpp#L216-233)):
+it `lock()`s the `Block`, calls `get_var_solution()` (or
+`get_var_direction()`, if only a direction is available), then
+`Block::get_Solution()`, and `unlock()`s it, while it returns `nullptr` if
+the `:Solver` has neither. A
 "physical" `:Solver`, instead, re-implements it to fill the `Solution` out of
 its data structures, without writing into the `Block` and hence without
 `lock()`-ing it, and several `:Solver`s attached to the same `Block` can then
@@ -510,17 +521,17 @@ produce their `Solution`s in parallel; it declares this by returning `true`
 from `is_get_Solution_physical()`, which the caller can query *before* the
 call. This is the case of `MCFSolver`, `MCFLemonSolver`, the
 `:BinaryKnapsackSolver`s, `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`,
-`NuclearUnitDPSolver`, `NuclearUnitExtDPSolver`, and the `:Solver`s of `SVMBlock` (`SMOSolver`, `LIBSVMSolver` and
-`LIBLINEARSolver`), and the `Solution` so obtained can be checked against
-the physical data by `Block::is_sol_feasible()` and `is_sol_optimal()`
-(cf. [§7.5](07-physical-abstract.md#sec-7-5)). Yet, the step that removes the
-asymmetry has not happened: the `:Block`s of the running examples still
-construct their `Variable`s in `load( ... )`, and a `Block` attached only to
-specialized `:Solver`s does not yet do without them. The physical
-`Solution`s of [§9.5](09-solution.md#sec-9-5) are designed for that step,
-since each of them reads and writes the physical data without touching the
-abstract representation; this is needed to solve a `Block`, and to communicate
-its solution, with no abstract `Variable` at all.
+`NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver`, and the
+`:Solver`s of `SVMBlock` (`SMOSolver`, `LIBSVMSolver` and `LIBLINEARSolver`),
+and the `Solution` so obtained can be checked against the physical data by
+`Block::is_sol_feasible()` and `is_sol_optimal()` (cf.
+[§7.5](07-physical-abstract.md#sec-7-5)). Yet, the step on the side of the
+`:Block`s has not been taken, and a `Block` attached only to specialized
+`:Solver`s still has its `Variable`s. This step requires that a `Block` be
+solved, and its solution communicated, with no abstract `Variable` at all,
+and it will therefore rest on the physical `Solution`s of
+[§9.5](09-solution.md#sec-9-5), which read and write the physical data without
+touching the abstract representation.
 
 A `:Solver` whose result is made of several solutions, computed one after
 the other on the same `Block` (say, the mean over the simulated scenarios of
@@ -528,12 +539,12 @@ a policy), has a further way of handing them out: it calls the events of type
 `eEverySolution` of `ThinComputeInterface` (whose handlers are set by
 `set_event_handler()`, cf. [§6.8](06-solver.md#sec-6-8)) each time it has
 written one of them in the `Block`, as `get_var_solution()` and
-`get_dual_solution()` would write it. While such an event runs, no other part
-of the `compute()` uses that `Block`. The handler reads the solution, together
-with the data of the problem it belongs to, out of
-`Solver::get_solution_Block()`, which is the `Block` of the `:Solver` unless
-the `compute()` solves each problem on a copy of it, in which case it is that
-copy
+`get_dual_solution()` would write it. Since no other part of the `compute()`
+uses that `Block` while such an event runs, the handler can read the
+solution, together with the data of the problem it belongs to, out of
+`Solver::get_solution_Block()`, i.e., out of the `Block` of the `:Solver`, or
+out of the copy of it on which the `compute()` solves each problem, if it does
+so
 ([`Solver.h:1925-1944`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1925-1944)).
 
 Until that step is taken, code that uses SMS++ should follow the
@@ -577,8 +588,8 @@ without writing into the `Variable`s (cf. [§9.7](09-solution.md#sec-9-7)).
 
 The part of the solution that a `Solution` stores is fixed when the
 object is created: to store a different part one creates a different
-`Solution`, with a different `Configuration`, rather than expecting to
-reconfigure an existing one.
+`Solution`, with a different `Configuration`, since an existing one
+cannot be reconfigured.
 
 `scale()` and `sum()` are defined for solutions of one and the same `Block`
 (and the result is feasible only under the hypotheses of [Lemma

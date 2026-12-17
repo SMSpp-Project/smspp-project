@@ -16,9 +16,9 @@ lower bound together with a convexified primal solution. The
 convexified (fractional) solution is then turned into feasible ones by
 `PrimalProximalHeur`, which derives from `LagrangianDualSolver` and takes
 its place in the same configuration file, although some parameters
-change meaning in the exchange. The recipe shows the decomposition
+change meaning in the exchange; all this rests on the decomposition
 machinery of Chapters [12](12-sub-block.md#ch-12) and
-[14](14-lag-benders-bfunction.md#ch-14) at work.
+[14](14-lag-benders-bfunction.md#ch-14).
 
 ## Concepts used
 
@@ -54,18 +54,17 @@ ones that matter here.
 - [`CFLBCfg-KF-LD.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBCfg-KF-LD.txt) puts the copy in the knapsack
   formulation (a `SimpleConfiguration< int >` of value 1 in the
   `f_static_variables_Configuration`, and the same in the
-  `f_structure_Configuration`, so that the sub-`Block`s exist as soon as
-  the `BlockConfig` is applied; the latter since the next release). As
+  `f_structure_Configuration`, by which the sub-`Block`s exist as soon as
+  the `BlockConfig` is applied). As
   [Chapter 12](12-sub-block.md#ch-12) described, this grows one
   `BinaryKnapsackBlock` sub-`Block` per facility, leaving only the
   linking constraints $\sum_i X_{ij} = 1$ in the master. Its
   `f_static_constraints_Configuration` of value 1 builds these linking
   constraints, but not the abstract knapsack constraints inside the
-  sub-`Block`s (bit 1, value 2, would build them): the knapsack
-  `Solver`s used here read the physical data of their
-  `BinaryKnapsackBlock`, and a leaf `:MILPSolver` generates the
-  abstract representation of its `Block` by itself when it is
-  registered.
+  sub-`Block`s, which bit 1 (value 2) would build. They are not needed,
+  since the knapsack `Solver`s used here read the physical data of their
+  `BinaryKnapsackBlock`, and a leaf `:MILPSolver` generates the abstract
+  representation of its `Block` by itself when it is registered.
 - [`CFLBSCfg-ld-LDS.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBSCfg-ld-LDS.txt) attaches a single `LagrangianDualSolver`, with
   a `ComputeConfig` whose parameters mostly configure the inner
   `Solver` that drives the dual (`str_LDSlv_ISName`, here
@@ -105,8 +104,8 @@ through an R3 Block).
 
 ```text
  1  B₂ ← the R3 Block of B₁ described by R3BCfg-copy.txt (a copy)
- 2  apply CFLBCfg-KF-LD.txt to B₂               (KskForm, linking rows)
- 3  generate the abstract Variables of B₂, which grows the sub-Blocks Kᵢ
+ 2  apply CFLBCfg-KF-LD.txt to B₂     (KskForm: its structure grows the Kᵢ)
+ 3  generate the abstract Variables of B₂ and of the sub-Blocks Kᵢ
  4  apply CFLBSCfg-ld-LDS.txt to B₂: it registers a LagrangianDualSolver S
  5  for each facility i:
  6      Lᵢ ← a LagBFunction holding Kᵢ, with the linking rows dualized
@@ -122,7 +121,7 @@ and its `ComputeConfig`
 `LagrangianDualSolver::set_Block()`
 ([`LagrangianDualSolver.cpp`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/src/LagrangianDualSolver.cpp)), which makes each $K_i$ the
 inner `Block` of its $L_i$ (or a copy of it, if `int_LDSlv_iBCopy` is
-nonzero); the $K_i$ stay in the $L_i$ only while the inner `:Solver`
+nonzero). The $K_i$ stay in the $L_i$ only while the inner `:Solver`
 runs and while a solution is read, and are given back to $B_2$ in
 between ([§14.2](14-lag-benders-bfunction.md#sec-14-2)). Step 10 is
 made by `R3BSolver::get_lb()` and `R3BSolver::get_var_solution()`; both
@@ -132,25 +131,25 @@ Reformulation (`intR3BKind` 0, the default).
 ## Walk-through
 
 - The `BlockConfig` selects KskForm
-  ([§11.8](11-configuration.md#sec-11-8)), and the generation of the
-  abstract representation builds the tree of the `BinaryKnapsackBlock`s
-  ([§12.5](12-sub-block.md#sec-12-5)) and the linking constraints, the
-  only `Constraint`s of the master, as `LagrangianDualSolver` requires
+  ([§11.8](11-configuration.md#sec-11-8)), and its structure
+  `Configuration` builds the tree of the `BinaryKnapsackBlock`s as soon as
+  it is applied ([§12.5](12-sub-block.md#sec-12-5)), while the generation of
+  the abstract representation builds the linking constraints, the only
+  `Constraint`s of the master, as `LagrangianDualSolver` requires
   ([§14.2](14-lag-benders-bfunction.md#sec-14-2)).
 - `LagrangianDualSolver` is a `CDASolver`
   ([Chapter 6](06-solver.md#ch-6)): `compute()` solves the Lagrangian
   dual, the bound is read with `get_lb()` (the CFL being a
   minimization), and the convexified primal solution is read from the
   `Variable`s of the `Block` once `get_var_solution()` has written it
-  there. (`Block::get_valid_lower_bound()` is a different thing: a bound
-  that the `:Block` knows from its own data, not the one a `:Solver`
-  computes.)
+  there (`Block::get_valid_lower_bound()` gives instead a bound that the
+  `:Block` computes from its own data, independently of any `:Solver`).
 - The reoptimization vocabulary of
   [Chapter 13](13-function-family.md#ch-13) makes the inner loop
-  efficient: the multipliers are the outer `Variable`s of the
+  efficient. The multipliers are the outer `Variable`s of the
   `LagBFunction`s, and moving them changes the Lagrangian costs of the
-  knapsacks, which the knapsack `Solver`s absorb as changes of profits,
-  while the bundle keeps the linearizations of
+  knapsacks, which the knapsack `Solver`s absorb as changes of profits;
+  meanwhile, the bundle keeps the linearizations of
   [Lemma 14.1](14-lag-benders-bfunction.md#lem-14-1), which do not
   depend on the point.
 
@@ -194,15 +193,17 @@ adapted accordingly:
   iteration limit and accuracy go in the `ComputeConfig` of the file
   named by `str_LDSlv_ISCfg`;
 - `intMaxThread` is the number of threads that solve the components of
-  the consensus recovery, the calling one included (1 by default), and it is not passed to the
-  inner `:Solver` either;
+  the consensus recovery, the calling one included (1 by default, and 0 for
+  one per core), and it is not passed to the inner `:Solver` either (since
+  SMS++ 0.9.0; before, it counted the threads besides the calling one, 0 by
+  default);
 - `intLogVerb` encodes two verbosities as $v + 4 w$, $v \in \{0, 1, 2,
   3\}$ being that of the heuristic and $w$ the one passed on to the inner
-  `:Solver`, so that the value 2 of the shipped file gives a detailed log
-  of the heuristic and a silent `BundleSolver`; $v = 3$ adds to that log
-  the `PPHSTAT` lines, with the distance of each solution from the
-  proximal center and the times of the Lagrangian Dual and of the primal
-  recovery (since SMS++ 0.9.0).
+  `:Solver`; hence, the value 2 of the shipped file would give a detailed
+  log of the heuristic and a silent `BundleSolver`. The value $v = 3$
+  (since SMS++ 0.9.0) adds to that log the `PPHSTAT` lines, with the
+  distance of each solution from the proximal center and the times of the
+  Lagrangian Dual and of the primal recovery.
 
 The heuristic adds a few parameters, chiefly `dbl_penaltyFactor` (the
 $M$, 0 by default, with which the heuristic reduces to a warm-started
@@ -213,30 +214,56 @@ that solves the restricted problem on the `Block`, coupling constraints
 included, with the binary `Variable`s driven by the proximal term fixed
 at their (rounded) values; its optimum is then a feasible completion of
 the integer point. If that problem is infeasible, it is solved again with
-only the binaries at 1 fixed, and then with none fixed; each of these
+only the binaries at 1 fixed, and then with none fixed. Each of these
 problems is a restriction of the original one, and hence any of its
-solutions gives a valid upper bound; a `:Solver` of `strRecoveryBSC` that
-returns `kLowPrecision` with a solution, as a heuristic does, counts as one
-that has found it (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
+solutions gives a valid upper bound. Also, a `:Solver` of `strRecoveryBSC`
+that returns `kLowPrecision` with a solution, as a heuristic does, counts
+as one that has found it (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
 `RecoveryCfg.txt`, installed with the module in
 `share/LagrangianDualSolver`, which attaches a `GRBMILPSolver`. With the
 empty string there is no recovery, and the only feasible solutions are the
-iterates that happen to be feasible. The other parameters of the heuristic
-are described in
-[`PrimalProximalHeur.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/PrimalProximalHeur.h):
-`strWarmStartBSC` names the `BlockSolverConfig` of a `:Solver` that computes
-a warm start for the multipliers (none by default), `intUseWarmStartPSol`
-takes its primal solution as the first proximal center, `intWarmStartOnce`
-(since SMS++ 0.9.0) runs that warm start only once, in `set_Block()`, so
-that in a branch-and-bound it is solved at the root and the other nodes
-start from the multipliers of their father,
-`intNoRecoveryIfFeasible` skips the recovery when the point is already
-feasible, `intRecoveryMIPStart` gives the recovery the best solution found as
-a MIP start, and `intPenConstrBins` also penalizes the binaries that appear in
-the `Constraint`s of a sub-`Block` but not in its `Objective`. Finally,
-`dblMaxTime` is the time given to the heuristic as a whole, out of which the
-iterations leave a reserve for the final recovery (the `dblMaxTime` of the
-`:Solver` of `strRecoveryBSC`, but at most half of the total).
+iterates that happen to be feasible.
+
+The other parameters of the heuristic are described in
+[`PrimalProximalHeur.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/PrimalProximalHeur.h).
+The parameter `strWarmStartBSC` names the `BlockSolverConfig` of a
+`:Solver` that computes a warm start for the multipliers (none by default),
+and `intUseWarmStartPSol` takes its primal solution as the first proximal
+center. With `intWarmStartOnce` (since SMS++ 0.9.0), that warm start is run
+only once, in `set_Block()`; in a branch-and-bound it is then solved at the
+root, and the other nodes start from the multipliers of their father. The
+recovery is skipped by `intNoRecoveryIfFeasible` when the point is already
+feasible, and it is given the best solution found as a MIP start by
+`intRecoveryMIPStart`. Also, `intPenConstrBins` penalizes the binaries that
+appear in the `Constraint`s of a sub-`Block` but not in its `Objective`.
+Finally, `dblMaxTime` is the time given to the heuristic as a whole, out of
+which the iterations leave a reserve for the final recovery (the
+`dblMaxTime` of the `:Solver` of `strRecoveryBSC`, but at most half of the
+total).
+
+The parameters of the heuristic are collected in [Table
+R4.1](R4-cfl-lagrangian.md#tab-R4-1), while those of the
+`LagrangianDualSolver` from which it derives are in [Table
+14.2](14-lag-benders-bfunction.md#tab-14-2).
+
+<span id="tab-R4-1"></span>**Table R4.1.** The parameters of
+`PrimalProximalHeur` and their defaults.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `dbl_penaltyFactor` | 0 | the $M$ of the proximal term; each penalized cost becomes $c_i + M (1 - 2 \hat x_i)$ |
+| `intMaxSol` | 1 | feasible solutions kept |
+| `intMaxIter`, `dblRelAcc`, `dblMaxTime` | those of `Solver` | of the heuristic as a whole, not of the inner `:Solver` |
+| `intMaxThread` | 1 | threads of the consensus recovery, the calling one included (since SMS++ 0.9.0) |
+| `intLogVerb` | 0 | $v + 4 w$, $v$ of the heuristic and $w$ of the inner `:Solver` |
+| `intUseWarmStartPSol` | 0 | 1 takes the primal solution of the warm start as the first center |
+| `intWarmStartOnce` | 0 | 1 runs the warm start once, in `set_Block()` (since SMS++ 0.9.0) |
+| `intNoRecoveryIfFeasible` | 0 | 1 skips the recovery of a point already feasible |
+| `intRecoveryMIPStart` | 0 | 1 gives the recovery the best solution as a MIP start |
+| `intPenConstrBins` | 0 | 1 also penalizes the binaries only in the `Constraint`s |
+| `dblFAccSol` | $10^{-6}$ | largest relative violation of a recorded solution, the relaxed rows included (since SMS++ 0.9.0) |
+| `strWarmStartBSC` | `""` | `BlockSolverConfig` of the warm start (none) |
+| `strRecoveryBSC` | `RecoveryCfg.txt` | `BlockSolverConfig` of the primal recovery (`""` none) |
 
 ## Expected behavior
 
@@ -245,15 +272,15 @@ iterations leave a reserve for the final recovery (the `dblMaxTime` of the
   the splittable CFL ([Lemma R3.1](R3-cfl-three-ways.md#lem-R3-1)),
   together with a convexified primal solution that is optimal for the
   strong LP ([Theorem 14.1](14-lag-benders-bfunction.md#thm-14-1)) but,
-  in general, not integer; `CFL_test` checks that the bound of the
-  `R3BSolver` agrees with that of the `GRBMILPSolver` on $B_1$, as in
-  [Recipe R3](R3-cfl-three-ways.md#rec-R3).
+  in general, not integer. As in [Recipe R3](R3-cfl-three-ways.md#rec-R3),
+  `CFL_test` checks that the bound of the `R3BSolver` agrees with that of
+  the `GRBMILPSolver` on $B_1$.
 - `PrimalProximalHeur` returns, as lower bound, that of the Lagrangian
   dual of its first iteration, which is unpenalized (with
   `dbl_penaltyFactor` 0 this is the bound of the inner `:Solver`, as for
-  `LagrangianDualSolver`); when `intUseWarmStartPSol` is nonzero and a warm
-  start is given by `strWarmStartBSC`, the first iteration is penalized as
-  well, and the lower bound is $-\infty$. As upper bound it returns the
+  `LagrangianDualSolver`). However, when `intUseWarmStartPSol` is nonzero
+  and a warm start is given by `strWarmStartBSC`, the first iteration is
+  penalized as well, and the lower bound is $-\infty$. As upper bound it returns the
   value of the best feasible solution found, which comes from the primal
   recovery of `strRecoveryBSC`; it stops when the two are within
   `dblRelAcc` of each other, or at its limits. The quality of the
@@ -286,11 +313,11 @@ same shape, i.e., a set of knapsacks linked by assignment constraints.
 
 *The dual alone.* The two files of $B_2$ can be given to `CFL_test` as
 those of the original `Block`, with `-B` and `-S` in place of `-F` (since
-the next release), and then the Lagrangian dual is solved with no R3
-Block and no comparison: `CFL_test cap41.nc4 -B CFLBCfg-KF-LD.txt -S
-CFLBSCfg-ld-LDS.txt -n 0` solves it once, without the rounds of random
-changes of the data, and with `-v 2` the log of the bundle goes to the
-standard output rather than to `logLD.txt`. The tool
+SMS++ 0.9.0), and then the Lagrangian dual is solved with no R3
+Block and no comparison. For instance, `CFL_test cap41.txt -B
+CFLBCfg-KF-LD.txt -S CFLBSCfg-ld-LDS.txt -n 0` solves it once, without the
+rounds of random changes of the data, and with `-v 2` the log of the bundle
+goes to the standard output rather than to `logLD.txt`. The tool
 `smspp_cflblock_solver` takes the same `-B` and `-S` and does the same
 outside of the tests.
 

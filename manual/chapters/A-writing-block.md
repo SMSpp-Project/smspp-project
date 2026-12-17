@@ -12,8 +12,8 @@
 
 We are concerned in this appendix with the construction of a new
 `:Block` from scratch, on the example of a deliberately small
-`BinPackingBlock`, chosen because the Bin Packing problem is rich enough
-to exercise every essential step and small enough to fit in an
+`BinPackingBlock`, chosen since the Bin Packing problem requires all the
+steps of a minimum-viable `:Block` while remaining small enough for an
 appendix. The physical representation and a choice of abstract one are
 discussed in [§A.1](A-writing-block.md#sec-A-1), the class skeleton and
 its registration in the factory in [§A.2](A-writing-block.md#sec-A-2),
@@ -29,34 +29,34 @@ pieces are sketched in [§A.8](A-writing-block.md#sec-A-8), and
 > *Note.* `BinPackingBlock` is a pedagogical example written for this
 > manual, and it is not part of the SMS++ source tree. The fragments of
 > this appendix and of Appendices B and C, put together in one
-> translation unit, compile against the headers of SMS++; they are,
-> however, a teaching example rather than a production class, whose aim
-> is to show the *process* of writing a minimum-viable `:Block`.
-> The optional pieces (a custom `:Solution`, an R3 Block, a
+> translation unit, compile against the headers of SMS++. They are,
+> however, a teaching example, meant to show how a minimum-viable `:Block`
+> is written, and a production class would need more (cf. the caveats of
+> [§A.6](A-writing-block.md#sec-A-6) and
+> [§A.7](A-writing-block.md#sec-A-7)). The optional pieces (a custom `:Solution`, an R3 Block, a
 > `:Change` family) are sketched in [§A.8](A-writing-block.md#sec-A-8)
 > but not developed.
 
-> *Tip.* This appendix covers the *code*: the class itself. For the
-> *repository* around it (the CMake and makefile builds, the CI, the
-> test harness and the boilerplate that every SMS++ module shares) one
-> does not start from scratch, but clones the
+> *Tip.* This appendix covers the *code*, i.e., the class itself. The
+> *repository* around it (the CMake and makefile builds, the CI, the test
+> harness and the boilerplate shared by the SMS++ modules) is instead
+> obtained by cloning the
 > [ModuleTemplate](https://gitlab.com/smspp-develop/moduletemplate)
-> repository (in the group `smspp-develop`, to which the maintainers give
-> access) and runs its `init.sh` (e.g., `./init.sh --name BinPackingBlock
-> --author <name>`, the author being required unless git has a
-> `user.name`, and `--umbrella <path>` to also register the module in a
-> checkout of the umbrella project). It generates a complete module
-> skeleton in the standard layout, whose name is that of the library, of
-> the CMake project, of the repository and of the label of its tests, with
-> a stub `:Block` already registered in the factory that the class of this
-> appendix replaces. Each new source file is then listed in
-> `target_sources()` of `CMakeLists.txt` and in the macros of the
-> `makefile`, which do not glob, and the interface of the C++20 module,
-> `src/<Name>.cppm`, is generated again by
+> repository, in the group `smspp-develop` to which the maintainers give
+> access, and running its `init.sh`. A call such as `./init.sh --name
+> BinPackingBlock --author <name>` suffices (the author can be omitted if git
+> has a `user.name`), and `--umbrella <path>` also registers the module in a
+> checkout of the umbrella project. This generates a module skeleton in the standard layout,
+> named as the library, the CMake project, the repository and the label of
+> its tests, with a stub `:Block` already registered in the factory that the
+> class of this appendix replaces. Each new source file is then listed in
+> `target_sources()` of `CMakeLists.txt` and in the macros of the `makefile`,
+> since neither of them globs. Also, the interface of the C++20 module,
+> `src/<Name>.cppm`, has to be generated again by
 > `SMS++/cmake/smspp_module_exports.py` whenever a header gains or loses a
-> name (e.g., when `BinPackingBlockMod` of
-> [Appendix C](C-writing-modification.md#app-C) is added); see the wiki
-> page
+> name (say, when the `BinPackingBlockMod` of
+> [Appendix C](C-writing-modification.md#app-C) is added); the details are
+> in the wiki page
 > [Creating a new module](https://gitlab.com/smspp/smspp-project/-/wikis/Creating-a-new-module).
 
 The Bin Packing problem: given $n$ items of sizes $s_0, \dots,
@@ -67,18 +67,16 @@ number of bins at $m = n$.
 
 ## A.1 The "physical" representation and a choice of "abstract" one {#sec-A-1}
 
-The first distinction to draw ([Chapter 7](07-physical-abstract.md#ch-7))
-is that the *physical* representation is not really *chosen*: it is
-dictated by the semantics of the problem, i.e., by the data that define
-an instance and that a specialized solver reads directly. The *design
-decision* is rather the *abstract* representation, since a given problem
-admits many equivalent mathematical formulations, among which the
-`:Block` author picks one (or, as `MCFBlock` and CFL do, makes the
-choice configurable, [§7.3](07-physical-abstract.md#sec-7-3)).
-
-For Bin Packing the physical representation is dictated and tiny:
-the number of items $n$, the capacity $C$ and the vector of sizes
-$s$. That is all a specialized solver would need.
+As discussed in [Chapter 7](07-physical-abstract.md#ch-7), the *physical*
+representation of a `:Block` is dictated by the semantics of the problem,
+i.e., by the data that define an instance and that a specialized solver
+reads directly. The design decision lies therefore in the *abstract*
+one, since a given problem admits many equivalent mathematical formulations,
+among which the `:Block` author picks one (or, as `MCFBlock` and CFL do,
+makes the choice configurable, [§7.3](07-physical-abstract.md#sec-7-3)).
+For Bin Packing the physical representation is rather small: the number of
+items $n$, the capacity $C$ and the vector $s$ of the sizes, which is all
+that a specialized solver needs.
 
 The abstract representation chosen here is the natural MILP (one
 formulation among several possible ones):
@@ -93,8 +91,8 @@ representation has two `ColVariable` groups (`x`, a
 `boost::multi_array< ColVariable , 2 >` of shape $n \times m$, and
 `y`, a `std::vector< ColVariable >` of size $m$), two
 `FRowConstraint` groups (assignment and capacity), and one
-`FRealObjective`. That this is a formulation of Bin Packing is the
-following elementary statement.
+`FRealObjective`. The following elementary statement shows that this is
+indeed a formulation of Bin Packing.
 
 <span id="lem-A-1"></span>**Lemma A.1.** *The binary points $(x, y)$
 satisfying the constraints above are in one-to-one correspondence with the
@@ -104,14 +102,14 @@ is the minimum number of bins of a packing.*
 
 *Proof.* Given $(x, y)$, the assignment constraints put each item $i$ in
 the unique bin $j$ with $x_{ij} = 1$, and the capacity constraint of bin
-$j$ gives $\sum_i s_i x_{ij} \le C y_j \le C$, i.e., a packing; the
+$j$ gives $\sum_i s_i x_{ij} \le C y_j \le C$, i.e., a packing. The
 bins with $y_j = 1$ contain all the used bins, since a bin with an item
 of positive size has $y_j = 1$ by the same constraint. Conversely, a
 packing and a set of bins containing the used ones give a feasible
-$(x, y)$. Minimizing $\sum_j y_j$ sets $y_j = 0$ on every unused bin,
-which leaves the minimum number of used bins over all packings; and
-$m = n$ bins suffice, since putting each item alone in a bin is a
-packing whenever $s_i \le C$ for all $i$. $\square$
+$(x, y)$. Minimizing $\sum_j y_j$ sets $y_j = 0$ on each unused bin, which
+leaves the minimum number of used bins over all packings. Finally, $m = n$
+bins suffice, since putting each item alone in a bin is a packing whenever
+$s_i \le C$ for all $i$. $\square$
 
 (An item of size 0 may sit in a bin with $y_j = 0$; this changes
 nothing in the value.)
@@ -214,58 +212,59 @@ SMSpp_insert_in_factory_cpp_1( BinPackingBlock );  // Block factory: 1 arg
 ```
 
 The definitions of the methods given in the rest of this appendix belong to
-the same `.cpp` file. The `SMSpp_insert_in_factory_cpp_1` macro (the `_1`
+the same `.cpp` file. The macro `SMSpp_insert_in_factory_cpp_1` (`_1`
 because the factory of `Block` constructs with one argument, the father,
-while that of `Solver` uses `_0`) registers the class so that
-`Block::new_Block("BinPackingBlock")` works, and runs the class's
+while that of `Solver` uses `_0`) registers the class, which
+`Block::new_Block( "BinPackingBlock" )` can then construct, and runs its
 `static_initialization()` at start-up
 ([Chapter 18](18-factories-netcdf.md#ch-18),
-[§18.1](18-factories-netcdf.md#sec-18-1)). The class not being a template,
-the macro also defines the empty `extern "C"` function
-`SMSpp_force_load_BinPackingBlock()`. Two mechanisms (since SMS++ 0.9.0)
-keep the registration reachable. In the first, through
-`smspp_keep_module()`, the CMake target of a module of the same name (as
-`init.sh` makes it), when built as a shared library, has every program
-that links it call this function, so that no linker drops the unit
-holding the registration (static libraries are linked whole by
-`smspp_keep_modules()`, and the makefiles pass `--no-as-needed`, or `-u`
-of the same function on Windows; [§18.7](18-factories-netcdf.md#sec-18-7)).
-The second lets a program that is not linked to the module at
-all still find the class with shared libraries, since `Block::new_Block()`
-loads the plugin that registers it when the name is not in the factory
-([§18.8](18-factories-netcdf.md#sec-18-8)). This requires the module to
-have been built by its CMake target, which writes the table of its
-plugin.
+[§18.1](18-factories-netcdf.md#sec-18-1)). Since the class is not a
+template, the macro also defines the empty `extern "C"` function
+`SMSpp_force_load_BinPackingBlock()`, on which the first of two mechanisms
+that keep the registration reachable rests. When built as a shared library,
+the CMake target of a module of the same name (as `init.sh` makes it) has
+each program that links it call this function (since SMS++ 0.9.0, cf.
+`smspp_keep_module()`; before, it only told the linker to keep it). Hence,
+no linker drops the unit holding the registration. Static
+libraries are instead linked whole by `smspp_keep_modules()` (since SMS++
+0.9.0), while the makefiles pass `--no-as-needed`, or `-u` of the same
+function on Windows ([§18.7](18-factories-netcdf.md#sec-18-7)). The second
+mechanism (since SMS++ 0.9.0) serves a program that is not linked to the
+module at all. With shared libraries, `Block::new_Block()` loads the plugin that
+registers the class when its name is not in the factory
+([§18.8](18-factories-netcdf.md#sec-18-8)); this requires the module to have
+been built by its CMake target, which writes the table of its plugin.
 
 The destructor follows a convention of the framework. A `Constraint` (like
 any `ThinVarDepInterface`) and the `Variable`s that are active in it are
-*doubly* linked, each side holding pointers to the other, and the invariant of
-the framework (the documentation of `ThinVarDepInterface`) is that
+*doubly* linked, each side holding pointers to the other. The invariant of
+the framework (cf. the documentation of `ThinVarDepInterface`) is that
 *`Variable`s are constructed before the objects they are active in and
 destroyed after them*. The destructor of a `Constraint` removes it from the
 lists of its active `Variable`s, which is useless work when these are about to
-be destroyed as well; furthermore, the order in which the fields of a
-`:Block` are destroyed (the reverse of the order of declaration, which here
-happens to destroy `v_x` and `v_y` last) is fragile to rely on. Hence, the
-dependent objects are to be cleared explicitly in the destructor, as that
-documentation recommends. `clear()` is a "rough destructor": it empties the object
-*without* removing it from the lists of its active `Variable`s, which is safe
-because those `Variable`s are destroyed right after, and it saves that work;
-`FRealObjective::clear()` empties in the same way the `Function` of the
-`Objective`, which its destructor then deletes.
+be destroyed as well. Furthermore, relying on the order in which the fields of
+a `:Block` are destroyed is fragile, although here the reverse of the order of
+declaration does destroy `v_x` and `v_y` after the `Constraint`s and the
+`Objective`. Hence, as that documentation recommends, the dependent objects
+are cleared explicitly in the destructor. `clear()` is a "rough destructor":
+it empties the object *without* removing it from the lists of its active
+`Variable`s, which saves that work and is safe because those `Variable`s are
+destroyed right after. `FRealObjective::clear()` empties in the same way the
+`Function` of the `Objective`, which its destructor then deletes. Also,
 [`Constraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Constraint.h)
-provides static `Constraint::clear( ... )` helpers that apply `clear()` to
-every group shape (`std::vector`, `std::vector` of `std::vector`,
-`boost::multi_array`, `std::list`, and their combinations), so that each
-group is cleared with one call.
+provides static `Constraint::clear( ... )` helpers, one per shape of group
+(`std::vector`, `std::list` and the other sequence containers,
+`boost::multi_array`, and their nestings). Each of them applies `clear()` to
+the `Constraint`s of the group and then empties the container, a
+`boost::multi_array` being resized to no element.
 
 ## A.3 `load()` and the physical representation {#sec-A-3}
 
 `load()` checks the data, erases the previous instance, if any, copies the
 new one and, if any `:Solver` is already attached, issues the "nuclear"
-`NBModification` ([§4.6](04-block.md#sec-4-6)) to tell it that the instance
-has been replaced wholesale. After `load()` a `:Block` is un-configured, as
-the documentation of `Block::load()` states: in particular, its abstract
+`NBModification` ([§4.6](04-block.md#sec-4-6)), which signals to the
+`:Solver` that the instance has been replaced wholesale. After `load()` a
+`:Block` is un-configured, as the documentation of `Block::load()` states: in particular, its abstract
 representation is not constructed. Hence, that of a previous instance is
 erased, by clearing its objects as the destructor does and unregistering
 its groups from the `Block`; otherwise, it would keep the old size, and the
@@ -278,11 +277,9 @@ void BinPackingBlock::load( Index n , double C , std::vector< double > sizes )
   throw( std::invalid_argument( "BinPackingBlock::load: wrong sizes" ) );
 
  if( ! v_y.empty() ) {  // erase the abstract representation, if any
-  Constraint::clear( v_assign );
-  Constraint::clear( v_cap );
+  Constraint::clear( v_assign );  // also empties v_assign
+  Constraint::clear( v_cap );     // also empties v_cap
   f_obj.clear();
-  v_assign.clear();
-  v_cap.clear();
   v_x.resize( boost::extents[ 0 ][ 0 ] );
   v_y.clear();
   reset_static_constraints();
@@ -300,9 +297,10 @@ void BinPackingBlock::load( Index n , double C , std::vector< double > sizes )
  }
 ```
 
-At this point the `BinPackingBlock` is fully usable by a *specialized* solver
-([Appendix B](B-writing-solver.md#app-B)) that reads `f_n`, `f_C`, `v_s`
-directly. The abstract representation does not exist yet.
+At this point the `BinPackingBlock` can already be solved by a *specialized*
+solver ([Appendix B](B-writing-solver.md#app-B)), which reads `f_n`, `f_C`
+and `v_s` through the accessors of [§A.2](A-writing-block.md#sec-A-2), even
+though the abstract representation does not exist yet.
 
 ## A.4 Generating the abstract representation {#sec-A-4}
 
@@ -414,15 +412,15 @@ from a `LinearFunction::v_coeff_pair`, a vector of (`ColVariable *` ,
 that receives it via `set_function()`,
 [§5.7](05-variable-constraint-objective.md#sec-5-7). Second, no
 `Modification` is issued while the abstract representation is generated, as
-the documentation of the `generate_*()` methods of `Block` requires: the calls
-of `set_function()`, `set_sense()` and `set_objective()` are passed `eNoMod`
+the documentation of the `generate_*()` methods of `Block` requires. Thus,
+the calls of `set_function()`, `set_sense()` and `set_objective()` are passed `eNoMod`
 ([§8.5](08-modification-janus.md#sec-8-5),
 [§8.9](08-modification-janus.md#sec-8-9)), while the other `set_*()` calls
 issue nothing since the objects are not yet registered in the `Block`. The
 terms of a capacity row are ordered on purpose (the $n$ item coefficients
-first, then the single $-C y_j$ term), so that `chg_size`
+first, then the single $-C y_j$ term): this allows `chg_size`
 ([§A.5](A-writing-block.md#sec-A-5)) and the abstract-stream decoding in
-`add_Modification` ([§A.6](A-writing-block.md#sec-A-6)) can address
+`add_Modification` ([§A.6](A-writing-block.md#sec-A-6)) to address
 coefficient $k$ as "the $x_{k j}$ term".
 
 ## A.5 A `chg_*()` method and its `Modification` {#sec-A-5}
@@ -443,7 +441,7 @@ void BinPackingBlock::chg_size( double new_size , Index item ,
  v_s[ item ] = new_size;                    // physical change
 
  // physical Modification, for a specialized Solver: issued only if
- // someone listening reads its kind (§C.2)
+ // someone listening reads the physical Modifications (eModPhys, §C.2)
  if( issue_pmod( issueMod , BinPackingBlockMod::size_changes ) )
   add_Modification( std::make_shared< BinPackingBlockMod >(
                       this , item ) , Observer::par2chnl( issueMod ) );
@@ -452,7 +450,7 @@ void BinPackingBlock::chg_size( double new_size , Index item ,
  // appears as the coefficient of x[item][j] in each capacity row j,
  // which (by construction, §A.4) is coefficient number `item` of that
  // row's LinearFunction. modify_coefficient() updates it and issues the
- // abstract C05FunctionModLin on its own, driven by un_ModBlock( issueAMod )
+ // abstract C05FunctionModLinRngd on its own, driven by un_ModBlock( issueAMod )
  // so that the Block does not intercept its own change (§8.4). The
  // not_dry_run() guard is what makes this safe to call from
  // add_Modification() with issueAMod == eDryRun: there the abstract change
@@ -488,14 +486,14 @@ void BinPackingBlock::add_Modification( sp_Mod mod , ChnlName chnl )
  }
 ```
 
-The decoding is delegated to a private helper. The *only* abstract change this
-`:Block` knows how to fold back into its physical data is a change of an
-item-size coefficient in a capacity row, i.e., a `C05FunctionModLinRngd` /
-`C05FunctionModLinSbst` on one of the `v_cap[j]` `LinearFunction`s, touching
-an $x_{ij}$ coefficient (index $< n$). Anything else (a change of the
-structural $-C y_j$ coefficient, of an assignment row or of the objective, an
-added or removed `Variable`, and so on) has no physical counterpart, and the
-helper throws:
+The decoding is delegated to a private helper. The only abstract change that
+this `:Block` can fold back into its physical data is that of an item-size
+coefficient in a capacity row, i.e., a `C05FunctionModLinRngd` or
+`C05FunctionModLinSbst` on one of the `LinearFunction`s of `v_cap`, touching
+an $x_{ij}$ coefficient (index $< n$). Any other change has no physical
+counterpart, e.g., one of the structural $-C y_j$ coefficient, of an
+assignment row or of the objective, or the addition or removal of a
+`Variable`. The helper then throws:
 
 ```cpp
 void BinPackingBlock::guts_of_add_Modification( c_p_Mod mod , ChnlName chnl )
@@ -552,39 +550,38 @@ hierarchies of `Modification` and of `Function` have no virtual base.
 Two caveats are in order. First, failing loudly is deliberate: a `:Block` is
 free to support only some abstract changes and to throw for the rest, as
 `MCFBlock` does for the addition and removal of arcs
-([§8.4](08-modification-janus.md#sec-8-4)). Second, there is a subtlety
-peculiar to this formulation: the size $s_i$ is shared by all the $m$ capacity
-rows, but the abstract face exposes it as $m$ independent coefficients. When
-the change arrives on a single row $j^{\star}$, `fold` calls `chg_size` with
-`eDryRun`, which (by the guard of [§A.5](A-writing-block.md#sec-A-5)) updates
-only the physical `v_s`, the row $j^{\star}$ having already changed, and
-leaves the other rows with the old size; hence, after such a change the
-abstract representation no longer encodes a Bin Packing problem in the sense
-of [Lemma A.1](A-writing-block.md#lem-A-1). A production-grade
+([§8.4](08-modification-janus.md#sec-8-4)). Second, this formulation has a
+subtlety of its own: the size $s_i$ is shared by the $m$ capacity rows, but
+the abstract face exposes it as $m$ independent coefficients. When the change
+arrives on a single row $j^{\star}$, `fold` calls `chg_size` with `eDryRun`,
+which (by the guard of [§A.5](A-writing-block.md#sec-A-5)) updates only the
+physical `v_s`, since the row $j^{\star}$ has already changed, and leaves the
+other rows with the old size. Hence, after such a change the abstract
+representation no longer encodes a Bin Packing problem in the sense of
+[Lemma A.1](A-writing-block.md#lem-A-1); a production-grade
 `BinPackingBlock` would either reject per-row coefficient edits or propagate
-the new size to all the $m$ rows; the minimal example shows the mechanism and
-states the consequence. We also remark that this `:Block` intercepts only the
-abstract `Modification`s with `concerns_Block()` `true`, as the scheme of
-`Block::add_Modification()` prescribes. A `:Block` that can be the inner
-`Block` of a `LagBFunction` and has a specialized `:Solver` has to translate
-also the changes of its `Objective`, which the `LagBFunction` issues with
-`concerns_Block()` `false` when it moves the Lagrangian costs, as
-`BinaryKnapsackBlock` does. The case does not arise here, since the
-`Objective` of `BinPackingBlock` has no physical counterpart.
+the new size to all the $m$ rows. We also remark that this `:Block`
+intercepts only the abstract `Modification`s with `concerns_Block()` `true`,
+as the scheme of `Block::add_Modification()` prescribes. When the `:Block`
+can be the inner `Block` of a `LagBFunction` and has a specialized
+`:Solver`, it has to translate also the changes of its `Objective` that the
+`LagBFunction` issues with `concerns_Block()` `false` when it moves the
+Lagrangian costs, as `BinaryKnapsackBlock` does. The case does not arise
+here, since the `Objective` of `BinPackingBlock` has no physical
+counterpart.
 
 ## A.7 `is_feasible()` on the physical representation {#sec-A-7}
 
 Finally, `is_feasible()` checks the solution that the `Variable`s of the
-`Block` encode ([§7.5](07-physical-abstract.md#sec-7-5)). Written on the
-*physical* representation it is cheap: it takes the bin of each item from the
-abstract `x` `Variable`s if they have been generated, since every `:Solver`
-writes its solution there, and otherwise from the compact solution `v_bin_of`
-(set by `set_assignment()`,
-[§B.6](B-writing-solver.md#sec-B-6)), and verifies that every item is in one
-bin and that no bin exceeds the capacity. The parameter `useabstract`, by
-which the check would be made on the abstract representation, is only a hint
-that a `:Block` may ignore (the documentation of `Block::is_feasible()`
-allows it), and this one does.
+`Block` encode ([§7.5](07-physical-abstract.md#sec-7-5)), and written on the
+*physical* representation it is cheap. It takes the bin of each item from the
+abstract `x` `Variable`s if they have been generated, since a `:Solver` writes
+its solution there, and otherwise from the compact solution `v_bin_of` (set by
+`set_assignment()`, [§B.6](B-writing-solver.md#sec-B-6)). Then, it verifies
+that each item is in one bin and that no bin exceeds the capacity. The
+parameter `useabstract`, by which the caller requests the check on the
+abstract representation, is only a hint that a `:Block` may ignore (cf. the
+documentation of `Block::is_feasible()`), and this one does.
 
 ```cpp
 bool BinPackingBlock::is_feasible( bool /* useabstract */ , Configuration * )
@@ -637,13 +634,14 @@ A minimum-viable `:Block` ends at [§A.7](A-writing-block.md#sec-A-7). A
 
 - the netCDF format of the `:Block`
   ([Chapter 18](18-factories-netcdf.md#ch-18)), which the tools and the
-  batteries of `tests/` read: `serialize( netCDF::NcGroup & )` writes the
-  physical data in a group, and `deserialize( const netCDF::NcGroup & )`
-  reads them back, ending with the call of `Block::deserialize( group )`,
-  which issues the `NBModification` and therefore has to come after the
-  data have changed; `print()` gives a human-readable form of the instance;
+  batteries of `tests/` read, and a human-readable form of the instance
+  given by `print()`. Here `serialize( netCDF::NcGroup & )` writes the
+  physical data in a group, while `deserialize( const netCDF::NcGroup & )`
+  reads them back and ends by calling `Block::deserialize( group )`, which
+  has to come after the data have changed, since it issues the
+  `NBModification`;
 - a `:Solution` ([Chapter 9](09-solution.md#ch-9)), a
-  `BinPackingSolution` storing the bin of each item, so that a solution
+  `BinPackingSolution` storing the bin of each item, by which a solution
   can be saved, restored and combined without going through the
   abstract `Variable`s;
 - an R3 Block ([Chapter 10](10-r3block.md#ch-10)), at least the copy,
@@ -654,9 +652,9 @@ A minimum-viable `:Block` ends at [§A.7](A-writing-block.md#sec-A-7). A
   serializable or undoable edits
   ([Appendix C](C-writing-modification.md#app-C)).
 
-None of these is required to have a working, solver-attachable
-`:Block`; they are the difference between a teaching example and a
-production module.
+None of these is required for a `:Block` to which a `:Solver` can be
+attached and which it can solve, and therefore the example of this
+appendix stops before them.
 
 ## A.9 Checklist {#sec-A-9}
 
@@ -679,6 +677,7 @@ To recapitulate, a minimum-viable `:Block` needs:
 6. `is_feasible()` on the physical representation
    ([§A.7](A-writing-block.md#sec-A-7)), and, for an optimization
    `:Block`, `get_objective_sense()` if the sense is known before the
-   `Objective` is generated ([§A.2](A-writing-block.md#sec-A-2)); the
-   valid bounds `get_valid_lower_bound()` and `get_valid_upper_bound()`,
-   which the example omits, are optional.
+   `Objective` is generated ([§A.2](A-writing-block.md#sec-A-2)).
+
+The valid bounds `get_valid_lower_bound()` and `get_valid_upper_bound()`,
+which the example omits, are optional.

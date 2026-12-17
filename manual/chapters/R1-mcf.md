@@ -7,14 +7,16 @@
 We are concerned in this recipe with the smallest complete use of SMS++: a
 small directed graph with arc costs, arc capacities and node deficits is
 loaded in an `MCFBlock`, which is solved by the specialized `MCFSolver`, and
-the optimal flows, the potentials and the objective value are read back; then
-the specialized `:Solver` is replaced by a general-purpose `:MILPSolver`
+the optimal flows, the potentials and the objective value are read back.
+Then, the specialized `:Solver` is replaced by a general-purpose `:MILPSolver`
 without changing the logic around it. The tester of `MCFClassSolver` solves
 instances read from file through rounds of changes of the data, both with an
-`MCFSolver` and directly with the underlying `MCFClass` object; that of
-`tests/MCFBlock` compares an `MCFSolver` with a `:MILPSolver`. After the
-concepts that the recipe uses, we give the code, comment it line by line, show
-the expected output and discuss a few variations.
+`MCFSolver` and directly with the underlying `MCFClass` object, while that of
+`tests/MCFBlock` compares, through the same kind of rounds, the `:Solver`s
+named by its `BlockSolverConfig` (several `MCFSolver`s, those of
+`MCFLemonSolver` and a `:MILPSolver`). After the concepts that the recipe
+uses, we give the code, comment it line by line, show the expected output and
+discuss a few variations.
 
 ## Concepts used
 
@@ -85,9 +87,9 @@ mcf.unregister_Solver( solver , /* deleteold = */ true );
   instance ([Chapter 7](07-physical-abstract.md#ch-7)): the start and end node
   of each arc, the arc capacities, the arc costs and the node deficits (a
   negative deficit is a supply, a positive one a demand). `load( ... )` copies
-  them into the `MCFBlock` ([Chapter 4](04-block.md#ch-4)); recall its
-  idiosyncratic parameter order, ending nodes before starting nodes, and that
-  the nodes of the arcs are named from 1 to $n$ (`load( ... )` throws
+  them into the `MCFBlock` ([Chapter 4](04-block.md#ch-4)). Note its
+  idiosyncratic parameter order, ending nodes before starting nodes, and the
+  fact that the nodes of the arcs are named from 1 to $n$ (`load( ... )` throws
   `std::invalid_argument` otherwise), while the deficits are indexed from 0.
 - `Solver::new_Solver( "MCFSolver<MCFSimplex>" )` constructs, through the
   factory of [§6.9](06-solver.md#sec-6-9), the specialized `:Solver`
@@ -99,13 +101,14 @@ mcf.unregister_Solver( solver , /* deleteold = */ true );
 - `solver->compute()` runs the algorithm and returns an `int` status
   ([§6.3](06-solver.md#sec-6-3)), `kOK` meaning that an optimal solution
   was found.
-- The solution is read *through the `MCFBlock`*, not through the solver (the
-  convention of [§6.9](06-solver.md#sec-6-9) and [Chapter
-  9](09-solution.md#ch-9)): `get_var_solution()` and `get_dual_solution()`
-  write it in the `MCFBlock`, then `get_objective_value()`, `get_x( ... )` for
-  the primal flows, and `get_pi( ... )` for the dual node potentials.
-  `get_rc( ... )` would give the arc reduced costs. An `MCFSolution`
-  stores the flows and the potentials ([§9.5](09-solution.md#sec-9-5)).
+- The solution is read *through the `MCFBlock`*, as prescribed by the
+  convention of [§6.9](06-solver.md#sec-6-9) and
+  [Chapter 9](09-solution.md#ch-9):
+  `get_var_solution()` and `get_dual_solution()` write it in the `MCFBlock`,
+  out of which `get_objective_value()`, `get_x( ... )` and `get_pi( ... )`
+  then read the value, the primal flows and the dual node potentials
+  (`get_rc( ... )` would give the arc reduced costs, and an `MCFSolution`
+  stores the flows and the potentials, [§9.5](09-solution.md#sec-9-5)).
 - The specialized `MCFSolver` reads the physical representation
   directly and needs no abstract `Variable`s or `Constraint`s to
   solve. Yet the `MCFBlock` keeps the flows in its `ColVariable`s,
@@ -152,13 +155,14 @@ here).
 ## Variations
 
 *A general-purpose `:MILPSolver`.* A min-cost flow is a Linear Program, and
-therefore it can also be solved by any `:MILPSolver` that accepts one, i.e.,
-by all those of [Table 6.2](06-solver.md#tab-6-2) save `QPMADMILPSolver`
-and `QuadProgMILPSolver`, which require a positive definite Hessian,
+therefore it can also be solved by any `:MILPSolver` that accepts one. These
+are all those of [Table 6.2](06-solver.md#tab-6-2) save four:
+`QPMADMILPSolver` and `QuadProgMILPSolver`, which require a positive definite
+Hessian (unless it is regularized, which changes the problem),
 `PERMONMILPSolver`, whose methods may not converge on a Linear Program
 (cf. [§6.10](06-solver.md#sec-6-10)), and `PIPSMILPSolver`, which requires
-sub-`Block`s that `MCFBlock` does not have (`FASTQPAMILPSolver`, meant for
-few rows, may not solve one with many nodes). Only the name given to the
+sub-`Block`s that `MCFBlock` does not have. Also, `FASTQPAMILPSolver`, meant
+for few rows, may not solve one with many nodes. Only the name given to the
 factory changes, say `"HiGHSMILPSolver"` in the place of
 `"MCFSolver<MCFSimplex>"`: the `:MILPSolver` reads the *abstract*
 representation, which it generates when it is registered (the calls of
@@ -169,9 +173,9 @@ It writes the solution in the `MCFBlock` through `get_var_solution()` and
 the potentials that `get_pi()` gives for the same dual solution, since the
 dual values that a `:MILPSolver` writes in the `Constraint`s and those that
 `MCFSolver` writes through `set_pi()` follow the same convention (cf.
-[Chapter 9](09-solution.md#ch-9)). The `:Solver` works on any `:Block` that can
-expose an abstract representation of the class it accepts, which is the swap
-promised in [§6.2](06-solver.md#sec-6-2).
+[Chapter 9](09-solution.md#ch-9)). Indeed, as anticipated in
+[§6.2](06-solver.md#sec-6-2), a `:MILPSolver` works on any `:Block` that can
+expose an abstract representation of the class it accepts.
 
 *The algorithms of abLEMON.* The module `MCFLemonSolver` provides four more
 specialized `:Solver`s of `MCFBlock`, built on the algorithms of abLEMON
@@ -184,12 +188,12 @@ the numeric types (e.g.,
 usually restart from the state of its previous run after a change of the
 data, when its parameter `kReopt` is nonzero (the default).
 
-*The `Solver` from a configuration file.* The idiomatic SMS++ way, rather
-than hard-coding the choice of solver in the program, is to read a
-`BlockSolverConfig` from a text file ([Chapter 11](11-configuration.md#ch-11))
-and `apply()` it to the `MCFBlock`, so that the same executable solves with
-`MCFSolver`, `CPXMILPSolver`, or any other registered `:Solver` purely by
-editing the configuration file, with no recompilation. The installed tool
+*The `Solver` from a configuration file.* In the idiom of SMS++, the choice
+of the solver is not written in the program: a `BlockSolverConfig` is read
+from a text file ([Chapter 11](11-configuration.md#ch-11)) and `apply()`-ed to
+the `MCFBlock`, and therefore the same executable solves with `MCFSolver`,
+`CPXMILPSolver` or any other registered `:Solver` once the configuration file
+is edited, with no recompilation. The installed tool
 `smspp_mcfblock_solver` (`tools/mcfblock_solver/`) is such an executable: it
 reads an `MCFBlock` from a DIMACS or netCDF file, and the `:Solver`s from a
 `BlockSolverConfig` file (`-S`,
@@ -199,13 +203,17 @@ solve a CFL problem in three different ways with one executable.
 
 *Reoptimization after a data change.* Change an arc cost with
 `mcf.chg_cost( NCost , arc )` ([Chapter 8](08-modification-janus.md#ch-8))
-and call `compute()` again: the `MCFSolver` reoptimizes from its
-previous state rather than starting over (with the cost of arc 2 at 1
-the optimum becomes 2, the flow staying on arc 2). Recipes
-[R2](R2-knapsack-reopt.md#rec-R2) and [R4](R4-cfl-lagrangian.md#rec-R4)
-develop the reoptimization theme further.
+and call `compute()` again; with the cost of arc 2 at 1 the optimum becomes
+2, the flow staying on arc 2. The `MCFSolver` restarts from the optimal
+solution of the previous call, rather than from scratch, only if its
+parameter `kReopt` is 1. This has to be set explicitly, as below or in a
+`ComputeConfig` (as `MCFBSCfg.txt` of `tests/MCFBlock` does), since the
+`:MCFClass` keeps its own default, which for `MCFSimplex` is no
+reoptimization. Recipes [R2](R2-knapsack-reopt.md#rec-R2) and
+[R4](R4-cfl-lagrangian.md#rec-R4) develop the reoptimization theme further.
 
 ```cpp
+ solver->set_par( solver->int_par_str2idx( "kReopt" ) , 1 );
  mcf.chg_cost( 1.0 , 2 );    // arc 2 becomes cheaper still
  solver->compute();          // warm restart
 ```

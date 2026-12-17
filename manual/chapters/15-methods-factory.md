@@ -11,12 +11,12 @@ We are concerned in this chapter with the *methods factory*, i.e., the
 mechanism by which a generic driver (a configuration file, a scenario
 generator, the realization of a scenario in a `StochasticBlock`) changes, or
 reads, the data of a `:Block` whose concrete type it does not know at compile
-time, by calling a function that it retrieves by *name*. The `Configuration`
-machinery of [Chapter 11](11-configuration.md#ch-11) can tell a `Block` which
-parts of its representation to build and which `:Solver` to attach; however,
-it cannot reach inside a `:Block` and change a weight, a cost or a capacity
-(at least, not without knowing the concrete type), and the methods factory
-fills this gap.
+time, by calling a function that it retrieves by *name*. This is needed
+because the `Configuration` machinery of
+[Chapter 11](11-configuration.md#ch-11) selects which parts of the
+representation of a `Block` are built and which `:Solver`s are attached, but
+it cannot change a weight, a cost or a capacity of a `:Block` without knowing
+its concrete type.
 
 We first state the problem ([§15.1](15-methods-factory.md#sec-15-1)) and
 describe the adapter functions on which the factory rests
@@ -39,12 +39,12 @@ The data-changing methods of a `:Block` live in its specialized interface,
 e.g., `MCFBlock::chg_cost( ... )` or `BinaryKnapsackBlock::chg_weight( ...
 )`, and calling one of them requires a pointer of the concrete type, hence a
 compile-time dependency on that type. Yet, much code of the framework is
-deliberately type-agnostic. A `StochasticBlock` that writes the data of a
-scenario into "some inner `Block`" ([Chapter 1](01-introduction.md#ch-1))
+deliberately type-agnostic: e.g., a `StochasticBlock` that writes the data of
+a scenario into "some inner `Block`" ([Chapter 1](01-introduction.md#ch-1))
 does not know, and should not need to know, whether that inner `Block` is a
-`UCBlock`, a `CapacitatedFacilityLocationBlock` or a class written next year:
-it only knows that "the data to change is called such-and-such, and here are
-the new values".
+`UCBlock`, a `CapacitatedFacilityLocationBlock` or a class written after it,
+since all it knows is the name of the data to be changed and their new
+values.
 
 This indirection is provided by the methods factory, a (bidirectional) map
 from a *name*, i.e., a `std::string` that can be read at run time (e.g., from
@@ -59,9 +59,9 @@ since a pointer to a member function is tied to the concrete class and would
 defeat the purpose. Instead, each entry is an *adapter*, a function whose
 first parameter is a base `Block *`, which casts the pointer to the concrete
 `:Block` and forwards the call to the real method
-([`Block.h:6533-6547`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6533-6547)
+([`Block.h:6531-6545`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6531-6545)
 for a setter,
-[`Block.h:6590-6602`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6590-6602)
+[`Block.h:6588-6600`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6588-6600)
 for a query). Their types are
 
 ```cpp
@@ -75,11 +75,11 @@ using QueryType = std::function< void( const Block * , Args... ) >;
 
 and the framework builds the adapter for a member function that already has
 the right shape (cf. [§15.4](15-methods-factory.md#sec-15-4)). One can also
-write an adapter by hand to bridge any method of a `:Block` (even one that
-changes a single item at a time), but the result must have one of the standard
+write an adapter by hand to bridge any method of a `:Block`, even one that
+changes a single item at a time. The result must have one of the standard
 signatures of [§15.3](15-methods-factory.md#sec-15-3), since these are the
 only types for which a factory exists
-([§15.4](15-methods-factory.md#sec-15-4)); it is allocated with `new` and
+([§15.4](15-methods-factory.md#sec-15-4)), and it is allocated with `new` and
 handed to the factory, which owns it.
 
 A setter carries, after its data arguments, the usual two `ModParam`s
@@ -116,19 +116,22 @@ A function of the family `MS_sp_dbl_rngd` thus has the shape
 $h$-th value of `data` into the $h$-th index of the range `slice` of the data
 it changes. Of course, the span has to be at least as long as the slice:
 the contract of the families
-([`Block.h:6211-6216`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6211-6216))
+([`Block.h:6209-6216`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6209-6216))
 requires the function to throw `std::invalid_argument` for a shorter one,
-instead of reading past its end. `BinaryKnapsackBlock` and `MCFBlock` do so,
-after clipping the slice to the existing items. This is the shape of
+instead of reading past its end. `BinaryKnapsackBlock` and `MCFBlock` do so
+(for a `Range`, after clipping it to the existing items). This is the shape of
 `BinaryKnapsackBlock::chg_weights( MF_dbl_sp , Range , ModParam , ModParam )`,
 which `BinaryKnapsackBlock` registers under the name
-`"BinaryKnapsackBlock::chg_weights"`. It registers `chg_weights` and
-`chg_profits` in both the families `MS_sp_dbl_rngd` and `MS_sp_dbl_sbst`, and
-`chg_capacity` in `MS_sp_dbl_rngd`. In the same way, `MCFBlock` registers
-`chg_costs`, `chg_ucaps` and `chg_dfcts` in the families `MS_sp_dbl_*`, and
-`close_arcs` and `open_arcs` in the families `MS_*`. The data-changing methods
-of a `:Block` that have one of these shapes can therefore be registered almost
-for free.
+`"BinaryKnapsackBlock::chg_weights"` in the family `MS_sp_dbl_rngd`, and under
+the same name its `Subset` version in `MS_sp_dbl_sbst`; `chg_profits` is in
+the same two families, and `chg_capacity` in `MS_sp_dbl_rngd` only (the
+capacity being a single datum, of which the `Range` version takes the first
+element of the span). In
+the same way, `MCFBlock` registers `chg_costs`, `chg_ucaps` and `chg_dfcts`
+in the two families `MS_sp_dbl_*`, and `close_arcs` and `open_arcs`, which
+take no data, in `MS_rngd` and `MS_sbst`, each with one call, since a
+data-changing method that already has one of these shapes gets its adapter
+from the framework ([§15.4](15-methods-factory.md#sec-15-4)).
 
 Four more setter families cover the data that do not fit the six basic
 shapes. `MS_sp_dbl2_rngd` and `MS_sp_dbl2_sbst` take two `MF_dbl_sp` before
@@ -140,21 +143,20 @@ adapters of `const` member functions that read data instead of changing
 them. Their type is `QueryType< Args... >`, a function of a `const Block *`
 with no `ModParam`, and the eight families `MS_qry_dbl_rngd`,
 `MS_qry_dbl_sbst`, `MS_qry_int_rngd`, `MS_qry_int_sbst`, `MS_qry_dbl2_rngd`,
-`MS_qry_dbl2_sbst`, `MS_qry_dbl` and `MS_qry_dbl2` mirror the setters: they
-write the answer through a mutable span (`MF_dbl_msp` or `MF_int_msp`, the
-$h$-th value for the $h$-th index of the slice) or into a `double &`, and
-they take a `c_Subset &`, which is not consumed, in place of the
-`Subset &&`.
+`MS_qry_dbl2_sbst`, `MS_qry_dbl` and `MS_qry_dbl2` mirror the setters. A query
+writes the answer through a mutable span (`MF_dbl_msp` or `MF_int_msp`, the
+$h$-th value for the $h$-th index of the slice) or into a `double &`, and it
+takes a `c_Subset &`, which is not consumed, in place of the `Subset &&`.
 
 `UCBlock` uses half of them
-([`UCBlock.h:2936-3102`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2936-3102)).
+([`UCBlock.h:2954-3120`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2954-3120)).
 It registers `"UCBlock::resize_unit"` in four setter families, with one span
 or two (for the units whose size is a pair) and with a `Subset` or a `Range`,
 and the getter `"UCBlock::get_resize_unit_linearization"` in the four query
 families of the same shapes. Furthermore, the getter
 `"UCBlock::get_replicate_linearization"` goes with the setter
 `"UCBlock::replicate"`, and `"UCBlock::has_design"` is an `MS_qry_dbl` that
-answers 1 or 0. The lines are resized in the same way, by
+answers 1 or 0. Similarly, the lines are resized by
 `"UCBlock::resize_line"` and `"UCBlock::get_resize_line_linearization"`, and
 the setters `"UCBlock::set_active_power_demand"`,
 `"UCBlock::set_energy_demand"`, `"UCBlock::set_pollutant_budget"` and
@@ -182,7 +184,7 @@ the families. In fact, the accessor of the map of a type is only declared in
 `Block.h` and is defined only by its 18 specializations, and therefore any
 other `F` is a compile error, instead of a new and empty factory in which a
 lookup would fail without notice
-([`Block.h:8559-8583`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8559-8583)).
+([`Block.h:8565-8592`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8565-8592)).
 Each specialization defers to a function defined once in `Block.cpp`, which
 holds the map; hence, there is one map per family in the program, even when
 the modules are shared libraries (a static variable of a function template in
@@ -201,9 +203,9 @@ form takes the family as a final dummy argument, e.g.,
 `std::invalid_argument` if `name` is empty. The factory takes ownership of
 `function`, which must therefore be allocated with `new` (as the forms with a
 member function do) and never deleted by the caller. A function already held
-in the factory, under `name` or under another name, is left where it is and
-the call does nothing; otherwise, a later registration under the same name
-replaces the earlier one and then deletes the function it held, so that a
+in the factory, under `name` or under another name, is left where it is, and
+the call does nothing. Otherwise, a later registration under the same name
+replaces the earlier one and then deletes the function it held; hence, a
 pointer obtained before from `get_method()` is no longer valid. `get_method()`
 returns the function registered under `name`, or `nullptr` if there is none,
 while `get_method_name()` is the reverse lookup, which returns the empty
@@ -224,7 +226,7 @@ $f$ under a name $n$).
 ```
 
 This is `register_method< F >()` in
-[`Block.h:6488-6502`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6488-6502)
+[`Block.h:6485-6500`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6485-6500)
 (since SMS++ 0.9.0 for line 3 and for the order of line 5, which before
 deleted the old function first); the forms with a member function wrap it
 into an adapter before line 1. Each factory is a bimap, i.e., a bijection
@@ -256,29 +258,31 @@ arguments or by a final dummy argument `MS_...::args()` (cf. the first
 example of [§15.5](15-methods-factory.md#sec-15-5)), and `get_query_fs()`
 does the same for the query factories.
 
-Registration is usually done in the protected `static_initialization()` of
-the `:Block`, and the methods of the `:Block` are then in the factory as soon
-as the class is loaded ([§15.7](15-methods-factory.md#sec-15-7)). However,
-the three operations are public, and any code with access to a `:Block` may
-register further adapters, e.g., when the author of the `:Block` did not
-foresee a particular form of bulk change
-([`Block.h:6353-6370`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6353-6370)).
+Registration is usually done in the `static_initialization()` of the `:Block`
+(protected in `Block`, and private in the `:Block`s of
+[§15.3](15-methods-factory.md#sec-15-3)), and the methods of the `:Block` are
+then in the factory as soon as the class is loaded
+([§15.7](15-methods-factory.md#sec-15-7)). However, the three operations are
+public, and any code with access to a `:Block` may register further adapters,
+e.g., when the author of the `:Block` did not foresee a particular form of bulk
+change
+([`Block.h:6351-6368`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6351-6368)).
 We remark that `static_initialization()` may run more than once, i.e., again
 for each derived class that does not redefine it
-([`Block.h:8206-8238`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8206-8238)).
-Since a new adapter replaces, and deletes, the one registered under the same
-name, a `static_initialization()` that registers methods should do so only at
-its first call (e.g., in the initialization of a static local variable);
-otherwise, a pointer obtained before from `get_method()` becomes invalid. The
-`:Block`s of [§15.3](15-methods-factory.md#sec-15-3) register at every call,
-which is harmless since no class of the distribution derives from them.
+([`Block.h:8209-8242`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8209-8242)).
+A new adapter replaces, and deletes, the one registered under the same name;
+hence, a `static_initialization()` that registers methods should do so only
+at its first call, as otherwise a pointer obtained before from `get_method()`
+becomes invalid. The `:Block`s of [§15.3](15-methods-factory.md#sec-15-3) do so
+by a static local flag, which their `static_initialization()` checks and sets
+before registering anything.
 
 ### The contract of a setter and of a query
 
-Since the factory is consulted by code that does not know the `:Block`, what a
-name promises has to be fixed once and for all; the core fixes it as a
+Since the factory is consulted by code that does not know the `:Block`, the
+meaning of a name has to be fixed once and for all; the core fixes it as a
 contract for the `:Block` that registers a function
-([`Block.h:6372-6452`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6372-6452)).
+([`Block.h:6370-6450`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6370-6450)).
 
 - Several writers may act on the same datum, in no fixed order. Hence, a
   setter recomputes the data it owns out of the fields of the `:Block`, and it
@@ -287,8 +291,8 @@ contract for the `:Block` that registers a function
   make the outcome depend on which writer acted last).
 - A consumer that has to know whether a `:Block` supports an operation looks
   its name up in the factory, and the name either resolves or it does not: a
-  `:Block` registers a name if and only if it supports what the name promises,
-  and no method is run to find out.
+  `:Block` registers a name if and only if it supports the operation it
+  denotes, and no method is run to find out.
 - A call can still be refused, say, for a value that the `:Block` cannot
   represent, and this is reported by throwing. The two cases are disjoint: a
   missing name means that the operation is not supported, an exception means
@@ -296,10 +300,10 @@ contract for the `:Block` that registers a function
 - A query may require state, typically a solved sub-tree and a `:Solver` that
   gives the multipliers it reads, and the `:Block` that registers it declares
   which. It also declares whether, and with what, the query answers when the
-  solve has ended infeasible, since an unbounded dual direction gives no
-  derivative, but the coefficients of a condition on the parameters; read
-  elsewhere, a query gives back what the previous solve left, and no error is
-  reported.
+  solve has ended infeasible, where an unbounded dual direction gives the
+  coefficients of a condition that any feasible choice of the parameters
+  satisfies, instead of a derivative. Read elsewhere, a query gives back what
+  the previous solve left, and no error is reported.
 - That a setter and the query mirroring it address the same parameters, in the
   same number and order, is a convention like the naming one, which the
   factory does not check.
@@ -324,7 +328,7 @@ void apply_new_doubles( Block * blk , const std::string & method_name ,
 
  // changes the data of the Block and issues the Modification(s), as a
  // direct call would
- std::invoke( *fun , blk , Block::MF_dbl_sp( values ) , slice , eModBlck ,
+ std::invoke( *fun , blk , Block::MF_dbl_sp( values ) , slice , eNoBlck ,
               eModBlck );
  }
 ```
@@ -339,9 +343,10 @@ apply_new_doubles( &bkb , "BinaryKnapsackBlock::chg_weights" ,
 
 to change the weights of the three items. Note that `apply_new_doubles` has
 no compile-time dependency on `BinaryKnapsackBlock`: with an `MCFBlock` and
-the name `"MCFBlock::chg_costs"`, it would change the costs of the arcs. Its
-name follows the recommended convention `ClassName::method_name`, and it is
-the string that a configuration file or a scenario generator carries.
+the name `"MCFBlock::chg_costs"`, it would change the costs of the arcs. The
+name of the setter follows the recommended convention
+`ClassName::method_name`, and it is the string that a configuration file or a
+scenario generator carries.
 
 ### Scenario data: `SimpleDataMapping`
 
@@ -351,7 +356,7 @@ inner `:Block` in this way. A `SimpleDataMapping< SetFrom , SetTo , DataType
 `FunctionType< std::span< const DataType > , SetTo >`, or `FunctionType<
 std::span< const DataType > , SetTo && , bool >` when `SetTo` is a `Subset`
 ([`DataMapping.h:828-830`](https://gitlab.com/smspp/smspp/-/blob/develop/include/DataMapping.h#L828-830)),
-i.e., through a setter of one of the standard families, and its `set_data()`
+i.e., through a setter of one of the standard families. Its `set_data()`
 takes the data as a `std::span< const double >`. When the mapping is
 serialized it stores the name of its function (`get_method_name()`), and when
 it is read back it retrieves the function by that name (`get_method()`); a
@@ -364,16 +369,17 @@ which some assets of an inner `Block` (e.g., the units and the lines of a
 `UCBlock`) are resized or replicated. It changes their size through setters,
 and it reads the coefficients of its linearizations back through queries, both
 found by name. Which setter applies to a unit is decided by a capability test,
-as in the second point of the contract: if the factory has a setter `"<class
+as in the second point of the contract. If the factory has a setter `"<class
 of the unit>::resize"` in the family `MS_dbl`, the size of the unit is changed
 by `"UCBlock::resize_unit"` and read back by
-`"UCBlock::get_resize_unit_linearization"`, and otherwise the unit is
-replicated by `"UCBlock::replicate"` and read back by
+`"UCBlock::get_resize_unit_linearization"`; otherwise, the unit is replicated
+by `"UCBlock::replicate"` and read back by
 `"UCBlock::get_replicate_linearization"`
-([`InvestmentFunction.cpp:1822-1831`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L1822-1831)).
+([`InvestmentFunction.cpp:1830-1839`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L1830-1839)).
 These functions are resolved once, when the assets are grouped, and a missing
-one is an error that names the form in which it was looked for
-([`InvestmentFunction.cpp:2163-2189`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2163-2189)):
+one throws `std::logic_error`, whose message gives the form in which it was
+looked for
+([`InvestmentFunction.cpp:2155-2197`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2155-2197)):
 
 ```cpp
 g.setter = Block::get_method_fs< Block::MF_dbl_sp , Block::Subset && ,
@@ -385,7 +391,7 @@ g.linearization = Block::get_query_fs< Block::MF_dbl_msp ,
 
 After each solve of the inner `Block`, the coefficients of a linearization are
 read by calling the query on the indices of the group
-([`InvestmentFunction.cpp:1979-1980`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L1979-1980)),
+([`InvestmentFunction.cpp:1987-1988`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L1987-1988)),
 
 ```cpp
 std::invoke( *group.linearization , piece , Block::MF_dbl_msp( answer ) ,
@@ -400,33 +406,29 @@ with the same names and shapes would be resized in the same way.
 
 ## 15.6 Relation to the class-name factories {#sec-15-6}
 
-The methods factory is one of two distinct factory mechanisms of SMS++, which
-should not be confused:
-
-- the methods factory of this chapter maps the *name of a method* to a
-  *function that changes (or reads) an existing `Block`*;
-- the class factories of [Chapter 18](18-factories-netcdf.md#ch-18) map the
-  *name of a class* to a *constructor*, so that a `Block`, `Solver`,
-  `Configuration`, `Solution`, `Change` or `State` of a type named in a file
-  can be created without compile-time knowledge of the type (e.g.,
-  `Block::new_Block( name )` or `Solver::new_Solver( name )`).
-
-Both defer a decision on a type to a string read at run time; however, one
-constructs objects, while the other changes an existing one. The
-`StochasticBlock` of [§15.1](15-methods-factory.md#sec-15-1) uses the methods
-factory to write the data of a scenario into the inner `Block` it was handed,
-and it would use the class factory to build that inner `Block` out of a
-serialized description.
+SMS++ has two distinct factory mechanisms. The methods factory of this
+chapter maps the name of a method to a function that changes (or reads) an
+existing `Block`, while the class factories of
+[Chapter 18](18-factories-netcdf.md#ch-18) map the name of a class to a
+constructor; with the latter, a `Block`, `Solver`, `Configuration`,
+`Solution`, `Change` or `State` of a type named in a file can be created
+without compile-time knowledge of the type (e.g., by
+`Block::new_Block( name )` or `Solver::new_Solver( name )`). Both defer a
+decision on a type to a string read at run time, and the two may be used
+together: the `StochasticBlock` of [§15.1](15-methods-factory.md#sec-15-1) uses the methods factory to write the
+data of a scenario into the inner `Block` it was handed, and it would use the
+class factory to build that inner `Block` out of a serialized description.
 
 ## 15.7 When a method is in the factory {#sec-15-7}
 
-A method is registered by the `static_initialization()` of its `:Block`. This
-is called by the macros `SMSpp_insert_in_factory_cpp_*` that put the `:Block`
-in the class factory, i.e., when the static initializers of the translation
-unit of the `:Block` run, at the start of the program or when the library that
-holds the `:Block` is loaded
+A method is registered by the `static_initialization()` of its `:Block`,
+which is called by the macros `SMSpp_insert_in_factory_cpp_*` that put the
+`:Block` in the class factory
 ([`SMSFactory.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h),
-[`Block.h:8206-8238`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8206-8238)).
+[`Block.h:8209-8242`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8209-8242)).
+This happens when the static initializers of the translation unit of the
+`:Block` run, i.e., at the start of the program or when the library that
+holds the `:Block` is loaded.
 Hence, whoever holds an object of a `:Block` also has its methods in the
 factory, since the code of the `:Block` has been loaded to build the object. A
 `:Block` that is not linked to the program, but is held by a *plugin* (since
@@ -434,17 +436,22 @@ SMS++ 0.9.0), is loaded when `Block::new_Block()`, `Solver::new_Solver()` or
 `Solver::has_Solver()` is called with the name of a class that the program
 does not have ([Chapter 18](18-factories-netcdf.md#ch-18)). Instead,
 `get_method()` never loads a plugin, and the methods of a `:Block` that has
-not been loaded yet are not in the factory. Nor is the methods factory
-protected by the lock of the class factories, and therefore `get_method()`
-must not run concurrently with the loading of a plugin, i.e., with a
-`new_Block()`, `new_Solver()` or `has_Solver()` that may load one.
+not been loaded yet are not in the factory. While a plugin is loaded, which
+registers its methods, the lock of the class factories
+(`SMSpp_factory_mutex()`) is held exclusively, and `get_method()` and
+`get_method_name()` (and hence `get_method_fs()` and `get_query_fs()`) read
+the methods factory under the same lock, held shared; hence, a lookup may be
+called while another thread loads a plugin. However, `register_method()` takes
+no lock, and therefore a registration made by the program at run time, outside
+of the loading of a `:Block`, must not run concurrently with a lookup or with
+the loading of a plugin.
 
-The translation unit that registers a method receives no call from the rest
-of the program, which only looks up a name such as
-`"BinaryKnapsackBlock::chg_weights"` in the factory, and a linker that builds
-the program out of static libraries may drop it; then the registration does
-not happen, and the lookup of the name fails, although the code is in the
-source tree. Why, and how this is prevented, is the subject of
+Since the translation unit that registers a method receives no call from the
+rest of the program, which only looks up a name such as
+`"BinaryKnapsackBlock::chg_weights"` in the factory, a linker that builds the
+program out of static libraries may drop it; then the registration does not
+happen, and the lookup of the name fails although the code is in the source
+tree. The reasons for this, and the ways of preventing it, are discussed in
 [§18.2](18-factories-netcdf.md#sec-18-2) and
 [§18.7](18-factories-netcdf.md#sec-18-7).
 
@@ -463,8 +470,11 @@ at its first call only if a derived class may inherit it
 ([§15.4](15-methods-factory.md#sec-15-4)), and registering elsewhere should be
 the exception, for the cases that the author did not foresee.
 
-*The `ClassName::method_name` naming.* It avoids collisions between the
-names ([§15.5](15-methods-factory.md#sec-15-5)).
+*The `ClassName::method_name` naming.* The convention recommended in the
+Doxygen of `register_method()`, and followed by all the `:Block`s of
+[§15.3](15-methods-factory.md#sec-15-3), avoids collisions between the names
+that different `:Block`s register in the same family, and it lets the user
+know of which class a name is ([§15.5](15-methods-factory.md#sec-15-5)).
 
 *A getter for each setter whose effect is read back.* A consumer that changes
 a parameter and needs the sensitivity of the value to it (as

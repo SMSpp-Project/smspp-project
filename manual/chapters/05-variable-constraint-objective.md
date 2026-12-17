@@ -55,22 +55,22 @@ whether a `Constraint` is satisfied and what value an
 `Objective` has must be `compute()`-d before being read, a computation
 which may be somewhat costly (say, an `Objective` given by a
 multi-dimensional integral, or a `Constraint` given by the solution of
-a hard subproblem). `Variable`, instead, derives from neither: its
-value is defined by the derived classes, not by the base one, and it
-has no notion of computation (only that of being fixed or not).
+a hard subproblem). `Variable`, instead, derives from neither, since
+the kind of its value is left to the derived classes and it has no
+notion of computation (only that of being fixed or not).
 
 ## 5.2 Variable {#sec-5-2}
 
-The base class `Variable` makes few assumptions. A `Variable` belongs
-to one `Block` (`get_Block()`), in which it sits in a group
+Few assumptions are made by the base class `Variable`: a `Variable`
+belongs to one `Block` (`get_Block()`), in which it sits in a group
 (`get_Group()`), and it influences a set of *active* objects (instances
 of `ThinVarDepInterface`, i.e., `Constraint`s, `Objective`s and
 `Function`s), which one can count with `get_num_active()`, read with
 `get_active( i )` and search with `is_active( stuff )`. It can also
-be (temporarily) *fixed* with `is_fixed( bool , ModParam )`, the
-current state being read by `is_fixed()` with no arguments. However,
-the base class has no method to read the value of a `Variable`, since
-this requires knowing what kind of value it is.
+be (temporarily) *fixed* with `is_fixed( bool , ModParam )`, while
+`is_fixed()` with no arguments reads the current state. However, the
+base class has no method to read the value of a `Variable`, since this
+requires knowing what kind of value it is.
 
 ### `ColVariable`
 
@@ -109,7 +109,7 @@ nonnegative or binary.
 
 ## 5.3 Constraint {#sec-5-3}
 
-The base class `Constraint`, beyond what its base classes provide,
+Beyond what its base classes provide, the base class `Constraint`
 supports *relaxation*: `relax( bool , ModParam )` temporarily disables
 the `Constraint`, and `is_relaxed()` reads the current state. It also
 supports *feasibility checking*, by which the pure virtual
@@ -173,8 +173,9 @@ previous `Function`, if any, is deleted if `deleteold` is `true` (the
 default), while with `deleteold == false` the caller is assumed to
 hold another pointer to it and to dispose of it (under `eDryRun`,
 instead, the call has no effect). Hence `set_function()` with no
-argument empties the `FRowConstraint`, and deletes its `Function`
-unless told otherwise. Since the `FRowConstraint` also registers with
+argument empties the `FRowConstraint` and deletes its `Function`, which
+`set_function( nullptr , eModBlck , false )` leaves to the caller
+instead. Since the `FRowConstraint` also registers with
 the `Variable`s of the `Function` (and follows the changes of that set),
 a `Function` cannot be shared between two `FRowConstraint`s.
 
@@ -189,8 +190,8 @@ constraints.
 ### `ConeConstraint`
 
 [`ConeConstraint`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ConeConstraint.h)
-(since SMS++ 0.9.0) says that an affine map of its active `ColVariable`s lies
-in a closed convex cone $K \subseteq \mathbb{R}^k$,
+(since SMS++ 0.9.0) is the constraint that an affine map of its active
+`ColVariable`s lies in a closed convex cone $K \subseteq \mathbb{R}^k$,
 
 $$
 y = F x + g \in K \,,
@@ -203,14 +204,16 @@ is stored as its nonzeros, each a `Term` giving its row, the index of its
 then by `ColVariable`; $g$ is stored as a vector of size $k$, or as an empty
 one for $g = 0$. The constructor that takes the `ColVariable`s alone gives
 $F = I$ and $g = 0$, i.e., the `ColVariable`s themselves are in $K$.
-`set_affine_map( ... )` replaces the whole map, but it sets $k$ only once: a
-cone of another dimension is a new cone, to be removed and added. A part of
-the map is changed by `set_rows( ... )`, `set_constant_term( ... )`,
+The map is replaced by `set_affine_map( ... )`, which however sets $k$ only
+once (a cone of another dimension is a new cone, to be removed and added),
+and a part of it by `set_rows( ... )`, `set_constant_term( ... )`,
 `add_variables( ... )` and `remove_variable[s]( ... )`, each of which issues
 a `ConeConstraintMod` (a `ConeConstraintModVars*` for the `ColVariable`s) as
-its `ModParam` prescribes. All these methods check their whole input before
-changing anything, so that a throw leaves the `ConeConstraint` and the active
-stuff of each `ColVariable` as they were.
+its `ModParam` prescribes. Since all these methods validate their input
+before changing anything, when one of them throws (`std::invalid_argument` on
+a wrong input, or `std::bad_alloc`) the `ConeConstraint` and the active stuff
+of each `ColVariable` are as they were; only what the `Block` may throw on
+receiving the `Modification` comes after the change, which then stays done.
 
 `compute()` evaluates $y$ at the current values of the `ColVariable`s, and
 with it the violation of $K$, which `abs_viol()` returns and `rel_viol()`
@@ -233,7 +236,7 @@ with $k \ge 2$. `ExponentialConeConstraint` is the closure of $\{ ( t , s ,
 r ) : t \ge s \, e^{r / s} ,\, s > 0 \}$, with $k = 3$ and the rows in the
 order of the primal exponential cone of MOSEK. `PowerConeConstraint` is
 $x_1^\alpha x_2^{1 - \alpha} \ge \| w \|_2$ with $x_1 , x_2 \ge 0$, of $y =
-( x_1 , x_2 , w )$ with $k \ge 3$, its exponent $\alpha \in ( 0 , 1 )$ being
+( x_1 , x_2 , w )$ with $k \ge 3$, whose exponent $\alpha \in ( 0 , 1 )$ is
 set by `set_alpha( ... )`. A `:Solver` dispatches on the cone through
 `get_cone_kind()`, with no cast, and names it by `cone_name()` when it refuses
 it; a class derived from one of the four is taken as that cone.
@@ -245,29 +248,43 @@ cone as a linear outer approximation that it separates itself (the
 perspective cuts, put in `FRowConstraint`s), holding no `ConeConstraint` at
 all. For a cone whose $F$ selects some `ColVariable`s, `quadratic_form()` of
 `SOConeConstraint` and of `RotatedSOConeConstraint` gives instead the
-`QuadFunction` of an equivalent quadratic row, the sign of the first
-`ColVariable` (of the first two, for the rotated cone) being left to its
+`QuadFunction` of an equivalent quadratic row, while the sign of the first
+`ColVariable` (of the first two, for the rotated cone) is left to its
 bounds. The choice among these forms is the subject of
 [§7.3](07-physical-abstract.md#sec-7-3).
 
-The dual information is not in `ConeConstraint`, whose cones to come may need
-another form (a symmetric matrix, for a semidefinite cone), but in the
-intermediate base `VectorConeConstraint` of the four cones of the core. It is
-a `std::vector` of $k$ values, read by `get_dual()` and set by
-`set_dual( ... )`; the vector is empty until the first nonzero write (and
-again after `clear()`), and an empty vector means a zero multiplier. Its sign
+The dual information is not kept in `ConeConstraint` but in the
+intermediate base `VectorConeConstraint` of the four cones of the core, since
+a cone to come may need another form of it (a symmetric matrix, for a
+semidefinite cone). It is a `std::vector` of $k$ values, read by `get_dual()`
+and set by `set_dual( ... )`, which is empty until the first call that gives
+values (`nullptr`, or an empty vector, only zeroes the values already there)
+and again after `clear()`; an empty vector means a zero multiplier. Its sign
 is that of `RowConstraint`: if $a \in K^*$ is the multiplier of $y \in K$,
 the stored value is the coefficient of $y$ in the Lagrangian function, i.e.,
-$d = - a$ for a minimization and $d = a$ for a maximization. As for a
-`RowConstraint`, writing it issues no `Modification`. A `:Solver` that cannot
-give the dual of some cone reports no dual solution at all, rather than
-writing zeros. `BoxSolver`, which ignores every `Constraint` other than the
-bounds, writes a zero dual in each cone together with those of the other
-rows.
+$d = - a$ for a minimization and $d = a$ for a maximization, and, as for a
+`RowConstraint`, writing it issues no `Modification`. Since zeros (as the
+empty vector) mean a zero multiplier, a `:Solver` writes them only for a cone
+whose multiplier is zero or that is relaxed, while one that cannot give the
+dual of some cone reports no dual solution at all (`has_dual_solution()`
+returns `false`).
+
+Zeros are thus written by `BoxSolver`, which ignores every `Constraint`
+other than the bounds (and hence quickly gives a bound on the optimal value
+of any `Block` with a linear or separable quadratic `Objective`), since a
+zero dual in each cone, as in each other row that it ignores, is the
+multiplier of the relaxation that it solves. Its
+parameter `intPDSol`, coded bit-wise and 0 by default, selects what
+`compute()` writes: the primal solution (bit 0), the dual values of the
+`OneVarConstraint`s (bit 1), and the zero duals of the `FRowConstraint`s and
+of the cones (bit 2). Anything not selected is written only when
+`get_var_solution()` and `get_dual_solution()` are called
+([`BoxSolver.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BoxSolver.h),
+`set_sol()`).
 
 ## 5.4 Objective {#sec-5-4}
 
-The base class `Objective` adds two facts to its base classes. First,
+To its base classes, `Objective` adds two facts. First,
 it has a *sense*, read by `get_sense()` and set by
 `set_sense( int , ModParam )`, which is either `Objective::eMin`
 (whose value is $-1$: minimization, lower values are better) or
@@ -281,8 +298,8 @@ leaves room for multi-objective extensions; the derived class
 `RealObjective` (and `FRealObjective` below) fixes it to a real
 (`RealObjective::OFValue`, i.e., `double`, read by `value()`).
 
-The rule by which the `Objective`s of the sub-`Block`s compose is
-fixed at this level: the `Objective` of a sub-`Block` is added to that
+At this level is also fixed the rule by which the `Objective`s of the
+sub-`Block`s compose: the `Objective` of a sub-`Block` is added to that
 of its father, which gives a tree of `Block`s a single, well-defined
 `Objective`. This sum may be weighted, since a `Block` has a weight
 of its `Objective` and one of its `Variable`s, applied by the
@@ -313,10 +330,11 @@ The abstract representation of a concrete `:Block` is built *by the
 `:Block`*, on demand, through its overrides of
 `generate_abstract_variables()`, `generate_abstract_constraints()` and
 `generate_objective()`. Code that uses a `:Block` triggers these
-calls, but it does not fill in what they produce; constructing the
+calls, but it does not fill in what they produce (constructing the
 `ColVariable`s, the `FRowConstraint` and the `FRealObjective` by hand
-is done with an `AbstractBlock` (see below). For
-`BinaryKnapsackBlock`, the trigger is as small as the following.
+is rather done with an `AbstractBlock`, see below). For
+`BinaryKnapsackBlock`, the calls are those at the end of the following
+program.
 
 ```cpp
 #include "BinaryKnapsackBlock.h"
@@ -353,11 +371,11 @@ void load( Index n , double Capacity , c_doubleVec & Weights ,
 ```
 
 where an empty `Integrality` makes all the items integer (a nonempty
-one must have size $n$), and `fxd`, if not empty, fixes some of them,
-`fxd[ i ]` being 0 if item $i$ is free, 1 if it is fixed to 0 and 2 if
-it is fixed to 1. The `ColVariable`s are constructed by `load()`
-itself (as for `MCFBlock`, cf. [§7.6](07-physical-abstract.md#sec-7-6)),
-so that the first of the three calls returns at once. The other two
+one must have size $n$), while a nonempty `fxd` (again of size $n$) fixes
+some of them, since `fxd[ i ]` is 0 if item $i$ is free, 1 if it is fixed
+to 0 and 2 if it is fixed to 1. Since `load()` itself constructs the `ColVariable`s
+(as for `MCFBlock`, cf. [§7.6](07-physical-abstract.md#sec-7-6)), the
+first of the three calls returns at once, while the other two
 construct the rest of the objects that the comments of
 `BinaryKnapsackBlock` describe, which are held in three protected fields
 ([`BinaryKnapsackBlock.h:1054-1056`](https://gitlab.com/smspp/binaryknapsackblock/-/blob/develop/include/BinaryKnapsackBlock.h#L1054-1056)). These are (i) one static group of
@@ -370,8 +388,8 @@ bound; and (iii) the `FRealObjective f_obj`, which carries the
 `LinearFunction` $\sum_i P_i x_i$ and whose sense is `eMax` by default
 (`bkb.set_objective_sense( false )` makes it `eMin`).
 
-The three fields are accessible to a derived `:Block`, but they are
-not part of the interface of `Block`. Code that uses a
+Although accessible to a derived `:Block`, the three fields are not
+part of the interface of `Block`. Code that uses a
 `BinaryKnapsackBlock` reads it through the methods of the `:Block`
 instead: the physical data through `get_Weight()`, `get_Profit()`,
 `get_Capacity()` and their siblings, the solution through `get_x()`
@@ -422,11 +440,11 @@ each class.
 ## 5.7 Idioms {#sec-5-7}
 
 Wherever a `Variable *` or a `Constraint *` appears, it is compared
-with `==`: two pointers to the same address are the same object, and
-this is the only sense of equality that the framework recognizes. In
-particular, two `ColVariable`s with the same value are *not* the same
-variable, and copying a `ColVariable` into another slot of a vector
-makes a new, distinct `ColVariable`.
+with `==`, since two pointers to the same address are the same object
+and the framework has no other notion of equality; in particular, two
+`ColVariable`s with the same value are *not* the same variable, and
+copying a `ColVariable` into another slot of a vector makes a new,
+distinct `ColVariable`.
 
 `set_function()` takes ownership of the `Function`
 ([§5.3](05-variable-constraint-objective.md#sec-5-3)), which therefore
@@ -434,9 +452,13 @@ can be given to one carrier only.
 
 When a sub-`Block` has an `Objective`, it contributes to that of its
 father (and recursively upwards), possibly weighted. A `Block` can
-therefore carry no `Objective` and still expose a nontrivial overall
-`Objective`, made of those of its sub-`Block`s; this is the standard
-pattern of the "master" `Block`s that only carry linking constraints,
-as `CapacitatedFacilityLocationBlock` in its knapsack formulation
-([Chapter 12](12-sub-block.md#ch-12), [Recipe
+therefore carry no `Objective`, or an empty one, and still expose a
+nontrivial overall `Objective`, made of those of its sub-`Block`s; this
+is the usual pattern of the "master" `Block`s that only carry linking
+constraints. For instance, `CapacitatedFacilityLocationBlock` in its
+knapsack formulation has an `FRealObjective` whose `LinearFunction` has
+no `Variable` (an `Objective` of the same type as that of any other
+`Block`, as required, e.g., by a `LagBFunction` whose inner `Block` is the
+CFL), while all the costs are in the `Objective`s of its
+`BinaryKnapsackBlock`s ([Chapter 12](12-sub-block.md#ch-12), [Recipe
 R4](R4-cfl-lagrangian.md#rec-R4)).

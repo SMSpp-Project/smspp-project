@@ -1,9 +1,9 @@
 # 3. The mental model {#ch-3}
 
 We are concerned in this chapter with an overall picture of the
-framework, given before the precise definitions of Part II and meant
-to build the intuition of the reader; nothing in it is meant to be
-rigorous, and everything is made precise in Part II. We describe what
+framework, meant to build the intuition of the reader before Part II;
+hence, it is deliberately informal, and the definitions and the
+properties that it anticipates are made precise there. We describe what
 a `Block` is for ([§3.1](03-mental-model.md#sec-3-1)), what role a
 `Solver` plays ([§3.2](03-mental-model.md#sec-3-2)), why two
 representations of the same model coexist
@@ -22,19 +22,19 @@ identity". It is a "part" because a `Block` is seldom the complete
 model, being more often one of several pieces that are composed into a
 larger one. It has a well-understood identity because it represents a
 specific *kind* of problem (a min-cost flow, a knapsack, a Unit
-Commitment, a two-stage stochastic program), rather than a list of
-variables and constraints written in some general-purpose syntax. This
-kind is encoded by the concrete `:Block` class derived from `Block`.
+Commitment, a two-stage stochastic program), which is encoded by the
+concrete `:Block` class derived from `Block`.
 
 ![Figure 3.1. A `Block` carries the semantics of a mathematical
 subproblem.](../figures/SMSglobal0a.svg){#fig-3-1}
 
-A concrete `:Block` knows its class of problems: it knows what the
-data of an instance look like (a graph, a table of weights, a network
-of generating units) and how to load them from a file and save them
-back, what makes a candidate solution feasible, what the optimal value
-of the problem is (conceptually), and which operations on it (changes
-of the data, reformulations, copies) are meaningful. One who
+A concrete `:Block` encodes its class of problems, i.e., the form of
+the data of an instance (a graph, a table of weights, a network of
+generating units) and how to load them from a file and save them back.
+It also defines what makes a candidate solution feasible, what
+(conceptually) the optimal value of the problem is, and which
+operations on it (changes of the data, reformulations, copies) are
+meaningful. One who
 wants to *solve* an instance of that class of problems does not
 usually write a new `:Block`, but uses and configures the existing
 one, while one who wants to *introduce* a new class of problems writes
@@ -43,8 +43,8 @@ A](A-writing-block.md#app-A).
 
 ## 3.2 Solver: an algorithm that solves a Block {#sec-3-2}
 
-Once a `Block` holds an instance, an algorithm is needed to compute on it.
-This is the role of
+Once a `Block` holds an instance, an algorithm is needed to compute on it,
+which is the role of
 [`Solver`](https://smspp.gitlab.io/smspp-project/df/d44/class_s_m_spp__di__unipi__it_1_1_solver.html),
 an abstract class that represents, in the words of its header, "any algorithm
 capable of 'solving'" a `Block`, i.e., of producing feasible solutions (either
@@ -58,21 +58,21 @@ an SDDP engine).
 to them as `Modification`s.](../figures/SMSglobal1a.svg){#fig-3-2}
 
 One can attach any number of `:Solver`s to the same `Block` at the
-same time. A *specialized* `:Solver` is written for a specific
-`:Block` class: it knows the problem and can exploit its structure, at
-the price of working only for that `:Block`. A *general-purpose*
-`:Solver` ignores the specific structure, but it can handle a large
-family of `:Block`s through their abstract representation (cf.
-[§3.3](03-mental-model.md#sec-3-3)). Both kinds coexist, and which
-`:Solver` is attached to a given `:Block` is decided at configuration
-time; switching from one to the other is usually a change of one line
-in a configuration file (cf. [Chapter 11](11-configuration.md#ch-11)),
-with no change to the code of the user.
+same time, and these are of two kinds. A *specialized* `:Solver` is
+written for a specific `:Block` class, whose structure it exploits at
+the price of working only for that `:Block`, while a *general-purpose*
+`:Solver` ignores the specific structure, and can therefore handle a
+large family of `:Block`s through their abstract representation (cf.
+[§3.3](03-mental-model.md#sec-3-3)). Which `:Solver` is attached to a
+given `:Block` is decided at configuration time; hence, switching from
+one to the other is usually a change of one line in a configuration
+file (cf. [Chapter 11](11-configuration.md#ch-11)), with no change to
+the code of the user.
 
 All the `:Solver`s expose the same interface, however they work
 internally. A `:Solver` accepts parameters of integer, real and string
-type (and vectors of them), it can be told to stop after a time limit,
-an iteration limit or when a given accuracy is reached, and it can be
+type (and vectors of them), among which are the limits on the time and
+on the iterations and the accuracy at which it stops, and it can be
 invoked synchronously or asynchronously. When it stops, it reports a
 return code (optimal, infeasible, unbounded, stopped at a limit,
 error, and so on), and on demand it delivers one or more solutions of
@@ -120,34 +120,34 @@ the abstract representation built by `MCFBlock` is this one).
 data and the abstract `Variable` / `Constraint` / `Objective`
 representation.](../figures/SMSglobal4a.svg){#fig-3-3}
 
-Two representations are needed because a specialized `:Solver` does
-not need the explicit `Variable`s and `Constraint`s: it knows the
-problem, and it can read the physical data directly, much faster and
-with much less memory. A general-purpose `:Solver`, on the other
-hand, does need them, since it does not know what the problem is and
-can only consume the model in its abstract form. Having only one of
-the two representations would force a compromise; having both lets
-the user keep both kinds of `:Solver` on the same `Block`, without
-paying the cost of the abstract representation when only a
-specialized `:Solver` is in use.
+Two representations are needed because the two kinds of `:Solver`
+read the model in different forms: a specialized `:Solver` is written
+for the problem, and it can read the physical data directly (usually
+much faster, and with much less memory, than through explicit
+`Variable`s and `Constraint`s), while a general-purpose `:Solver` can
+only consume the model in its abstract form.
 
-Hence, the abstract representation is built *on demand*: the
-`Constraint`s and the `Objective` are constructed only when a
-`:Solver` that needs them is attached. They are built by
+The cost of the abstract representation, however, is not paid when
+only a specialized `:Solver` is in use, since this representation is
+built *on demand*: unless the
+user asks for them explicitly, the `Constraint`s and the `Objective`
+are constructed only when a `:Solver` that needs them is attached, by
 `generate_abstract_variables()`, `generate_abstract_constraints()`,
 `generate_dynamic_variables()`, `generate_dynamic_constraints()` and
 `generate_objective()`, each of which accepts a `Configuration` that
-selects the optional parts of the construction; [Chapter
+selects the optional parts of the construction. [Chapter
 7](07-physical-abstract.md#ch-7) makes this precise.
 
-The `Variable`s are, for now, an exception to this rule: the
-`:Block`s of the running examples construct them in `load()`, since the
-`:Solver`s report their solution by writing it into them, although a
-"physical" `:Solver` (`MCFSolver`, `MCFLemonSolver`, the
-`:BinaryKnapsackSolver`s, the DP `:Solver`s of the thermal and nuclear units
-and the `:Solver`s of `SVMBlock`) can return its `Solution` without
-them; this part of the interface is not yet settled
-([§9.7](09-solution.md#sec-9-7)).
+The `Variable`s are, for now, an exception to this rule: `MCFBlock` and
+`BinaryKnapsackBlock` construct them in `load()`, whether or not any
+`:Solver` reads them, since the `:Solver`s report their solution by
+writing it into them. `CapacitatedFacilityLocationBlock`, instead,
+whose `Variable`s depend on the formulation, constructs them in
+`generate_abstract_variables()`. Yet, a "physical" `:Solver`
+(`MCFSolver`, `MCFLemonSolver`, the `:BinaryKnapsackSolver`s, the DP
+`:Solver`s of the thermal and nuclear units, and the `:Solver`s of
+`SVMBlock`) can return its `Solution` without them; this part of the
+interface is not yet settled ([§9.7](09-solution.md#sec-9-7)).
 
 Keeping the two representations in step, when one is modified while a
 `:Solver` reads the other, is somewhat delicate, and it is the subject
@@ -174,14 +174,18 @@ re-solve.](../figures/block-lifecycle.svg){#fig-3-4}
   all the `:Block`s, since it is pure virtual in `Block`, but it reads
   something meaningful only for those that have an established text
   format. Among them are the three running examples (`MCFBlock`
-  reading the DIMACS format), `MMCFBlock`, `SATBlock`, `LukFiBlock`,
+  reading the DIMACS format), `AbstractBlock` (the MPS format and, in
+  part, the LP one), `MMCFBlock`, `SATBlock`, `LukFiBlock`,
   `SVMBlock` (which also reads the sparse format of LIBSVM),
-  `MultiKnapsackAssignBlock`, `SingleFlowDCRBlock`, the constellation
-  `:Block`s of `SatellitesBlock`, `GeneralizedAssignmentBlock` (the
-  format of the OR-Library) and `CSPBlock` (a subset of FlatZinc), both
-  since SMS++ 0.9.0; the overloads from memory exist only where they have
-  been written. For most other `:Block`s the intended routes are netCDF
-  and the construction by the application that owns the `:Block`.
+  `MultiKnapsackAssignBlock`, `SingleFlowDCRBlock` and the
+  constellation `:Block`s of `SatellitesBlock`, to which SMS++ 0.9.0
+  adds `GeneralizedAssignmentBlock` (the format of the OR-Library),
+  `CSPBlock` (a subset of FlatZinc) and `PlanningBlock` (the file
+  `output.sas` of the translator of Fast Downward). The overloads of
+  `load()` from memory, instead, are specific to each `:Block`, and
+  only some of them have one; for most other `:Block`s the intended
+  routes are netCDF and the construction by the application that owns
+  the `:Block`.
 - *Configure.* The optional behaviors of the `Block` are set by a tree
   of `Configuration` objects that mirrors the tree of `Block`s, and
   which can be loaded from a text file or from netCDF. They comprise
@@ -197,7 +201,7 @@ re-solve.](../figures/block-lifecycle.svg){#fig-3-4}
 - *Solve.* Then `compute()` is called on a registered `:Solver`. The
   `:Solver` first processes the `Modification`s it has received since
   the previous call, then reads the data of the `Block` (physical or
-  abstract, as appropriate) and runs its algorithm; it returns a code
+  abstract, as appropriate) and runs its algorithm. It returns a code
   that describes how it stopped, after which the solutions it has
   found can be retrieved.
 - *Modify and solve again.* Afterwards, the user changes the data of
@@ -254,21 +258,24 @@ capacity, a vector of weights, a vector of profits, the vector of
 integrality flags and the vector of the fixing status of the items
 (free, fixed to 0 or fixed to 1).
 
-It is paired with a *native* specialized `:Solver`,
+It is paired with the example of a *native* specialized `:Solver`,
 [`DPBinaryKnapsackSolver`](https://smspp.gitlab.io/smspp-project/d5/d6a/class_s_m_spp__di__unipi__it_1_1_d_p_binary_knapsack_solver.html),
 written entirely within SMS++: a classical dynamic program on the
 integer items, combined with the exact greedy algorithm for the
 continuous ones. This dynamic program requires the weights to be
 integer (a fractional weight makes `DPBinaryKnapsackSolver` throw an
 exception), while the capacity is rounded down and the profits can be
-any `double`. This is the example of a *native* specialized `:Solver`.
-The module also carries native `:Solver`s derived from the base class
-`BinaryKnapsackSolver`, from which `DPBinaryKnapsackSolver` does not
-derive. One is an exact *core* dynamic program
-(`CoreDPBinaryKnapsackSolver`), which only enumerates the
-non-dominated states around the break item (and on hard instances is
-orders of magnitude faster); two hand its core to the external RECORD
-and COMBO codes, and a greedy one solves the continuous relaxation
+any `double`. The module also carries other `:Solver`s, derived from
+the base class `BinaryKnapsackSolver` (from which
+`DPBinaryKnapsackSolver` does not derive). One is an exact *core*
+dynamic program (`CoreDPBinaryKnapsackSolver`), which only enumerates
+the non-dominated states around the break item, and therefore needs
+the memory of these states instead of that of the whole table (cf.
+[Recipe R2](R2-knapsack-reopt.md#rec-R2)). Two others,
+derived from it, hand the integer core of the instance to the external
+codes RECORD and COMBO (the latter by [Martello et al.
+1999](Z-bibliography.md#ref-martello1999)), and a greedy one
+solves the continuous relaxation
 (`GreedyRelaxationBinaryKnapsackSolver`).
 
 `BinaryKnapsackBlock` is also the reference example of the family of
@@ -310,7 +317,7 @@ the `Configuration` passed to `generate_abstract_variables()`):
   subproblem is hidden inside a `BendersBFunction` that wraps an
   `MCFBlock` (which is not a sub-`Block`). In the first variant the
   inner `MCFBlock` has slack arcs, which make the subproblem always
-  feasible, and only optimality cuts are generated; in the second it
+  feasible, and only optimality cuts are generated. In the second it
   has none, and when the subproblem is infeasible a feasibility cut is
   generated through the vertical linearization of the
   `BendersBFunction`.
