@@ -261,9 +261,32 @@ jobs:
       - name: Gurobi out of reach
         run: |
           Rename-Item C:\gurobi C:\gurobi-away
-          $p = ( $env:PATH -split ';' ) |
-               Where-Object { $_ -notmatch 'gurobi' }
+          # the PATH that INSTALL.ps1 wrote (the DLLs of the libraries), which
+          # the steps do not inherit, less Gurobi
+          $m = [Environment]::GetEnvironmentVariable( 'PATH' , 'Machine' ) +
+               ';' + [Environment]::GetEnvironmentVariable( 'PATH' , 'User' )
+          $p = ( $m -split ';' ) |
+               Where-Object { $_ -and ( $_ -notmatch 'gurobi' ) }
           "PATH=$( $p -join ';' )" >> $env:GITHUB_ENV
+      - name: the DLLs the tool needs, and those that are not found
+        working-directory: smspp-project
+        run: |
+          $tool = "${{ steps.find.outputs.tool }}"
+          $vsw = Join-Path "${env:ProgramFiles(x86)}" `
+                 "Microsoft Visual Studio\Installer\vswhere.exe"
+          $dump = & $vsw -latest -find "**\Hostx64\x64\dumpbin.exe" |
+                  Select-Object -First 1
+          $dlls = & $dump /nologo /dependents $tool |
+                  Select-String '^\s+(\S+\.dll)\s*$' |
+                  ForEach-Object { $_.Matches[ 0 ].Groups[ 1 ].Value }
+          $dirs = @( Split-Path $tool ) + ( $env:PATH -split ';' )
+          foreach( $d in $dlls ) {
+           $hit = $dirs | Where-Object { $_ -and
+                                         ( Test-Path ( Join-Path $_ $d ) ) } |
+                  Select-Object -First 1
+           if( $hit ) { Write-Host "$d : $hit" }
+           else { Write-Host "$d : NOT FOUND" }
+           }
       - name: the tool starts, and solves with HiGHS, without Gurobi
         working-directory: smspp-project
         run: |
