@@ -432,122 +432,125 @@ optimal cost partitioning over the projections to single variables. In
 the second (`kTimeExpanded`) the graphs are expanded over a horizon,
 the `AbstractBlock` holds the operator of each step, and further rows
 hold the prevail conditions; an integer solution is a plan. The third
-(`kGroups`) has one `MCFBlock` per group of variables instead, on
-the transition graph of the projection of the task on the group (by
-default, the pairs of variables that some operator links, or with
-`set_systematic_groups()` the interesting patterns of at most $k$
-variables that the systematic generator of Fast Downward builds), and its
-Lagrangian dual is the optimal cost partitioning over these projections,
-usually stronger than that over single variables. With
+(`kGroups`) has instead one `MCFBlock` per group of variables, on the
+transition graph of the projection of the task on the group. The groups
+are, by default, the pairs of variables that some operator links, or,
+with `set_systematic_groups()`, the interesting patterns of at most $k$
+variables that the systematic generator of Fast Downward builds; the
+Lagrangian dual is then the optimal cost partitioning over these
+projections, usually stronger than that over single variables. With
 `set_label_combination()`, the operators that induce the same transitions
 in the graph of a factor share one set of arcs and one linking row, which
 keeps the value with fewer arcs, rows and multipliers. A fifth value
-(`kChoose`, since the next release) picks `kGroups` or `kStatic` when the
-structure is set, the former when its graphs are small enough and its
-relaxation at the initial state is enough above that of the latter. In
-`kStatic` and `kGroups` (since the next release) the `AbstractBlock` of the
-counts may also hold dynamic rows that strengthen the relaxation: the
-landmark rows $\sum_{o \in L} Y_o \geq 1$ of the disjunctive action
-landmarks $L$ of LM-cut at the initial state (`set_landmark_rows()`),
-renewed as the task changes, and the transport rows
-(`separate_transport_rows()`, `add_transport_rows()`), which for a fact
-$u = b$ whose producers all fix a variable $v$, and a set $S$ of values of
-$v$, bound the operators that consume $u = b$ with $v \in S$ by those that
-produce it with $v \in S$, the entries of $v$ into $S$ and the indicator
-that $u = b$ and $v \in S$ hold in the initial state; only their
-right-hand side follows the initial state, and the most violated of each
-pair is found by a minimum cut in the domain transition graph of $v$.
-`prune_task()` removes beforehand the operators that the $h^2$ mutexes of
-the task prove dead. These options are given by the extra `Configuration`
-of the `BlockConfig`, a `SimpleConfiguration<std::pair<int,int>>` for the
-groups alone or, since the next release, a map from the name of each
-option (`groups`, `landmarks`, `h2`, `h2_time`, `h2_memory`,
-`choice_solver`, `choice_ratio`, `choice_arcs`, `choice_time`) to its
-`Configuration`. In these three the
-father has the shape that `LagrangianDualSolver` decomposes, with each
-`MCFBlock` solved by an `MCFSolver` or an `MCFLemonSolver`. The fourth
-(`kStar`) takes the second to the star topology of Gnad and Hoffmann, in
-the shape that `BendersDecompositionSolver` decomposes with the master in
-position 0: the `PlanningBlock` holds the operators that change the
-center, its first sub-`Block` the flows of the center, and each other
-sub-`Block` a leaf, with its flow and its own operators, whose linear
-relaxation is exact once the master is integer. The initial
-state, the goal, the costs and the availability of the operators can be
-changed in place (`chg_init()`, `chg_goal()`, `chg_costs()`,
-`open_ops()`, `close_ops()`): the change goes to the `MCFBlock`s as a
-moved supply and as arcs closed and opened, and to the `AbstractBlock` as
-`Variable`s fixed to 0 and new coefficients of the `Objective`, so that
-the `Solver`s of the sub-`Block`s see it as their own `Modification`s.
-These methods are registered in the methods factory, with their getters,
-so that a `StochasticBlock` can apply a scenario to a `PlanningBlock`, which
-is then the scenario of a `TwoStageStochasticBlock` or of a
-`MultiStageStochasticBlock` (the generator `planning_stochastic_gen` and
-the batteries `batch-planning` of the suites
-`tests/TwoStageStochasticBlock` and `tests/MultiStageStochasticBlock`
-write and solve such stochastic planning tasks, by the deterministic
-equivalent, by the Lagrangian dual over the scenarios and, with the
-design costs of the operators, `set_design_costs()`, by Benders on the
-design); a
+(`kChoose`) picks `kGroups` or `kStatic` when the structure is set, the
+former when its graphs are small enough and its relaxation at the initial
+state is enough above that of the latter.
+
+In `kStatic` and `kGroups` the `AbstractBlock` of the counts may also
+hold dynamic rows that strengthen the relaxation. The landmark rows
+$\sum_{o \in L} Y_o \geq 1$ (`set_landmark_rows()`) are those of the
+disjunctive action landmarks $L$ of LM-cut at the initial state, renewed
+as the task changes. The transport rows (`separate_transport_rows()`,
+`add_transport_rows()`) are written for a fact $u = b$ whose producers all
+fix a variable $v$, and for a set $S$ of values of $v$. They bound the
+operators that consume $u = b$ with $v \in S$ by those that produce it
+with $v \in S$, the entries of $v$ into $S$ and the indicator that $u = b$
+and $v \in S$ hold in the initial state. Only their right-hand side
+follows the initial state, and the most violated of each pair is found by
+a minimum cut in the domain transition graph of $v$. `prune_task()`
+removes beforehand the operators that the $h^2$ mutexes of the task prove
+dead. These options are given by the extra `Configuration` of the
+`BlockConfig`, either a `SimpleConfiguration<std::pair<int,int>>` for the
+groups only or a map from the name of each option (`groups`, `landmarks`,
+`h2`, `h2_time`, `h2_memory`, `choice_solver`, `choice_ratio`,
+`choice_arcs`, `choice_time`) to its `Configuration`. In these three
+structures the father has the shape that `LagrangianDualSolver`
+decomposes, with each `MCFBlock` solved by an `MCFSolver` or an
+`MCFLemonSolver`. The fourth (`kStar`) takes the second to the star
+topology of Gnad and Hoffmann, in the shape that
+`BendersDecompositionSolver` decomposes with the master in position 0.
+The `PlanningBlock` holds the operators that change the center, its first
+sub-`Block` the flows of the center, and each other sub-`Block` a leaf,
+with its flow and the operators that change it; the linear relaxation of
+a leaf is exact once the master is integer.
+
+The initial state, the goal, the costs and the availability of the
+operators can be changed in place (`chg_init()`, `chg_goal()`,
+`chg_costs()`, `open_ops()`, `close_ops()`). The change goes to the
+`MCFBlock`s as a moved supply and as arcs closed and opened, and to the
+`AbstractBlock` as `Variable`s fixed to 0 and new coefficients of the
+`Objective`, so that the `Solver`s of the sub-`Block`s see it as
+`Modification`s of their `Block`s. These methods are registered in the
+methods factory, with their getters, so that a `StochasticBlock` can apply
+a scenario to a `PlanningBlock`, which is then the scenario of a
+`TwoStageStochasticBlock` or of a `MultiStageStochasticBlock`. The
+generator `planning_stochastic_gen` and the batteries `batch-planning` of
+the suites `tests/TwoStageStochasticBlock` and
+`tests/MultiStageStochasticBlock` write such stochastic planning tasks
+and solve them by the deterministic equivalent, by the Lagrangian dual
+over the scenarios and, with the design costs of the operators
+(`set_design_costs()`), by Benders on the design. A
 `PlanningBlockChange` holds such a change, with its undo and its netCDF
-format, and the copy of a `PlanningBlock` is its R3 `Block`. With
-`set_future_cost()`, a `PlanningBlock` over a horizon
-is the problem of a stage of an `SDDPBlock`: a last sub-`Block`, a
-`PolyhedralFunctionBlock`, holds the future cost of its final state, the
-flows into the sink at the last step, i.e., the one-hot encoding of the
-values of the variables, and the `BendersBFunction` of the stage writes
+format, and the copy of a `PlanningBlock` is its R3 `Block`.
+
+With `set_future_cost()`, a `PlanningBlock` over a horizon is the problem
+of a stage of an `SDDPBlock`. A last sub-`Block`, a
+`PolyhedralFunctionBlock`, holds the future cost of its final state, i.e.,
+of the flows into the sink at the last step (the one-hot encoding of the
+values of the variables), and the `BendersBFunction` of the stage writes
 the initial state, with the same encoding, into the flow conservation rows
-of the nodes of step 0 (`get_end_state_var()`, `get_state_row()`); the
+of the nodes of step 0 (`get_end_state_var()`, `get_state_row()`). The
 generator `planning_sddp_gen` and the battery `batch-sddp` of the suite
 `tests/PlanningBlock` split a task into stages and train the cuts by
-`sddp_solver`. With `set_state_copy()` the stage takes the form of SDDiP:
-its only sub-`Block` is the `PlanningBlock` of the stage, whose initial
-state is the flow out of a source to each value at step 0, binary when the
-stage is an integer program, and its rows $z = x$ copy the state into
+`sddp_solver`. With `set_state_copy()` the stage takes the form of SDDiP. Its
+only sub-`Block` is the `PlanningBlock` of the stage, whose initial
+state is the flow out of a source to each value at step 0 (binary when
+the stage is an integer program), and its rows $z = x$ copy the state into
 these flows (one per value of each variable but the last, which is
-implied); a `LagrangianDualSolver` relaxing them, with the stage solved as
-an integer program, gives the Lagrangian cuts, which are tight at each
-binary state. `set_goal_penalty()` makes the goal soft, a penalty for each
-variable that misses it, so that every stage has a solution from any
-state, as SDDP needs when the last stage is too short to reach the goal
-from some of the states before it. The
-tool `smspp_planningblock_solver` (`tools/planningblock_solver/`) reads a
-`PlanningBlock` from `output.sas` or from netCDF, gives it the structure
-of its `BlockConfig` (by default, the state equation) and prints the plan,
-or the counts of the operators, that each `Solver` finds. Its
+implied). A `LagrangianDualSolver` relaxing these rows, with the stage
+solved as an integer program, gives the Lagrangian cuts, which are tight
+at each binary state. `set_goal_penalty()` makes the goal soft, with a
+penalty for each variable that misses it, so that every stage has a
+solution from any state, as SDDP needs when the last stage is too short to
+reach the goal from some of the states before it.
+
+The tool `smspp_planningblock_solver` (`tools/planningblock_solver/`)
+reads a `PlanningBlock` from `output.sas` or from netCDF, gives it the
+structure of its `BlockConfig` (by default, the state equation) and prints
+the plan, or the counts of the operators, that each `Solver` finds. Its
 `PlanningRelaxationSolver` is the relaxation of a `BranchAndXSolver` over
 the prefixes of the plans, whose bound is the cost of the prefix plus that
 of an inner `:Solver` from the state it reaches ([Section
 16.12](16-change.md#sec-16-12)). Its `FastDownwardSolver` writes the task as
 it is in the format of Fast Downward and runs on it that planner, or one
 built on it (e.g., Scorpion), as a separate process ([Chapter
-2](02-installation.md#ch-2)). Its `PlanningSearchSolver` (since SMS++
-0.9.0) finds an optimal plan by A* over the states of the task, or by
-HDA* on several workers: the heuristic of a state is the bound of an
-inner `:Solver` (the `BlockSolverConfig` of the
-file `str_PSS_BSCfg`) of a copy of the `PlanningBlock` with that state as
-its initial state, reoptimized from one state to the next, so that the
-same relaxations that bound the prefixes of `PlanningRelaxationSolver`
-guide the search; a state whose relaxation has no solution is a dead
-end, and one where the inner `:Solver` returns `kLowPrecision` (e.g., a
-bundle method short of its accuracy) takes its lower bound, which is
-still a bound. Its parameter `intPSSHeur` selects the heuristic: the inner
-`:Solver` alone (0); the bounds that the dual solutions of the relaxation
-in some states give in any other state by one look-up per `MCFBlock`,
-as potentials, to order the states before the inner `:Solver` is called
-(1) or alone (2); the saturated cost partitioning over the projections of
-the task on its interesting patterns (3), over the Cartesian abstractions
-of its landmark subtasks refined by CEGAR (4), or over both (5), whose
+2](02-installation.md#ch-2)). Its `PlanningSearchSolver` finds an optimal
+plan by A* over the states of the task, or by HDA* on several workers. The
+heuristic of a state is the bound of an inner `:Solver` (the
+`BlockSolverConfig` of the file `str_PSS_BSCfg`) of a copy of the
+`PlanningBlock` with that state as its initial state, reoptimized from one
+state to the next, so that the same relaxations that bound the prefixes of
+`PlanningRelaxationSolver` guide the search. A state whose relaxation has
+no solution is a dead end, and one where the inner `:Solver` returns
+`kLowPrecision` (e.g., a bundle method short of its accuracy) takes its
+lower bound, which is still a bound. The parameter `intPSSHeur` selects
+the heuristic. With 0 it is the inner `:Solver` only; with 1 and 2 the
+dual solutions of the relaxation in some states give a bound in any other
+state by one look-up per `MCFBlock`, as potentials, which order the states
+before the inner `:Solver` is called (1) or replace it (2). With 3 to 5 it
+is the saturated cost partitioning over the projections of the task on
+its interesting patterns (3), over the Cartesian abstractions of its
+landmark subtasks refined by CEGAR (4), or over both (5); in these, the
 abstract states with no path to the goal also prune the dead ends
-(`intPSSDeadEnds`). The successors of a state may be those of a strong
-stubborn set alone (`intPSSStubborn`, 1 by default); a satisficing search
-may give a plan of cost $U$ first (`intPSSUBSearch`), below which A* then
+(`intPSSDeadEnds`). The successors of a state may be those of a
+strong stubborn set (`intPSSStubborn`, 1 by default). A satisficing search
+may first give a plan of cost $U$ (`intPSSUBSearch`), below which A* then
 searches, proving the plan optimal without expanding the states of
-$f = U$; and `intPSSTRounds` and `intPSSTState` (0 by default) separate
+$f = U$. Finally, `intPSSTRounds` and `intPSSTState` (0 by default) separate
 the transport rows in the relaxation of the initial state, for every
 worker, and of every state solved, for the worker that solves it. The
-tests of the
-module are in its `test/` directory, and the battery in the suite
-`tests/PlanningBlock`.
+tests of the module are in its `test/` directory, and the battery in the
+suite `tests/PlanningBlock`.
 
 *`HQPBlock`.* This `Block` represents a hierarchical (lexicographic) Quadratic
 Program in $n$ variables $x$ with $P$ levels, level 0 having the highest

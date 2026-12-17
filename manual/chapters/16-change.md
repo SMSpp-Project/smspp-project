@@ -129,7 +129,10 @@ catalog ([Table 16.1](16-change.md#tab-16-1)) satisfy the hypothesis of
 In fact, those of `BinaryKnapsackBlock` and `SATBlockChange` refuse to fix a
 variable that is fixed and to unfix one that is not, since the undo could not
 tell the previous state, and the undo of a `CSPBlockChange` sets back the
-previous domains. `AbstractChange` is exact on the "natural" states, with two
+previous domains; that of a `PlanningBlockChange` (or of a
+`PlanningStepChange`) sets back the old data, or with `eOpenOps` and
+`eCloseOps` changes back only the operators whose availability has
+changed. `AbstractChange` is exact on the "natural" states, with two
 exceptions. On a variable that is not fixed, the undo of `eUnfixX` fixes it
 (at its current value), and then the hypothesis fails; the undo of `eChgObj`
 on a variable that was not in the objective `Function` leaves it there with a
@@ -300,6 +303,8 @@ with their types and the UndoChange that `apply()` returns.
 | [`SATBlockChange`](https://smspp.gitlab.io/smspp-project/d9/d02/class_s_m_spp__di__unipi__it_1_1_s_a_t_block_change.html) | `SATBlock` | `eFixX`, `eUnfixX` of some $x$ | the other type, at the previous values |
 | [`CSPBlockChange`](https://smspp.gitlab.io/smspp-project/d2/d63/class_s_m_spp__di__unipi__it_1_1_c_s_p_block_change.html) | `CSPBlock` | `eAssign`, `eRemove`, `eSplitLE`, `eSplitGT`, `eSetDomain` of some domains | `eSetDomain` with the previous domains |
 | [`LagrangianChange`](https://smspp.gitlab.io/smspp-project/d7/da2/class_s_m_spp__di__unipi__it_1_1_lagrangian_change.html) | `LagrangianDualSolver` | those of `AbstractChange` | as `AbstractChange`, or as in [Remark 16.1](16-change.md#rem-16-1) |
+| `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign` with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
+| `PlanningStepChange` | `PlanningBlock` | `eChgInit` by an operator, forward or backward | the other direction |
 
 `CSPBlockChange` (since SMS++ 0.9.0) restricts or restores the current domains
 of some variables of a `CSPBlock`, as a branching does. With the value $d_k$
@@ -1654,11 +1659,10 @@ and one is empty when no operator applies to its state or, with
 `intPRSTransp` set, when a cheaper prefix has reached the same state before,
 which prunes the duplicates of the graph of the states as the closed list of
 A* does (the table being that of one solver, i.e., of one worker of a
-parallel exploration, and emptied, since the next release, when the goal,
-the costs or the available operators change, since the cost of a state
-then changes too). Its `branch()` gives a child per available operator
-that applies to the state, so that the children partition the plans with the
-prefix.
+parallel exploration, and emptied when the goal, the costs or the available
+operators change, since the cost of a state then changes too). Its `branch()`
+gives a child per available operator that applies to the state, so that the
+children partition the plans with the prefix.
 
 <span id="tab-16-4"></span>**Table 16.4.** The `:RelaxationSolver`s of the
 catalog and their parameters, with their defaults.
