@@ -652,7 +652,24 @@ last of them down to stage 0, as in [Nielsen and Axehill
 2018](Z-bibliography.md#ref-nielsen2018), and the result is the same, bit by
 bit. With `intRankQR` 1 (the default), the rank decisions of the recursion are
 taken by QR factorizations with column pivoting, and a singular value
-decomposition is computed only where these cannot prove the rank.
+decomposition is computed only where these cannot prove the rank. The search
+along the step takes the breakpoints of the objective in increasing order from
+a heap, in $O( l + j \log l )$ rather than $O( j l )$ for $l$ inequality tasks
+and $j$ breakpoints passed, and computes the slope anew on the segment that it
+finds (and on the previous one), so that its result is the same. With
+`intResUpdate` $k > 0$ (since SMS++ 0.9.0, 0 by default), an iteration
+computes the products of the rows with the step $\Delta z$ once, and the
+residuals $e = A_p z - b_p$ and $r = C_p z - d_p$ of the tasks of the level
+and the slacks $\varsigma = f - F z$ of the hard rows are updated along a
+step of length $t$ as $e
+\leftarrow e + t A_p \Delta z$, $r \leftarrow r + t C_p \Delta z$ and
+$\varsigma \leftarrow \varsigma - t F \Delta z$, rather than computed anew
+by about seven products of the rows with a vector. They are computed anew
+every $k$ steps and at each iteration that does not move, where the
+multipliers are read and the method may stop, so that optimality is decided
+on exact residuals; the rounding of the updates may change the path, and
+hence the iterations, on degenerate levels, but not the solution beyond
+rounding.
 
 With the other parameters of `HQPSolver` one chooses how the levels are
 presented to the inner `Solver`s. With `intRelaxLower` 1 (the default),
@@ -705,7 +722,13 @@ solves the subproblem with the rows of the working set and the violated
 tasks of the previous one, recognized by their index in the `HQPBlock`. It
 starts from the solution of this subproblem if it satisfies all the rows
 (e.g., for the same level in the next step of a Model Predictive Control).
-With 0, it starts from the rows active at its starting point only.
+With 0, it starts from the rows active at its starting point only. With 2
+(since SMS++ 0.9.0), it first tries them shifted by one stage, since stage $k$
+of a step of a Model Predictive Control is stage $k + 1$ of the previous one:
+the $\pi$-th inequality row of a level at stage $k$ takes the state of the
+$\pi$-th one at stage $k + 1$ if the two stages have as many rows of that
+level, and keeps its own otherwise (e.g., at the last stage); if the solution
+of this subproblem violates some row, it tries them by index as with 1.
 
 `HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
 with `daqp_set_soft_weights()`. Derived from `HQPSolver`, whose interface it
