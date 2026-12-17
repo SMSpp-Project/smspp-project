@@ -126,8 +126,14 @@ nightly:build:
   extends: .nightly
   stage: check
   timeout: 55m
+  # a branch with no cache of its own starts from that of develop, and the
+  # cache is saved even when the job fails: a cold build takes longer than
+  # the job is given, and a cache saved only on success would never be
   cache:
     key: nightly-$CI_COMMIT_REF_SLUG
+    fallback_keys:
+      - nightly-develop
+    when: always
     paths:
       - .ccache
   script:
@@ -219,6 +225,9 @@ nightly:makefiles:
   timeout: 3h
   cache:
     key: nightly-makefiles-$CI_COMMIT_REF_SLUG
+    fallback_keys:
+      - nightly-makefiles-develop
+    when: always
     paths:
       - .ccache
   script:
@@ -277,6 +286,8 @@ nightly:makefiles:
       artifacts: false
   cache:
     key: nightly-$CI_COMMIT_REF_SLUG
+    fallback_keys:
+      - nightly-develop
     paths:
       - .ccache
     policy: pull
