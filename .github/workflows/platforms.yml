@@ -292,8 +292,12 @@ jobs:
         run: |
           $tool = "${{ steps.find.outputs.tool }}"
           $inst = "MCFClassSolver/test/data/N3-0-0-0-0.nc4"
-          & $tool --help | Select-Object -First 3
-          if( $LASTEXITCODE -ne 0 ) { throw "--help failed: $LASTEXITCODE" }
+          # the code is read before the output is cut, since cutting it
+          # stops the pipeline and leaves no exit code
+          $help = & $tool --help
+          $code = $LASTEXITCODE
+          $help | Select-Object -First 3
+          if( $code -ne 0 ) { throw "--help failed: $code" }
           $out = & $tool -S "${{ github.workspace }}/HiGHSCfg.txt" $inst 2>&1
           $out
           if( $LASTEXITCODE -ne 0 ) { throw "HiGHS failed: $LASTEXITCODE" }
