@@ -867,8 +867,13 @@ destination. It runs the exact sequence of linear programs of
 the linear or the binary and linear algorithm). All the linear programs are
 the same `Block`, built once out of the slack copy of the `MMCFBlock`
 without `Variable`s of its own, so that a `LagrangianDualSolver` can
-decompose it. A pair is frozen by changing the bound of its slack arc and
-the right-hand side of its row, and each program is solved by the
+decompose it. The slack copy (`MMCFBlock::get_slack_copy()`) adds a hub
+node $z$ and the arcs $v \to z$, open to the commodities of which $v$ is an
+origin, and $z \to v$, open to those of which $v$ is a destination, i.e.,
+$2Kn$ slack flow variables rather than one per pair and commodity; the
+slack of the pair $(o, d)$ is the flow on $z \to d$ if its commodity has
+one origin, on $o \to z$ otherwise. A pair is frozen by changing the bound
+of its slack arc and the right-hand side of its row, and each program is solved by the
 `CDASolver` of the `BlockSolverConfig` named by `strInnerBSC`. A result
 of low precision of this `CDASolver` is used only if its bounds
 $\underline{v} \leq v \leq \bar v$ on the value $v$ satisfy $\bar v -
