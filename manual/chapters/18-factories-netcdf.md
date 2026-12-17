@@ -60,15 +60,16 @@ can read "the inner `Block` is a `UCBlock`", or "attach a
 `CPXMILPSolver`", or "this serialized object is a
 `BinaryKnapsackBlockRngdChange`" from a configuration file or a
 netCDF group and build the right object without the reading code
-having any compile-time dependency on the concrete type. This factory
-is the companion of the *methods* factory of [Chapter 15](15-methods-factory.md#ch-15): that one
-*mutates* an existing object by method name, this one *creates*
-objects by class name.
+having any compile-time dependency on the concrete type. This factory,
+which *creates* objects by class name, is the companion of the *methods*
+factory of [Chapter 15](15-methods-factory.md#ch-15), by which the data of
+an existing `:Block` are *changed* (or read) through a function retrieved
+by name.
 
 ### Registering a class
 
 A concrete class joins its factory through two macros
-([`SMSFactory.h:59-149`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L59-149) and [`SMSFactory.h:289-572`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L289-572)):
+([`SMSFactory.h:59-149`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L59-149) and [`SMSFactory.h:282-551`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L282-551)):
 
 - in the class declaration (private part of the `.h`):
   `SMSpp_insert_in_factory_h;`
@@ -123,7 +124,7 @@ terminate called after throwing an instance of 'std::invalid_argument'
   what():  XXXX not present in YYYY factory
 ```
 
-even though the class is present in the source ([`SMSFactory.h:88-127`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L88-127)).
+even though the class is present in the source ([`SMSFactory.h:88-130`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L88-130)).
 If the class does carry the two macros, the cause is a translation unit
 that the linker has left out or, with shared libraries, a module that the
 program does not link and that no table of the plugins names
@@ -285,11 +286,11 @@ all the definitions and then one passage, of cost $\Theta(n)$, and
 writes the values in a time linear in their size. If $n_k \le c$ for
 all $k$, then $\sum_k n_k^2 \le c \sum_k n_k = c\, n$. $\square$
 
-This is why the header calls the writing linear: the parts (the solution
-of a time instant, of a unit, of a scenario) are small and of bounded
-size, while their number grows with the instance. The stacking of
-`write_stacked()` is a different saving, on the number of groups: by
-construction, a file of $p$ parts whose netCDF trees fall into $q$
+In practice, the writing is therefore linear, as the comments of
+`SMSnetCDF.h` state, since the parts (the solution of a time instant, of a
+unit, of a scenario) are small and of bounded size, while their number
+grows with the instance. The stacking of `write_stacked()` saves instead on
+the number of groups; by construction, a file of $p$ parts whose netCDF trees fall into $q$
 distinct shapes has the groups of $q$ parts, whatever $p$ is, which
 also keeps the file far from the limit of 32767 groups.
 
@@ -351,7 +352,7 @@ the `Block` is read. If both attributes are there, `"type"` takes precedence;
 the same holds for a `Configuration`, a `Solution` and a `State`. Note that
 `new_Block()` with a group returns `nullptr`, instead of throwing, if anything
 goes wrong
-([`Block.h:1298-1341`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1298-1341)).
+([`Block.h:1301-1349`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1301-1349)).
 
 By the same `"type"` attribute, a `Configuration` file names an
 `RBlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)), a serialized
@@ -387,8 +388,8 @@ returns `nullptr` if anything goes wrong, while the former throws and leaves
 the image as it was. Through a pointer to a `:Block` that redefines
 `serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
 called as `myBlock->Block::serialize( image )`
-([`Block.h:1265-1294`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1265-1294)
-and [`Block.h:7196-7217`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7196-7217)).
+([`Block.h:1270-1298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1270-1298)
+and [`Block.h:7202-7222`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7202-7222)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -423,7 +424,7 @@ inner ones that it builds while reading itself are not, since
 `deserialize( netCDF::NcGroup )` has no such argument). The same is done by
 hand with `almost_new_Block()` (and `almost_deserialize()`), which returns
 the `:Block` not yet read together with the group to read it from
-([`Block.h:1324-1334`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1324-1334)).
+([`Block.h:1328-1338`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1328-1338)).
 
 *`ncdump` for debugging.* When a serialized
 `Block` does not deserialize as expected, `ncdump` on the file is

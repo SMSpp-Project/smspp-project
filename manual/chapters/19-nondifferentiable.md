@@ -335,7 +335,7 @@ $$
            \underline f_k(x) ) \,,\, \bar f_k(\bar x) + v_k^* +
            |m_1| \beta_k \Delta^* \,\} ,
 $$
-where $\beta_k = 1 / h$, $h$ being the number of hard components, shares
+where $\beta_k = 1 / h$, with $h$ the number of hard components, shares
 the required decrease among them. Its first term is the value that component $k$ has to
 reach, given the current estimates of the others, and the second is its
 share of the decrease; hence, the SS (NS) test holds when all the
@@ -391,7 +391,7 @@ level set makes it a valid lower bound. When a lower bound $LB$ is known,
 $\Delta = (1 - m_l)( f(\bar x) - LB )$, with $m_l$ = `dblLStabM` (0.5 by
 default). Otherwise $\Delta$ is exogenous. It starts from
 `dblLStabDlt` $\cdot \max \{ |f(\bar x)| , 1 \}$ (`dblLStabDlt` is 0.1 by
-default), and it is multiplied by `dblLStabIncr` (2 by default) when the gate
+default). It is then multiplied by `dblLStabIncr` (2 by default) when the gate
 of `intMnSSC` opens, the last SS has decreased $f$ by at least $\Delta /$
 `dblLStabIncr` and the model is accurate, i.e., $( f(x) - \check f(x) ) /
 \max \{ |\check f(x)| , 1 \} \le$ `dblLStabSmall` ($10^{-2}$ by default,
@@ -451,10 +451,16 @@ nor at a SS of the doubly stabilized one.
 
 The long-term strategies use the estimate $\varepsilon_U = (\sigma^* +
 D^*_{t^*}(z^*)) / \max \{ |f(\bar x)| , 1 \}$ of the relative gap. The "soft"
-one (bits 2-3 equal to 1) inhibits the decreases of $t$ at a NS, and the "hard"
-one (2) increases $t$, when the predicted decrease $|v^*|$ is "small" w.r.t.
-`dbltSPar2` times the estimated gap. For the hard one, this means $|v^*| \le$
-`dbltSPar2` $\cdot \varepsilon_U \max \{ |f(\bar x)| , 1 \}$. Instead, the
+one (bits 2-3 equal to 1) inhibits the decreases of $t$ at a NS whose
+predicted decrease is "small", i.e., $|v^*| \le$ `dbltSPar2` $\cdot
+\varepsilon_U \, \varepsilon$, with $\varepsilon$ the accuracy of the
+stopping test. The "hard" one (2) does the same at a NS. Furthermore,
+when $|v^*| \le$ `dbltSPar2` $\cdot \varepsilon_U \max \{ |f(\bar x)| ,
+1 \}$ (i.e., $|v^*|$ is below `dbltSPar2` times the estimated gap
+$\sigma^* + D^*_{t^*}(z^*)$), before the trial point is formed it sets $t$
+to the value at which the sensitivity analysis of the MP predicts $|v^*|$
+to reach that threshold (but not above $t^*$), and it solves the MP again.
+Instead, the
 "balancing" one (3, the default) inhibits the increases when $D^*_{t^*}(z^*)
 \le$ `dbltSPar2` $\cdot \sigma^*$ and the decreases when `dbltSPar2` $\cdot
 D^*_{t^*}(z^*) \ge |\sigma^*|$ (`dbltSPar2` is $10^{-3}$ by default). Bit 4
@@ -503,7 +509,7 @@ user of the pool (cf. the Doxygen of `intBPar7` for the higher bits). With
 ([§13.5](13-function-family.md#sec-13-5)), which gives a smaller MP and
 a coarser model (i.e., typically cheaper iterations, but more of
 them). With `intCmpAggrRule` 0 the components are assigned to the
-groups at random (the seed being `intCmpAggrSeed`, 42 by default), and
+groups at random (with the seed `intCmpAggrSeed`, 42 by default), and
 with 1 by the norm of their linearization at the starting point, so as
 to group components of similar scale. With 2 and 3 they are grouped by
 their sets of active variables, so that the components of a group share
@@ -545,8 +551,8 @@ bit 0 each row $\langle a_i , x \rangle + b_i$ is multiplied by $1 /
 \sqrt{ \max \{ 1 , \| a_i \|_\infty , |b_i| \} }$. With bit 1 the
 epigraph variable is multiplied by one factor, given by the same formula
 on the median of these measures over the rows (and recomputed only when
-the median moves by two orders of magnitude). Both scalings are our
-construction and leave the problem unchanged; the first has no
+the median moves by more than two orders of magnitude). Both scalings are our
+construction and leave the problem unchanged; the first typically has no
 measurable cost on well-conditioned instances, while it can rescue those
 whose rows differ by orders of magnitude.
 
@@ -660,7 +666,7 @@ relative gap tighter than `dblRelAcc`. We are then in the stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3040-3146`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3040-3146)).
+([`BundleSolver.h:3199-3305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3199-3305)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -708,7 +714,7 @@ $\bar x$ (the local branching constraint of [Fischetti and Lodi
 2003](Z-bibliography.md#ref-fischetti2003), used in the stabilized Benders'
 method of [Baena et al. 2020](Z-bibliography.md#ref-baena2020)), and the
 reverse one is the same sum $\ge \kappa + 1$
-([`MasterProblemBlock.h:1834-1883`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L1834-1883)).
+([`MasterProblemBlock.h:1847-1898`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L1847-1898)).
 With the proximal term, $t_{max}$ is `dbltMaior` and $m_{incr}$ is `dblmxIncr`.
 At line 12, $\ell$ is the value of the MP less the gap of its `:Solver`; if
 that MP is unbounded, $t$ is increased tenfold and the stabilization is kept
@@ -833,8 +839,8 @@ By default, the choice compares the two costs, estimated from those of the
 kernels on the machine at hand. These are fixed when the module is
 built (they are measured at configure time into `bdmq_costs.h` of the
 build tree, or the shipped ones are used when the CMake option
-`BDMQ_CALIBRATE` is off), and no parameter of the `Solver` selects them;
-since both ways compute the same reduced costs, the pricing mode only
+`BDMQ_CALIBRATE` is off), and no parameter of the `Solver` selects them.
+Since both ways compute the same reduced costs, the pricing mode only
 affects the cost of a pass. Since SMS++ 0.9.0, `dblLwCutOff` and
 `dblUpCutOff`, in the frame of the `Objective` of the MP, stop the solve
 with `kCutOff` at the first restricted optimum at which a point (whose
@@ -903,10 +909,11 @@ consecutive green iterations (while $\beta < 2$). It multiplies $\beta$
 by 1.1 after `intColorYellow` (400) yellow ones and by 0.67 after
 `intColorRed` (10) red ones (while $\beta > 5 \cdot 10^{-4}$). Its level
 starts 5% below the first value. Whenever the value comes within 5% of
-it, the level is lowered by 2.5% of its absolute value, and at least to 5% below the
-value (to $-10$, instead, when the value is in $(-9.5, 10)$; with a level in
-$[-10, 10]$ it is reset to about 5% below the value as soon as this is below
-10), but never below the best lower bound.
+it, the level is lowered by 2.5% of its absolute value, and at least to 5%
+below the value, but never below the best lower bound. Near 0 the rule is
+somewhat different: the level becomes $-10$ when the value is in $(-9.5,
+10)$, and a level in $[-10, 10]$ is reset to about 5% below the value as
+soon as this is below 10.
 `FumeroTV` has the level $f^{lev}_i = \sigma(r) \underline f + (1 -
 \sigma(r)) f^{rec}_i$, with $\sigma(r) = e^{-0.6933 (r / r_1)^{3.26}}$,
 $r_1$ = `intFumeroR1` (5), $f^{rec}_i$ the best value and $r$ the number
@@ -916,19 +923,21 @@ by one, after `intFumeroEta2` (5) consecutive failures to improve
 $f^{rec}_i$, until $\sigma(r)$ is at most `dblFumeroSigmaMin` ($10^{-4}$);
 in the second phase, $\beta$ is halved after `intFumeroEta1` (5)
 consecutive failures and doubled at each improvement. `Volume`
-takes $\alpha_i$ as the unconstrained minimizer of $\nu_{i-1} \| \alpha
+takes $\alpha_i$ as the unconstrained minimizer of $\nu \| \alpha
 g_i + (1 - \alpha) d_{i-1} \|^2 / 2 + \alpha \sigma_i + (1 - \alpha)
-\varepsilon_{i-1}$, which is replaced by $\min \{ \tau , 1 \}$ when it
-exceeds 1 and by $\tau / 10$ when it is below $10^{-8}$ (and by 1 when the
-quadratic is almost flat). Here $\tau$
+\varepsilon_{i-1}$, where $\nu$ is the latest stepsize (i.e., $\nu_i$ in the
+deflection-restricted scheme, the default, and $\nu_{i-1}$ in the
+stepsize-restricted one; 1 if it is not positive and finite). This
+minimizer is replaced by $\min \{ \tau , 1 \}$ when it exceeds 1 and by $\tau / 10$ when
+it is below $10^{-8}$ (and by 1 when the quadratic is almost flat). Here $\tau$
 starts at `dblVolumeTauInit` (1), and it is multiplied by
 `dblVolumeTauFactor` (0.5), not below `dblVolumeTauMin` ($10^{-4}$),
 every `intVolumeTauIter` (100) iterations in which the best value has
 not decreased by 1%. A SS is declared when $f$ decreases by at least
 `dblVolumeM` (0.1) times `dblRelAcc` times $\max \{ 1 , |f_{rec}| \}$,
-$f_{rec}$ being the best value. `PrimalDual`
+with $f_{rec}$ the best value found. `PrimalDual`
 uses simple averages with `intPDAverage` 1, the default, and weighted
-ones with 0, and the factor $F$ of its stepsize is `dblLipFactor`.
+ones with 0, and the factor of its stepsize is `dblLipFactor`.
 Finally, `intResetAlg` (0 by default) chooses what is reset at each call
 of `compute()` after the first: bit 0 the rules, as after
 a change of the function, and bit 1 the stability center, which is then
@@ -956,11 +965,13 @@ $d_{i-1}$ and $d_i$ are projected on the tangent cone of $\Lambda$ at
 $\bar\lambda$, and `intScheme` whether the *safe rule* is used and whether the
 scheme is *stepsize-restricted* (lines 6-7 before line 9, the stepsize being
 bounded by the deflection coefficient) or *deflection-restricted* (the
-stepsize first, bounding the coefficient). At line 8, $\varepsilon_d$ is the
+stepsize first, bounding the coefficient); the default 1 is the safe rule
+in the deflection-restricted scheme, which without a `Deflection` is
+always stepsize-restricted. At line 8, $\varepsilon_d$ is the
 linearization error of $d_i$ at $\bar\lambda_i$, $\| d_i \|$ the norm of its
 projection on the tangent cone, $t^*$ is `dbltStar` and $\varepsilon =
-\min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f_{rec}| , 1 \} \}$,
-$f_{rec}$ being the best value found. With
+\min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f_{rec}| , 1 \} \}$.
+With
 `intKeepHat` 1, the default, and out of the incremental variant,
 $\varepsilon_d$ is the smaller of that error and of the one at the point
 $\hat\lambda_{i+1} = \alpha_{i+1} \lambda_i + (1 - \alpha_{i+1})
@@ -1252,7 +1263,9 @@ $$
 whose value with $\mu = 0$ is the bound given by the aggregate; hence,
 the bound $F(x) - U$ never decreases. The constants are known for a
 Euclidean ball of radius $R_j$, $\kappa_j = \| a_j \| / R_j$, and for a
-box, with one $\kappa_i = 2 |a_i| / (u_i - l_i)$ per interval. Both the box
+box, with one $\kappa_i = 2 |a_i| / (u_i - l_i)$ per interval, where with
+`LMOFull` $a$ also includes the linear cost of the sub-`Block` that the LMO
+is given. Both the box
 and the cap of $\psi_j$ by $D_j$, which keeps each term finite as
 $\kappa_j \to 0$, are our construction, and the direction 4 requires the
 vanilla method and all the sub-`Block`s to be balls or boxes. With the
@@ -1293,7 +1306,8 @@ Also, $\sigma_k(x) = \min \{ \max \{ s_k, 0 \} + \varepsilon, 1 \}$, with
 $s_k = (a_k x - b_k) / n_k$ the slack normalized by the largest value
 $n_k$ it takes over the bounds of the variables (1 if that is not finite
 and positive). With `intPsi` 1 the denominator of $\psi$ is under a square
-root, which makes $\psi$ go to 0 faster near the integers. The penalty
+root, which makes $\psi$ larger, and rather less flat, within about $1/4$
+of the integers (where that denominator is below 1). The penalty
 $\psi$ has period 1, and it is smallest ($e^{-1/\varepsilon}$, i.e., 0 in
 floating point) at the integer values and largest at the half-integers.
 The product of the slacks, "small" on the boundary of the polyhedron,

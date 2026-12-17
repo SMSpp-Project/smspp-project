@@ -70,7 +70,7 @@ which applies the change to `block` (issuing `Modification`s in the usual way,
 governed by the two `ModParam`s) and, if `doUndo` is `true`, returns an
 *UndoChange*, i.e., a new `:Change` that, applied to `block`, restores it to
 the state it was in before
-([`Change.h:419-436`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L419-436));
+([`Change.h:421-438`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L421-438));
 the caller owns the UndoChange.
 
 Formally, if $s$ denotes the state of a `Block` (its data, and therefore the
@@ -113,7 +113,7 @@ that returns no UndoChange contributes nothing to it, and if a sub-`Change`
 throws, the partial UndoChange is deleted and the exception propagated, the
 sub-`Change`s before it remaining applied (since SMS++ 0.9.0 for the missing
 UndoChange and for the deletion of the partial one;
-[`Change.h:577-602`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L577-602)).
+[`Change.h:579-604`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L579-604)).
 Hence, the first part applies to it, the sub-`Change`s that return no
 UndoChange being, by hypothesis, the identity on the states where they are
 applied. $\square$
@@ -191,7 +191,7 @@ netCDF and read back independently of any `Block`. `Change` carries a
 class-name factory of the same kind as those of `Block`, `Solver` and
 `Solution` ([Chapter 18](18-factories-netcdf.md#ch-18)), with the static
 methods
-([`Change.h:153-318`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L153-318))
+([`Change.h:155-320`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h#L155-320))
 `Change::new_Change( name )`, which constructs an empty `:Change` of the given
 class, and `Change::new_Change( group )`, which constructs the right concrete
 type out of the `"type"` attribute of a netCDF group and fills it by its
@@ -373,7 +373,7 @@ on the objects whose class derives from both.
 personalities, and it refuses (by an exception) a `BlockSolverConfig`
 describing a `Solver` that is not a `:ChangeSolver`. We list below the public
 methods of the two traits
-([`ChangeSolver.h:144-500`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-500)).
+([`ChangeSolver.h:144-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-505)).
 
 ```cpp
 // ChangeSolver
@@ -524,7 +524,7 @@ columns that its fixings purge ([§16.12](16-change.md#sec-16-12)).
 ## 16.8 Branch-and-X: formulation and correctness {#sec-16-8}
 
 We now state the B&X as the code does (cf. the class comment,
-[`BranchAndXSolver.h:99-291`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L99-291)).
+[`BranchAndXSolver.h:99-304`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L99-304)).
 Its `Block` encodes the problem $$ z^* = \max \{ f(x) : x
 \in X \} $$ (a minimization being the mirror image, which the sense of the
 `Objective` selects). It is solved by recursively partitioning $X$ and
@@ -862,7 +862,7 @@ among the partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:2696-2766`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2696-2766)).
+([`BranchAndXSolver.h:2717-2787`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2717-2787)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -982,7 +982,7 @@ false) gets the `Modification`s, and its `shifted_bound()` turns the
 certificate of each node into a bound valid under the new data, by weak
 duality and by the coordinate-wise minimization of a linear function over the
 box of the node, or returns NaN when it knows none
-([`ChangeSolver.h:439-500`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L439-500)).
+([`ChangeSolver.h:444-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L444-505)).
 The node takes the tightest of these bounds, and it is fenced at once if the
 bound cannot improve the incumbent, or as infeasible if the bound proves it
 empty; otherwise, it is evaluated when the bounding protocol prescribes
@@ -1216,17 +1216,18 @@ of the `Block` and a set of inner `:Solver`s, while the strategy, the bounding
 protocol, the tolerances and the budgets are those of the serial exploration;
 `intReoptimize` is ignored, and the tree is kept across `compute()` calls only
 with `intPBeFSIncremental` (see below). The scheme by which the workers share
-the open nodes is named by `strPBeFSScheme`, and it is any of those of PBeFS,
-i.e., `sequential` (one worker), `shared` (one queue for all),
-`distributed` (a queue per worker), `deterministic` (synchronous rounds),
-`selfsplit` (each worker its share of a sampling of the tree), `stealing` (a
-queue per worker, the idle ones stealing from the others), `multiqueue`
-(the relaxed priority queue of [Rihani et al.
-2015](Z-bibliography.md#ref-rihani2015)), `affinity` (a queue per worker and
-a shared pool, each worker extracting from its own queue the nodes within a
-window of the best bound it sees, and handing the others to the pool), and
-the depth-first skeletons `depthbounded`, `budget`, `stackstealing` and
-`ordered` ([Archibald et al. 2018](Z-bibliography.md#ref-archibald2018)).
+the open nodes is named by `strPBeFSScheme`, and it is any of those of PBeFS.
+Among the best-first ones, `sequential` has one worker, `shared` one queue
+for all, `distributed` a queue per worker, `deterministic` proceeds by
+synchronous rounds, `selfsplit` gives each worker its share of a sampling of
+the tree, and `stealing` has a queue per worker, the idle ones stealing from
+the others. Then `multiqueue` is the relaxed priority queue of [Rihani et al.
+2015](Z-bibliography.md#ref-rihani2015), while `affinity` has a queue per
+worker and a shared pool, each worker extracting from its own queue the nodes
+within a window of the best bound it sees and handing the others to the
+pool; finally, `depthbounded`, `budget`, `stackstealing` and `ordered` are
+the depth-first skeletons of [Archibald et al.
+2018](Z-bibliography.md#ref-archibald2018).
 The spawn depth and the budget of the latter are `intPBeFSSpawnDepth` and
 `intPBeFSBudget`, while `intPBeFSSplitShared` makes the workers of
 `selfsplit` share their incumbent. With `vintPBeFSRace` the search

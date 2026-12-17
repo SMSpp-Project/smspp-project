@@ -279,7 +279,7 @@ tolerance the two answers should agree, by a property such as [Proposition
 differ only when the abstract representation is not complete, in particular
 when some dynamic `Constraint`s have not been generated yet, as the comment of
 `Block::is_feasible()`
-([`Block.h:4647-4757`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4647-4757))
+([`Block.h:4651-4761`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4651-4761))
 states precisely.
 
 For `MCFBlock`, `is_optimal()` checks, within the tolerances, that the flows

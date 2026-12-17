@@ -46,8 +46,9 @@ and it is then called a *leaf*, as the running examples `MCFBlock`
 and `BinaryKnapsackBlock` are; a `Block` with a father is a
 *sub-`Block`* of it, and one without a father is a *root*. A
 sub-`Block` is conceptually part of the model of its father, whose
-`Variable`s comprise those of the sub-`Block`. The `Objective` of the father is (conceptually) the sum of the one the
-father carries and of those of its sub-`Block`s, with the appropriate
+`Variable`s comprise those of the sub-`Block`. The `Objective` of the
+father is (conceptually) the sum of the one the father carries and of
+those of its sub-`Block`s, with the appropriate
 handling of the senses and of the weights (see [Chapter
 5](05-variable-constraint-objective.md#ch-5)).
 
@@ -309,9 +310,9 @@ changed and that whatever the `:Solver` has cached has to be thrown away. By
 convention this is the only `Modification` that `load( ... )` issues, while
 the incremental changes of the data have their own types of `Modification`
 (cf. [Chapter 8](08-modification-janus.md#ch-8)). This nuclear option is
-safe, since no `:Solver` can be left with stale data after it, but it is
-meant to be used sparingly, since it usually prevents any form of
-reoptimization.
+safe, in that no `:Solver` can be left with stale data after it; however,
+it usually prevents any form of reoptimization, and hence it is meant to
+be used sparingly.
 
 ### The cache of the listeners `f_at`
 

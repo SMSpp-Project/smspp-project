@@ -62,7 +62,7 @@ functionality is not needed:
   `BinaryKnapsackBlock` the RECORD and COMBO codes;
 - `BundleSolverML`, `LagrangianDualRelaxationSolverML` and the
   branching rule `GQSATBranchRule` of `SATBlock` use Torch; each of them
-  is in a library of its own (`SMS++::BundleSolverML`,
+  is in a separate library (`SMS++::BundleSolverML`,
   `SMS++::LagrangianDualSolverML` and `SMS++::SATBlockML`, respectively),
   built only if Torch is found, and hence a program that does not use
   them does not load Torch;
@@ -75,9 +75,9 @@ functionality is not needed:
   Chuffed of the [MiniZinc](https://www.minizinc.org) bundle, which is
   needed only at run time and which the installation scripts below
   install unless they are given `--without-flatzinc`
-  (`-withoutFlatzinc`). The process is run by the header-only Process
-  library of Boost, and therefore `CSPBlock` needs Boost 1.80 or later
-  (with vcpkg, the port `boost-process`, which `vcpkg.json` lists);
+  (`-withoutFlatzinc`). Since the process is run by the header-only
+  Process library of Boost, `CSPBlock` needs Boost 1.80 or later (with
+  vcpkg, the port `boost-process`, which `vcpkg.json` lists);
 - `FastDownwardSolver` of `PlanningBlock` (since SMS++ 0.9.0) runs the
   planner [Fast Downward](https://www.fast-downward.org) (or one built
   on it, such as Scorpion) as a separate process, which is needed only
@@ -135,9 +135,9 @@ of the repository of the module. Every installer takes the same
 arguments (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`,
 and `--backend`, which chooses one of the back-ends of `MILPSolver` or
 of `SATBlock`), keeps the version it has installed, and sets the old
-installation aside until the new one is in place. The licenses of
-Gurobi and of MOSEK are left to the user, and the installer of
-`MILPSolver` prints where they go. Both the exact invocations and the
+installation aside until the new one is in place. Installing the
+licenses of Gurobi and of MOSEK is left to the user, to whom the
+installer of `MILPSolver` prints where they go. Both the exact invocations and the
 full table of the options are in the [installation
 guide](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#one-shot-install-scripts)
 of the Wiki, whose [requirements
@@ -153,8 +153,8 @@ registry](https://gitlab.com/smspp/vcpkg-registry). For Conan, Spack,
 Nix, the AUR, MSYS2 and xmake, the recipes are in the `packaging/`
 directory of the umbrella. The PPA, conda-forge, Homebrew and vcpkg
 packages carry the HiGHS, DAQP and qpOASES back-ends of `MILPSolver`
-(vcpkg also ProxQP, PIQP, OSQP and qpmad). The other channels carry
-those that they have, i.e., HiGHS always, SCIP in Nix, in the AUR and as
+(vcpkg also ProxQP, PIQP, OSQP and qpmad). Each of the other channels
+carries those that it has, i.e., HiGHS always, SCIP in Nix, in the AUR and as
 an option in Conan, qpOASES in Conan, Nix and xmake, and ProxQP and OSQP
 in Nix (cf. the
 [`packaging/README.md`](https://gitlab.com/smspp/smspp-project/-/blob/develop/packaging/README.md)).
@@ -222,7 +222,7 @@ of the Wiki, and we describe two of them here.
   (since SMS++ 0.9.0), i.e., a program linked only to the core can construct,
   through the factories, any `:Block` and any `:Solver` of the modules that
   are built or installed. In fact, the library that registers a class is
-  loaded when the class is first requested. The plugins are the subject of
+  loaded when the class is first requested. Plugins are the subject of
   [§18.8](18-factories-netcdf.md#sec-18-8), while
   [§18.7](18-factories-netcdf.md#sec-18-7) explains why all the shared
   libraries of a program reach the same factories.
@@ -278,8 +278,8 @@ all the modules it depends on (comprising the core, whose
 [`makefile-c`](https://gitlab.com/smspp/smspp/-/blob/develop/lib/makefile-c)
 is in `SMS++/lib/`) and all the external libraries, while the "sub"
 one, `makefile-s`, does the same but without the core, which therefore
-is not brought in more than once. The makefile of an executable
-therefore includes one `makefile-c`, that of the module through which
+is not brought in more than once. Therefore, the makefile of an
+executable includes one `makefile-c`, that of the module through which
 the core comes in, and the other modules (if any) through their
 `makefile-s`; that of `MCFClassSolver/test`, for instance, includes
 only the `makefile-c` of `MCFClassSolver`, which in turn brings in the

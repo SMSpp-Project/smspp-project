@@ -57,7 +57,7 @@ is, in SMS++, anything that can compute on a `Block`, and any number
 of them can be attached to the same `Block`. A specialized `:Solver`,
 written for a specific `:Block`, reads the physical representation
 directly, while a general-purpose one reads the abstract
-representation; since the two representations coexist, both kinds can
+representation. Since the two representations coexist, both kinds can
 be attached at the same time to the same `Block`. Their interface is
 uniform: a `Solver` can report
 optimality, infeasibility, unboundedness, or a stop due to a limit on
@@ -69,7 +69,7 @@ Also, it can be invoked either synchronously or asynchronously (through
 Changes to a `Block` reach the `Solver`s listening to it (or to one of
 its ancestors) through the
 [`Modification`](https://smspp.gitlab.io/smspp-project/d1/d3c/class_s_m_spp__di__unipi__it_1_1_modification.html)
-mechanism: each `Solver` keeps a list of the `Modification`s that it
+mechanism. Each `Solver` keeps a list of the `Modification`s that it
 has not processed yet, and it reacts to them the next time it is
 invoked (reoptimizing, if it can). A change made through either
 representation also produces the `Modification`s that concern the
@@ -170,9 +170,9 @@ since the intended use of the framework is to write once, in C++, a
 to reuse it across applications.
 
 SMS++ is not meant for the casual user, since it is written primarily
-for experts in algorithms; hence, the audience of an algebraic modeling
-language (practitioners who write a model in the form $\min \{\, c x :
-A x \le b \,\}$ and hand it to a solver) is not its primary one.
+for experts in algorithms. Hence, its primary audience is not that of
+an algebraic modeling language (practitioners who write a model in the
+form $\min \{\, c x : A x \le b \,\}$ and hand it to a solver).
 End users may nonetheless profit from the catalog of existing
 `:Block`s and `:Solver`s, since, e.g., one who has to solve a Unit
 Commitment problem can load an instance into a
@@ -286,10 +286,10 @@ Part IV (Appendices [A](A-writing-block.md#app-A) to
 [D](D-concept-block-map.md#app-D)) is the guide to *extending* the
 framework with a new `:Block`, `:Solver`, `:Modification` or
 `:Change`. [Appendix A](A-writing-block.md#app-A) develops from
-scratch a minimum-viable `BinPackingBlock`, Appendices
+scratch a minimum-viable `BinPackingBlock`, and Appendices
 [B](B-writing-solver.md#app-B) and [C](C-writing-modification.md#app-C)
-a `:Solver` and a `:Modification` / `:Change` for it, while [Appendix
-D](D-concept-block-map.md#app-D) maps each concept of the manual to the
+a `:Solver` and a `:Modification` / `:Change` for it. [Appendix
+D](D-concept-block-map.md#app-D), instead, maps each concept of the manual to the
 running example and to the section that exercises it, lists the
 `:Block`s and the `:Solver`s that each module registers, and describes
 the modules that no chapter develops.
@@ -304,11 +304,11 @@ concepts.
 ## 1.5 Relation to the Doxygen reference and to the SMS++ Wiki {#sec-1-5}
 
 This manual is one of three sources of documentation of SMS++, each
-with a role of its own.
+with a different role.
 
-The Doxygen reference, at <https://smspp.gitlab.io/smspp-project/>, is
-the reference of the interface: the public classes, methods and fields
-are documented there with their signature, parameters, return value,
+The Doxygen reference, at <https://smspp.gitlab.io/smspp-project/>,
+documents the interface: the public classes, methods and fields
+are given there with their signature, parameters, return value,
 preconditions, postconditions and exceptions (and, for the better
 documented classes, with the mathematics of what they compute). Its
 pages are generated from the comments in the source files, which are
@@ -345,8 +345,8 @@ issue of the umbrella project.
 A few stylistic choices recur throughout the manual. Where the
 interface of a feature is still under development, the section that
 describes it opens with a *Status* note (e.g.,
-[§9.7](09-solution.md#sec-9-7)), and where SMS++ does not support a use
-one might reasonably expect, the text states it. We do not compare
+[§9.7](09-solution.md#sec-9-7)). Where SMS++ does not support a use
+that one might reasonably expect, this is stated explicitly. We do not compare
 SMS++ with other modeling systems, on which a comparative literature
 exists, since the manual is concerned with SMS++ only.
 

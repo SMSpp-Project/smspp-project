@@ -63,7 +63,7 @@ what [Algorithm R3.1](R3-cfl-three-ways.md#alg-R3-1) states.
 11  procedure SOLVE-ALL()
 12     if -s = 0 then
 13        compute each Solver of B₁, in the order of the BlockSolverConfig
-14        compare all their lower bounds, Solver k with tolerance max{εₖ, -T}
+14        compare all their lower bounds, with the relative tolerance -T
 15     else
 16        compute the Solvers of B₁ that are not R3BSolvers
 17        for each R3BSolver of B₁ do run the slope-scaling heuristic with it
@@ -73,23 +73,18 @@ Algorithm R3.1 is implemented by `main()` and `SolveBoth()` in
 [`test.cpp`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/test.cpp),
 and the comparison at line 14 by `cross_check()` in
 [`tests/common_utils.h`](https://gitlab.com/smspp/tests/-/blob/develop/common_utils.h).
-At line 14 the bound of Solver $k$ has to agree with the largest of the lower
-bounds and with the smallest of the upper bounds that the others give, within
-$\max\{ \varepsilon_k , T \}$ relative to $\max\{ 1 , |\cdot| \}$. Here $T$
-is the value of `-T`, $10^{-5}$ by default, and $\varepsilon_k$ is the
-relative accuracy `dblRelAcc` set for Solver $k$, unless the
-option `-E` declares another one. Note that `dblAbsAcc` plays no role, since
-the tester gives no scale of the bounds to the function that computes
-$\varepsilon_k$.
-For an `R3BSolver` this tolerance is its own `dblRelAcc` ($10^{-6}$ by
-default), not that of its inner `:Solver`, and the `R3BSolver`s are compared
-as any other `:Solver`, with the bounds that their `intR3BKind` passes on.
-A `:Solver` that has a solution has to give a finite bound on the side it
-is compared on, whatever its $\varepsilon_k$: a relaxation declared by `-R`
-the lower one whatever its status, any other `:Solver` at least one of the
-two when it returns `kOK`. An interval such as $[ -\infty , +\infty ]$,
-which no comparison can contradict, then makes the verdict `KO` (since SMS++
-0.9.0).
+At line 14 each `:Solver` is read through its lower bound alone (`get_lb()`,
+for an `R3BSolver` the one that its `intR3BKind` passes on), which the tester
+hands to `cross_check()` as an exact value, i.e., as both ends of the interval
+that the `:Solver` claims; hence, each value has to lie within $T$, relative to
+$\max\{ 1 , |\cdot| \}$, of the largest and of the smallest of all of them,
+$T$ being the value of `-T` ($10^{-5}$ by default). The accuracy that each
+`:Solver` declares (its `dblRelAcc`, or the value of `-E`) only loosens a
+check that the tolerance $T$ already imposes, and therefore in this tester it
+has no effect, as the option `-R` has none, since no reading is taken as that
+of a relaxation. Furthermore, a `:Solver` that has a solution but gives an
+infinite (or not-a-number) lower bound makes the verdict `KO` whatever its
+status, as such a value would contradict no comparison (since SMS++ 0.9.0).
 
 ## The three configurations
 
@@ -219,7 +214,7 @@ the strong LP, and possibly stronger.
 
 ## Expected behavior
 
-In each arrangement all the lower bounds agree within the tolerances of line
+In each arrangement all the lower bounds agree within the tolerance of line
 14 of [Algorithm R3.1](R3-cfl-three-ways.md#alg-R3-1), at the first solve and
 after each round of changes ([Lemma R3.1](R3-cfl-three-ways.md#lem-R3-1)); the
 `MCF` bounds are the lowest, and the `cuts` and `LD` ones coincide.

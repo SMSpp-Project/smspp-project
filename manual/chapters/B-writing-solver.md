@@ -132,8 +132,8 @@ explained in [§B.2](B-writing-solver.md#sec-B-2) (the recursive locking is in
 [§17.1](17-parallel.md#sec-17-1)). A `:Solver` with meaningful internal state
 implements `get_State()` / `put_State()` for checkpointing and warm-starting
 ([§17.3](17-parallel.md#sec-17-3)). One without, like the greedy
-heuristic, needs no code at all, since the default `get_State()` of `Solver`
-returns `nullptr`.
+heuristic, needs no code at all, since the default `get_State()` of
+`ThinComputeInterface`, which `Solver` does not override, returns `nullptr`.
 
 ## B.6 Worked example: a first-fit heuristic for `BinPackingBlock` {#sec-B-6}
 
@@ -355,6 +355,6 @@ We remark that:
 
 This heuristic has no parameters of its own, gives no dual information and
 does not reoptimize; yet, it can be registered to a `BinPackingBlock` and
-solve it. This is what a test of the `:Block` requires, since without a
+solve it, which suffices for a test of the `:Block`, since without a
 `:Solver` nothing can be computed on it
 ([§2.4](02-installation.md#sec-2-4)).

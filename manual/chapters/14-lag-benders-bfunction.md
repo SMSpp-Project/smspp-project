@@ -55,12 +55,12 @@ pattern that both follow has four parts:
   there is none and `compute()` throws);
 - the *linearization* of the function at that point is read off the primal or
   the dual solution of $(B)$, as in [Lemma
-  13.1](13-function-family.md#lem-13-1); a `LagBFunction` takes it (since
-  SMS++ 0.9.0) only from a primal solution that its `:Solver` declares
-  feasible (`is_var_feasible()`), since $c(x^*)$ plus the Lagrangian term
-  bounds the function only for a feasible $x^*$, and an inner `:Solver`
-  stopped early (say, a `LagrangianDualSolver` at a target, whose convexified
-  solution violates the relaxed constraints) has none;
+  13.1](13-function-family.md#lem-13-1), and a `LagBFunction` takes it
+  (since SMS++ 0.9.0) only from a primal solution that its `:Solver`
+  reports as feasible (`is_var_feasible()`). In fact, $c(x^*)$ plus the
+  Lagrangian term bounds the function only for a feasible $x^*$, which an
+  inner `:Solver` stopped early may not have (say, a `LagrangianDualSolver`
+  at a target, whose convexified solution violates the relaxed constraints);
 - the hybrid keeps *pools of primal or dual `Solution`s* of $(B)$, one per
   linearization, so that the surrounding cutting-plane, bundle ([Chapter
   19](19-nondifferentiable.md#ch-19)) or Benders method can reoptimize;
@@ -74,12 +74,13 @@ Both hybrids also apply the weight of the `Objective` of their inner `Block`
 see. The value, the linearizations and the constant term of a
 `BendersBFunction` are those of its inner `:Solver` multiplied by the weight
 of $(B)$ and by that of the `BendersBFunction`, and so are (since SMS++
-0.9.0) its lower and upper estimates, which are the lower and the upper
-bound of the `:Solver` (they differ when it stops before optimality, say at
-a cutoff). Conversely, the cutoffs that it gives to the inner `:Solver` are
-divided by the same product, and swapped if the product is negative, while
-the absolute accuracy is divided by its absolute value (none of them is given
-when the product is zero). A `LagBFunction` treats its value, its
+0.9.0) its lower and upper estimates. These come from the lower and the
+upper bound of the `:Solver` (swapped if the product is negative), which
+differ when it stops before optimality, say at a cutoff. Conversely, the
+cutoffs that the `BendersBFunction` gives to the inner `:Solver` are divided
+by the same product, and swapped if the product is negative, while the
+absolute accuracy is divided by its absolute value; none of them is given
+when the product is zero. A `LagBFunction` treats its value, its
 estimates and the constants of its linearizations in the same way, with the
 weight of $(B)$ and its own, and it divides the cutoffs and the absolute
 accuracy by this product before giving them to the inner `:Solver`, which
@@ -153,9 +154,9 @@ registered to $(B)$, maintaining the local and global pools, and keeping
 $\varphi$ in sync as $(B)$ changes. It is not supposed to have any
 `Variable` or `Constraint` beyond those of $(B)$.
 
-When $X$ is unbounded, $\varphi(y)$ may be $+\infty$, and the inner
-`:Solver` proves it by a direction $\chi$ of $X$ along which the objective of
-(14.1) grows indefinitely; `has_var_direction()` then returns true, and
+When $X$ is unbounded, $\varphi(y)$ may be $+\infty$. The inner `:Solver`
+then proves it by a direction $\chi$ of $X$ along which the objective of
+(14.1) grows indefinitely, its `has_var_direction()` returns true, and
 `LagBFunction` turns $\chi$ into a vertical linearization
 ([`LagBFunction.cpp:1954-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1954-1969)).
 For a linear $c$ and $g(x) = b - A x$ (as in
@@ -311,8 +312,8 @@ inside a sub-`Block`, instead, are a matter of the `:Solver` of its
 ($-\infty < l < u < +\infty$) is refused with `std::invalid_argument`, by
 `set_Block()` or, for a dynamic row added later, by `compute()`, and so is a
 row with $l > u$; a ranged row has to be written as two one-sided ones. For
-the same reason the type of a relaxed row (equality, $\le$, $\ge$ or free) is
-fixed when its multiplier is created, and a change of its sides that changes
+the same reason, the type of a relaxed row (equality, $\le$, $\ge$ or free)
+is fixed when its multiplier is created. A change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
 ([`LagrangianDualSolver.h:337-362`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L337-362)).
@@ -331,15 +332,15 @@ holds the components, i.e., within `compute()`, `get_var_solution()` and
 `get_dual_solution()`, the father of $(B_i)$ is its `LagBFunction` (or the
 `MasterProblemBlock` of the inner `:Solver`, if this handles the component
 as an "easy" one), although $(B)$ still "believes" that $(B_i)$ is its
-sub-`Block`, and $(B)$ is made the father of the `LagBFunction`; hence, each
-`Modification` of $(B_i)$ reaches both $(LB)$, translated, and $(B)$
+sub-`Block`. Also, $(B)$ is made the father of the `LagBFunction`, and hence
+each `Modification` of $(B_i)$ reaches both $(LB)$, translated, and $(B)$
 ([`LagrangianDualSolver.h:100-131`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L100-131)).
 The rest of the time $(B_i)$ is given back to $(B)$, which any other `Solver`
 attached to it then sees as it was built, and a `Modification` that $(B_i)$
 issues meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
 `LagrangianDualSolver` keeps it aside, and hands it to the `LagBFunction` when
 it takes $(B_i)$ again
-([`LagrangianDualSolver.h:1393-1406`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1393-1406)).
+([`LagrangianDualSolver.h:1413-1428`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1413-1428)).
 All this is undone when the `LagrangianDualSolver` is unregistered. If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
@@ -563,12 +564,12 @@ constant is not computed from the bound.
 Since SMS++ 0.9.0, the dual solution of the last `compute()` is read from
 the `:Solver` of $(B)$ only once, and $g$ is computed out of it only once,
 for `get_linearization_coefficients()`, `get_linearization_constant()` and
-`store_linearization()` alike; the second one also needs $g$ when $\alpha$
+`store_linearization()` alike. The second one also needs $g$ when $\alpha$
 is computed from the bound (the default of `intLinComp`, see below), i.e.,
-as the bound on $\varphi(\bar x)$ given by the `:Solver` minus $g \bar x$. This
-matters when $(B)$ is large, since reading the dual values of all
-its rows and the reduced costs of all its columns may cost a sizable
-fraction of the solve. Both are read again after a `Solution` of the global
+as the bound on $\varphi(\bar x)$ given by the `:Solver` minus $g \bar x$.
+This matters when $(B)$ is large, since reading the dual values of all its
+rows and the reduced costs of all its columns may cost a sizable fraction of
+the solve. Both are read again after a `Solution` of the global
 pool has been written in $(B)$, after a `Modification` of $(B)$, after a new
 dual solution
 (`compute_new_linearization()`) and after a new `compute()`. Furthermore,
@@ -630,7 +631,7 @@ $(B)$ may not give; e.g., a `:Solver` of convex QPs usually does not. For this
 case, `set_phase_one()` (since SMS++ 0.9.0) gives the `BendersBFunction` a
 second `BendersBFunction`, its *phase one*, with the same active `Variable`s
 in the same order
-([`BendersBFunction.h:2079-2111`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2079-2111)).
+([`BendersBFunction.h:2092-2124`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2092-2124)).
 Its inner `Block` is a copy of $(B)$ (cf. `AbstractBlock::mirror()`,
 [§10.4](10-r3block.md#sec-10-4)) in which the `Constraint`s that the mapping
 writes into are relaxed by nonnegative slacks, and whose `Objective` minimizes
@@ -639,10 +640,10 @@ gives no unbounded dual direction, and no `Constraint` has its left-hand side
 above its right-hand side, the phase one is computed. Its optimal dual
 solution, written in the `Constraint`s of $(B)$ of which those of the copy are
 the copies (0 in the others), is a dual direction of $(B)$, since the
-`Objective` of the copy is zero on the `Variable`s of $(B)$, and the vertical
+`Objective` of the copy is zero on the `Variable`s of $(B)$. The vertical
 linearization is that of the phase one, scaled by the ratio of the weights of
-the two inner `Block`s. This is valid by the following statement, in which we
-write $\psi$ for the value function of the phase one.
+the two inner `Block`s, and it is valid by the following statement, in which
+we write $\psi$ for the value function of the phase one.
 
 <span id="lem-14-4"></span>**Lemma 14.4.** *Let $\psi(x)$ be the least
 weighted violation, with nonnegative weights, of the `Constraint`s of a copy
@@ -684,12 +685,12 @@ relaxing or enforcing one) keeps all of them dual feasible, since dual
 feasibility in [Lemma 14.3](14-lag-benders-bfunction.md#lem-14-3) (i) does not
 involve the sides, and therefore only the constants of the linearizations are
 computed again. The value moves with the feasible region when this moves one
-way only, by the monotonicity of (14.2) in its feasible set: if a change turns
-the feasible region $Y(x)$ of $(B)$ into $Y'(x) \supseteq Y(x)$ for every $x$,
-and leaves the `Objective` unchanged, then the new function satisfies
-$\varphi' \le \varphi$ everywhere, since each $y$ feasible before is still
-feasible, and symmetrically $Y'(x) \subseteq Y(x)$ gives $\varphi' \ge
-\varphi$. Accordingly, `sides_changed()` issues the `C05FunctionMod` with
+way only, by the monotonicity of (14.2) in its feasible set. In fact, if a
+change turns the feasible region $Y(x)$ of $(B)$ into $Y'(x) \supseteq Y(x)$
+for every $x$, and leaves the `Objective` unchanged, then each $y$ feasible
+before is still feasible, and hence the new function satisfies $\varphi' \le
+\varphi$ everywhere; symmetrically, $Y'(x) \subseteq Y(x)$ gives $\varphi'
+\ge \varphi$. Accordingly, `sides_changed()` issues the `C05FunctionMod` with
 `shift()` $-\infty$ or $+\infty$ (exchanged if $(B)$ maximizes) when the
 `Modification` declares that the region may only grow or only shrink, and NaN
 otherwise
@@ -746,13 +747,13 @@ solutions, since only then are the linearizations exact (or
 $\varepsilon$-exact) at the point where they are computed. A solution of
 $(B)$ that is only feasible still gives a valid linearization of (14.1),
 i.e., a minorant of $\varphi$ when $(B)$ is a maximization. However, the
-value that `LagBFunction` gives as a bound is not computed from that
-solution, but from the upper bound `get_ub()` of the inner `:Solver` (the
-lower bound `get_lb()` for a minimization), weighted as in
+value that `LagBFunction` gives as a bound comes from the upper bound
+`get_ub()` of the inner `:Solver` (the lower bound `get_lb()` for a
+minimization), weighted as in
 [§14.1](14-lag-benders-bfunction.md#sec-14-1) and plus the constant of the
 Lagrangian term, and therefore it is valid only as far as the bound of the
 inner `:Solver` is
-([`LagBFunction.h:2014-2070`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2014-2070)).
+([`LagBFunction.h:2041-2097`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2041-2097)).
 
 ## 14.5 Idioms {#sec-14-5}
 
@@ -774,7 +775,7 @@ in CFL/BenForm), the inner `:Solver` is configured through the
 and a convexified primal solution ([Theorem
 14.1](14-lag-benders-bfunction.md#thm-14-1)), and a master built on
 `BendersBFunction`s gives a bound and the solution of the master, which is
-fractional if the master is a continuous relaxation; either has to be turned
+fractional if the master is a continuous relaxation. Either has to be turned
 into a feasible integer solution by a subsequent heuristic
 (`PrimalProximalHeur`, rounding, branching), which the hybrids do not
 provide.

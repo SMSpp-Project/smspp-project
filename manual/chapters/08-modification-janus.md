@@ -305,7 +305,7 @@ is not used.
 In the core it is used almost everywhere a type is recognized in this way,
 starting from `Solver::add_Modification()`, which tests for an `NBModification` by
 `memo_pointer_cast()` to empty the pending list
-([`Solver.h:2281-2294`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2281-2294)).
+([`Solver.h:2285-2298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2285-2298)).
 A new `:Solver`, `:Block` or `:Solution` can do the same wherever it would
 write `dynamic_cast` or `std::dynamic_pointer_cast` on a `Modification`
 ([Appendix C](C-writing-modification.md#app-C)).
@@ -341,7 +341,7 @@ made on either of them is propagated to the other one. Hence,
 specialized and general-purpose `:Solver`s alike receive the
 `Modification`s of the face they read. The scheme of the override is
 fixed by the comment of `Block::add_Modification()`
-([`Block.h:5819-5829`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5819-5829)).
+([`Block.h:5824-5834`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5824-5834)).
 
 <span id="alg-8-3"></span>**Algorithm 8.3** (the override of
 `add_Modification()` in a `:Block`).
@@ -371,9 +371,9 @@ already applied the change.
 
 ### Immediacy of the abstract Modifications
 
-This scheme relies on one property: the abstract `Modification` reaches its
-`:Block` *immediately*, before it can be packed into any `GroupModification`
-(cf. [Lemma 8.3](08-modification-janus.md#lem-8-3) below). Were it buffered,
+This scheme relies on the abstract `Modification` reaching its `:Block`
+*immediately*, before it can be packed into any `GroupModification` (cf.
+[Lemma 8.3](08-modification-janus.md#lem-8-3) below). Were it buffered,
 i.e., packed into an open `GroupModification` (cf.
 [§8.6](08-modification-janus.md#sec-8-6)) and delivered only when the group is
 closed, the abstract representation might have undergone arbitrarily many
@@ -539,10 +539,10 @@ are on channel 0, and the channels need not be touched.
 ## 8.6 Channels and `GroupModification` {#sec-8-6}
 
 So far, a `Modification` has been dispatched the moment it is issued, which
-is the default; however, SMS++ also provides a mechanism to *batch* a
-set of related `Modification`s and deliver them together, as a single
-`GroupModification`; the mechanism is that of the *channels*
-([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5860-5899`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5860-5899)).
+is the default; however, SMS++ also provides, through the *channels*
+([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5865-5904`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5865-5904)),
+a mechanism to *batch* a set of related `Modification`s and deliver them
+together, as a single `GroupModification`.
 
 ### Opening and closing a channel
 
@@ -804,10 +804,9 @@ in turn.
 
 ## 8.10 Forward reference to `Change` {#sec-8-10}
 
-The present design of `Modification` has one limitation: a `Modification`
-carries enough information to *describe* a change, but not always enough to
-*replay* it on a different `:Block`, and in general it cannot be serialized in
-a form that crosses the boundary of a process. The concept of
+A `Modification` carries enough information to *describe* a change, which is
+not always enough to *replay* it on a different `:Block`, and in general it
+cannot be serialized in a form that crosses the boundary of a process. The concept of
 [`Change`](https://smspp.gitlab.io/smspp-project/db/d4d/class_s_m_spp__di__unipi__it_1_1_change.html)
 (cf. [Chapter 16](16-change.md#ch-16)) addresses this limitation: a `Change`
 carries the data needed to apply the change to any copy of a `:Block`, and it

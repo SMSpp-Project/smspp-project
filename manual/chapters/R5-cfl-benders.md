@@ -74,7 +74,7 @@ as in [Recipe R4](R4-cfl-lagrangian.md#rec-R4).
   an `MCFSolver` does not give reliably (cf. the comments of the file).
 - [`BenBSCfg.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/BenBSCfg.txt) attaches the master `Solver`, a `GRBMILPSolver` in the
   shipped configuration, with `intRelaxIntVars` 2, `intCutSepPar` 1 and
-  `intMaxCutPasses` 10000: it solves the continuous relaxation of the
+  `intMaxCutPasses` 10000. It solves the continuous relaxation of the
   master with the separation loop that `MILPSolver` runs around each
   solve of the LP
   ([`MILPSolver.h`](https://gitlab.com/smspp/milpsolver/-/blob/develop/include/MILPSolver.h), `intRelaxIntVars`), and
@@ -83,8 +83,8 @@ as in [Recipe R4](R4-cfl-lagrangian.md#rec-R4).
   each feasible solution (bit 2 in `GRBMILPSolver`, as the header of each
   back-end specifies), the same master is solved as a MILP, and the cuts are
   emitted in the callback of the branch-and-cut. Only `CPXMILPSolver`,
-  `GRBMILPSolver` and `SCIPMILPSolver` can add them there: HiGHS does not yet
-  accept constraints from a callback, and therefore the callback of
+  `GRBMILPSolver` and `SCIPMILPSolver` can add them there, since HiGHS does
+  not yet accept constraints from a callback; the callback of
   `HiGHSMILPSolver` checks the cutoffs, but only prints a warning when it
   finds a violated lazy constraint
   ([§D.2](D-concept-block-map.md#sec-D-2)).
@@ -107,12 +107,15 @@ as in [Recipe R4](R4-cfl-lagrangian.md#rec-R4).
    feasibility-cuts variant) a *feasibility* cut from the Farkas ray
    when it is not. A first cut, at the point where every facility that is
    not fixed is open (the fixed ones keeping their value), is added
-   unconditionally together with the abstract constraints, so that the
-   master starts bounded and the `:MILPSolver` enters its separation.
+   unconditionally together with the abstract constraints, since otherwise
+   the master, which the bound $v \ge \mathrm{LB}(v)$ already keeps
+   bounded, would (with nonnegative fixed costs) start at the integer point with the facilities that are
+   not fixed closed and $v = \mathrm{LB}(v)$, where the `:MILPSolver` may
+   not even enter its separation.
 5. The master is solved again, constrained by the new cut, until no
    violated cut is found.
 
-Hence, the loop is driven by the master `:MILPSolver`: SMS++ supplies the
+Hence, the loop is driven by the master `:MILPSolver`; SMS++ supplies the
 evaluation of the `BendersBFunction` and the cut, the `:MILPSolver` the
 separation loop or the branch-and-cut with its callback.
 

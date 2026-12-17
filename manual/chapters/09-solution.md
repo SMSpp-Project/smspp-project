@@ -188,7 +188,7 @@ as a predecessor function) cannot represent a scaled path. Its `scale()` may
 then return a `Solution` of a *different*, "more general" type (say, a
 flow on each arc), which one can scale and sum with others. The contract
 is in the comments of `scale()` and `sum()`
-([`Solution.h:550-635`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L550-635)).
+([`Solution.h:551-636`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h#L551-636)).
 
 Two further parts of the base interface concern a `Solution` that is kept
 while its `Block` changes. First, a `Solution` knows whether it holds a
@@ -345,10 +345,12 @@ cost whose sign points to a side with no `OneVarConstraint`, while the other
 side has one, is dropped if it is below $10^{-6}$ in absolute value (the sign
 noise of an interior point solution), and makes `write_dual_solution()` throw
 otherwise. The reduced cost of a column with no `OneVarConstraint` at all is
-lost, as the bounds of its type hold no dual value (see below);
-however, if the column has a finite nonzero bound and the parameter
-`intThrowReducedCostException` is nonzero (as it is by default),
-`write_dual_solution()` throws instead. For a dual direction (a certificate
+lost, as the bounds of its type hold no dual value (see below), and so is
+that of a fixed column with no `OneVarConstraint` whose two sides equal its
+value; however, if the parameter `intThrowReducedCostException` is nonzero
+(as it is by default), `write_dual_solution()` throws instead, in the first
+case when the column has a finite nonzero bound and in the second when its
+value is nonzero. For a dual direction (a certificate
 of infeasibility), the values written for the columns are rather those of
 the ray of the homogeneous system, in which the `Objective` has no part.
 
@@ -492,16 +494,13 @@ solution into the abstract `Variable`s of the `Block`. Once `compute()`
 has returned `kOK` and `get_var_solution()` has been called, the optimal
 values are in the `ColVariable`s, from which the user (or the `Block`) reads them, or
 `Block::get_Solution()` copies them into a `Solution`. Since the
-`Variable`s are the channel through which the solution travels, `MCFBlock`
-and `BinaryKnapsackBlock` construct them in `load( ... )`, even when they are
-solved only by a specialized `:Solver` that reads the physical representation
-and would otherwise not need them, while the `Constraint`s and the `Objective`
-are built on demand; `CapacitatedFacilityLocationBlock`, whose `Variable`s
-depend on the formulation, constructs them only in
-`generate_abstract_variables()`. Even an `MCFBlock`
-attached only to an `MCFSolver< MCFSimplex >` has its
+`Variable`s are the channel through which the solution travels, a `:Block`
+that constructs them in `load( ... )` (cf. [§7.6](07-physical-abstract.md#sec-7-6))
+has them also when it is solved only by a specialized `:Solver` that reads the
+physical representation and would otherwise not need them; for instance, an
+`MCFBlock` attached only to an `MCFSolver< MCFSimplex >` has its
 `std::vector< ColVariable >` of size `NStaticArcs` allocated, where the
-`:Solver` can put the optimal flows.
+`:Solver` puts the optimal flows.
 
 The way out rests on the `Solution`s of this chapter, and the part of it that
 concerns the `:Solver`s is already in the interface:
@@ -545,7 +544,7 @@ solution, together with the data of the problem it belongs to, out of
 `Solver::get_solution_Block()`, i.e., out of the `Block` of the `:Solver`, or
 out of the copy of it on which the `compute()` solves each problem, if it does
 so
-([`Solver.h:1925-1944`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1925-1944)).
+([`Solver.h:1929-1948`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1929-1948)).
 
 Until that step is taken, code that uses SMS++ should follow the
 convention of [§7.7](07-physical-abstract.md#sec-7-7): although the

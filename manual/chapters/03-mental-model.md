@@ -129,7 +129,7 @@ only consume the model in its abstract form.
 
 The cost of the abstract representation, however, is not paid when
 only a specialized `:Solver` is in use, since this representation is
-built *on demand*: unless the
+built *on demand*. Unless the
 user asks for them explicitly, the `Constraint`s and the `Objective`
 are constructed only when a `:Solver` that needs them is attached, by
 `generate_abstract_variables()`, `generate_abstract_constraints()`,
@@ -196,7 +196,7 @@ re-solve.](../figures/block-lifecycle.svg){#fig-3-4}
   Registration calls the `set_Block()` method of the `Solver`, where a
   `:Solver` typically reads the data of the `Block` it needs; a
   general-purpose one also has the abstract representation generated
-  there, and loads it into its back-end. The computation does not
+  there, and loads it into its back-end. Yet, the computation does not
   start until the `compute()` method of the `:Solver` is called.
 - *Solve.* Then `compute()` is called on a registered `:Solver`. The
   `:Solver` first processes the `Modification`s it has received since
@@ -265,8 +265,8 @@ integer items, combined with the exact greedy algorithm for the
 continuous ones. This dynamic program requires the weights to be
 integer (a fractional weight makes `DPBinaryKnapsackSolver` throw an
 exception), while the capacity is rounded down and the profits can be
-any `double`. The module also carries other `:Solver`s, derived from
-the base class `BinaryKnapsackSolver` (from which
+any `double`. Furthermore, the module carries other `:Solver`s,
+derived from the base class `BinaryKnapsackSolver` (from which
 `DPBinaryKnapsackSolver` does not derive). One is an exact *core*
 dynamic program (`CoreDPBinaryKnapsackSolver`), which only enumerates
 the non-dominated states around the break item, and therefore needs

@@ -56,7 +56,7 @@ By comparing the caller with the recorded owner, `lock()` distinguishes a
 A single rule of *direction* is left to the user: an entity that owns a
 sub-`Block` never tries to own a `Block` that includes it, and no entity tries
 to own two different `Block`s
-([`Block.h:1901-1958`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1901-1958)).
+([`Block.h:1905-1962`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1905-1962)).
 Under this rule the protocol cannot deadlock, as the following lemma
 states.
 
@@ -96,7 +96,7 @@ guarantee of fairness.
 
 <span id="rem-17-1"></span>**Remark 17.1.** The protocol gives no precedence
 to a waiting writer
-([`Block.h:2158-2231`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2158-2231)).
+([`Block.h:2162-2235`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2162-2235)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
 another thread then sleeps. A `read_lock()` on a `Block` that is already
 read-locked, instead, joins the readers at once without the mutex, since it
@@ -271,7 +271,7 @@ is set by whoever drives it (`set_members_at_once()`).
   threads that it keeps (an executor). This happens when `intMaxThread` is not 1
   and the horizon has at least `intParMinN` periods (768 by default, while 0
   forces the parallel path on every horizon), with as many threads as
-  `intMaxThread` allows, the caller included. The pool is made at the first
+  `intMaxThread` allows (the caller included, and at most one per core). The pool is made at the first
   parallel solve, kept for the following ones and made again only when
   `intMaxThread` changes (since SMS++ 0.9.0, before which the threads were
   FastFlow workers). Also, the graph may be searched by bounds with

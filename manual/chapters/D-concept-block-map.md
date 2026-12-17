@@ -581,7 +581,8 @@ other, each by an inner `Solver` attached to the `HQPBlock` (the
 hierarchy with the stage structure of an optimal control problem, by a primal
 active-set method whose subproblems are solved by a Riccati recursion over the
 stages. Finally, `HQPDistBlock` splits the hierarchy among sub-`Block`s, one
-for each robot of a multi-robot Model Predictive Control, and an `HQPSolver`
+for each owner of a part of the variables (e.g., each robot of a multi-robot
+Model Predictive Control), and an `HQPSolver`
 whose inner `Solver` is a `LagrangianDualSolver` (or a
 `BendersDecompositionSolver`) solves it by decomposition.
 
@@ -936,11 +937,12 @@ et al. 2008](Z-bibliography.md#ref-fisher2008), with four big-M forms of
 the voltage law of an open line.
 
 *`NuclearUnitBlock`.* A `ThermalUnitBlock` whose
-output may change only by modulations, i.e., runs of steps of the full
-ramp in one direction of bounded length, separated by a stability time.
-At most a given number of modulations, start-ups and deep decreases is
-allowed per day and, with power bands, each modulation crosses exactly
-one band. In the same `int`, the bits 8 to 11 (since SMS++ 0.9.0, as
+output may change only by modulations, i.e., runs of bounded length of
+steps in one direction, all but the last at the full ramp, separated by a
+stability time. At most a given number of modulations, start-ups and deep
+decreases is allowed per day, and of start-ups per week (since SMS++
+0.9.0); with power bands, each modulation crosses exactly one boundary
+between two bands. In the same `int`, the bits 8 to 11 (since SMS++ 0.9.0, as
 the bits 12 to 17 and 19 to 22 below) choose the formulation of these
 rules, as $256 k$ for its code $k$ from 0 to 9. The default is F1 (0),
 which the bits `TightRules` 32 and `TightRamp` 64 strengthen and,
@@ -1146,8 +1148,8 @@ depends neither on the state nor on the cut, and hence it costs nothing
 beyond reading the scenarios; however, when the constants are costs of the deficit, which are
 usually far above the marginal prices of the stages, it saves part of the
 solution only for small changes of the data, while after larger ones the next
-`compute()` does about what a solution from scratch does (which is why the
-default is 2). A tighter amount would come from updating each cut by the
+`compute()` does about what a solution from scratch does, and for this
+reason the default is 2. A tighter amount would come from updating each cut by the
 derivative of the value of its stage with respect to the data, read off the
 dual solution that gave the cut, as the cut sharing of [Infanger and Morton
 1996](Z-bibliography.md#ref-infanger1996) does for right-hand sides that
@@ -1236,15 +1238,17 @@ otherwise as the $K$ scenarios of largest probability. The
 `ScenarioReductionSolver` chooses the set $R$ of the representatives so
 as to make small
 $$
-D(R) = \sum_{i=1}^N p_i \min_{j \in R} \| \xi_i - \xi_j \|_2 ,
+D(R) = \sum_{i=1}^N p_i \min_{j \in R} \| \xi_i - \xi_j \|_2^\ell ,
 $$
-the Kantorovich (i.e., 1-Wasserstein) distance of [Dupačová, Gröwe-Kuska
-and Römisch 2003](Z-bibliography.md#ref-dupacova2003) between the
+the $\ell$-th power of the $\ell$-Wasserstein distance between the
 distribution of the scenarios and the best one supported on $R$ (which
 gives each representative the probabilities of the scenarios nearest to
-it). Note that the exponent $\ell$ of `DiscreteScenarioSet::set_ell()`
-(2 by default) is only recorded with the results of the tool, and it
-does not enter $D$.
+it), where $\ell > 0$ is the exponent of `DiscreteScenarioSet::set_ell()`;
+with its default 1, $D$ is the Kantorovich distance of [Dupačová,
+Gröwe-Kuska and Römisch 2003](Z-bibliography.md#ref-dupacova2003). The
+exponent enters $D$ since SMS++ 0.9.0, when its default also changed from 2
+to 1; before, $D$ was always the Kantorovich distance, and $\ell$ was only
+recorded with the results of the tool.
 `ScenarioReductionSolver` has four methods. Baseline takes the $K$ scenarios of largest
 probability, and Dupacova (the default) is the forward selection of
 [Dupačová et al. 2003](Z-bibliography.md#ref-dupacova2003) and [Heitsch

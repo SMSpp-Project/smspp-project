@@ -45,7 +45,7 @@ information, and any specific algebraic form, are left to the derived classes.
 
 The base `Function` also *advertises* some mathematical properties on which a
 `:Solver` can rely to choose its algorithm, through a family of predicates
-([`Function.h:578-634`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L578-634)):
+([`Function.h:585-641`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L585-641)):
 `is_convex()` and `is_concave()`, `is_linear()`, defined as `is_convex() &&
 is_concave()`, and `is_lower_semicontinuous()`, `is_upper_semicontinuous()`
 and `is_continuous()`, which holds when both of the former do. A bundle method
@@ -102,7 +102,7 @@ with the `Variable`s falls on the `ThinVarDepInterface` that *uses* the
 `Variable` is added to or removed from the `Function`, the `Function` issues a
 `FunctionModVars`, which the containing object observes and reacts to by
 registering with that `Variable`, or unregistering from it
-([`Function.h:91-120`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L91-120)).
+([`Function.h:90-120`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L90-120)).
 Hence, a `Function` is normally handed to a carrier (`set_function()`,
 [§5.3](05-variable-constraint-objective.md#sec-5-3)) that takes care of this,
 and one does not hold a bare `Function` expecting it to maintain its
@@ -122,7 +122,7 @@ and for a concave one from above.
 For many of the structured functions of SMS++ a linearization is a (more or
 less cheap) by-product of the computation of the value, the canonical case
 being the Lagrangian function of a structured problem
-([`C05Function.h:97-135`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L97-135)).
+([`C05Function.h:97-136`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L97-136)).
 Let $U$ be a set, $c$ a vector, $A$ a matrix and $b$ a vector of compatible
 sizes, and consider
 
@@ -240,7 +240,7 @@ reuse the work it has already done instead of starting over.
 The base `FunctionMod` describes a change of the *values* of a function, and
 its payload, the extended real returned by `shift()`, encodes the
 predictability and the direction of the change
-([`Function.h:805-858`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L805-858)
+([`Function.h:810-865`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L810-865)
 and the comment of `shift()`). Writing $f$ and $f'$ for the function before
 and after the change, the four cases are the following.
 
@@ -291,7 +291,7 @@ relevant `Modification` is a `FunctionModVars` (`FunctionModVarsAddd` for an
 addition, `FunctionModVarsRngd` and `FunctionModVarsSbst` for the removal of a
 range or of a subset), which carries the affected `Variable`s and encodes,
 again in the value of `shift()`, whether the change is *quasi-additive*
-([`Function.h:1016-1157`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1016-1157)).
+([`Function.h:1020-1163`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1020-1163)).
 Adding `Variable`s $y$ to a function $f_{\text{old}}(x)$ is quasi-additive if
 
 $$
@@ -332,7 +332,7 @@ For a `C05Function`, reusing *values* is not enough: one would like to reuse
 `C05FunctionModVarsAddd` (respectively, `C05FunctionModVarsRngd` and
 `C05FunctionModVarsSbst` for a removal) declares that the change is *strongly*
 quasi-additive
-([`C05Function.h:2205-2243`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2205-2243)),
+([`C05Function.h:2210-2247`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2210-2247)),
 which means that the linearizations in the global pool can be updated to
 linearizations of the new function: for an addition, by computing the $N$ new
 entries of their vector $g$ with `get_linearization_coefficients()`, for a
@@ -477,11 +477,11 @@ following concrete leaf classes.
   tolerances of the solver, as it would if the maximum were used. With bit 3,
   in the primal representation the cuts use an internal `ColVariable` for the
   scaled epigraph value, tied to the one seen outside by an equality, and
-  therefore the scaling is invisible outside the `Block`. Furthermore, the factor is computed again
-  only when $M$ leaves the band $[10^{-2} , 10^2]$ around the value it had at
-  the last scaling; this is a heuristic choice, meant to keep the rescaling
-  (which rewrites all the coefficients that depend on it) a rather occasional
-  operation.
+  therefore the scaling is invisible outside the `Block`. Furthermore, the
+  factor is computed again only when the ratio of $M$ to the value it had at
+  the last scaling leaves $[10^{-2} , 10^2]$, a heuristic choice meant to keep
+  the rescaling (which rewrites all the coefficients that depend on it) a
+  rather occasional operation.
 
 - [`C05SumFunction`](https://smspp.gitlab.io/smspp-project/d9/d47/class_s_m_spp__di__unipi__it_1_1_c05_sum_function.html)
   is the sum $f(x) = \sum_{h \in G} f_h(x)$ of a given group $G$ of

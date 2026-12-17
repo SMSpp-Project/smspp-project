@@ -112,10 +112,9 @@ or one of its ancestors, since a `Constraint` of `cblock` is then inside
 the `Block`). Both throw `std::invalid_argument` if the two `Block`s
 are not in the relation required.
 
-At first, there may seem to be a third rule ("a `Constraint` lives in the
-parent and links the `Variable`s of its children"); yet, this is only the most
-common pattern, which the framework does not impose, and the actual rule is
-more permissive:
+The most common pattern places a `Constraint` in the parent, where it links
+the `Variable`s of the children; however, the framework does not impose it,
+and the rule it actually follows is more permissive:
 
 > a `Constraint` defined anywhere in the `Block` tree may
 > reference `Variable`s defined anywhere in the tree.
@@ -306,7 +305,7 @@ the `LagrangianDualSolver` puts each of them inside a `LagBFunction` only
 while it needs the complete Lagrangian dual (in `compute()`,
 `get_var_solution()` and `get_dual_solution()`), giving it back to `cfl`
 otherwise
-([`LagrangianDualSolver.h:1393-1406`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1393-1406)).
+([`LagrangianDualSolver.h:1413-1426`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1413-1426)).
 Hence, a `Modification` that `bk0` issues meanwhile reaches `cfl` directly,
 and the `LagrangianDualSolver` hands it to the `LagBFunction` (which turns it
 into a change of the dual function, [Chapter

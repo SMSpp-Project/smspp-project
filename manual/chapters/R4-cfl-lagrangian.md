@@ -221,7 +221,8 @@ that returns `kLowPrecision` with a solution, as a heuristic does, counts
 as one that has found it (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
 `RecoveryCfg.txt`, installed with the module in
 `share/LagrangianDualSolver`, which attaches a `GRBMILPSolver`. With the
-empty string there is no recovery, and the only feasible solutions are the
+empty string (written `-` in a configuration file, whose strings cannot be
+empty) there is no recovery, and the only feasible solutions are the
 iterates that happen to be feasible.
 
 The other parameters of the heuristic are described in
@@ -263,7 +264,7 @@ R4.1](R4-cfl-lagrangian.md#tab-R4-1), while those of the
 | `intPenConstrBins` | 0 | 1 also penalizes the binaries only in the `Constraint`s |
 | `dblFAccSol` | $10^{-6}$ | largest relative violation of a recorded solution, the relaxed rows included (since SMS++ 0.9.0) |
 | `strWarmStartBSC` | `""` | `BlockSolverConfig` of the warm start (none) |
-| `strRecoveryBSC` | `RecoveryCfg.txt` | `BlockSolverConfig` of the primal recovery (`""` none) |
+| `strRecoveryBSC` | `RecoveryCfg.txt` | `BlockSolverConfig` of the primal recovery (`""`, or `-` in a file, none) |
 
 ## Expected behavior
 
