@@ -167,6 +167,29 @@ jobs:
         working-directory: smspp-project
         run: bash ci/makefiles CC=g++
 
+  # the tests of CSPBlock in the image of the nightly, whose MiniZinc (2.8.5)
+  # names CP-SAT com.google.ortools.sat, while the configurations name it
+  # cp-sat, as the MiniZinc of INSTALL.sh and INSTALL.ps1 does
+  cspblock-old-minizinc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    container: ghcr.io/smspp-project/smspp-project:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the submodules, the private experiments left out
+        run: |
+          git config --global --add safe.directory '*'
+          git -c submodule.experiments.update=none \
+              submodule update --init --recursive
+      - name: the tests of CSPBlock
+        run: |
+          minizinc --version
+          minizinc --solvers
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_tests=ON \
+                -DCMAKE_DISABLE_FIND_PACKAGE_MOSEK=ON > /dev/null
+          cmake --build build --parallel 4
+          ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+
   # INSTALL.ps1, with MSVC and the packages of vcpkg
   windows-msvc:
     runs-on: windows-latest
