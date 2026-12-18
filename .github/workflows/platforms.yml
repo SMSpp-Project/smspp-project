@@ -181,6 +181,19 @@ jobs:
           git config --global --add safe.directory '*'
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
+      # batch-structure solves with Gurobi, which needs its licence
+      - name: the Gurobi WLS licence, if the secrets are there
+        env:
+          GRB_LICENSEID: ${{ secrets.GRB_LICENSEID }}
+          GRB_WLSACCESSID: ${{ secrets.GRB_WLSACCESSID }}
+          GRB_WLSSECRET: ${{ secrets.GRB_WLSSECRET }}
+        run: |
+          if [ -n "$GRB_WLSSECRET" ]; then
+            printf 'LICENSEID=%s\nWLSACCESSID=%s\nWLSSECRET=%s\n' \
+              "$GRB_LICENSEID" "$GRB_WLSACCESSID" "$GRB_WLSSECRET" \
+              > "$RUNNER_TEMP/gurobi.lic"
+            echo "GRB_LICENSE_FILE=$RUNNER_TEMP/gurobi.lic" >> "$GITHUB_ENV"
+          fi
       - name: the tests of CSPBlock
         run: |
           minizinc --version
