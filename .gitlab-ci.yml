@@ -1004,3 +1004,41 @@ vcpkg_gitlink:
     - git diff --cached --quiet && echo "already pinned" && exit 0
     - git commit -q -m "updated vcpkg-registry"
     - git push "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git" HEAD:develop
+
+debug:daqp:
+  extends: .nightly:test
+  resource_group: gurobi-b
+  timeout: 2h
+  script:
+    - git submodule sync --recursive
+    - git submodule update --init --recursive
+    - |
+      sed -i -e '1i #include <iostream>' \
+      -e 's/^\( *\)d_exitflag = d_res.exitflag;/&\n\1std::cerr << "DAQPDBG solve " << d_exitflag << " n " << d_n << " m " << d_m << " it " << d_res.iter << std::endl;/' \
+      -e 's/^\( *\)d_exitflag = flag;/&\n\1std::cerr << "DAQPDBG setup " << flag << std::endl;/' \
+      MILPSolver/src/DAQPMILPSolver.cpp
+    - grep -n DAQPDBG MILPSolver/src/DAQPMILPSolver.cpp
+    - !reference [ nightly:build , script ]
+    - find /opt /usr/local -name 'daqp*ersion*.cmake' 2>/dev/null |
+      xargs -r grep -h 'PACKAGE_VERSION "' | head -3
+    - sed -i -e 's/^#define LOG_LEVEL 0/#define LOG_LEVEL 2/'
+             -e 's/#define LOG_ON_COUT 0/#define LOG_ON_COUT 1/'
+             tests/SMS++/PolyhedralFunctionBlock/test.cpp
+    - cmake --build build --target PolyhedralFunctionBlock_test -j$(nproc)
+    - cd tests/SMS++/PolyhedralFunctionBlock
+    - exe=$(find $CI_PROJECT_DIR/build -name PolyhedralFunctionBlock_test
+            -type f -perm -u+x | head -1)
+    - echo "$exe"
+    - $exe -e 6 -k 319 -N 50 -d 3 -f 2 -n 20 -m 5 -q 0.5 -V 0.1
+      > $CI_PROJECT_DIR/pfb.log 2>&1 || true
+    - $exe -e 6 -k 319 -N 50 -d 3 -f -2 -n 20 -m 5 -q 0.5 -V 0.3
+      >> $CI_PROJECT_DIR/pfb.log 2>&1 || true
+    - grep DAQPDBG $CI_PROJECT_DIR/pfb.log | sort | uniq -c | sort -rn |
+      head -40 || true
+    - grep -n -i 'error\|throw\|KO' $CI_PROJECT_DIR/pfb.log | head -60 || true
+    - tail -60 $CI_PROJECT_DIR/pfb.log
+  artifacts:
+    when: always
+    paths:
+      - pfb.log
+    expire_in: 7 days
