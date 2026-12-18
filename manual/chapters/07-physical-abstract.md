@@ -279,7 +279,7 @@ tolerance the two answers should agree, by a property such as [Proposition
 differ only when the abstract representation is not complete, in particular
 when some dynamic `Constraint`s have not been generated yet, as the comment of
 `Block::is_feasible()`
-([`Block.h:4651-4761`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4651-4761))
+([`Block.h:4651-4761`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4654-4764))
 states precisely.
 
 For `MCFBlock`, `is_optimal()` checks, within the tolerances, that the flows
@@ -351,7 +351,7 @@ the `Variable`s).
  1  procedure CHECK(B, s, T)
  2     if s = nil then return false
  3     if s holds a direction and B has no directions then return false
- 4     c ← the current solution of B               ▷ get_Solution(nil, false)
+ 4     c ← a copy of s, filled by reading B        ▷ s.clone(false), c.read(B)
  5     if c = nil then throw logic_error
  6     d ← the flag is_direction() of B
  7     if s holds a direction then set the flag is_direction() of B
@@ -371,19 +371,25 @@ the `Variable`s).
 
 It is implemented by `check_Solution()`, called by
 `Block::is_sol_feasible()` and `Block::is_sol_optimal()`
-([`SMS++/src/Block.cpp:619-692`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L619-692)).
+([`SMS++/src/Block.cpp:619-692`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L623-703)).
 
 The property it relies upon is the round-trip contract (R) of a `Solution`
-([§9.2](09-solution.md#sec-9-2)), applied to the solution $c$ returned by
-`B.get_Solution( nullptr , false )`. This is the complete solution unless the
-`BlockConfig` of $B$ selects a part of it (cf. [§9.1](09-solution.md#sec-9-1)),
-and since no part of the code checks that $c$ holds all that $s$ writes, the
-fact that it does is a hypothesis of the following lemma.
+([§9.2](09-solution.md#sec-9-2)), applied to the solution $c$ that is a copy
+of $s$ filled by `c.read( B )`. Since $c$ has the configuration of $s$, it
+reads, and then writes back, every value that $s$ writes, provided that the
+`:Solution` of $s$ reads and writes the same part of $B$ (as the
+`:Solution`s of SMS++ do), which is a hypothesis of the following lemma.
+Before SMS++ 0.9.0, $c$ was `B.get_Solution( nullptr , false )`, which holds
+only the part of the solution that the `BlockConfig` of $B$ selects (cf.
+[§9.1](09-solution.md#sec-9-1)), and therefore the values that $s$ wrote out
+of that part were left in $B$. A copy of $s$ is used, rather than an empty
+one (`s.clone( true )`), since some `:Solution`s keep their configuration in
+the size of their vectors, which an empty copy does not have.
 
 <span id="lem-7-1"></span>**Lemma 7.1** (The default checks leave the `Block`
-as they find it). *Let $B$ satisfy (R), and let $c$ hold every value that $s$
-writes (as it does when the `BlockConfig` of $B$ selects no part of the
-solution and $s$ is of the `:Solution` class that $B$ returns). Then
+as they find it). *Let $B$ satisfy (R), and let the `:Solution` of $s$ read
+from $B$ the same part that it writes into it, so that $c$ holds every value
+that $s$ writes. Then
 `is_sol_feasible( s )` and `is_sol_optimal( s )` either return the value of $T$
 on the state written by $s$ (or `false`), or pass on the exception that $T$ or
 the write of $s$ throws when it is not a `std::domain_error`; in both cases,
@@ -405,7 +411,7 @@ $c$ holds, while the others have not been touched. $\square$
 In the implementation RESTORE is a single function, which also deletes $c$
 (it is held by a `std::unique_ptr`), called both on the normal exit and in
 the handler of the exceptions of the other types
-([`SMS++/src/Block.cpp:647-670`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L647-670)). We remark that the lemma takes for
+([`SMS++/src/Block.cpp:647-670`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L658-681)). We remark that the lemma takes for
 granted that `c.write( B )` itself does not throw, as the proof of (R)
 for the `ColVariableSolution` in [Lemma 9.1](09-solution.md#lem-9-1) shows.
 

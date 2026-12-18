@@ -168,7 +168,7 @@ only in the `Block` to which it is attached. In fact,
 father, which does the same, recursively up to the root, and only then gives
 it to each `:Solver` registered with the `Block` whose `concerned_by()`
 accepts that kind of `Modification`
-([`Block.cpp:777-823`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L777-823));
+([`Block.cpp:777-823`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L788-834));
 hence, the `:Solver`s of an ancestor receive it before those of the `Block`.
 The "anyone listening" flag `f_at` ([§4.6](04-block.md#sec-4-6), [Lemma
 4.1](04-block.md#lem-4-1)) records at each `Block` whether some ancestor has
@@ -243,7 +243,12 @@ the split is the one described in [§12.2](12-sub-block.md#sec-12-2):
 - the parent
   [`CapacitatedFacilityLocationBlock`](https://smspp.gitlab.io/smspp-project/dc/d34/class_s_m_spp__di__unipi__it_1_1_capacitated_facility_location_block.html)
   carries only the customer-satisfaction *linking* constraints $\sum_i X_{ij}
-  = 1$, which couple `Variable`s living in different sub-`Block`s;
+  = 1$, which couple `Variable`s living in different sub-`Block`s, and (since
+  SMS++ 0.9.0, if bit 3 of its `f_static_constraints_Configuration` asks for
+  it, as the default 15 does) the row $\sum_i Y_i \le k$ of the bound $k$ on
+  the number of open facilities, on the design `Variable`s of the
+  sub-`Block`s, whose right-hand side is the number of facilities when there
+  is no bound;
 - the overall objective is the sum of the knapsack objectives $\sum_j C_{ij}
   X_{ij} + F_i Y_i$ of the facilities (the `FRealObjective` of the parent has
   a `LinearFunction` with no `Variable` in this formulation).
@@ -294,7 +299,15 @@ by `str_LagBF_BSCfg`). This arrangement stays correct by the recursive flow
 of the `Modification`s ([Lemma 8.1](08-modification-janus.md#lem-8-1)), since
 a change of the data of a facility, wherever it is made, reaches the `:Solver`
 of the root. Note that `chg_profit()` has `eNoBlck` as default for both its
-parameters, which issues the `Modification` when somebody listens, as here.
+parameters, which issues the `Modification` when somebody listens. In KskForm
+somebody always does (since SMS++ 0.9.0): each sub-`Block` is told so when it
+is constructed and again after the last `:Solver` of `cfl` is unregistered,
+and `cfl` declares that it reads the physical `Modification`s
+(`concerned_by()`), so that a change made on a sub-`Block` reaches the data of
+`cfl` also when no `:Solver` is attached (before, it was then lost). This no
+longer holds if `cfl` is itself a sub-`Block` whose father is told that
+nobody listens to it, which `Block::anyone_there( bool )` passes on to the
+sub-`Block`s of `cfl` directly.
 Also, the physical `Modification` reaches the override of
 `CapacitatedFacilityLocationBlock::add_Modification()`, which applies the
 change to the transportation costs of `cfl`; a change that `cfl` cannot
@@ -305,7 +318,7 @@ the `LagrangianDualSolver` puts each of them inside a `LagBFunction` only
 while it needs the complete Lagrangian dual (in `compute()`,
 `get_var_solution()` and `get_dual_solution()`), giving it back to `cfl`
 otherwise
-([`LagrangianDualSolver.h:1413-1426`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1413-1426)).
+([`LagrangianDualSolver.h:1413-1426`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1417-1430)).
 Hence, a `Modification` that `bk0` issues meanwhile reaches `cfl` directly,
 and the `LagrangianDualSolver` hands it to the `LagBFunction` (which turns it
 into a change of the dual function, [Chapter

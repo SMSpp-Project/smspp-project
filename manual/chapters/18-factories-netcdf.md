@@ -3,7 +3,8 @@
 [Source: [`SMS++/include/SMSFactory.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h) (factory macros),
 [`SMSnetCDF.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h), [`SMSTypedefs.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h), [`Block.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h), [`Configuration.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Configuration.h),
 [`Solution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h), [`Change.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h),
-[`SMS++/src/SMSFactory.cpp`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp), [`SMS++/cmake/SMSppModule.cmake`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake)]
+[`SMS++/src/SMSFactory.cpp`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp), [`SMS++/cmake/SMSppModule.cmake`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake),
+[`SMS++/lib/makefile-shared`](https://gitlab.com/smspp/smspp/-/blob/develop/lib/makefile-shared)]
 
 We are concerned in this chapter with two mechanisms to which the rest of the
 manual refers without treating them head-on: the *class-name factories*,
@@ -389,7 +390,7 @@ the image as it was. Through a pointer to a `:Block` that redefines
 `serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
 called as `myBlock->Block::serialize( image )`
 ([`Block.h:1270-1298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1270-1298)
-and [`Block.h:7202-7222`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7202-7222)).
+and [`Block.h:7202-7222`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7208-7228)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -454,7 +455,7 @@ methods factory of [Chapter 15](15-methods-factory.md#ch-15) are in
 the libraries call the same function and reach the same map. Also, the factories of
 the modules are defined in the same way, in a source file of the module: that
 of `ScenarioGenerator` in
-[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L613-622),
+[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L615-624),
 those of `Stepsize` and `Deflection` in `SubGradSolver.cpp`, and that of
 `NetworkBlock::NetworkData` in `NetworkBlock.cpp`.
 
@@ -466,7 +467,7 @@ void SMSpp_force_load_<ClassName>( void )`. The function `smspp_keep_module(
 into every target that links `<target>`, whose static object calls
 `SMSpp_force_load_<name>()` for each `<name>` (`<target>` if none is given)
 when the program starts
-([`SMSppModule.cmake:57-91`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L57-91)).
+([`SMSppModule.cmake:57-91`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L63-97)).
 A module that has no non-template class named after it (e.g.,
 `MCFClassSolver`, whose classes are `MCFSolver< ... >` and `MCFSolverState`)
 defines that function by `SMSpp_define_force_load( <module> )`, as
@@ -483,7 +484,7 @@ shared library of the directory in which it is called (and of those below it)
 link whole, by the `WHOLE_ARCHIVE` feature of CMake, the static libraries that
 it reaches through its links, i.e., those of the build tree and the installed
 ones of SMS++
-([`SMSppModule.cmake:93-168`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L93-168)).
+([`SMSppModule.cmake:93-168`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L99-174)).
 This needs CMake 3.30 or later; an older one stops the configuration with an
 error, instead of linking an archive whole twice. Finally, the makefiles do the same
 with the options of remedy 2 of [§18.2](18-factories-netcdf.md#sec-18-2)
@@ -520,14 +521,63 @@ per core, whose buffers may not fit under a limit on the address space
 The shared library of every module is a plugin, whose table is written in the
 directory of the plugins of the build tree and next to the library, and is
 installed with it; a static library is no plugin. A library that nothing
-links becomes a plugin by `smspp_plugin( <target> )`, as each back-end of
-`MILPSolver` does when the libraries are shared, and therefore a program
-built with no MILP solver runs with those that are there. Every program that
+links becomes a plugin by `smspp_plugin( <target> )`, and a class that wraps
+an optional external library (e.g., a solver that may be missing) is put by
+`smspp_backend( <module> <name> <var> )` in a plugin `<name>` of its own,
+which links the library of the module and the external one, so that neither
+the library of the module nor the programs that link it need the external
+library; with static libraries, instead, the class stays in the library of
+its module, and every program that links the module needs the external
+library (i.e., each solver found by the build is then a dependency of the
+programs). The plugins of this kind are those of
+[Table 18.1](18-factories-netcdf.md#tab-18-1), i.e., the back-ends of
+`MILPSolver` and (since SMS++ 0.9.0, before which they were in the library
+of their module) the classes of the other rows; hence, a program built
+where an external library is missing runs with the plugins that are there.
+
+<span id="tab-18-1"></span>**Table 18.1.** The classes that wrap an
+optional external library, each in a plugin of its own when the libraries
+are shared.
+
+| Module | Plugin | Classes | External library |
+|---|---|---|---|
+| `MILPSolver` | one per back-end, named as its class | `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `PIPSMILPSolver`, `DAQPMILPSolver`, `QPOASESMILPSolver`, `ClarabelMILPSolver`, `MOSEKMILPSolver`, `ProxQPMILPSolver`, `PIQPMILPSolver`, `OSQPMILPSolver`, `QPMADMILPSolver`, `QuadProgMILPSolver`, `HPIPMMILPSolver`, `PERMONMILPSolver` | the solver of each |
+| `MCFClassSolver` | `MCFCplexSolver` | `MCFSolver< MCFCplex >` | CPLEX, through the library `MCFClass::MCFCplex` |
+| `SVMBlock` | `LIBSVMSolver`, `LIBLINEARSolver` | the same | LIBSVM, LIBLINEAR |
+| `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver` | the same | CaDiCaL, MiniSat |
+| `HQPBlock` | `HQPDAQPSolver` | the same | DAQP |
+
+The libraries of the modules that link Torch (`BundleSolverML`,
+`LagrangianDualSolverML` and `SATBlockML`) are, instead, plugins as those
+of the other modules. A program that asks the factory for its `:Block`s or
+its `:Solver`s by name, without naming their classes in its code, links the
+libraries of their modules by `smspp_link_modules( <target> <name> ... )`,
+which links only those that are static, the shared ones being loaded as
+plugins (since SMS++ 0.9.0). Thus, `block_solver` links the core alone, and
+neither it nor `mcfblock_solver`, `cflblock_solver`, `svm_solver` and
+`planningblock_solver` need CPLEX, Gurobi, SCIP, HiGHS, StOpt, Torch,
+LIBSVM or a SAT solver to start, each plugin being loaded only by the run
+that asks for one of its classes. A program that names such a class in its
+code still links its library (e.g., `investmentblock_solver`, which uses
+`SDDPBlock` and `SDDPSolver`, and hence StOpt). Every program that
 calls `smspp_copy_runtime()` (e.g., the tests of the modules and of the
 umbrella) depends on the
 target `smspp_plugins`, which builds all the plugins made by
 `smspp_plugin()`; hence, building a program alone (`cmake --build build
---target <program>`) builds the back-ends it may load as well. Finally, the tables are
+--target <program>`) builds the back-ends it may load as well.
+
+The makefiles ([Chapter 2](02-installation.md#ch-2)) make the plugins of
+[Table 18.1](18-factories-netcdf.md#tab-18-1) too (since SMS++ 0.9.0), by
+`SMSppSOplugin` of
+[`SMS++/lib/makefile-shared`](https://gitlab.com/smspp/smspp/-/blob/develop/lib/makefile-shared),
+wherever the objects of their module go in its shared library, as they do
+in the `makefile-c` of a module and in the programs of the tests and of the
+tools, which put their objects in the libraries by `SMSppSOlib`; the tables
+are written in `SMS++/obj`, next to `libSMS++`, by the same tool
+`smspp_plugin_names`. The libraries of the other modules are no plugins
+there, and a program that links the objects of a module as they are (by its
+`makefile-s`) links its back-ends and their libraries as well, as the static
+build does (`SMSppSTATIC`), which makes no plugin. Finally, the tables are
 looked for in a *search path* made of the directories of the environment
 variable `SMSpp_PLUGIN_PATH` (separated as in `PATH`), the directory of the
 plugins of the build tree, that of the library of SMS++ and (where this is a

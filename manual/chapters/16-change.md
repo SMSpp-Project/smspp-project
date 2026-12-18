@@ -461,6 +461,7 @@ node ([§16.8](16-change.md#sec-16-8)).
 | `kStopTime`, `kStopIter`, `kCutOff`, or any other in $(\mathtt{kOK}, \mathtt{kError})$ | the bound is used; the relaxation may branch the node only if $D(\nu)$ is finite and it has a solution of the relaxation, otherwise the result is *partial* |
 | `kLowPrecision` | the bound and the true solution are used, but the relaxation never branches the node: the result is partial |
 | `kInfeasible`, or any below `kError` with the bound $-\infty$ (for a maximization) and no true solution | the node is fenced as infeasible |
+| `kInfeasible` with no bound ($+\infty$ for a maximization, $-\infty$ for a minimization) and no true solution (since SMS++ 0.9.0) | the evaluation has failed: it stops, and the whole solve ends with `kError` |
 | any other (e.g., `kError`, `kUnbounded`) | the evaluation stops, and the whole solve ends with that status |
 
 A partial result does not stop the solve. Indeed, the node is fenced if its
@@ -524,7 +525,7 @@ columns that its fixings purge ([§16.12](16-change.md#sec-16-12)).
 ## 16.8 Branch-and-X: formulation and correctness {#sec-16-8}
 
 We now state the B&X as the code does (cf. the class comment,
-[`BranchAndXSolver.h:99-304`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L99-304)).
+[`BranchAndXSolver.h:99-304`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L101-313)).
 Its `Block` encodes the problem $$ z^* = \max \{ f(x) : x
 \in X \} $$ (a minimization being the mirror image, which the sense of the
 `Objective` selects). It is solved by recursively partitioning $X$ and
@@ -704,7 +705,13 @@ is driven by the evaluation of a node and by the move of the `:Solver`s
 between two nodes, and we give the three procedures in this order. They are
 written for a maximization; "within the time left" means that, for that call,
 the `dblMaxTime` of an inner `Solver` is the smaller between the value set for
-it and the time left to the solve (since SMS++ 0.9.0).
+it and the time left to the solve (since SMS++ 0.9.0). The evaluation of a
+node *runs out of time* when no time is left to run an inner `Solver`, or
+when one given the time left, smaller than its own `dblMaxTime`, returns
+`kLowPrecision` after at least half of it has elapsed (a `:Solver` may keep
+up to half of its time for a last step, and hence return before the
+deadline); in the latter case the evaluation reports `kStopTime` in place
+of `kLowPrecision` (since SMS++ 0.9.0).
 
 <span id="alg-16-1"></span>**Algorithm 16.1** (EVALUATE, the evaluation of a
 node).
@@ -716,7 +723,9 @@ node).
  3     for each R ∈ 𝓡, in the order of the BlockSolverConfig do
  4        s ← R.compute(), within the time left
  5        if no time was left to run R then return kStopTime
- 6        if s = kInfeasible then fence ν as infeasible;  return kOK
+ 6        if s = kInfeasible then
+             if R gives the bound +∞ and no true solution then return kError
+             fence ν as infeasible;  return kOK
  7        if s ∉ [kOK, kError) ∪ {kLowPrecision} then return s
  8        d ← the bound of R;  if d is NaN then return kError
  9        if R has a true solution x̂, of value ẑ, then
@@ -739,14 +748,19 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:605-860`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L605-860).
+[`BranchAndXSolver.cpp:605-860`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L618-881).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a
 relaxation at line 11 is not passed to the later ones. Lines 6-7 are the last
 two rows of [Table 16.2](16-change.md#tab-16-2), where a status below `kError`
 with which $R$ gives the bound $-\infty$ and no true solution is taken as
-`kInfeasible`, since such a bound proves the node empty; lines 8-10 check the
+`kInfeasible`, since such a bound proves the node empty. A `kInfeasible`
+with the bound $+\infty$ (i.e., no bound at all) and no true solution,
+instead, proves nothing (say, the status of a relaxation whose inner
+`:Solver` has failed at its first iteration), and the evaluation has then
+failed (since SMS++ 0.9.0; before, the node was fenced as infeasible, or by
+its bound when there was an incumbent). Lines 8-10 check the
 certificates, after which a true solution improving on the incumbent replaces
 it (line 11). Line 12 keeps the bound inherited from the father unless the
 relaxation improves it, and lines 13-14 choose the brancher as
@@ -796,12 +810,13 @@ exploration).
 26     if some ν ∈ 𝓞 has not PRUNE(D(ν), z̄) then
 27        return kStopIter if the node budget is exhausted, else kStopTime
 28     if some ν ∈ 𝓤 has not PRUNE(D(ν), z̄) then
-          return kStopTime if out of time, else the status of the first in 𝓤
+          return kStopTime if out of time or if some ν ∈ 𝓤 ran out of time,
+          else the status of the first in 𝓤
 29     return kOK
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and
-`explore()` in [`BranchAndXSolver.cpp:2619-3291`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2619-3291),
+`explore()` in [`BranchAndXSolver.cpp:2619-3291`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2673-3345),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. If a
 cutoff of `BranchAndXSolver` is set (`dblLwCutOff` for a maximization,
 `dblUpCutOff` for a minimization; since SMS++ 0.9.0), the exploration starts
@@ -839,8 +854,13 @@ unless the tree is retained, the ancestors left without children are deleted
 on the way.
 A node set aside is fenced for the exploration (lines 13 and 21), and it only
 counts at the end, in the status (line 28) and in the bound of the solve. At
-line 28, the status is that of the first node set aside, with no priority
-among the partial statuses.
+line 28, the status is `kStopTime` if the evaluation of some node set aside
+has run out of time, since more time could then resolve it, also when the
+search ends before the deadline (since SMS++ 0.9.0; before, the same kind of
+run ended with `kStopTime` or with `kLowPrecision` depending on whether the
+last nodes were set aside after the deadline or a few seconds before it),
+and that of the first node set aside otherwise, with no priority among the
+other partial statuses.
 
 <span id="alg-16-3"></span>**Algorithm 16.3** (MOVE, the move of the
 `:Solver`s between two nodes).
@@ -862,7 +882,7 @@ among the partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:2717-2787`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2717-2787)).
+([`BranchAndXSolver.h:2717-2787`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2739-2809)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -953,7 +973,7 @@ received in the meantime is examined separately (those in a
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
 of the `Objective`, makes the next `compute()` solve from scratch. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:4582-4607`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4582-4607))
+([`BranchAndXSolver.cpp:4582-4607`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4641-4666))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -1046,7 +1066,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:2386-2615`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2386-2615)).
+([`BranchAndXSolver.cpp:2386-2615`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2440-2669)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1078,7 +1098,14 @@ Worker 1 uses the inner `:Solver`s of `BranchAndXSolver`, and each other
 worker a set created out of the same `BlockSolverConfig` and registered to an
 identical copy of the `Block`, obtained by `get_R3_Block( nullptr )`
 ([§10.4](10-r3block.md#sec-10-4)), and therefore applying the `Change`s needs
-no synchronization. The `Change`s apply to any of the copies, since they
+no synchronization. Since the copy is built out of the data of the `Block`,
+it is given the `BlockConfig` of the `Block` and of its sub-`Block`s at any
+depth (`OCRBlockConfig::get_right_BlockConfig()`) before its abstract
+representation is generated, so that it has the same formulation, e.g., the
+same `Variable`s and `Objective` (since SMS++ 0.9.0; before, it had the
+default formulation, e.g., a `ThermalUnitBlock` of a `UCBlock` configured to
+have the reserve terms in its `Objective` had none in the copies). The
+`Change`s apply to any of the copies, since they
 identify what they change by indices or by `AbstractPath`s relative to the
 `Block`; a `Block` that gives no copy is copied as an `AbstractBlock` mirroring
 its abstract representation (`AbstractBlock::mirror()`), and only if the mirror
@@ -1127,7 +1154,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:3297-4087`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3297-4087).
+[`BranchAndXSolver.cpp:3297-4087`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3351-4141).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound and its branching `Change`s already
@@ -1242,7 +1269,15 @@ and whose moves along the tree dominate, `stealing` keeps each worker within
 its subtree, and on 16 workers it was about three times as fast as `shared`;
 for this reason it is the default, while on the generalized assignment, whose
 nodes take a tenth of a second, the moves are negligible and `shared` was
-better.
+better. An evaluation that fails (i.e., whose status ends the serial
+exploration) is reported to PBeFS as an error, which stops the search, and
+`compute()` returns the status of the failure (`kError` if PBeFS aborts for
+another reason), with the incumbent found so far and no bound. With the eager
+protocol, a child whose evaluation fails is given to the search with the
+bound of its father, instead of being dropped, and therefore the search
+reaches it
+(since SMS++ 0.9.0; before, a failed node was given to PBeFS as infeasible,
+and the search went on).
 
 In the schemes `sequential`, `shared` and `affinity` the open nodes can also
 be chosen by their locality (`intPBeFSLocality` = 1, since SMS++ 0.9.0). For

@@ -71,7 +71,10 @@ the following:
 - if it needs the `Block` to stay unchanged while it works, lock it (or
   `read_lock()` it, as `MILPSolver` does) unless the `:Solver` already owns
   the lock; the code foreseen for a lock that cannot be acquired is
-  `kBlockLocked`, although `MILPSolver` throws instead.
+  `kBlockLocked`, which `compute()` of every `:MILPSolver` returns with no
+  solution, after releasing the lock of the `:Solver` (since SMS++ 0.9.0;
+  before, it threw and kept that lock, and the next `compute()` waited
+  forever).
 - record the solution for later reading: `compute()` keeps it in the
   `:Solver`, and `get_var_solution()`, the one method besides `compute()`
   that a `:Solver` must implement, deposits it into the `Block` on request
@@ -97,7 +100,10 @@ It then overrides `set_par()`, `get_num_int_par()`, `get_dflt_int_par()`,
 and `str` analogues), as `DPBinaryKnapsackSolver` does for `intBoundPrune`
 ([Recipe R2](R2-knapsack-reopt.md#rec-R2)); without these overrides, the
 parameter can be neither set from a `ComputeConfig` nor named in a
-configuration file.
+configuration file. Note that an override of `get_int_par( idx_type )` hides
+the overload of the base that takes the name, which `using
+Solver::get_int_par;` keeps visible (as `DPBinaryKnapsackSolver` does, since
+SMS++ 0.9.0, for its `dblReopt`, which before could not be read by name).
 
 ## B.4 Reacting to `Modification`s {#sec-B-4}
 

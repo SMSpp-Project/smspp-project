@@ -263,8 +263,11 @@ an empty `pB` that all the deficits are 0 (a circulation problem),
 while an arc of infinite cost is loaded closed, with cost 0. The last
 four arguments give the current numbers of dynamic nodes and arcs and
 their maximum numbers. With the default verbosity, `print()` writes the
-numbers of nodes and arcs, the nonzero deficits and the arcs with their
-costs and capacities, while with the verbosity `'C'` it writes the instance in
+numbers of nodes and arcs (the arcs that are there, `get_NArcs()`, followed
+by `get_MaxNArcs()` if there is room for more dynamic arcs, since SMS++
+0.9.0; before, the latter alone), the nonzero deficits and the arcs with
+their costs and capacities, while with the verbosity `'C'` it writes the
+instance in
 the DIMACS format.
 
 Since no call to `generate_abstract_*()` appears in the example, the
@@ -279,7 +282,7 @@ registered in the factory of `Block`s, since the author of the `:Block`
 has done so once and for all by two macros. The first is
 the line `SMSpp_insert_in_factory_h;` in the private part of the declaration of
 the class (in
-[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2412)),
+[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2415)),
 and the second the line `SMSpp_insert_in_factory_cpp_1( MCFBlock );`
 at namespace scope in exactly one `.cpp` file, here
 [`MCFBlock.cpp`](https://gitlab.com/smspp/mcfblock/-/blob/develop/src/MCFBlock.cpp),
