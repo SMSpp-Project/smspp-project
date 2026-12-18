@@ -56,7 +56,9 @@
       },
       {
         "kind": "git",
+        "$comment": "reference: the branch with DAQP 0.12.1 and PIQP 0.8.2, until it is in the develop of the registry",
         "repository": "https://gitlab.com/smspp/vcpkg-registry.git",
+        "reference": "ci/windows-latest",
         "baseline": "71fee4b498b816f85feecdbf4a39e77bd3fcea53",
         "packages": [
           "ablemon",

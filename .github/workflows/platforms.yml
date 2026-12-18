@@ -162,45 +162,77 @@ jobs:
           minizinc --version
           minizinc --solvers
           ctest --test-dir build -L '^CSPBlock$' --output-on-failure
-      # BundleSolverML_test built and run with the Torch of INSTALL.sh and
-      # with the latest, and their outputs compared
-      - name: BundleSolverML with Torch 2.12.0 and 2.16.0
-        if: success() || steps.unit.outcome == 'failure'
-        working-directory: smspp-project
-        run: |
-          url=https://download.pytorch.org/libtorch/cpu
-          rc=0
-          for v in 2.12.0 2.16.0; do
-            t="$RUNNER_TEMP/torch-$v"
-            curl -fsSL -o "$RUNNER_TEMP/t.zip" \
-                 "$url/libtorch-shared-with-deps-${v}%2Bcpu.zip"
-            mkdir -p "$t"
-            unzip -q "$RUNNER_TEMP/t.zip" -d "$t"
-            rm "$RUNNER_TEMP/t.zip"
-            cmake -S . -B build-ml -DBUILD_tests=ON \
-                  -DTorch_ROOT="$t/libtorch" > /dev/null
-            cmake --build build-ml --target BundleSolverML_test \
-                  --parallel 3 > /dev/null
-            exe=$(realpath "$(find build-ml -name BundleSolverML_test \
-                                -type f | head -1)")
-            out="$RUNNER_TEMP/ml-$v.out"
-            r=0
-            ( cd BundleSolver/test &&
-              LD_LIBRARY_PATH="$t/libtorch/lib" "$exe" ) > "$out" 2>&1 ||
-              r=$?
-            echo "::group::Torch $v, exit $r"
-            cat "$out"
-            echo "::endgroup::"
-            [ "$r" -eq 0 ] || rc=1
-            rm -rf build-ml "$t"
-          done
-          diff "$RUNNER_TEMP/ml-2.12.0.out" "$RUNNER_TEMP/ml-2.16.0.out" &&
-            echo "the same output with both" || true
-          exit "$rc"
       - name: the makefiles of every module
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
         run: bash ci/makefiles CC=g++
+
+  # BundleSolverML_test, in the image of the nightly (with Gurobi and its
+  # WLS licence, which the test needs), built and run with the Torch of the
+  # image and with the latest LibTorch, and their outputs compared
+  torch-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container: ghcr.io/smspp-project/smspp-project:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the submodules, the private experiments left out
+        run: |
+          git config --global --add safe.directory '*'
+          git -c submodule.experiments.update=none \
+              submodule update --init --recursive
+      - name: the Gurobi WLS licence, if the secrets are there
+        env:
+          GRB_LICENSEID: ${{ secrets.GRB_LICENSEID }}
+          GRB_WLSACCESSID: ${{ secrets.GRB_WLSACCESSID }}
+          GRB_WLSSECRET: ${{ secrets.GRB_WLSSECRET }}
+        run: |
+          if [ -n "$GRB_WLSSECRET" ]; then
+            printf 'LICENSEID=%s\nWLSACCESSID=%s\nWLSSECRET=%s\n' \
+              "$GRB_LICENSEID" "$GRB_WLSACCESSID" "$GRB_WLSSECRET" \
+              > "$RUNNER_TEMP/gurobi.lic"
+            echo "GRB_LICENSE_FILE=$RUNNER_TEMP/gurobi.lic" >> "$GITHUB_ENV"
+          fi
+      - name: BundleSolverML_test with the Torch of the image and 2.16.0
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends unzip
+          url=https://download.pytorch.org/libtorch/cpu
+          curl -fsSL -o "$RUNNER_TEMP/t.zip" \
+               "$url/libtorch-shared-with-deps-2.16.0%2Bcpu.zip"
+          mkdir -p "$RUNNER_TEMP/torch-new"
+          unzip -q "$RUNNER_TEMP/t.zip" -d "$RUNNER_TEMP/torch-new"
+          rm "$RUNNER_TEMP/t.zip"
+          rc=0
+          for v in image new; do
+            if [ "$v" = new ]; then
+              t="$RUNNER_TEMP/torch-new/libtorch"
+            else
+              t=$(find / -name TorchConfig.cmake -path '*share/cmake/Torch*' \
+                    -not -path "$RUNNER_TEMP/*" 2> /dev/null | head -1)
+              t=${t%/share/cmake/Torch/TorchConfig.cmake}
+            fi
+            echo "Torch $v: $t, $(cat "$t/build-version" 2> /dev/null)"
+            cmake -S . -B "build-$v" -DCMAKE_BUILD_TYPE=Release \
+                  -DBUILD_tests=ON -DTorch_ROOT="$t" \
+                  -DCMAKE_DISABLE_FIND_PACKAGE_MOSEK=ON > /dev/null
+            cmake --build "build-$v" --target BundleSolverML_test \
+                  --parallel 4 > /dev/null
+            exe=$(realpath "$(find "build-$v" -name BundleSolverML_test \
+                                -type f | head -1)")
+            ldd "$exe" | grep -i torch
+            out="$RUNNER_TEMP/ml-$v.out"
+            r=0
+            ( cd BundleSolver/test &&
+              LD_LIBRARY_PATH="$t/lib" "$exe" ) > "$out" 2>&1 || r=$?
+            echo "::group::Torch $v, exit $r"
+            cat "$out"
+            echo "::endgroup::"
+            [ "$r" -eq 0 ] || rc=1
+            rm -rf "build-$v"
+          done
+          diff "$RUNNER_TEMP/ml-image.out" "$RUNNER_TEMP/ml-new.out" &&
+            echo "the same output with both" || true
+          exit "$rc"
 
   # INSTALL.ps1, with MSVC and the packages of vcpkg
   windows-msvc:
