@@ -1127,11 +1127,15 @@ two `:Solver`s on a `NuclearUnitBlock`, with the same parameters. Their
 nodes or states also carry the label of the operating rules (the state of
 the modulations and the counters of the day), and the moves between the
 labels are those of the rules. They solve all the formulations of the
-rules alike, since these describe the same schedules. Of course, with the
-labels the search by bounds of `NuclearUnitDPSolver` still gives the value
-of `intBoundPrune` 0, but its schedule may be another one of the same
-value, since the on nodes dominated by another one of the same instant
-make the ties go otherwise.
+rules alike, since these describe the same schedules. The costs of the
+rules that a decomposition writes in the `Objective` may be negative, and
+the two `:Solver`s are exact for any sign (since SMS++ 0.9.0), while the
+rows of the formulations bound the starts of the downward modulations and
+the deep decreases only from below, so that their optimum is then lower.
+Of course, with the labels the search by bounds of `NuclearUnitDPSolver`
+still gives the value of `intBoundPrune` 0, but its schedule may be
+another one of the same value, since the on nodes dominated by another one
+of the same instant make the ties go otherwise.
 
 *`InvestmentBlock`.* Its `InvestmentFunction` is the value
 $$
