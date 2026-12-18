@@ -8,8 +8,9 @@ We are concerned in this recipe with the smallest illustration of the
 reoptimization theme of SMS++ (Chapters [8](08-modification-janus.md#ch-8)
 and [13](13-function-family.md#ch-13)): a Binary Knapsack is solved by the
 specialized `DPBinaryKnapsackSolver`, then its data are changed
-*incrementally* and it is solved again, the `:Solver` restarting its dynamic
-program from a stored intermediate state rather than from the beginning.
+*incrementally* and it is solved again. In the second solve, the `:Solver`
+restarts its dynamic program from a stored intermediate state rather than
+from the beginning.
 The tester of `BinaryKnapsackBlock`
 exercises the same `chg_*()` paths, and compares the results of all the
 `:Solver`s that its `BlockSolverConfig` attaches (the exact ones must agree
@@ -67,7 +68,7 @@ bkb.unregister_Solver( solver , /* deleteold = */ true );
 The `DPBinaryKnapsackSolver` first sets the items whose value is decided a
 priori, i.e., those fixed by the user, those with a nonnegative weight and a
 nonpositive profit, those with a nonpositive weight and a nonnegative
-profit, and the integer ones heavier than the capacity that remains; it also
+profit, and the integer ones heavier than the capacity that remains. Also, it
 turns the items with negative weight and profit into items with positive
 ones. It then has $N$ items of integer weights $w_i \ge 0$ and profits
 $p_i$, some of them marked as preprocessed, and a residual capacity $C$,
@@ -102,21 +103,22 @@ slices).
 Algorithm R2.1 is implemented by `compute()` in
 [`DPBinaryKnapsackSolver.cpp`](https://gitlab.com/smspp/binaryknapsackblock/-/blob/develop/src/DPBinaryKnapsackSolver.cpp),
 with `process_outstanding_Modification()` (lines 2-3), `preprocessing()` (line
-4) and `dynamic_programming()` (lines 5-11), which also record at line 9 which
-term gives the maximum, so as to rebuild the optimal solution backwards from
-$L_N$; this record takes one bit per entry (since 0.9.0; before, one byte),
-and with $N + 1$ rows of up to $C + 1$ entries it is most of the memory of
-the Solver. They then add to the value the profit of the items preprocessed at 1,
-and fill the continuous items, if any, by a greedy algorithm on the capacity
-left by each entry of $L_N$. The index $i_0$, i.e., the first item whose data
-the pending `Modification`s change, is set to 0 by a larger capacity, a
-smaller weight (given by range; given by subset, only a smaller negative
-weight), an item no longer fixed, a change of the integrality and a change of
-the sense of the objective. It is set to $N$ by a decrease of the capacity
-with no other change, after which the recursion restarts from the stored
-slice of index $\lfloor N / s \rfloor s$ (which is $L_N$ itself when $s$
-divides $N$, as with `dblReopt` 0 or 1). The restart at line 3 is exact
-whenever the residual capacity does not grow, as we now show.
+4) and `dynamic_programming()` (lines 5-11). The latter also records at line
+9 which term gives the maximum, so as to rebuild the optimal solution
+backwards from $L_N$; this record takes one bit per entry (since SMS++ 0.9.0;
+before, one byte), and with $N + 1$ rows of up to $C + 1$ entries it is most
+of the memory of the Solver. Then, `compute()` adds to the value the profit
+of the items preprocessed at 1, and fills the continuous items, if any, by a
+greedy algorithm on the capacity left by each entry of $L_N$. The index
+$i_0$, i.e., the first item whose data the pending `Modification`s change, is
+set to 0 by a larger capacity, a smaller weight (given by range; given by
+subset, only a smaller negative weight), an item no longer fixed, a change of
+the integrality and a change of the sense of the objective. It is set to $N$
+by a capacity that does not grow, with no other change; the recursion then
+restarts from the stored slice of index $\lfloor N / s \rfloor s$, which is
+$L_N$ itself when $s$ divides $N$ (as with `dblReopt` 0 or 1). As we now
+show, the restart at line 3 is exact whenever the residual capacity does not
+grow.
 
 <span id="lem-R2-1"></span>**Lemma R2.1.** *Let a change of the data leave
 unchanged the weight, the profit, the fixing and the integrality of the items
@@ -155,15 +157,16 @@ set $i_0 = 0$.
 
 The parameter `intBoundPrune` (since SMS++ 0.9.0, 0 by default) turns
 [Algorithm R2.1](R2-knapsack-reopt.md#alg-R2-1) into a branch-and-bound on
-the states of the table: with 1, an entry $L_i(j)$ is not expanded when
-$L_i(j) + U_i(C - j)$ is below the best solution found so far, $U_i(c)$ being
-the Dantzig bound of the items still to be decided with capacity $c$, i.e.,
-the value of the continuous relaxation of their knapsack. Since every
-completion of the entry is feasible for that relaxation, no entry on an
-optimal path is pruned, and the optimal value and the solution are those of
-the full table; each column then keeps the list of its entries rather than
-the whole slice, and therefore no slice is stored, and a solve after one with
-`intBoundPrune` restarts from the first item whatever `dblReopt` says.
+the states of the table. If it is nonzero, an entry $L_i(j)$ is not expanded
+when $L_i(j) + U_i(C - j)$ is below the value of the best solution found so
+far (up to a tolerance for the rounding), $U_i(c)$ being the Dantzig bound of
+the items still to be decided with capacity $c$, i.e., the value of the
+continuous relaxation of their knapsack. Since any completion of the entry is
+feasible for that relaxation, no entry on an optimal path is pruned, and the
+optimal value and the solution are those of the full table. However, a
+pruned column is not one of the full table, and therefore no slice is stored:
+a solve after one with `intBoundPrune` restarts from the first item, whatever
+the value of `dblReopt`.
 
 ## Walk-through
 
@@ -252,6 +255,80 @@ through the concrete type can also be issued by *string name* on a base
               Block::Range( 2 , 3 ) , eModBlck , eModBlck );
 ```
 
-This is how type-agnostic machinery (the `DataMapping`s of a
-`StochasticBlock`, a meta-configuration driver) changes the data of a
-`BinaryKnapsackBlock` without a compile-time dependency on its type.
+In the same way, type-agnostic machinery (e.g., the `DataMapping`s of a
+`StochasticBlock`, or a meta-configuration driver) changes the data of a
+`BinaryKnapsackBlock` with no compile-time dependency on its type.
+
+*The core dynamic program and its reoptimization.* The same re-solves
+can be left to `CoreDPBinaryKnapsackSolver`, which does not fill the
+table of `DPBinaryKnapsackSolver`. With the items ordered by
+non-increasing efficiency $e_i = p_i / w_i$, it starts from the break
+solution $\bar{x}$, which takes them in this order up to the first one,
+$b$, that does not fit. As in the MINKNAP algorithm of [Pisinger
+1997](Z-bibliography.md#ref-pisinger1997), only the deviations from
+$\bar{x}$ are then enumerated (items $i < b$ removed, items $i \geq b$
+added), and only the states $(p, w)$ that no other state dominates are
+kept. Its memory is therefore that of the states instead of the $O(nC)$
+of the table, which makes the Solver usable when $C$ is large. A state is
+pruned by the continuous bound of [Dantzig
+1957](Z-bibliography.md#ref-dantzig1957). The enumeration stops when the
+incumbent reaches the bound $U_2$ of [Martello and Toth
+1977](Z-bibliography.md#ref-martello1977) (the larger of the two
+continuous bounds with $x_b = 0$ and with $x_b = 1$) or, once the states
+are more than `intSurrTrigger` (2000 by default), the surrogate bound of
+COMBO ([Martello et al. 1999](Z-bibliography.md#ref-martello1999)), i.e.,
+for an integer multiplier $s$ of the right sign,
+$$\max \Big\{ \sum_i p_i x_i \;:\; \sum_i (w_i + s) x_i \leq C + s k
+\,,\; x \in [0, 1]^n \Big\}$$
+minimized over $s$. This relaxes the capacity together with a
+cardinality constraint $\sum_i x_i = k$, and it is used only when the
+number of items of an improving solution can take one of two values only.
+With `intSurrogate` 1 the surrogate problem only gives a bound, while
+with the default 2 it is also solved exactly by the same enumeration, and
+its optimum may then certify or raise the incumbent. The parameter
+`intSurrAdapt` (1 by default) is a bit mask: with bit 0 the search of $s$
+first tries the end of its range next to $s = 0$, where the surrogate
+problem is the continuous relaxation, and stops there if the gradient points
+to that end, while bit 1 (off by default) gives the exact solve a budget of
+twice the states generated so far.
+
+All the other components are on by default and exact; hence, they may
+change the running time, but not the optimum. First, the classical
+reduction (`intReductionFix`) fixes at its value in $\bar{x}$ an item
+whose bound $\bar{p} \pm p_i + (C - \bar{w} \mp w_i) e_b$ cannot
+beat the incumbent; `intLazyCore` applies it before the enumeration,
+and finds $b$ by the quickselect of [Balas and Zemel
+1980](Z-bibliography.md#ref-balas1980) instead of sorting the instance.
+Then, as in RECORD ([da Silva et al.
+2026](Z-bibliography.md#ref-dasilva2026)), `intDominanceFix` fixes the
+items that an item already found useless dominates (with the default 2 it
+marks them all at once, with 1 it checks each item against the last
+useless one). Finally, `intDPExtension` skips an item whose expansion
+cannot produce a state, and `intPrimalHeur` runs heuristics during the
+enumeration.
+
+Reoptimization is controlled by `intReopt`, which is 0 (i.e., none) by
+default. With 1, the previous optimal solution $\bar{x}$, repaired to the
+new data, is the first incumbent. With 2, no solve is done when the
+changes cannot have made another solution better than $\bar{x}$, i.e.,
+when the core is the same, the capacity is not larger, no weight is
+smaller, $\bar{x}$ is still feasible, no taken item has less profit and
+no other one has more. With 3, the same holds also when some items $k$
+changed against $\bar{x}$, provided that for each of them the Lagrangian
+bound with the multiplier $\lambda = e_b$ and $x_k = 1 - \bar{x}_k$,
+$$\lambda C + (p_k - \lambda w_k)(1 - \bar{x}_k) + \sum_{i \neq k}
+\max \{ 0 , p_i - \lambda w_i \} ,$$
+cannot beat $\bar{x}$ (since a better solution has to flip one of them).
+With 4, the items that fail this test are tried again with the bound
+$U_2$, which takes into account that an item as large as the capacity is
+either taken whole or not at all, as it happens in the subproblems of the
+Lagrangian relaxation of the facility location problems of [Recipe
+R4](R4-cfl-lagrangian.md#rec-R4). With 5, the same conditions are checked
+on the original items instead of on the core, and therefore the
+certificate survives a change of the core (e.g., at the nodes of a
+branch-and-bound). These certificates are our construction, each level
+adding sufficient conditions for $\bar{x}$ to stay optimal, and only the
+pure 0-1 case (no continuous variable) is warm started.
+`COMBOBinaryKnapsackSolver` and `RECORDBinaryKnapsackSolver` derive from
+`CoreDPBinaryKnapsackSolver` and hand its integer core to COMBO and to
+RECORD, with the same `intReopt`.

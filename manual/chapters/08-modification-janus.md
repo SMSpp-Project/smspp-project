@@ -8,10 +8,10 @@ We are concerned in this chapter with the way in which the changes of a
 abstract representation of a `Block` can change after a `:Solver` has been
 attached. [Chapter 6](06-solver.md#ch-6) introduced the list of pending
 `Modification`s through which the changes arrive; here we make the machinery
-precise and prove the properties of the delivery on which `:Block`s and
-`:Solver`s rely, and we state the discipline by which a `:Block` keeps its two
-faces in step (the *Janus discipline*), together with the parameters of type
-`ModParam` by which the user tunes it.
+precise, and we prove the properties of the delivery on which `:Block`s and
+`:Solver`s rely. We also state the discipline by which a `:Block` keeps its
+two faces in step (the *Janus discipline*), together with the parameters of
+type `ModParam` by which the user tunes it.
 
 After the concept ([§8.1](08-modification-janus.md#sec-8-1)) and the
 hierarchy of the classes ([§8.2](08-modification-janus.md#sec-8-2)), we
@@ -52,14 +52,14 @@ drops its pointer.
 Two methods are involved: `Block::add_Modification( sp_Mod , ChnlName )`,
 which routes a new `Modification` to whoever is listening, and
 `Solver::add_Modification( sp_Mod & )`, which appends it to the list of the
-`:Solver`. The first is called by the `:Block`, or by one of its `Variable`s,
+`:Solver`. The former is called by the `:Block`, or by one of its `Variable`s,
 `Constraint`s and `Function`s (which hold a pointer to the object that
-observes them, ultimately the `Block`); the second is called by the `Block` on
-behalf of the `:Solver`.
+observes them, ultimately the `Block`), while the latter is called by the
+`Block` on behalf of the `:Solver`.
 
 ## 8.2 The hierarchy of Modifications {#sec-8-2}
 
-The class `Modification` is the abstract base; its main derived
+In this hierarchy `Modification` is the abstract base, and its main derived
 classes, all in [`SMS++/include/Modification.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Modification.h), are the following.
 
 - `Modification` (line 357) carries the `changes()` bit mask, a coarse
@@ -69,16 +69,17 @@ classes, all in [`SMS++/include/Modification.h`](https://gitlab.com/smspp/smspp/
   derived directly from it); the concrete derived classes describe
   *what* has changed, and their method `get_Block()` returns the
   `Block` that has changed.
-- `AModification` (line 739) is the base of every "abstract" `Modification`,
+- `AModification` (line 739) is the base of the "abstract" `Modification`s,
   i.e., of those issued by the abstract representation when a `Variable` is
   fixed, a `Constraint` is relaxed, a coefficient of a `Function` is changed,
   and so on. Its `concerns_Block()` is stored in the object, `true` by
   default, and `concerns_Block( false )` resets it; the value `true` means
   that the receiving `:Block` has to react
   (cf. [§8.4](08-modification-janus.md#sec-8-4)).
-- `NModification` (line 814) is the "nuclear" `Modification`, the base
-  of the few cases in which the content of an object is replaced
-  altogether.
+- `NModification` (line 814) is the "nuclear" `Modification`, whose
+  `changes()` is `eModAll`: it signals that so much has changed in an object
+  that the `Modification`s pending on it need (or can) no longer be
+  processed, and therefore it has priority over them.
 - `NBModification` (line 864) is the "nuclear `Block`" one, issued by
   `load( ... )` and `deserialize( ... )` of a `:Block` when the `Block` has
   been loaded anew, so that any previous computation has to be discarded (its
@@ -87,14 +88,18 @@ classes, all in [`SMS++/include/Modification.h`](https://gitlab.com/smspp/smspp/
 - `GroupModification` (line 931), derived from `AModification`,
   bundles several `Modification`s (its `sub_Modifications()`) into
   one; a receiving `:Solver` can react to each of them in turn or to
-  the group at once. Every `GroupModification` enters the system
+  the group at once. A `GroupModification` always enters the system
   through the channels of [§8.6](08-modification-janus.md#sec-8-6), i.e.,
   through `open_channel()`, which constructs one or adopts the one it is
   given.
 - `VariableGroupMod` (line 1107) is a `GroupModification` that groups
-  the `Modification`s of several `Variable`s.
+  the `Modification`s (of the `Constraint`s and of the `Objective`) brought
+  about by a significant change of one or more `Variable`s, typically their
+  addition or removal, so that a `:Solver` able to recognize it may react
+  to all of them at once (`PolyhedralFunctionBlock`, for instance, issues
+  one).
 
-Each concrete `:Block` typically defines `:Modification`s for the
+A concrete `:Block` typically defines `:Modification`s for the
 changes that its physical representation supports. For `MCFBlock` they
 are `MCFBlockMod` ([`MCFBlock.h:2435`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2435)), the base of all its physical
 changes, and its two derived classes. `MCFBlockRngdMod`
@@ -119,8 +124,8 @@ the bit `eModPhys`; their `concerns_Block()` is `false`, since the
 change of the `:Block` has already happened when the `Modification` is
 constructed. A specialized `:Solver` processes them by recomputing
 what it can: a change of costs of an `MCFBlock`, for instance, issues
-an `MCFBlockRngdMod` of type `eChgCost` with the range of the changed
-arcs, the new costs being read from the `:Block`
+an `MCFBlockRngdMod` of type `eChgCost` that carries only the range of
+the changed arcs, and the `:Solver` reads the new costs from the `:Block`
 ([`MCFBlock.h:1772-1825`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1772-1825)).
 
 The *abstract* stream consists of the `Modification`s issued by the
@@ -139,10 +144,10 @@ stream and has no use for the physical one (it would not know what to do with
 an `MCFBlockRngdMod`); since it declares that it reads only the abstract
 kinds, the physical `Modification`s do not even reach it ([Lemma
 8.1](08-modification-janus.md#lem-8-1)). Conversely, a specialized `:Solver`
-typically processes the physical stream, and it must ignore the abstract
-`Modification`s that come from a change that has produced both (reacting to
-the same change twice would be wrong), which it can do by declaring through
-`concerned_by()` that it reads `eModPhys` only (as the
+typically processes the physical stream, and it must then ignore the abstract
+`Modification`s that come from a change that has produced both, since
+reacting to the same change twice would be wrong. This it can do either by
+declaring through `concerned_by()` that it reads `eModPhys` only (as the
 `:BinaryKnapsackSolver`s do), or by skipping them in its code (as `MCFSolver`
 does).
 
@@ -175,22 +180,24 @@ the kinds (`eModAnything`) or if `c` changes everything (`eModAll`).
 Otherwise, it is `true` if `c` is physical and `reads` comprises
 `eModPhys`, or if `c` is abstract and has a kind in common with
 `reads`; a `GroupModification` is of concern if any of its
-sub-`Modification`s is (`is_of_concern_to()`).
+sub-`Modification`s is (`is_of_concern_to()`), while an empty one is tested
+on its own `changes()` as any other `Modification`.
 
 <span id="lem-8-1"></span>**Lemma 8.1** (Delivery). *Let `mod` be passed to
 `Block::add_Modification( mod , 0 )` of a `Block` $B$ with no default
 channel set in $B$ or in its ancestors, and let the overrides of
 `add_Modification()` of the `:Block`s on the path from $B$ to the root
 call the base method with the same `mod` and channel 0. Then a
-`Solver` $S$ receives `mod` (once) if and only if $S$ is registered
+`Solver` $S$ receives `mod` (once, if $S$ is registered with one `Block`
+only) if and only if $S$ is registered
 with $B$ or with one of its ancestors and `mod` is of concern to
 `S.concerned_by()`; no other `Solver` receives it.*
 
 *Proof.* Let $B = B_0, B_1, \dots, B_h$ be the path from $B$ to the root. A
 call on $B_k$ forwards `mod` to $B_{k+1}$ (through the override, which calls
 the base method again) and then hands it to the `Solver`s of $B_k$ that are
-concerned, so the calls form a chain along the path, each $B_k$ being visited
-at most once. If `anyone_there()` is `false` on $B_k$, then by [Lemma
+concerned, so the calls form a chain along the path, in which each $B_k$ is
+visited at most once. If `anyone_there()` is `false` on $B_k$, then by [Lemma
 4.1](04-block.md#lem-4-1) no `Solver` is registered with $B_k$ or with any of
 its ancestors, and the chain stops there with no `Solver` missed; otherwise
 the chain proceeds. Hence the `Solver`s visited are those registered with the
@@ -198,11 +205,13 @@ $B_k$ reached, which comprise all those registered on the path that can exist,
 and each of them is handed `mod` once, if and only if the test of concern
 succeeds. A `Solver` registered elsewhere is never visited. $\square$
 
-Since `register_Solver()` refuses to register a `Solver` twice with the same
-`Block`, and a `Solver` is attached to one `Block` at a time (`set_Block()`),
-"once" is literal. A `Solver` that has called `inhibit_Modification( true )`
-is still handed `mod`, but discards it. A
-`:Solver` relies on [Lemma
+Since `register_Solver()` silently ignores a second registration of the same
+`Solver` with the same `Block`, "once" is literal as long as the `Solver` is
+registered with a single `Block`, which is the intended use (`set_Block()`
+records one `Block` only). However, nothing prevents registering it with two
+`Block`s on the same path, in which case it is handed `mod` once for each of
+them. Also, a `Solver` that has called `inhibit_Modification( true )` is
+still handed `mod`, but discards it. A `:Solver` relies on [Lemma
 8.1](08-modification-janus.md#lem-8-1) when it treats its pending list as the
 exact record of the changes of its target that are of concern to it.
 
@@ -211,12 +220,13 @@ exact record of the changes of its target that are of concern to it.
 Whoever processes a `Modification` (a `:Solver` going through its pending
 list, the override of `add_Modification()` of a `:Block`, a `Solution` that
 has to `adapt()` to it) has first to recognize its type, since what it needs
-to know is in the derived class. The natural tool is a `dynamic_cast`, tried
-against each of the few types that the receiver can handle. This is not free:
-a `:Solver` dispatches the same few types a great many times, and when the
-classes come from different shared libraries a `dynamic_cast` may have to
-compare the names of the types instead of their addresses. For this reason the
-core provides (since SMS++ 0.9.0) the two functions
+to know is in the derived class. In C++ the natural tool is a `dynamic_cast`,
+tried against each of the few types that the receiver can handle. However,
+this is not free, since a `:Solver` usually dispatches the same few types a
+great many times, and when the classes come from different shared libraries a
+`dynamic_cast` may have to compare the names of the types instead of their
+addresses. For this reason the core provides (since SMS++ 0.9.0) the two
+functions
 
 ```cpp
 template< class P , class B >
@@ -249,11 +259,11 @@ type).
 It is implemented by `memo_cast()`
 ([`SMSTypedefs.h:111-147`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L111-147)), while `memo_pointer_cast()` applies it
 to the stored pointer and returns a `std::shared_ptr` that shares the
-ownership of `p`. The table is `thread_local`, and therefore it needs no
-lock; its keys are the addresses of the `std::type_info` objects, and since a
-type may have a distinct one in each shared library, at worst it gets one
-entry per library, each with a correct value. The correctness of the
-remembered offset rests on the layout of the classes, as follows.
+ownership of `p`. Since the table is `thread_local`, it needs no lock; its
+keys are the addresses of the `std::type_info` objects, and since a type may
+have a distinct one in each shared library, at worst it gets one entry per
+library, each with a correct value. Whether the remembered offset is correct
+depends on the layout of the classes, as follows.
 
 <span id="lem-8-2"></span>**Lemma 8.2** (Remembered casts). *Let a thread
 make calls `memo_cast< T * >( p )` with the same pair (`T`, `B`), and let
@@ -273,7 +283,7 @@ is complete or (while it is being constructed, when `typeid` gives $D$) a part
 of a larger one. Hence, for all the calls with the same key $k$, either the
 cast fails or its result lies at the same distance $\delta$ from `p`. The
 first call with key $k$ makes the cast and stores FAIL or $\delta$ (lines
-6-8), and this call and every later one with key $k$ return null or `p` $+\,
+6-8), and this call and all the later ones with key $k$ return null or `p` $+\,
 \delta$ (lines 9-10), i.e., the result of `dynamic_cast`. Since the table
 belongs to the thread, no other thread writes into it in between. $\square$
 
@@ -287,23 +297,24 @@ type $D$ may point to different `B` subobjects, at different distances from
 the result, under the same key. In the hierarchies on which the modules of
 SMS++ use it (those of `Modification`, `Variable`, `Function`, `Constraint`,
 `Objective` and `Block`) no class has a virtual base and, as far as their
-headers show, none derives twice from the same class. The virtual bases are in
-hierarchies of `Solver` (e.g., `BinaryKnapsackSolver` derives virtually from
+headers show, none derives twice from the same class. Virtual bases do occur
+in hierarchies of `Solver` (e.g., `BinaryKnapsackSolver` derives virtually from
 `Solver`, and `RelaxationSolver` from `ChangeSolver`), on which `memo_cast()`
 is not used.
 
-The core uses it almost everywhere it recognizes a type in this way, starting
-from `Solver::add_Modification()`, which tests for an `NBModification` by
+In the core it is used almost everywhere a type is recognized in this way,
+starting from `Solver::add_Modification()`, which tests for an `NBModification` by
 `memo_pointer_cast()` to empty the pending list
-([`Solver.h:2281-2293`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2281-2293)).
+([`Solver.h:2285-2298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2285-2298)).
 A new `:Solver`, `:Block` or `:Solution` can do the same wherever it would
 write `dynamic_cast` or `std::dynamic_pointer_cast` on a `Modification`
 ([Appendix C](C-writing-modification.md#app-C)).
 
 ## 8.4 The Janus discipline {#sec-8-4}
 
-A change of the data of a `:Block` can originate from either face. The
-user may call a method of the `:Block` that changes its data, such as
+A change of the data of a `:Block` can originate from either face. On the
+physical one, the user may call a method of the `:Block` that changes its
+data, such as
 `MCFBlock::chg_cost( NCost , arc , issueMod , issueAMod )`, which
 changes the physical data and issues a physical `Modification` (an
 `MCFBlockRngdMod`). If the abstract representation has been
@@ -315,8 +326,8 @@ since the `:Block` has already applied the change. Alternatively, the
 user (or a `:Solver`) may change the abstract representation directly,
 say by `x[ a ].is_fixed( true , eModBlck )`, which fixes the flow of
 arc $a$ (at 0, the abstract way of *closing* the arc), or by changing
-a `Function` that carries an abstract `Constraint` or `Objective`. The
-abstract object then issues the corresponding abstract `Modification`,
+a `Function` that carries an abstract `Constraint` or `Objective`. This
+object then issues the corresponding abstract `Modification`,
 with `concerns_Block() == true`, and passes it to the
 `add_Modification()` of its `Block`. The override of the latter is
 expected to *intercept* it, i.e., to recognize a change it knows how
@@ -330,7 +341,7 @@ made on either of them is propagated to the other one. Hence,
 specialized and general-purpose `:Solver`s alike receive the
 `Modification`s of the face they read. The scheme of the override is
 fixed by the comment of `Block::add_Modification()`
-([`Block.h:5817-5828`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5817-5828)).
+([`Block.h:5824-5834`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5824-5834)).
 
 <span id="alg-8-3"></span>**Algorithm 8.3** (the override of
 `add_Modification()` in a `:Block`).
@@ -358,11 +369,11 @@ physical `Modification` is issued as under `eNoBlck`
 to `eNoBlck` (`Observer::un_ModBlock()`), since the `:Block` has
 already applied the change.
 
-### The abstract Modification reaches its Block at once
+### Immediacy of the abstract Modifications
 
-This scheme relies on one property: the abstract `Modification` reaches its
-`:Block` *immediately*, before it can be packed into any `GroupModification`
-(cf. [Lemma 8.3](08-modification-janus.md#lem-8-3) below). Were it buffered,
+This scheme relies on the abstract `Modification` reaching its `:Block`
+*immediately*, before it can be packed into any `GroupModification` (cf.
+[Lemma 8.3](08-modification-janus.md#lem-8-3) below). Were it buffered,
 i.e., packed into an open `GroupModification` (cf.
 [§8.6](08-modification-janus.md#sec-8-6)) and delivered only when the group is
 closed, the abstract representation might have undergone arbitrarily many
@@ -427,9 +438,9 @@ We can now state what the discipline guarantees. We call a `:Block` $B$
 change the physical data, called with `issueAMod` other than `eDryRun` while
 the corresponding part of the abstract representation exists, applies the same
 change to the abstract representation, through the methods of the latter and
-with the parameter `un_ModBlock( issueAMod )`; with `issueAMod == eDryRun` it
-changes only the physical data, and in both cases it issues its physical
-`Modification` if and only if `issue_pmod( issueMod )` holds. (J3) For each
+with the parameter `un_ModBlock( issueAMod )`. With `issueAMod == eDryRun`
+the method changes only the physical data, and in both cases it issues its
+physical `Modification` if and only if `issue_pmod( issueMod )` holds. (J3) For each
 abstract change that the override accepts, the physical change it makes is the
 one that, by (J2), would have produced that same abstract change. We say that
 the two faces of $B$ are *consistent* when the abstract representation is the
@@ -465,19 +476,18 @@ with `concerns_Block() == false`, and the abstract one is then forwarded with
 8.1](08-modification-janus.md#lem-8-1), each of them reaches each listening
 `Solver` at most once. $\square$
 
-We remark that the hypotheses of case (b) are not idle. An abstract
-change made with `eNoBlck` issues a `Modification` with
-`concerns_Block() == false`, which the override of $B$ forwards
-without translating it, and one made with `eNoMod` issues none: in
-both cases the abstract representation changes and the physical one
-does not, and the faces are no longer consistent. Hence the abstract
-representation of a `:Block` is to be changed with `eModBlck` (the
-default) by anyone but the `:Block`. Similarly, when the override
-*refuses* a change (see below), the abstract representation has
-already been changed when the exception is thrown, and the faces are
-left inconsistent; the exception is meant to stop a program that
-relies on a change that the `:Block` cannot represent, not to be
-caught and ignored.
+We remark that the hypotheses of case (b) are not idle. An abstract change made
+with `eNoBlck` issues a `Modification` with `concerns_Block() == false`, which
+the override of $B$ forwards without translating it, and one made with `eNoMod`
+issues none: in both cases the abstract representation changes and the physical
+one does not, and the faces are no longer consistent. Hence, anyone but the
+`:Block` is to change its abstract representation with `eModBlck` (the
+default). Similarly, when the override *refuses* a change (see below), the
+abstract representation has already been changed when the exception is thrown,
+and the faces are left inconsistent. The exception is therefore meant to stop a
+program that relies on a change which the `:Block` cannot represent, and a
+program that catches it cannot go on using the `:Block` as if the change had
+been made.
 
 ### Refusing an abstract change
 
@@ -486,19 +496,20 @@ translate. `MCFBlock`, for instance, does not allow arcs to be added or
 removed through the abstract representation, since this would require changing
 the structure of the flow conservation `FRowConstraint`s; nor does it allow a
 flow `ColVariable` to be fixed at a value other than 0, or its type to be
-changed. The refusal is explicit: the override throws `std::invalid_argument`
-(or `std::logic_error`, for a change of the type of a flow `ColVariable` or
-the fixing of a deleted arc) with a message that describes what was refused.
-The convention is therefore to fail loudly: a `:Block` that wants to support
-a particular abstract change must do so explicitly.
+changed. In all these cases its override throws `std::invalid_argument` (or
+`std::logic_error`, for a change of the type of a flow `ColVariable` or the
+fixing of a deleted arc) with a message that describes the change refused.
+This is the convention for any `:Block`: an abstract change that its override
+does not handle explicitly is to be refused by an exception, since the program
+would otherwise go on with two inconsistent faces.
 
 ## 8.5 The four values of `ModParam` {#sec-8-5}
 
-Every method that may issue a `Modification` takes one or two
+A method that may issue a `Modification` takes one or two
 parameters of type `ModParam`: `issueMod` for the physical
-`Modification` and `issueAMod` for the abstract one. The default is
+`Modification` and `issueAMod` for the abstract one. Their default is
 `eModBlck` for the methods of the abstract representation
-(`ColVariable::is_fixed()`, the methods of `RowConstraint` and of
+(`Variable::is_fixed()`, the methods of `RowConstraint` and of
 `LinearFunction`, and so on), and `eNoBlck` for the methods of the
 `:Block`s that change their physical data (`MCFBlock::chg_cost()` and
 so on). The enum `amododification_type` ([`Modification.h:1237-1242`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Modification.h#L1237-1242))
@@ -509,7 +520,7 @@ has four values, listed in
 
 | `ModParam` | Value | Meaning |
 |---|---|---|
-| `eDryRun` | 0 | The method does *not* make the change, and therefore issues no `Modification`; it serves to switch off one face of a method that changes both, when the change on that face has already been made by other means. For the `issueMod` of such a method the meaning is the one the `:Block` documents (for `MCFBlock`, no physical `Modification` is issued, while the data still follow the abstract change, see [`MCFBlock.h:1758-1769`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1758-1769)). |
+| `eDryRun` | 0 | The method does *not* make the change, and therefore issues no `Modification`; it serves to switch off one face of a method that changes both, when the change on that face has already been made by other means. For the `issueMod` of such a method the meaning is the one the `:Block` documents (for `MCFBlock`, no physical `Modification` is issued, and the physical data are changed only by those methods that change them together with the abstract representation, see [`MCFBlock.h:1758-1769`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1758-1769)). |
 | `eNoMod` | 1 | The method makes the change but issues no `Modification`; to be used only when it is certain that neither the `:Block` nor any `:Solver` will ever need the information (typically, while a new `:Block` is filled in, before any `:Solver` is attached). |
 | `eNoBlck` | 2 | The method makes the change and issues the `Modification` only if anyone is listening (`anyone_there()`), with `concerns_Block() == false`, by which the receiving `:Block` knows not to apply the change again to its physical representation. |
 | `eModBlck` | 3 | The method makes the change and issues the `Modification` whether or not anyone is listening, with `concerns_Block() == true`, so that the `:Block` applies the change to its physical face if needed; it is the default of the abstract representation. |
@@ -527,11 +538,11 @@ are on channel 0, and the channels need not be touched.
 
 ## 8.6 Channels and `GroupModification` {#sec-8-6}
 
-So far, a `Modification` has been dispatched the moment it is issued.
-This is the default, but SMS++ also provides a mechanism to *batch* a
-set of related `Modification`s and deliver them together, as a single
-`GroupModification`; the mechanism is that of the *channels*
-([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5859-5898`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5859-5898)).
+So far, a `Modification` has been dispatched the moment it is issued, which
+is the default; however, SMS++ also provides, through the *channels*
+([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5865-5904`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5865-5904)),
+a mechanism to *batch* a set of related `Modification`s and deliver them
+together, as a single `GroupModification`.
 
 ### Opening and closing a channel
 
@@ -550,29 +561,29 @@ A `Modification` is sent *on* the channel `c` by passing `make_par( issueMod ,
 c )` to the method that issues it, or by setting `c` as the *default channel*
 of the `Block` with `set_default_channel( c )`, after which a plain `eModBlck`
 or `eNoBlck` is routed to `c`. The content of a channel can also be thrown
-away: `close_channel( c , force , true )` deletes what `close_channel( c ,
-force )` would have dispatched, and nobody receives anything.
-`clear_channel( c )`, instead, empties the current group of the channel and
-leaves it open, which keeps a long sequence of changes known to have no net
-effect from piling up in it.
+away by `close_channel( c , force , true )`, which deletes the level that
+`close_channel( c , force )` would finalize. In root mode or if forced (see
+below) this is the whole tree of groups of the channel, which is then closed;
+otherwise, it is only the innermost group, which is removed from its father.
+In both cases nobody receives anything. Instead, `clear_channel( c )` empties
+the current group of the channel and leaves it open, which keeps a long
+sequence of changes known to have no net effect from piling up in it.
 
 ### Nesting
 
-Calling `open_channel( c )` with the name `c` of a channel that is
-already open does not open an independent channel, but *nests* a new
-`GroupModification` into the one currently associated with `c`, which
-becomes its father; the `Modification`s sent on `c` then go into the
-inner group. `close_channel( c )` closes only the innermost group, and
-the channel goes back to the group above it, whose content now
-comprises the closed group. Only when the outermost group (the one
-created by `open_channel( 0 )`) is closed, or when a closure is
-forced (`force == true`), is the nested structure dispatched;
-this allows trees of related `Modification`s of any depth.
-`open_channel()` also accepts a pointer to a `GroupModification` (or
-to an object of a derived class), which is then adopted as the group
-being opened, and which allows the caller to attach to the group
-information that a `:Solver` or a `:Block` may find useful when
-processing it.
+Calling `open_channel( c )` with the name `c` of a channel that is already
+open *nests* a new `GroupModification` into the one currently associated with
+`c`, which becomes its father, and the `Modification`s sent on `c` then go
+into the inner group. `close_channel( c )` closes only the innermost group,
+and the channel goes back to the group above it, whose content now comprises
+the closed group. The nested structure is dispatched only when the outermost
+group (the one created by `open_channel( 0 )`) is closed, which we call a
+closure in *root mode*, or when a closure is forced (`force == true`); hence,
+the related `Modification`s can form trees of any depth. `open_channel()`
+also accepts a pointer to a `GroupModification` (or to an object of a derived
+class), which is then adopted as the group being opened; in this way the
+caller can attach to the group information that a `:Solver` or a `:Block`
+may find useful when processing it.
 
 This behavior is captured by the following statement, where a
 *session* of a channel `c` defined in a `Block` $D$ is the sequence of
@@ -583,14 +594,14 @@ forced) of `c`, with no `close_channel( c , ... , true )` and no
 <span id="lem-8-4"></span>**Lemma 8.4** (Channels). *Let a session of a
 channel `c` defined in $D$ be given, during which the `Modification`s sent on
 `c` are issued in $D$ or in its descendants, and the overrides on the way call
-the base method with the channel they received. Then: (i) at the end of the
-session, a single `GroupModification` $G$ is passed to the qualified
+the base method with the channel they received. Then the following hold.
+(i) At the end of the session, a single `GroupModification` $G$ is passed to the qualified
 `Block::add_Modification()` of $D$, and the `GroupModification`s nested in $G$
 correspond one to one to the calls of `open_channel( c )` of the session, each
-being the father of those opened while it was the current one; (ii) every
+being the father of those opened while it was the current one. (ii) Every
 `Modification` sent on `c` during the session is a sub-`Modification` of
 exactly one group of $G$, namely the one current when it reached $D$, in the
-order in which it reached $D$; (iii) a `Solver` registered with the issuer or
+order in which it reached $D$. (iii) A `Solver` registered with the issuer or
 with a `Block` between it and $D$ ($D$ excluded) receives each such
 `Modification` immediately and alone, while one registered with $D$ or with an
 ancestor of $D$ receives it only inside $G$, once, if $G$ is of concern to it,
@@ -632,38 +643,41 @@ true` its closure raises that of its father, up to the root, and the
 therefore the test of concern of [Lemma 8.1](08-modification-janus.md#lem-8-1)
 sees what the group changes altogether.
 
-### What the channels are for
+### Purpose of the channels
 
 Their purpose is to help a `:Solver` when several changes are
-*correlated* and are best reacted to together. The prototypical
+*correlated* and are best reacted to together. A typical
 example is the change of all the coefficients of a "column" of a
 model, which live in several `Constraint`s (in the `Function`s that
-carry them); the change thus produces one `Modification` per
+carry them), and which therefore produces one `Modification` per
 `Constraint`. A `:Solver` that receives them one at a time may redo
 expensive bookkeeping once per `Modification`, while one that receives
-them as a single `GroupModification` can recognize the pattern and
-react once. `BundleSolver`, for instance, processes at once the
-`GroupModification`s of the `Function`s it handles. This mechanism is
+them as a single `GroupModification` can often recognize the pattern and
+react once. `BundleSolver`, for instance, unpacks the `GroupModification`s
+it receives, except those that change in the same way the set of the active
+`Variable`s of all the components of its objective (one sub-`Modification` of
+the same type per component), which it processes at once. This mechanism is
 (arguably) not used as much as it could be, but it is available to any
 `:Solver` and to any code that changes a `:Block`.
 
-The price of batching is the property that [Lemma
-8.3](08-modification-janus.md#lem-8-3) guarantees to the `:Block` and [Lemma
-8.4](08-modification-janus.md#lem-8-4) (iii) denies to the `:Solver`s of $D$
-and above. When `Modification`s are packed into a group, such a `:Solver` sees
-them together, possibly long after the first was issued, and after the objects
-they refer to have changed further (or, if dynamic, have been removed). A
-`:Solver` that processes `GroupModification`s therefore needs, in general,
-somewhat more logic than one that processes single `Modification`s, since by
-the time it processes a buffered `Modification` the `Variable` or `Constraint`
-it refers to may have changed again.
+Batching has a price for the `:Solver`s of $D$ and above, which lose the
+property that [Lemma 8.3](08-modification-janus.md#lem-8-3) guarantees to the
+`:Block` (cf. [Lemma 8.4](08-modification-janus.md#lem-8-4) (iii)): such a
+`:Solver` sees the `Modification`s of a group together, possibly long after
+the first was issued, when the objects they refer to may have changed further
+(or, if dynamic, may have been removed). Hence, a `:Solver` that processes
+`GroupModification`s needs, in general, somewhat more logic than one that
+processes single `Modification`s, since it cannot take the present state of a
+`Variable` or `Constraint` to be the one in which a buffered `Modification`
+referring to it was issued.
 
 ## 8.7 The filter of the listeners {#sec-8-7}
 
-A `:Block` with no `:Solver` attached to it or to any of its ancestors is, by
-construction, silent: nobody is listening, nobody will react to any
-`Modification`, and issuing one is wasted work. Whether anyone is listening is
-answered by `anyone_there()`, which reads the flag `f_at` of
+If no `:Solver` is attached to a `:Block` or to any of its ancestors, no
+`:Solver` reacts to the `Modification`s of the `:Block`, and issuing them is
+wasted work, save for the abstract ones that the `:Block` has to see (see
+below). Whether anyone is listening is answered by
+`anyone_there()`, which reads the flag `f_at` of
 [§4.6](04-block.md#sec-4-6) ([Lemma 4.1](04-block.md#lem-4-1)) and the list of
 the `Solver`s of the `Block`. The methods called with `issueMod == eNoBlck`
 consult it before constructing the `Modification`, and if it is `false` they
@@ -675,15 +689,13 @@ representation called with the default `eModBlck`, instead, issue the
 8.1](08-modification-janus.md#prop-8-1), case (b)). If nobody is listening,
 the base `Block::add_Modification()` then drops it, after the override has
 seen it. For this reason a concrete `:Block` need not override
-`anyone_there()` to return `true` whenever its abstract representation exists:
-the abstract `Modification`s issued with `eModBlck` reach it regardless of the
-registered `:Solver`s. `MCFBlock` and `BinaryKnapsackBlock` used to carry such
-an override, which is now commented out in their headers with this
-explanation.
+`anyone_there()` to return `true` whenever its abstract representation exists,
+since the abstract `Modification`s issued with `eModBlck` reach it regardless
+of the registered `:Solver`s.
 
-### What a listener reads
+### The kinds read by a listener
 
-Actually, the filter is finer than "is anyone there". The method
+In fact, the filter is finer than "is anyone there". The method
 `Modification::changes()` gives the kind of a change as a `ModConcern` bit
 mask. Its bits record whether the change is physical (`eModPhys`) and whether
 it affects the data (`eModVarData`), the integrality (`eModVarType`) or the
@@ -731,7 +743,8 @@ mcf.generate_abstract_variables();
 mcf.generate_abstract_constraints();
 mcf.generate_objective();
 
-// physical face: lower the cost of arc 0
+// physical face: set the cost of arc 0 to 1 (if it already is, chg_cost()
+// changes nothing and issues no Modification)
 mcf.chg_cost( 1.0 , 0 , eModBlck , eModBlck );
 
 // abstract face: close arc 1 by fixing its flow at 0
@@ -757,14 +770,13 @@ calls `close_arc( 1 , eNoBlck , eDryRun )`, which issues a physical
 `MCFBlockRngdMod` marking the arc as closed; then it forwards the
 `VariableMod` with `concerns_Block()` reset to `false`. Hence each change
 produces two `Modification`s, one per face, as in [Proposition
-8.1](08-modification-janus.md#prop-8-1); a listener of the physical face only
+8.1](08-modification-janus.md#prop-8-1). A listener of the physical face only
 (an `MCFSolver`, which receives the abstract ones as well, since it does not
-restrict `concerned_by()`) skips them, and one of the abstract face only (a
-`:MILPSolver`) does not receive the physical ones. For the user, both faces
-end up consistent whichever face the change came through, and both streams
-carry it. Besides serving as a tap, as here, `FakeSolver` is useful to code
-that has to *defer* the reaction to the changes (say, while a sub-`Block` is
-changed in bulk, the changes being replayed later).
+restrict `concerned_by()`) skips the abstract one, while one of the abstract
+face only (a `:MILPSolver`) does not even receive the physical one. Besides
+serving as a tap, as here, `FakeSolver` can store the `Modification`s of a
+`:Block` for code that processes them only later, say, after a sub-`Block`
+has been changed in bulk.
 
 ## 8.9 Idioms {#sec-8-9}
 
@@ -773,30 +785,28 @@ representation is `eModBlck` because it is the safe one ([Proposition
 8.1](08-modification-janus.md#prop-8-1)); any other value is an optimization,
 to be used only when it is clear what the listeners need.
 
-`eNoMod` is to be used only while no listener exists, typically while
-a `:Block` is constructed and filled in, before any `:Solver` is
-registered: then the `Modification`s are useless anyway, while after
-a `:Solver` has been attached a change it does not learn about makes
-its results stale.
+The value `eNoMod` is to be used only while no listener exists, typically while
+a `:Block` is constructed and filled in, before any `:Solver` is registered:
+then the `Modification`s are useless anyway, while after a `:Solver` has been
+attached a change it does not learn about makes its results stale.
 
-`eDryRun` switches off one face in a coordinated change, and its
-intended use is inside the override of `add_Modification()` of the
-`:Block`. When an abstract `Modification` has changed the abstract
-face, the `:Block` updates the physical one by calling its physical
-method with `issueAMod == eDryRun`, i.e., "make the physical change,
-but not the abstract one again".
+The value `eDryRun` switches off one face in a coordinated change, and its
+intended use is inside the override of `add_Modification()` of the `:Block`.
+When an abstract `Modification` has changed the abstract face, the `:Block`
+updates the physical one by calling its physical method with `issueAMod ==
+eDryRun`, i.e., "make the physical change, but not the abstract one again".
 
 When one logical operation produces several `Modification`s, the idiom
-is to group them by a channel, so that a `:Solver` can react to the
-group at once, which is often more efficient than reacting to each of
-them in turn.
+is to send them on a channel ([§8.6](08-modification-janus.md#sec-8-6)),
+since a `:Solver` that receives them as a single `GroupModification` can
+often react to all of them at once, and more cheaply than to each of them
+in turn.
 
 ## 8.10 Forward reference to `Change` {#sec-8-10}
 
-The present design of `Modification` has one limitation: a `Modification`
-carries enough information to *describe* a change, but not always enough to
-*replay* it on a different `:Block`, and in general it cannot be serialized in
-a form that crosses the boundary of a process. The concept of
+A `Modification` carries enough information to *describe* a change, which is
+not always enough to *replay* it on a different `:Block`, and in general it
+cannot be serialized in a form that crosses the boundary of a process. The concept of
 [`Change`](https://smspp.gitlab.io/smspp-project/db/d4d/class_s_m_spp__di__unipi__it_1_1_change.html)
 (cf. [Chapter 16](16-change.md#ch-16)) addresses this limitation: a `Change`
 carries the data needed to apply the change to any copy of a `:Block`, and it

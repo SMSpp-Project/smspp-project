@@ -13,7 +13,8 @@ fields and the public methods of the class
 memory ([§4.5](04-block.md#sec-4-5)), and close with the idioms that
 the implementer of a `:Block` meets first
 ([§4.6](04-block.md#sec-4-6)). Among them is the cache of the
-listeners, whose correctness is [Lemma 4.1](04-block.md#lem-4-1).
+listeners, whose correctness is proved in [Lemma
+4.1](04-block.md#lem-4-1).
 
 ## 4.1 Concept {#sec-4-1}
 
@@ -22,16 +23,16 @@ The abstract class
 represents "a part of a mathematical model with a well-understood
 identity". A `Block` contains (all of the following being optional):
 
-- any number of `Variable` objects, organized in *groups*, where a
-  static group is a single `Variable`, a `std::vector` of `Variable`s,
+- any number of `Variable` objects, organized in *groups*. A static
+  group is a single `Variable`, a `std::vector` of `Variable`s,
   a `boost::multi_array` of `Variable`s with any number of dimensions,
   a `std::vector< std::vector< Variable > >` (a two-dimensional
   arrangement whose rows may have different lengths, as opposed to
   the rectangular shape of a `boost::multi_array< Variable , 2 >`) or
-  a `boost::multi_array< std::vector< Variable > , K >`, while a
-  dynamic group is a `std::list` of `Variable`s, or a `std::vector` or
-  a `boost::multi_array` of such lists (i.e., only its last dimension
-  varies); a group may also hold pointers to `Variable`s that live
+  a `boost::multi_array< std::vector< Variable > , K >`. A dynamic
+  group is a `std::list` of `Variable`s, or a `std::vector` or a
+  `boost::multi_array` of such lists (i.e., only its last dimension
+  varies). A group may also hold pointers to `Variable`s that live
   elsewhere;
 - any number of `Constraint` objects, organized in groups in the same
   sense;
@@ -40,25 +41,26 @@ identity". A `Block` contains (all of the following being optional):
   vector of pointers `v_Block`;
 - a pointer to a father `Block`.
 
-"Any number" includes zero. A `Block` with no sub-`Block` is called a
-*leaf*, as the running examples `MCFBlock` and `BinaryKnapsackBlock`
-are; a `Block` with a father is a *sub-`Block`* of it, and one without
-a father is a *root*. A sub-`Block` is conceptually part of the model
-of its father, whose `Variable`s comprise those of the sub-`Block`.
-The `Objective` of the father is (conceptually) the sum of the one the
-father carries and of those of its sub-`Block`s, with the appropriate
+Since "any number" includes zero, a `Block` may have no sub-`Block`,
+and it is then called a *leaf*, as the running examples `MCFBlock`
+and `BinaryKnapsackBlock` are; a `Block` with a father is a
+*sub-`Block`* of it, and one without a father is a *root*. A
+sub-`Block` is conceptually part of the model of its father, whose
+`Variable`s comprise those of the sub-`Block`. The `Objective` of the
+father is (conceptually) the sum of the one the father carries and of
+those of its sub-`Block`s, with the appropriate
 handling of the senses and of the weights (see [Chapter
 5](05-variable-constraint-objective.md#ch-5)).
 
-The base class provides no functionality specific to a problem: a
-concrete `:Block` adds to it, in essence, the *physical*
+Being generic, the base class provides no functionality specific to a
+problem. A concrete `:Block` adds to it, in essence, the *physical*
 representation of the instance, i.e., the data of the problem in their
-natural form, stored as fields of the class. It also adds the
-*abstract* representation, i.e., the groups of `Variable`s and
-`Constraint`s and the `Objective`, generated on demand by the methods
-`generate_abstract_variables()`, `generate_abstract_constraints()`,
-`generate_dynamic_variables()`, `generate_dynamic_constraints()` and
-`generate_objective()`, and the methods that change the physical
+natural form, stored as fields of the class, and the *abstract*
+representation, i.e., the groups of `Variable`s and `Constraint`s and
+the `Objective`, which the methods `generate_abstract_variables()`,
+`generate_abstract_constraints()`, `generate_dynamic_variables()`,
+`generate_dynamic_constraints()` and `generate_objective()` generate on
+demand. It also adds the methods that change the physical
 representation while keeping the abstract one in step, each of which
 can issue the appropriate `Modification`s to inform the listening
 `:Solver`s.
@@ -72,7 +74,7 @@ identifier, and `&v` distinguishes `v` from any other `Variable`.
 Hence, once a `Variable` or a `Constraint` has been constructed, it
 cannot be moved to a different location in memory.
 
-This rule decides the containers of the groups. Growing a
+This rule decides the containers of the groups, since growing a
 `std::vector` beyond its capacity reallocates its storage and
 invalidates the pointers to its elements, while inserting into or
 erasing from a `std::list` invalidates no pointer to the other
@@ -83,12 +85,12 @@ static ones live in `std::vector`s (or `boost::multi_array`s) that are
 sized once, when the group is created, and never resized afterwards,
 and which can therefore be addressed by index as well.
 
-The same rule applies to a `Block`, which is referred to by
-pointer (`p_Block` is `Block *`); its sub-`Block`s are stored as a
+A `Block` obeys the same rule, being referred to by pointer
+(`p_Block` is `Block *`); its sub-`Block`s are stored as a
 `std::vector` of pointers (`v_Block`, of type `Vec_Block`), and moving
-the pointers does not move the `Block`s. The copy constructor of
-`Block` is deleted: a copy, which is anyway a different `Block`, is
-obtained through `get_R3_Block()`, and the R3 Block mechanism (cf.
+the pointers does not move the `Block`s. Accordingly, the copy
+constructor of `Block` is deleted; a copy, which is anyway a different
+`Block`, is obtained through `get_R3_Block()`, and the R3 Block mechanism (cf.
 [Chapter 10](10-r3block.md#ch-10)) is the supported way to keep two
 `Block`s "the same up to the data".
 
@@ -108,15 +110,16 @@ types do not change after the `Block` has been built. This restriction
 simplifies considerably the internal logic of the framework, and in
 practice it does not seem to limit the expressiveness much. An
 exception is `set_structure()`, by which a `:Block` whose tree of
-sub-`Block`s is a modeling choice makes that choice; it is meant to be
+sub-`Block`s is a modeling choice makes that choice. It is meant to be
 called before any abstract representation is generated and any
 `:Solver` is attached, and changing the tree afterwards is a "nuclear
 option" that issues an `NBModification` (cf.
 [§4.6](04-block.md#sec-4-6)).
 
-One can store static contents by index; dynamic contents can only be
-stored in a `std::list`, and they are addressed by an iterator or by
-a name specific to the `:Block`. Dynamic contents support *column
+Static contents can be addressed by index, while dynamic contents, which
+live in `std::list`s (possibly arranged in a `std::vector` or in a
+`boost::multi_array`, cf. [§4.1](04-block.md#sec-4-1)), are addressed by
+an iterator or by a name specific to the `:Block`; they support *column
 generation* (dynamic `Variable`s) and *row generation* (dynamic
 `Constraint`s).
 
@@ -127,9 +130,9 @@ listeners and its configuration. In particular, the pointer `f_Block`
 to the father is `nullptr` for a root, `v_Block` is the vector of the
 pointers to the sub-`Block`s, `f_name` is an optional name (useful in
 diagnostic output), and `v_Solver` is the list of the `Solver`s
-registered with the `Block`. The flag `f_at` caches whether some
+registered with the `Block`. Furthermore, the flag `f_at` caches whether some
 `:Solver` is listening to an ancestor of the `Block` ([Lemma
-4.1](04-block.md#lem-4-1) below); then come the machinery for
+4.1](04-block.md#lem-4-1) below). Then come the machinery for
 concurrent access (`lock()`,
 `read_lock()`, the identifier of the owner thread; see [Chapter
 17](17-parallel.md#ch-17)), and the pointer `f_BlockConfig` to the
@@ -141,8 +144,8 @@ The main public methods, grouped by purpose, are the following:
 - *navigation*: `get_f_Block()`, `set_f_Block( p_Block )`,
   `get_nested_Block( Index )`, `get_nested_Block( name )`,
   `get_number_nested_Blocks()`, `get_nested_Block_index( name )` and
-  `get_nested_Block_index( Block * )`,
-  `add_nested_Block( Block * , bool front )`;
+  `get_nested_Block_index( Block * )`, and, for the derived classes,
+  the protected `add_nested_Block( Block * , bool front )`;
 - *contents*: `get_number_static_variables()`,
   `get_number_static_constraints()`, their dynamic counterparts, and
   `get_static_variable_groups()`, `get_static_constraint_groups()`
@@ -191,8 +194,8 @@ The main public methods, grouped by purpose, are the following:
 - *solutions*: `get_Solution( Configuration * , bool emptys )` (cf. [Chapter
   9](09-solution.md#ch-9)).
 
-The complete list of the public methods, with their signatures and
-their specifications, is in [Doxy:
+For the complete list of the public methods, with their signatures
+and their specifications, one can refer to [Doxy:
 `Block`](https://smspp.gitlab.io/smspp-project/d2/dbd/class_s_m_spp__di__unipi__it_1_1_block.html).
 
 ## 4.5 Example: constructing an `MCFBlock` {#sec-4-5}
@@ -213,11 +216,11 @@ int main()
  // construct a root MCFBlock (no father)
  MCFBlock mcf;
 
- // a tiny 3-node, 3-arc instance:
+ // a tiny 3-node, 3-arc instance (arcs labeled by their costs):
  //
- //     (1) --1--> (2) --1--> (3)
+ //     (1) --2--> (2) --3--> (3)
  //      |                     ^
- //      +--------- 1 ---------+
+ //      +--------- 4 ---------+
  //
  // node deficits b = (-2, 0, +2)
  // arc capacities U = (3, 3, 3); arc costs C = (2, 3, 4)
@@ -257,11 +260,11 @@ if `pSn` or `pEn` has fewer than `m` entries, or if a nonempty `pU` or
 `pC` (`pB`) has fewer than `m` (`n`). An empty `pU` means that all the
 capacities are infinite, an empty `pC` that all the costs are 0, and
 an empty `pB` that all the deficits are 0 (a circulation problem),
-while an arc of infinite cost is loaded closed, with cost 0; the last
+while an arc of infinite cost is loaded closed, with cost 0. The last
 four arguments give the current numbers of dynamic nodes and arcs and
-their maximum numbers. With the default verbosity, `print()` writes the numbers of
-nodes and arcs, the nonzero deficits and the arcs with their costs and
-capacities, while with the verbosity `'C'` it writes the instance in
+their maximum numbers. With the default verbosity, `print()` writes the
+numbers of nodes and arcs, the nonzero deficits and the arcs with their
+costs and capacities, while with the verbosity `'C'` it writes the instance in
 the DIMACS format.
 
 Since no call to `generate_abstract_*()` appears in the example, the
@@ -272,13 +275,13 @@ attached. The flow `ColVariable`s, instead, are constructed by
 [§7.6](07-physical-abstract.md#sec-7-6).
 
 No factory is called by the user either, although the class is
-registered in the factory of `Block`s. The registration is done by the
-author of the `:Block`, once and for all, by two macros: the line
-`SMSpp_insert_in_factory_h;` in the private part of the declaration of
+registered in the factory of `Block`s, since the author of the `:Block`
+has done so once and for all by two macros. The first is
+the line `SMSpp_insert_in_factory_h;` in the private part of the declaration of
 the class (in
 [`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2412)),
-and the line `SMSpp_insert_in_factory_cpp_1( MCFBlock );` at namespace
-scope in exactly one `.cpp` file, here
+and the second the line `SMSpp_insert_in_factory_cpp_1( MCFBlock );`
+at namespace scope in exactly one `.cpp` file, here
 [`MCFBlock.cpp`](https://gitlab.com/smspp/mcfblock/-/blob/develop/src/MCFBlock.cpp),
 where the suffix `_1` means that the constructor takes one argument
 (the pointer to the father). Once it is registered, one can
@@ -286,14 +289,14 @@ instantiate the class by its name, as in
 `Block::new_Block( "MCFBlock" )`. This throws `std::invalid_argument`
 if neither the program nor a plugin (a shared library listed in a
 `.smspp` table, looked for since SMS++ 0.9.0) registers the class, and
-`std::runtime_error` if such a plugin exists but cannot be loaded,
-while `Block::get_factory_names()`, of the same version, gives the
+`std::runtime_error` if such a plugin exists but cannot be loaded.
+Also, `Block::get_factory_names()`, of the same version, gives the
 names that the factory holds at the time of the call (cf. [Chapter
 18](18-factories-netcdf.md#ch-18)).
 
-The same `MCFBlock` could equivalently have been built by reading a text file
-in the DIMACS format (with `load( std::istream & )`) or a netCDF file (with
-`deserialize( const netCDF::NcGroup & )`).
+Equivalently, the same `MCFBlock` could have been built by reading a text
+file in the DIMACS format (with `load( std::istream & )`) or a netCDF file
+(with `deserialize( const netCDF::NcGroup & )`).
 
 ## 4.6 Idioms {#sec-4-6}
 
@@ -307,8 +310,9 @@ changed and that whatever the `:Solver` has cached has to be thrown away. By
 convention this is the only `Modification` that `load( ... )` issues, while
 the incremental changes of the data have their own types of `Modification`
 (cf. [Chapter 8](08-modification-janus.md#ch-8)). This nuclear option is
-always safe, but it is meant to be used sparingly, since it prevents any form
-of reoptimization.
+safe, in that no `:Solver` can be left with stale data after it; however,
+it usually prevents any form of reoptimization, and hence it is meant to
+be used sparingly.
 
 ### The cache of the listeners `f_at`
 
@@ -318,12 +322,13 @@ ancestors, nobody will react to the `Modification`, and the work of
 constructing it is wasted. To avoid this waste, each `Block` keeps the flag
 `f_at`, and the method `anyone_there()` returns `f_at || ! v_Solver.empty()`.
 This flag is maintained by `register_Solver()`, `unregister_Solver()`,
-`unregister_Solvers()` and `add_nested_Block()`, through the protected method
+`unregister_Solvers()` and `add_nested_Block()`, through the method
 `anyone_there( bool )` that a `Block` calls on each of its sub-`Block`s when
 the answer to "is anyone listening to me?" changes. In what follows, a
 sub-`Block` is *inserted properly* if its `f_at` is `false` before the
 insertion (which holds for a newly constructed `Block`) and it is
-inserted (i) by `add_nested_Block()`, or (ii) by a write into `v_Block`
+inserted in one of three ways. These are (i) by `add_nested_Block()`,
+(ii) by a write into `v_Block`
 made while no `Solver` is registered with the father or with any of its
 ancestors, or (iii) by a write into the `v_Block` of the father $P$ made
 by the `set_Block()` of a `Solver` that `register_Solver()` is
@@ -391,7 +396,7 @@ them.
 The case of `unregister_Solver()` and `unregister_Solvers()` is symmetric.
 They call `anyone_there( false )` on the sub-`Block`s if and only if the last
 `Solver` of $P$ goes away while $f_{at}(P)$ is `false`, i.e., when $L(P)$ goes
-from `true` to `false`; then `anyone_there( false )` propagates downwards
+from `true` to `false`. Then `anyone_there( false )` propagates downwards
 through the `Block`s without `Solver`s, stopping at those that have one, whose
 $L$ does not change. Finally, `add_nested_Block( C )` on $P$ calls
 `anyone_there( true )` on $C$ if and only if $L(P)$ holds, and $f_{at}(C)$ is
@@ -399,21 +404,23 @@ $L$ does not change. Finally, `add_nested_Block( C )` on $P$ calls
 $f_{at}(C) = L(P)$, and the argument above shows that the invariant also holds
 in the sub-tree of $C$. A proper insertion of kind (ii) happens while
 $L(P)$ is `false`, and the invariant holds since $f_{at}(C)$ is `false`,
-while those of kind (iii) have been dealt with above. No other method of `Block` changes $f_{at}$ or `v_Solver`. $\square$
+while those of kind (iii) have been dealt with above. No other method of
+`Block` changes $f_{at}$ or `v_Solver`. $\square$
 
-The hypotheses of [Lemma 4.1](04-block.md#lem-4-1) are not idle. A
-sub-`Block` moved from a father that is listened to into one that is
-not would keep a stale `f_at == true`, since `add_nested_Block()` only
-raises the flag. Conversely, one written into `v_Block` after a
-`Solver` has been registered with an ancestor, or by the `set_Block()`
+Note that the hypotheses of [Lemma 4.1](04-block.md#lem-4-1) are
+needed: a sub-`Block` moved from a father that is listened to into one
+that is not would keep a stale `f_at == true`, since
+`add_nested_Block()` only raises the flag. Conversely, one written into
+`v_Block` after a `Solver` has been registered with an ancestor, or by
+the `set_Block()`
 of a `Solver` registered with a father whose $f_{at}$ is `true`, or by
 the `set_Block()` of a `Solver` that `replace_Solver()` puts in place of
 another, would keep `f_at == false`. The `Modification`s that it issues
 would then be dropped by `Block::add_Modification()`, which returns at
 once when `anyone_there()` is `false`.
 
-`:Block` implementers check `anyone_there()` before paying the cost of
-constructing a `Modification`, and a finer test is
+Hence, the implementer of a `:Block` usually checks `anyone_there()`
+before paying the cost of constructing a `Modification`; a finer test is
 `anyone_there_for( what )`. Each `Modification` declares, as a bit mask of type
 `Modification::ModConcern`, what it changes (`eModPhys` for the physical
 representation, and `eModVarData`, `eModCnsSide`, `eModObj` and so on for the
@@ -435,12 +442,11 @@ constructor does not put the new `Block` into the `v_Block` of the
 father: this is done by the father, either by writing into its
 `v_Block` or by calling `add_nested_Block()`, which also sets the
 pointer to the father and the flag `f_at` ([Lemma
-4.1](04-block.md#lem-4-1)). This is the
-intended way to assemble a tree of `Block`s, and it is the one of
-`CapacitatedFacilityLocationBlock` in its knapsack formulation, which
-constructs its `BinaryKnapsackBlock` sub-`Block`s passing itself as
-the father and stores them in its `v_Block` (cf. [Chapter
-12](12-sub-block.md#ch-12)).
+4.1](04-block.md#lem-4-1)). This is the intended way to assemble a tree
+of `Block`s. For instance, `CapacitatedFacilityLocationBlock` in its
+knapsack formulation constructs its `BinaryKnapsackBlock` sub-`Block`s
+passing itself as the father, and stores them in its `v_Block` (cf.
+[Chapter 12](12-sub-block.md#ch-12)).
 
 ---
 
