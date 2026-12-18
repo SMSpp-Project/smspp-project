@@ -695,6 +695,24 @@ changes only the value that the inner `Solver` sees, which is then about 1,
 and hence its tolerances (in practice often absolute) become relative to
 the level. For instance, a decomposition whose levels have values of the
 order of $10^{-6}$ would otherwise stop at a gap comparable to the value.
+With `intMergeZero` (0 by default, since SMS++ 0.9.0) a level $q$ that was
+zero at the previous `compute()`, i.e., all of whose slacks were within
+`dblMergeTol` ($10^{-9}$), is not solved but merged into the next one:
+`skip_level()` fixes its slacks at 0 (those of the inequality rows at
+`dblSlackTol`) and enforces its rows. If level $q$ is still zero over the
+solutions of the levels above, the solutions of level $q$ are the points
+there that satisfy all of its tasks, and level $q + 1$ over them is level
+$q + 1$ with the tasks of $q$ as hard rows, which is infeasible if and only
+if level $q$ is not zero. With 1 only the leading run of such levels is
+merged (e.g., those of the limits and of the collisions of a Model
+Predictive Control, zero at every step), with 2 every one but the last
+level. If the level solved after merged ones does not end with `kOK`, the
+cascade is solved anew without merging in the same `compute()`. With
+$\varepsilon > 0$ a merged level has slacks exactly 0, while $(L_q)$ may
+leave slacks of the order of $\varepsilon$, and the solution may then
+change by as much. Each change of level (`reset_levels()`, `next_level()`,
+`skip_level()`) reaches the `Solver`s as one `GroupModification`, which a
+`MILPSolver` processes at once.
 
 `HQPStageSolver` is a primal active-set method for convex QPs (see, e.g.,
 [Nocedal and Wright 2006](Z-bibliography.md#ref-nocedal2006), chapter 16).
@@ -756,9 +774,28 @@ norm of the rows, `dblDualTol` ($10^{-12}$), the most negative multiplier of
 a row of the working set that DAQP accepts, and `dblZeroReg` ($10^{-8}$).
 The latter is the weight of the regularization used in place of
 $\varepsilon$ when $\varepsilon = 0$, since DAQP requires a positive definite
-Hessian in its hierarchical mode. Its rows are dense, and
-therefore it is meant for hierarchies of moderate size, such as those of a
-Model Predictive Control. The tests of the module are
+Hessian in its hierarchical mode. With `intEqReduction` 1 (0 by default,
+since SMS++ 0.9.0), the equality rows of each level but the last, their
+slacks fixed at their value, and the hard equality rows are eliminated
+before the next level, together with the coordinates they fix. With
+$u = R x$ the variables of the dual of DAQP, each row is taken by a
+Householder reflection that zeros it but in one coordinate, $u = Q [ y ; z
+]$ with $y$ fixed by the rows eliminated, and the next levels are solved in
+$z$ alone, since $\| u \|^2 = \| y \|^2 + \| z \|^2$; DAQP then works on
+$n - \mathrm{rank}(E)$ columns, $E$ the rows eliminated, and $R$ is not
+factorized anew. The rows are taken by Householder reflections with column
+pivoting ([Businger and Golub 1965](Z-bibliography.md#ref-businger1965)),
+and a row whose residual is at most $10^{-10}$ of its norm is implied by
+the others and left out, so that the working set of the next levels has no
+dependent rows; without the elimination it carries all the equality rows
+of the levels solved (e.g., the dynamics of a Model Predictive Control),
+and DAQP may cycle on it. The hierarchical mode of DAQP ([Arnström and
+Garofalo 2025](Z-bibliography.md#ref-arnstrom2025)) eliminates the rows it
+fixes in the same way since its release 0.11, which is not required here.
+`intMergeZero` and `dblMergeTol`
+are ignored, as a level that is zero costs DAQP one iteration here. Its
+rows are dense, and therefore it is meant for hierarchies of moderate
+size, such as those of a Model Predictive Control. The tests of the module are
 in its `test/` directory, and the battery in the suite `tests/HQPBlock`.
 
 *`MCFClassSolver`.* The template `MCFSolver< MCFC >` of
