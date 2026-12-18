@@ -125,10 +125,11 @@ changelog_all:
 nightly:build:
   extends: .nightly
   stage: check
-  timeout: 55m
+  # as integration:build: a build with a cold or old cache takes about an
+  # hour, and a job stopped by its timeout saves no cache
+  timeout: 90m
   # a branch with no cache of its own starts from that of develop, and the
-  # cache is saved even when the job fails: a cold build takes longer than
-  # the job is given, and a cache saved only on success would never be
+  # cache is saved also when the job fails
   cache:
     key: nightly-$CI_COMMIT_REF_SLUG
     fallback_keys:
