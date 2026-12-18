@@ -1407,6 +1407,19 @@ none). In `LearnedPseudoCosts` the priors come from two models of
 the second for the "up" one, both relative to $\max \{ | L | , 1 \}$, a
 negative output counting as 0.
 
+*The rule.* `BranchingRule` (since SMS++ 0.9.0) puts these components
+together as a `:RelaxationSolver` uses them, so that each one of them has the
+same parameters with the same meaning. It holds the strategy (the most
+fractional candidate, strong branching on the first `intStrongCands`, or the
+learned model of `strBranchModel`), the file of the data of strong branching
+and the pseudocosts with their priors. Given the candidates sorted by
+fractionality, the bound of the node and the function that evaluates the
+children of a candidate (only strong branching calls it), `choose()` returns
+the position of the candidate to branch upon. Then `observe()` records the
+bound of each child as an observation of the pseudocosts, and `estimates()`
+gives the estimates of the two children of the candidate chosen.
+`LagrangianDualRelaxationSolver` uses it.
+
 ## 16.12 The `:RelaxationSolver`s of the catalog {#sec-16-12}
 
 We now describe in turn the `:RelaxationSolver`s in `develop`, whose
