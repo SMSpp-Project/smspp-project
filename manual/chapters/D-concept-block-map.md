@@ -910,9 +910,54 @@ instead, each program is solved by a new `CDASolver` made out of the same
 `BlockSolverConfig`, which loads the `Block` as it is and starts from
 scratch; the programs and the rates are then the same, and only the work
 of the `CDASolver` changes, which makes this the reference against which
-the re-optimization is measured. The battery `batch-mmf` of the suite
-`MMCFBlock` of `tests` compares both with the exact rates on small
-instances of NCFlow, which `tools/ncflow2nc4.py` of the module converts.
+the re-optimization is measured. With `intSearch` 2 each level is
+found instead by Lagrangian duality on the capacities alone. For a level
+$t$, the pairs not yet frozen ask $r_h(t) = \min\{ t , D_h \}$ and the
+frozen ones their rate $\bar s_h$; the demand $V(t)$ that the slack copy
+alone cannot send (its slack arcs costing 1, the other arcs 0, the hub
+uncapacitated) is zero exactly up to the level $t^*$, and the
+`CDASolver` is registered to the copy. Given multipliers $\mu \geq 0$ of
+the capacities $\kappa$ and the potentials $\pi$ of the `MCFBlock`s of
+the copy, each pair $h$ has $w_h$, the difference of the potentials of its
+origin and of its destination taken between 0 and 1, a lower bound on
+$\min\{ 1 , \delta_h(\mu) \}$, with $\delta_h(\mu)$ the length of its
+shortest path with lengths $\mu$, so that
+$\ell_\mu(t) = \sum_h r_h(t) w_h - \kappa^\top \mu \leq V(t)$ (the dual
+bound of the max concurrent flow of [Shahrokhi and Matula
+1990](Z-bibliography.md#ref-shahrokhi1990)) and the root of $\ell_\mu$ is
+an upper bound $t_{hi}$ on $t^*$; the Newton (Dinkelbach) method from the
+right, which moves to the root of the multipliers of the current $t$,
+ends in finitely many steps when these are optimal ([Dinkelbach
+1967](Z-bibliography.md#ref-dinkelbach1967)). The lower bound $t_{lo}$
+comes from the primal solution of the `CDASolver`, whose flows, divided by
+the largest ratio $\rho \geq 1$ between the load of an arc and its
+capacity, are feasible, and the level is certified when $t_{hi} - t_{lo}
+\leq$ `dblLevelTol` $\max\{ 1 , t_{lo} \}$. The multipliers of $t_{hi}$
+then bound the rate of each pair $h$ that is not frozen, in every
+solution that gives at least $t_{lo}$ to these pairs, by $t_{lo} + (
+\kappa^\top \mu - \sum_{k \in F} \bar s_k w_k - t_{lo} \sum_{k \in U'}
+w_k ) / w_h$, with $F$ the frozen pairs and $U'$ the others, and the pairs
+whose bound is within `dblFreezeTol` $\max\{ 1 , t_{lo} \}$ of $t_{lo}$
+are frozen there (and `compute()` fails if none is); with an exact level
+this is the rule of [Nace et al.
+2008](Z-bibliography.md#ref-nace2008), a pair being blocked when each of
+its paths crosses an arc of positive price, which is the water-filling of
+[Radunović and Le Boudec 2007](Z-bibliography.md#ref-radunovic2007) if the
+multipliers have maximal support, and otherwise a later level has the
+same value and freezes the others. Any multipliers give a valid bound, so
+that a step that ends with `kLowPrecision` is used as well, as that of a
+bundle method near $t^*$, where $V(t) = 0$ leaves no relative accuracy. A
+`LagrangianDualSolver` that relaxes the mutual capacity constraints of the
+copy has one uncapacitated `MCFBlock` per commodity as component, solved
+by `MCFSolver<MCFSimplex>` (the arcs closed to a commodity rule out
+`MCFSolver<SPTree>`), and its `BundleSolver` with `intFrcLstSS` 1 leaves
+the components evaluated at the multipliers that it returns, so that
+their potentials are the distances that the bound needs. The battery
+`batch-mmf` of the suite `MMCFBlock` of `tests` compares all of these with
+the exact rates on small instances of NCFlow, which `tools/ncflow2nc4.py`
+of the module converts, the Newton method with HiGHS and with the
+Lagrangian decomposition of the capacities whose master problem is solved
+by `BDMinQuadSolver`.
 
 *`UCBlock`.* This `Block` represents the Unit Commitment problem of a
 power system over $T$ instants, and its sub-`Block`s are the units (all
