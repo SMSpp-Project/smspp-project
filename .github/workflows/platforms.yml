@@ -225,6 +225,18 @@ jobs:
           & $cmake --build build --config Release --parallel 4
           & $ctest --test-dir build -C Release -R "$env:CTEST_UNIT" `
                    --output-on-failure
+      # the tests of MILPSolver, among them those of DAQPMILPSolver and
+      # PIQPMILPSolver on the DAQP and the PIQP of the vcpkg registry
+      - name: the tests of MILPSolver
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $ctest = Join-Path (Split-Path $m.Matches[0].Groups[1].Value) `
+                             'ctest.exe'
+          & $ctest --test-dir build -C Release -L '^MILPSolver$' `
+                   -R '^test_' --output-on-failure
       # the unit test and the battery of CSPBlock with the MiniZinc that
       # INSTALL.ps1 installed on the PATH, so that FlatZincCSPSolver solves
       - name: CSPBlock with MiniZinc
