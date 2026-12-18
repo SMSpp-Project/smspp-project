@@ -1,19 +1,22 @@
 ###############################################################################
 #                               platforms.yml                                 #
 #                                                                             #
-# Builds SMS++ on the platforms it is distributed on besides the image of     #
-# the nightly pipeline of GitLab [see .gitlab-ci.yml]: by CMake and by the    #
+# Builds SMS++ on the platforms it is distributed on besides the image of the #
+# nightly pipeline of GitLab [see .gitlab-ci.yml]: by CMake and by the        #
 # makefiles [see ci/makefile], with the dependencies installed as a user      #
 # installs them. On macOS INSTALL.sh installs the dependencies and builds and #
 # installs SMS++, after which the tests are built and the unit tests run, and #
 # the makefiles of every module build it again with the clang++ of Xcode; on  #
 # the Ubuntu LTS of the runner INSTALL.sh does the same with the packages of  #
 # the distribution (e.g., Boost 1.83, older than the image's) and g++; on     #
-# Windows INSTALL.ps1 does the same with MSVC and vcpkg, and the compilers of #
-# MSYS2 (the g++ of UCRT64 and the clang++ of CLANG64) build it by CMake on   #
-# the packages of MSYS2 and by the makefiles. The commercial solvers and SCIP #
-# are left out, as are the modules whose dependencies a platform does not     #
-# have. It runs every night, by hand, and on the branches ci/*.               #
+# Windows INSTALL.ps1 does the same with MSVC and vcpkg (with the Visual      #
+# Studio of the runner, with the Visual Studio 2022 of Windows Server 2022,   #
+# and with the Build Tools of the latest Visual Studio, which it installs),   #
+# and the compilers of MSYS2 (the g++ of UCRT64 and the clang++ of CLANG64)   #
+# build it by CMake on the packages of MSYS2 and by the makefiles. The        #
+# commercial solvers and SCIP are left out, as are the modules whose          #
+# dependencies a platform does not have. It runs every night, by hand, and on #
+# the branches ci/*.                                                          #
 ###############################################################################
 
 name: Platforms
@@ -182,6 +185,21 @@ jobs:
           ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
           -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
           -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+      # the Visual Studio of the runner, found and used, none installed
+      - name: SMS++ configured with the Visual Studio of the runner
+        working-directory: smspp-project
+        run: |
+          $vsw = Join-Path "${env:ProgramFiles(x86)}" `
+                 "Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vsw -latest -products * -property installationPath
+          $cache = Get-Content build/CMakeCache.txt
+          $cache | Select-String '^CMAKE_(GENERATOR|GENERATOR_INSTANCE):'
+          $inst = $cache |
+                  Select-String '^CMAKE_GENERATOR_INSTANCE:[A-Z]*=(.*)$'
+          $inst = $inst.Matches[ 0 ].Groups[ 1 ].Value -replace '/' , '\'
+          if( -not $inst.StartsWith( $vs , 'OrdinalIgnoreCase' ) ) {
+           throw "configured with $inst, not with the Visual Studio in $vs"
+           }
       # the CMake that INSTALL.ps1 has configured build with, which may be
       # the one of Visual Studio, and its ctest
       - name: the tests by CMake, and the unit tests
@@ -195,6 +213,89 @@ jobs:
           & $cmake --build build --config Release --parallel 4
           & $ctest --test-dir build -C Release -R "$env:CTEST_UNIT" `
                    --output-on-failure
+
+  # INSTALL.ps1 with the compiler that it installs: with -latestBuildTools
+  # it installs the Build Tools of the latest Visual Studio next to the one
+  # of the runner, and builds SMS++ with them; run again, it brings them up
+  # to date in place
+  windows-buildtools:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      - name: INSTALL.ps1 with the latest Build Tools of Visual Studio
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -latestBuildTools -withoutCplex -withoutGurobi -withoutMosek
+          -withoutSCIP -withoutTorch -withoutDefenderExclusions
+      - name: SMS++ configured with the Build Tools
+        working-directory: smspp-project
+        run: |
+          $vsw = Join-Path "${env:ProgramFiles(x86)}" `
+                 "Microsoft Visual Studio\Installer\vswhere.exe"
+          $bt = & $vsw -latest -property installationPath `
+                       -products Microsoft.VisualStudio.Product.BuildTools
+          if( -not $bt ) { throw "no Build Tools installed" }
+          & $vsw -products * -format text -property installationPath
+          $cache = Get-Content build/CMakeCache.txt
+          $cache | Select-String '^CMAKE_(GENERATOR|GENERATOR_INSTANCE):'
+          $inst = $cache |
+                  Select-String '^CMAKE_GENERATOR_INSTANCE:[A-Z]*=(.*)$'
+          $inst = $inst.Matches[ 0 ].Groups[ 1 ].Value
+          $inst = $inst -replace '/' , '\'
+          if( -not $inst.StartsWith( $bt , 'OrdinalIgnoreCase' ) ) {
+           throw "configured with $inst, not with the Build Tools in $bt"
+           }
+      - name: INSTALL.ps1 again, the Build Tools brought up to date
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -latestBuildTools -withoutCplex -withoutGurobi -withoutMosek
+          -withoutSCIP -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+
+  # INSTALL.ps1 on the runner of Windows Server 2022, whose Visual Studio
+  # 2022 it finds and builds with, by the generator of CMake for it
+  windows-vs2022:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      - name: INSTALL.ps1, with the Visual Studio 2022 of the runner
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
+          -withoutTorch -withoutDefenderExclusions
+      - name: SMS++ configured with Visual Studio 2022
+        working-directory: smspp-project
+        run: |
+          $cache = Get-Content build/CMakeCache.txt
+          $cache | Select-String '^CMAKE_(GENERATOR|GENERATOR_INSTANCE):'
+          $gen = '^CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022$'
+          if( -not ( $cache -match $gen ) ) {
+           throw "not configured by the generator of Visual Studio 2022"
+           }
 
   # INSTALL.ps1 with Gurobi, then the tools run with Gurobi out of reach:
   # each back-end of MILPSolver is a plugin that no tool links, loaded only

@@ -96,6 +96,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `INSTALL.ps1` uses Visual Studio 2022 or later, or its Build Tools, with
+  the C++ tools, the latest if there are more (the Build Tools were not
+  looked for, and any older Visual Studio was taken), and, with none,
+  installs the Build Tools of the latest Visual Studio from the
+  bootstrapper of its Stable channel
+  (`https://aka.ms/vs/stable/vs_buildtools.exe`), unattended, with the
+  workload `Microsoft.VisualStudio.Workload.VCTools` and its recommended
+  components, in place of the installer of Visual Studio Community 2022,
+  which waited for the user; `-latestBuildTools` installs them, or brings
+  them up to date, and builds with them even when another Visual Studio
+  is there. The generator of CMake is read from those that CMake lists for
+  the major version found, with `CMAKE_GENERATOR_INSTANCE` set to that
+  installation, and vcpkg builds its ports with the same one
+  (`VCPKG_VISUAL_STUDIO_PATH`)
+
+- `INSTALL.ps1` installs Python 3 by Chocolatey where there is none,
+  since Fast Downward is built and run by it
+
+- the `builtin-baseline` of `vcpkg.json` is the vcpkg of 2026-12-18
+  (HiGHS 1.16.1, Boost 1.92, netCDF-C 4.10.1, ProxSuite 0.7.3), in place
+  of that of 2026-03-23, and the overrides of HiGHS and libaec are gone:
+  HiGHS is asked for at 1.16.0 or later
+
+- `.github/workflows/platforms.yml` runs `INSTALL.ps1` also with
+  `-latestBuildTools` (job `windows-buildtools`, which checks that SMS++ is
+  configured with the Build Tools it installs, and runs it again to bring
+  them up to date) and on Windows Server 2022 (job `windows-vs2022`, with
+  its Visual Studio 2022), and `windows-msvc` checks that the Visual
+  Studio of the runner is used
+
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
   `mcfblock_solver`, `mmcfblock_solver`, `planningblock_solver`,

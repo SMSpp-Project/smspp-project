@@ -9,6 +9,12 @@
     You can use the `-installRoot <your-custom-path>` option to specify your SMS++ custom installation root.
     You can use the `-cplexInstaller <path-to-installer>` option to point to your own CPLEX installer.
     You can use the `-updatevcpkg` option to update the builtin-baseline in vcpkg.json.
+    The compiler is that of Visual Studio 2022 or later, or of its Build Tools, with the
+    C++ tools: an installation that is there is used (the latest, if there are more), and
+    if there is none the script installs the Build Tools of the latest Visual Studio, from
+    the bootstrapper of its Stable channel (https://aka.ms/vs/stable/vs_buildtools.exe).
+    You can use the `-latestBuildTools` option to install those Build Tools (or bring them
+    up to date) and build with them even when another Visual Studio is there.
     You can use the `-withoutCplex` option to skip the installation of CPLEX.
     You can use the `-withoutGurobi` option to skip the installation of Gurobi.
     You can use the `-withoutMosek` option to skip the installation of MOSEK.
@@ -93,6 +99,7 @@ param(
     [switch]$withoutSMSpp,
     [switch]$withExperiments,
     [switch]$updatevcpkg,
+    [switch]$latestBuildTools,
     [switch]$withoutDefenderExclusions,
     [string]$installRoot = "C:\", # Default if not provided
     [string]$cplexInstaller = "" # Path to a user-provided CPLEX installer
@@ -366,67 +373,65 @@ if ($OS -eq "Win32NT")
         Add-DefenderExclusions -Paths @($env:VCPKG_ROOT, "$installRoot\smspp-project")
     }
 
-    # Attempt to locate an existing Visual Studio installation (must have C++ tools).
-    # If not found (or vswhere not available), download & install VS Community, then re-check.
+    # Visual Studio, or its Build Tools, of version 2022 or later with the
+    # C++ tools: an installation that is there is used, and with none, or
+    # with -latestBuildTools, the Build Tools of the latest Visual Studio are
+    # installed (or brought up to date) by the bootstrapper of its Stable
+    # channel, which always installs the latest release, with the workload
+    # of the C++ tools and its recommended components (the MSVC compiler,
+    # the Windows SDK and the CMake of Visual Studio), unattended
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} `
+                         "Microsoft Visual Studio\Installer\vswhere.exe"
+    $vsTools = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
+    function Find-VisualStudio
+    {
+        param([string]$Product = "*", [string]$Range = "[17.0,")
 
-    # Try to find vswhere (either in PATH or in the default installer folder)
-    $vswhereCmd = Get-Command vswhere -ErrorAction SilentlyContinue
-    if (-not $vswhereCmd) {
-        $defaultVswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-        if (Test-Path $defaultVswhere) {
-            $vswhereCmd = $defaultVswhere
-        }
+        if (-not (Test-Path $vswhere)) { return $null }
+        return (& $vswhere -latest -products $Product -version $Range `
+                           -requires $vsTools -property installationPath)
     }
 
-    # If we have vswhere, query for an installation with C++ tools
+    $buildToolsId = "Microsoft.VisualStudio.Product.BuildTools"
     $vsInstallPath = $null
-    if ($vswhereCmd) {
-        $vsInstallPath = & $vswhereCmd -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    }
-
-    # If not found, install VS Community with your existing bootstrapper flow
-    if (-not $vsInstallPath -or -not (Test-Path "$vsInstallPath\Common7\Tools\VsDevCmd.bat")) {
-        Write-Host "No suitable Visual Studio installation found. Installing Community Edition with C++ tools..."
-
-        $VISUAL_STUDIO_INSTALLER = "C:\VisualStudioSetup.exe"
-        Invoke-WebRequest -Uri "https://c2rsetup.officeapps.live.com/c2r/downloadVS.aspx?sku=community&channel=Release&version=VS2022&source=VSLandingPage&cid=2030:108d217f1e244b9aa0326ce9a131978a" -OutFile $VISUAL_STUDIO_INSTALLER
-        Start-Process -FilePath $VISUAL_STUDIO_INSTALLER -Wait
-        Remove-Item $VISUAL_STUDIO_INSTALLER
-
-        # After install, try again to find vswhere and query the installation path
-        $vswhereCmd = Get-Command vswhere -ErrorAction SilentlyContinue
-        if (-not $vswhereCmd) {
-            $defaultVswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-            if (Test-Path $defaultVswhere) {
-                $vswhereCmd = $defaultVswhere
-            }
-        }
-
-        if ($vswhereCmd) {
-            $vsInstallPath = & $vswhereCmd -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        }
-    }
-
-    # Final check and activation of the developer environment
-    if ($vsInstallPath -and (Test-Path "$vsInstallPath\Common7\Tools\VsDevCmd.bat")) {
-        Write-Host "Using Visual Studio installation at $vsInstallPath"
-        & "$vsInstallPath\Common7\Tools\VsDevCmd.bat"
-        # the generator of CMake for this Visual Studio, e.g. "Visual Studio
-        # 17 2022", out of its major version and of its year (which vswhere
-        # does not give for Visual Studio 18), so that CMake neither takes
-        # another compiler in the PATH nor a pinned version
-        $vsMajor = (& $vswhereCmd -path $vsInstallPath -property installationVersion).Split('.')[0]
-        $vsYears = @{ '15' = '2017'; '16' = '2019'; '17' = '2022'; '18' = '2026' }
-        if ($vsYears.ContainsKey($vsMajor)) {
-            $vsYear = $vsYears[$vsMajor]
+    if (-not $latestBuildTools) { $vsInstallPath = Find-VisualStudio }
+    if (-not $vsInstallPath) {
+        $bootstrapper = Join-Path $env:TEMP "vs_buildtools.exe"
+        Invoke-WebRequest -UseBasicParsing -OutFile $bootstrapper `
+            -Uri "https://aka.ms/vs/stable/vs_buildtools.exe"
+        # the Build Tools of the Stable channel (Visual Studio 2026, i.e.,
+        # 18, or later) are updated in place, and installed otherwise, also
+        # next to an older Visual Studio
+        $current = Find-VisualStudio -Product $buildToolsId -Range "[18.0,"
+        if ($current) {
+            Write-Host "Updating the Build Tools of Visual Studio in $current"
+            $vsArgs = @("update", "--installPath", "`"$current`"")
         } else {
-            $vsYear = & $vswhereCmd -path $vsInstallPath -property catalog_productLineVersion
+            Write-Host "Installing the Build Tools of the latest Visual Studio"
+            $vsArgs = @("--add", "Microsoft.VisualStudio.Workload.VCTools",
+                        "--includeRecommended", "--nocache")
         }
-        $vsGenerator = "Visual Studio $vsMajor $vsYear"
-    } else {
-        Write-Error "Failed to detect Visual Studio with required C++ components after installation."
+        $vsArgs += @("--quiet", "--wait", "--norestart")
+        $p = Start-Process -FilePath $bootstrapper -ArgumentList $vsArgs `
+                           -Wait -PassThru
+        Remove-Item $bootstrapper
+        # 3010 and 1641: done, with a restart asked for or started
+        if ($p.ExitCode -notin 0, 3010, 1641) {
+            Write-Error ("The bootstrapper of the Build Tools exited with " +
+                         "$($p.ExitCode) [see the dd_*.log in $env:TEMP].")
+            exit 1
+        }
+        $vsInstallPath = Find-VisualStudio -Product $buildToolsId
+    }
+    if (-not $vsInstallPath) {
+        Write-Error "Found no Visual Studio 2022 or later with the C++ tools."
         exit 1
     }
+    $vsVersion = & $vswhere -path $vsInstallPath `
+                            -property installationVersion
+    Write-Host "Using Visual Studio $vsVersion at $vsInstallPath"
+    # vcpkg builds the ports with the same Visual Studio, not the latest one
+    $env:VCPKG_VISUAL_STUDIO_PATH = $vsInstallPath
 
     # Install basic requirements using Chocolatey
     Write-Host "Installing basic requirements..."
@@ -441,6 +446,18 @@ if ($OS -eq "Win32NT")
     choco feature disable -n=showDownloadProgress
     choco install git wget -y --limit-output
     choco install cmake --installargs 'ADD_CMAKE_TO_PATH=System' -y
+    # Python 3, which builds Fast Downward and runs its driver, if there is
+    # none (the alias of the Microsoft Store that Windows may have in the
+    # PATH is no Python)
+    if (-not $withoutFastdownward) {
+        $hasPython = $false
+        try {
+            & python -c "import sys; sys.exit(sys.version_info[0] != 3)" 2>$null
+            $hasPython = ($LASTEXITCODE -eq 0)
+        } catch {
+        }
+        if (-not $hasPython) { choco install python3 -y --limit-output }
+    }
     Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
     refreshenv
 
@@ -500,6 +517,8 @@ if ($OS -eq "Win32NT")
     if (-not $withoutTorch) {
         Write-Host "Installing or updating Torch..."
         $Torch_ROOT = "C:\torch"
+        # the version of INSTALL.sh, on which the CI tests BundleSolverML:
+        # a new one is taken in both together, as LibTorch changes its C++ API
         $TORCH_VERSION = "2.12.0"
         if (Test-VersionDiffers -Root $Torch_ROOT -Version $TORCH_VERSION) {
             Set-Aside -Root $Torch_ROOT
@@ -524,7 +543,8 @@ if ($OS -eq "Win32NT")
         }
     }
 
-    # Install / Upgrade Microsoft MPI
+    # Install / Upgrade Microsoft MPI, at the version of the port msmpi of
+    # vcpkg
     $expectedMsmpiVersion = "10.1.12498.52"
     Write-Host "Checking Microsoft MPI installation..."
     $downloadsDir = Join-Path $env:VCPKG_ROOT 'downloads'
@@ -698,25 +718,46 @@ if (-not $withoutSMSpp)
     $env:VCPKG_BINARY_SOURCES = 'clear;default' # avoid stale cached binaries
     $env:CMAKE_TOOLCHAIN_FILE = "$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
     $env:VCPKG_TARGET_TRIPLET="x64-windows"
-    # the generator of the Visual Studio located above, whatever its version,
-    # with a CMake that has it: the one in the PATH, or else the one that
-    # comes with Visual Studio, as a CMake older than a Visual Studio does
-    # not know its generator
-    $cmakeExe = 'cmake'
-    if (-not ((& cmake --help) -match [regex]::Escape($vsGenerator))) {
-        $vsCmake = "$vsInstallPath\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
-        if (Test-Path $vsCmake) {
-            $cmakeExe = $vsCmake
-        } else {
-            Write-Error "The CMake in the PATH has no generator $vsGenerator, and Visual Studio has no CMake of its own: install a newer CMake."
-            exit 1
+    # the generator of CMake for the Visual Studio located above, e.g.
+    # "Visual Studio 18 2026", read from the generators that CMake lists, so
+    # that no version is written here: the CMake in the PATH, or else the
+    # one that comes with Visual Studio, as a CMake older than a Visual
+    # Studio does not know its generator. CMAKE_GENERATOR_INSTANCE makes it
+    # take that installation where there are more of the same version
+    $vsMajor = $vsVersion.Split('.')[0]
+    function Find-VsGenerator
+    {
+        param([string]$Cmake)
+
+        $line = (& $Cmake --help) -match "Visual Studio $vsMajor \d{4}" |
+                Select-Object -First 1
+        if ($line -match "(Visual Studio $vsMajor \d{4})") {
+            return $Matches[1]
         }
+        return $null
+    }
+    $cmakeExe = 'cmake'
+    $vsGenerator = Find-VsGenerator -Cmake $cmakeExe
+    if (-not $vsGenerator) {
+        $cmakeExe = Join-Path $vsInstallPath ("Common7\IDE\" +
+            "CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe")
+        if (Test-Path $cmakeExe) {
+            $vsGenerator = Find-VsGenerator -Cmake $cmakeExe
+        }
+    }
+    if (-not $vsGenerator) {
+        Write-Error ("No CMake here has the generator of Visual Studio " +
+                     "${vsMajor}: install a newer CMake.")
+        exit 1
     }
     Write-Host "Configuring with $cmakeExe and the generator $vsGenerator"
     # no C++20 modules: MSVC stops with an internal error (C1001) on the
     # interfaces of the modules, while the small one of the configuration
     # check builds [see SMS++/cmake/CheckModule.cmake]
-    & $cmakeExe -S . -B 'build' -G $vsGenerator "-DCMAKE_INSTALL_PREFIX=$SMSPP_ROOT" '-Wno-dev' '-DSMSpp_BUILD_MODULE=OFF' $experimentsFlag
+    & $cmakeExe -S . -B 'build' -G $vsGenerator `
+        "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
+        "-DCMAKE_INSTALL_PREFIX=$SMSPP_ROOT" '-Wno-dev' `
+        '-DSMSpp_BUILD_MODULE=OFF' $experimentsFlag
     # run cmake-gui
     if ($HAS_CMAKE_GUI) {
         # select submodules, then Configure and Generate the build files
