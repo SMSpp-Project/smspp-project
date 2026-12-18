@@ -57,7 +57,7 @@
       {
         "kind": "git",
         "repository": "https://gitlab.com/smspp/vcpkg-registry.git",
-        "baseline": "4f71fdd34d33b86d08a9acedbbc0ceb9b2dd5eff",
+        "baseline": "71fee4b498b816f85feecdbf4a39e77bd3fcea53",
         "packages": [
           "ablemon",
           "daqp",

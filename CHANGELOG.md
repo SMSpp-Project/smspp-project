@@ -96,6 +96,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the vcpkg registry of SMS++ is at its commit with DAQP 0.12.1 and PIQP
+  0.8.2 in `vcpkg.json`, in place of DAQP 0.10.3 and PIQP 0.7.0, the
+  versions that the installer of `MILPSolver` takes on Linux
+
+- the CP-SAT of `FlatZincCSPSolver` is asked for as `cp-sat`, its name in
+  the bundle of MiniZinc from 2.8.6 on, in `tests/CSPBlock` and in the
+  configuration of `cspblock_solver`, and the installer of `CSPBlock`
+  takes the latest MiniZinc, in place of 2.8.5;
+  `.github/workflows/platforms.yml` runs the tests of `CSPBlock` with the
+  MiniZinc that `INSTALL.sh` and `INSTALL.ps1` install on the `PATH`
+
 - `INSTALL.ps1` uses Visual Studio 2022 or later, or its Build Tools, with
   the C++ tools, the latest if there are more (the Build Tools were not
   looked for, and any older Visual Studio was taken), and, with none,

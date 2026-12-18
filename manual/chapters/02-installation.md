@@ -126,15 +126,15 @@ its version, and vcpkg builds its ports with the same one.
 When run again, the scripts install anew a dependency whose installed
 version differs from the one they require, and leave the others as they
 are. A dependency is taken at its latest release where its interface
-has not changed for a long time (e.g., Fast Downward and Clarabel), or
-at the latest patch release of the one minor version that the CI tests
-(SCIP 9.2, Gurobi 13.0, whose license holds for one major version, and
-MOSEK 12.0); one whose newer releases would break SMS++ stays at a fixed
-version, as MiniZinc 2.8.5 does, since from 2.8.6 on its bundle names
-the CP-SAT solver `cp-sat`, not `com.google.ortools.sat` as the
-configurations of `FlatZincCSPSolver` do. The ports of vcpkg are those
-of the baseline that `vcpkg.json` names, which `-updatevcpkg` moves to
-the commit of vcpkg at hand, with HiGHS 1.16 or later.
+has not changed for a long time (e.g., Fast Downward, MiniZinc and
+Clarabel), or at the latest patch release of the one minor version that
+the CI tests (SCIP 9.2, Gurobi 13.0, whose license holds for one major
+version, and MOSEK 12.0). The ports of vcpkg are those of the baseline
+that `vcpkg.json` names, which `-updatevcpkg` moves to the commit of
+vcpkg at hand, with HiGHS 1.16 or later; DAQP and PIQP come from the
+vcpkg registry of SMS++ at their latest releases, as the installer of
+`MILPSolver` takes them on Linux, while StOpt stays at 6.3, the last
+version whose port works.
 
 A dependency that only one module needs may be installed (since SMS++
 0.9.0) by an installer in the `tools/` of that module
