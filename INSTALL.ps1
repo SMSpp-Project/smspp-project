@@ -519,7 +519,7 @@ if ($OS -eq "Win32NT")
         $Torch_ROOT = "C:\torch"
         # the version of INSTALL.sh, on which the CI tests BundleSolverML:
         # a new one is taken in both together, as LibTorch changes its C++ API
-        $TORCH_VERSION = "2.12.0"
+        $TORCH_VERSION = "2.16.0"
         if (Test-VersionDiffers -Root $Torch_ROOT -Version $TORCH_VERSION) {
             Set-Aside -Root $Torch_ROOT
             try {

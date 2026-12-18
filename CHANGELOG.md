@@ -96,6 +96,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `INSTALL.sh` and `INSTALL.ps1` install LibTorch 2.16.0, in place of
+  2.12.0, with which `BundleSolverML_test` passes with the same output
+
 - the vcpkg registry of SMS++ is at its commit with DAQP 0.12.1 and PIQP
   0.8.2 in `vcpkg.json`, in place of DAQP 0.10.3 and PIQP 0.7.0, the
   versions that the installer of `MILPSolver` takes on Linux
