@@ -1005,3 +1005,25 @@ vcpkg_gitlink:
     - git diff --cached --quiet && echo "already pinned" && exit 0
     - git commit -q -m "updated vcpkg-registry"
     - git push "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git" HEAD:develop
+
+debug:certify:
+  extends: .nightly:test
+  resource_group: gurobi-b
+  timeout: 2h
+  script:
+    - git submodule sync --recursive
+    - git submodule update --init --recursive
+    - python3 ci-debug/certdbg.py MILPSolver/src/GRBMILPSolver.cpp
+    - grep -c CERTDBG MILPSolver/src/GRBMILPSolver.cpp
+    - !reference [ nightly:build , script ]
+    - cd build
+    - ctest -R '^test_certify_basis$' --output-on-failure
+      > $CI_PROJECT_DIR/cert.log 2>&1 || true
+    - grep CERTDBG $CI_PROJECT_DIR/cert.log | sort | uniq -c | sort -rn |
+      head -60 || true
+    - grep -v CERTDBG $CI_PROJECT_DIR/cert.log | tail -40
+  artifacts:
+    when: always
+    paths:
+      - cert.log
+    expire_in: 7 days
