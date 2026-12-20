@@ -496,7 +496,8 @@ jobs:
             exit 1
           fi
           # with no licence, Gurobi refuses to start its environment
-          echo "$out" | grep -qiE 'Status = 10|gurobi|licen' || {
+          echo "$out" |
+            grep -qiE 'Status = 10|starting the environment|licen' || {
             echo "GRBMILPSolver: neither a solution nor an error of Gurobi"
             exit 1
           }
