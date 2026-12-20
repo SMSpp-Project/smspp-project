@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `deps.tsv`, the dependencies that `INSTALL.sh`, `INSTALL.ps1` and the
+  installers of the modules download, one record each with its repository,
+  its files, how its latest version is found, the cap of its version where
+  a newer major one breaks SMS++ and a fallback, which they read by helpers
+  that all of them share (`dep_version`, `dep_url` and `dep_source`, in
+  PowerShell `Get-DepVersion`, `Get-DepUrl` and `Get-DepSource`), so that no
+  version is written in a script; `./installers check` checks that the
+  helpers are the same everywhere
+
+- `deps`, whose `bump` brings the fallbacks of `deps.tsv` and the
+  builtin-baseline of `vcpkg.json` up to date (with `--caps`, the caps),
+  and `.github/workflows/deps-bump.yml`, which runs it every week and opens
+  a merge request on GitLab for each of the two, which the CI tries; the
+  job `deps` of `platforms.yml` runs it with `--dry-run`
+
 - `FASTQPAMILPSolver` of `MILPSolver`, the branch-and-bound of Buchheim
   et al. (2016) for the strictly convex MIQPs with few rows, which needs no
   library: it is in the list of the `:MILPSolver` of `README.md`, and the
@@ -95,6 +110,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the makefiles of the nightly take them from there too
 
 ### Changed
+
+- `INSTALL.ps1` writes the commit of the vcpkg it pulls as the
+  builtin-baseline of `vcpkg.json` at every run (`-vcpkgBaseline` for
+  another one; `-updatevcpkg` did it on demand), installs the MS-MPI of the
+  port `msmpi` of that vcpkg, and LibTorch at the version of `deps.tsv`, as
+  `INSTALL.sh` does; the image of the CI is built again every week
+  (`.github/workflows/docker-image.yml`), so that the nightly pipeline meets
+  the latest dependencies
 
 - `INSTALL.sh` and `INSTALL.ps1` install LibTorch 2.16.0, in place of
   2.12.0, with which `BundleSolverML_test` passes with the same output

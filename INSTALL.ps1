@@ -8,7 +8,10 @@
 
     You can use the `-installRoot <your-custom-path>` option to specify your SMS++ custom installation root.
     You can use the `-cplexInstaller <path-to-installer>` option to point to your own CPLEX installer.
-    You can use the `-updatevcpkg` option to update the builtin-baseline in vcpkg.json.
+    The ports of vcpkg are those of the latest vcpkg, whose commit is written
+    as the builtin-baseline of vcpkg.json at each run; you can use the
+    `-vcpkgBaseline <commit>` option to take another one (`-updatevcpkg`,
+    which did it on demand, is now the default).
     The compiler is that of Visual Studio 2022 or later, or of its Build Tools, with the
     C++ tools: an installation that is there is used (the latest, if there are more), and
     if there is none the script installs the Build Tools of the latest Visual Studio, from
@@ -99,6 +102,7 @@ param(
     [switch]$withoutSMSpp,
     [switch]$withExperiments,
     [switch]$updatevcpkg,
+    [string]$vcpkgBaseline = "",
     [switch]$latestBuildTools,
     [switch]$withoutDefenderExclusions,
     [string]$installRoot = "C:\", # Default if not provided
@@ -360,6 +364,193 @@ function Set-InstalledVersion
     Remove-Item "$Root.old" -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ----- BEGIN smspp deps helpers -------------------------------------------- #
+# The same in INSTALL.ps1 and in every tools/install_*.ps1 of the modules of  #
+# SMS++, as the CI of the umbrella checks: the version and the file of a      #
+# dependency, read from deps.tsv of the umbrella [see its head].              #
+# --------------------------------------------------------------------------- #
+
+# deps.tsv: $env:SMSPP_DEPS, the one of the checkout that this script is in,
+# or the one of the develop of the umbrella, downloaded
+$script:SmsppDeps = $env:SMSPP_DEPS
+if (-not $script:SmsppDeps -or -not (Test-Path $script:SmsppDeps)) {
+    $script:SmsppDeps = $null
+    if ($PSScriptRoot) {
+        foreach ($f in (Join-Path $PSScriptRoot "deps.tsv"),
+                       (Join-Path $PSScriptRoot "..\..\deps.tsv")) {
+            if (Test-Path $f) {
+                $script:SmsppDeps = (Resolve-Path $f).Path
+                break
+            }
+        }
+    }
+    if (-not $script:SmsppDeps) {
+        $f = Join-Path ([System.IO.Path]::GetTempPath()) "smspp-deps.tsv"
+        try {
+            Invoke-WebRequest -UseBasicParsing -OutFile $f -Uri `
+                "https://gitlab.com/smspp/smspp-project/-/raw/develop/deps.tsv"
+            $script:SmsppDeps = $f
+        } catch {
+        }
+    }
+    if ($script:SmsppDeps) { $env:SMSPP_DEPS = $script:SmsppDeps }
+}
+
+# The field $Field (name, kind, source, tag, cap, fallback, linux, macos or
+# windows) of the record $Name of deps.tsv, "" if it is "-"
+function Get-DepField
+{
+    param([string]$Name, [string]$Field)
+
+    $cols = @{ name = 0; kind = 1; source = 2; tag = 3; cap = 4;
+               fallback = 5; linux = 6; macos = 7; windows = 8 }
+    if (-not $script:SmsppDeps) { return "" }
+    $text = (Get-Content -Raw $script:SmsppDeps) -replace '\\\r?\n\s*', ' '
+    foreach ($line in $text -split '\r?\n') {
+        $f = $line.Trim() -split '\s+'
+        if ($f[0] -eq $Name) {
+            $i = $cols[$Field]
+            if (($i -lt $f.Count) -and ($f[$i] -ne '-')) { return $f[$i] }
+            return ""
+        }
+    }
+    return ""
+}
+
+# The template $Template of the record $Name for the version $Version, with
+# the other {<key>} given by $Extra [see deps.tsv]
+function Expand-DepTemplate
+{
+    param([string]$Name, [string]$Template, [string]$Version = "",
+          [hashtable]$Extra = @{})
+
+    $re = Get-DepField $Name tag
+    $tag = $Version
+    if ($re -and $Version) {
+        $t = $re.TrimStart('^').TrimEnd('$')
+        $tag = $t.Substring(0, $t.IndexOf('(')) + $Version +
+               $t.Substring($t.IndexOf(')') + 1)
+        $tag = $tag.Replace('\', '')
+    }
+    $s = $Template.Replace('{v}', $Version).Replace('{tag}', $tag)
+    $s = $s.Replace('{cap}', (Get-DepField $Name cap))
+    $s = $s.Replace('{vnodot}', $Version.Replace('.', ''))
+    foreach ($k in $Extra.Keys) { $s = $s.Replace("{$k}", "$($Extra[$k])") }
+    while ($s -match '\{([a-z0-9-]+)\}') {
+        $key = $Matches[1]
+        $s = $s.Replace("{$key}", (Get-DepField $key source))
+    }
+    return $s
+}
+
+# The repository or the address of the record $Name
+function Get-DepSource
+{
+    param([string]$Name)
+
+    return (Expand-DepTemplate $Name (Get-DepField $Name source))
+}
+
+# The address of the file of the record $Name at the version $Version for
+# Windows, with the {<key>} given by $Extra
+function Get-DepUrl
+{
+    param([string]$Name, [string]$Version, [hashtable]$Extra = @{})
+
+    $t = Get-DepField $Name windows
+    if (-not $t) { return "" }
+    return (Expand-DepTemplate $Name $t $Version $Extra)
+}
+
+# Whether the address $Url answers
+function Test-DepAnswers
+{
+    param([string]$Url)
+
+    try {
+        Invoke-WebRequest -UseBasicParsing -Method Head -TimeoutSec 60 `
+            -Uri $Url | Out-Null
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+# The version of the record $Name to install: the latest [see deps.tsv], or
+# its fallback if the latest cannot be read or has no file for Windows; $Extra
+# are the {<key>} of its file
+function Get-DepVersion
+{
+    param([string]$Name, [hashtable]$Extra = @{})
+
+    $kind = Get-DepField $Name kind
+    $src = Get-DepSource $Name
+    $re = Get-DepField $Name tag
+    $cap = Get-DepField $Name cap
+    $fb = Get-DepField $Name fallback
+    $v = ""
+    $t = ""
+    switch ($kind) {
+        "release" {
+            try {
+                $r = Invoke-WebRequest -UseBasicParsing -Method Head `
+                    -TimeoutSec 60 `
+                    -Uri "https://github.com/$src/releases/latest"
+                $uri = $r.BaseResponse.ResponseUri
+                if (-not $uri) {
+                    $uri = $r.BaseResponse.RequestMessage.RequestUri
+                }
+                $t = ("$uri" -split '/tag/')[-1]
+            } catch {
+            }
+        }
+        "tag" {
+            try {
+                $t = git ls-remote --tags --refs --sort=-v:refname $src `
+                         2> $null |
+                     ForEach-Object { ($_ -split 'refs/tags/')[-1] } |
+                     Where-Object { $_ -match $re } | Select-Object -First 1
+            } catch {
+            }
+        }
+        "probe" {
+            $v = $fb
+            $n = 0
+            if ($fb.Substring(0, $fb.LastIndexOf('.')) -eq $cap) {
+                $n = [int]$fb.Substring($fb.LastIndexOf('.') + 1)
+            }
+            while (Test-DepAnswers `
+                       (Get-DepUrl $Name "$cap.$($n + 1)" $Extra)) {
+                $n++
+                $v = "$cap.$n"
+            }
+        }
+        "text" {
+            try {
+                $t = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 `
+                          -Uri $src).Content.ToString().Trim()
+                if ($t.Substring(0, $t.LastIndexOf('.')) -eq $cap) {
+                    $v = $t
+                }
+            } catch {
+            }
+            $t = ""
+        }
+        "commit" { $v = $fb }
+    }
+    if ($t -and ("$t" -match $re)) {
+        $v = if ($Matches[1]) { $Matches[1] } else { "$t" }
+    }
+    # a version whose file for Windows is not there is not taken
+    if ($v -and ($v -ne $fb) -and ($kind -ne "probe")) {
+        $u = Get-DepUrl $Name $v $Extra
+        if ($u -and -not (Test-DepAnswers $u)) { $v = "" }
+    }
+    if ($v) { return $v }
+    return $fb
+}
+# ----- END smspp deps helpers ---------------------------------------------- #
+
 # Detect operating system and execute the appropriate installation function
 $OS = [System.Environment]::OSVersion.Platform
 if ($OS -eq "Win32NT")
@@ -517,15 +708,14 @@ if ($OS -eq "Win32NT")
     if (-not $withoutTorch) {
         Write-Host "Installing or updating Torch..."
         $Torch_ROOT = "C:\torch"
-        # the version of INSTALL.sh, on which the CI tests BundleSolverML:
-        # a new one is taken in both together, as LibTorch changes its C++ API
-        $TORCH_VERSION = "2.16.0"
+        # the version of the record torch of deps.tsv
+        $TORCH_VERSION = Get-DepVersion torch
         if (Test-VersionDiffers -Root $Torch_ROOT -Version $TORCH_VERSION) {
             Set-Aside -Root $Torch_ROOT
             try {
                 Set-Location "C:\"
-                $TORCH_INSTALLER = "libtorch-win-shared-with-deps-$TORCH_VERSION%2Bcpu.zip"
-                Invoke-WebRequest -Uri "https://download.pytorch.org/libtorch/cpu/$TORCH_INSTALLER" -OutFile "C:\torch.zip"
+                Invoke-WebRequest -UseBasicParsing -OutFile "C:\torch.zip" `
+                    -Uri (Get-DepUrl torch $TORCH_VERSION)
                 Expand-Archive -Path "C:\torch.zip" -DestinationPath "C:\" -Force
                 Remove-Item "C:\torch.zip"
                 # The archive unpacks as libtorch, rename to the version-less torch
@@ -544,25 +734,32 @@ if ($OS -eq "Win32NT")
     }
 
     # Install / Upgrade Microsoft MPI, at the version of the port msmpi of
-    # vcpkg
-    $expectedMsmpiVersion = "10.1.12498.52"
+    # the vcpkg at hand, from the installer that the port names
+    $msmpiPort = Get-Content -Raw (Join-Path $env:VCPKG_ROOT `
+                                   "ports\msmpi\portfile.cmake")
+    if ($msmpiPort -notmatch 'set\(MSMPI_VERSION "([^"]+)"\)') {
+        throw "no version in the port msmpi of vcpkg"
+    }
+    $expectedMsmpiVersion = $Matches[1]
+    if ($msmpiPort -notmatch '"(https://[^"]*/msmpisetup\.exe)"') {
+        throw "no installer in the port msmpi of vcpkg"
+    }
+    $msmpiUrl = $Matches[1]
     Write-Host "Checking Microsoft MPI installation..."
     $downloadsDir = Join-Path $env:VCPKG_ROOT 'downloads'
     if (-not (Test-Path $downloadsDir)) {
         New-Item -ItemType Directory -Force -Path $downloadsDir | Out-Null
     }
-    # Optional: ensure the correct installer exists (use vcpkg downloads if present, otherwise download it)
-    $msmpiInstaller = Get-ChildItem -Path $downloadsDir -Filter "msmpisetup-$expectedMsmpiVersion*.exe" -ErrorAction SilentlyContinue |
+    # the installer that vcpkg downloaded, if it did, else downloaded here
+    $msmpiInstaller = Get-ChildItem -Path $downloadsDir `
+                          -Filter "msmpisetup-$expectedMsmpiVersion*.exe" `
+                          -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $msmpiInstaller) {
-        Write-Host "Expected MS-MPI installer not found in vcpkg downloads. Downloading..."
-        $msmpiInstallerPath = Join-Path $downloadsDir "msmpisetup-$expectedMsmpiVersion.exe"
-        # This is the same CDN url vcpkg used in your log for .52 (runtime setup)
-        $msmpiUrl = "https://download.microsoft.com/download/7/2/7/72731ebb-b63c-4170-ade7-836966263a8f/msmpisetup.exe"
-        Invoke-WebRequest -Uri $msmpiUrl -OutFile $msmpiInstallerPath
-    }
-    else {
-        $msmpiInstallerPath = $msmpiInstaller.FullName
+        $msmpiInstallerPath = Join-Path $downloadsDir `
+                                  "msmpisetup-$expectedMsmpiVersion.exe"
+        Invoke-WebRequest -UseBasicParsing -Uri $msmpiUrl `
+                          -OutFile $msmpiInstallerPath
     }
     # This enforces the expected version:
     # - If not installed -> install
@@ -607,6 +804,9 @@ function Sync-SMSpp
         if ($LASTEXITCODE -eq 0) {
             Write-Host "SMSpp already exists. Pulling latest changes..."
             # the submodules are updated below, to the commits pinned
+            # the builtin-baseline that a run wrote [see vcpkgBaseline] is
+            # put back before the pull, which takes the one of the repository
+            git checkout -- vcpkg.json
             git @skipExperiments -c fetch.recurseSubmodules=false pull
         } else {
             Write-Host "SMSpp is on no branch with an upstream: left at its commit."
@@ -703,14 +903,20 @@ if (-not $withoutSMSpp)
     Set-Location $SMSPP_ROOT
     $experimentsFlag = if ($withExperiments) { '-DBUILD_experiments=ON' } else { '-DBUILD_experiments=OFF' }
 
-    # Update builtin-baseline in vcpkg.json to match the current vcpkg commit
-    if ($updatevcpkg) {
-        $ManifestPath = Join-Path $SMSPP_ROOT 'vcpkg.json'
-        $Baseline = (& git -C $env:VCPKG_ROOT rev-parse HEAD).Trim()
-        $manifestJson = Get-Content $ManifestPath -Raw | ConvertFrom-Json
-        $manifestJson.'builtin-baseline' = $Baseline
-        $manifestJson | ConvertTo-Json -Depth 10 | Set-Content $ManifestPath -Encoding UTF8
+    # the ports of vcpkg are those of the vcpkg at hand, pulled above: its
+    # commit is written as the builtin-baseline of vcpkg.json, unless
+    # -vcpkgBaseline names another one (the baseline in the file is the one
+    # the weekly bump of the CI last tried [see deps-bump.yml])
+    $ManifestPath = Join-Path $SMSPP_ROOT 'vcpkg.json'
+    $Baseline = if ($vcpkgBaseline) { $vcpkgBaseline } else {
+        (& git -C $env:VCPKG_ROOT rev-parse HEAD).Trim()
     }
+    $manifest = [System.IO.File]::ReadAllText($ManifestPath)
+    $manifest = $manifest -replace '"builtin-baseline":\s*"[0-9a-f]+"',
+        ('"builtin-baseline": "' + $Baseline + '"')
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [System.IO.File]::WriteAllText($ManifestPath, $manifest, $utf8)
+    Write-Host "The ports of vcpkg at its commit $Baseline"
 
     Set-Location $SMSPP_ROOT
 

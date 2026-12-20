@@ -211,6 +211,18 @@ jobs:
           cmake --build build --parallel 4
           ctest --test-dir build -L '^CSPBlock$' --output-on-failure
 
+  # the versions of deps.tsv that the weekly deps-bump.yml would propose,
+  # without writing them
+  deps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps bump, and with --caps, in a dry run
+        run: |
+          ./deps bump --dry-run
+          ./deps bump --caps --dry-run
+
   # INSTALL.ps1, with MSVC and the packages of vcpkg
   windows-msvc:
     runs-on: windows-latest

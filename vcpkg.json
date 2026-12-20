@@ -43,7 +43,7 @@
     "stopt",
     "zlib"
   ],
-  "builtin-baseline": "eb96c94bb4cfe8f1c53f8513b6970615c8939af9",
+  "builtin-baseline": "9818f30a97c7d9a6e00fc86708cd065773d16ec8",
   "configuration": {
     "registries": [
       {

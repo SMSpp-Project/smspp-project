@@ -1,0 +1,112 @@
+###############################################################################
+#                                  deps.tsv                                   #
+#                                                                             #
+# The dependencies that INSTALL.sh, INSTALL.ps1 and the installers of the     #
+# modules (tools/install_*.sh and .ps1) download, one per record, which they  #
+# read by dep_version and dep_url (Get-DepVersion and Get-DepUrl) of their    #
+# helpers: each takes the latest version at run time, and the fallback when   #
+# the latest cannot be read (no network, a refused request), so that a new    #
+# release needs no edit here. The fields of a record are separated by blanks  #
+# ("-" for an empty one), and a record goes on in the next line when it ends  #
+# with "\":                                                                   #
+#                                                                             #
+#   name      what the installers ask for                                     #
+#   kind      how the latest version is found:                                #
+#               release  the latest release of the GitHub repository source   #
+#               tag      the highest tag of the git repository source         #
+#               probe    the highest patch version cap.<n>, from that of the  #
+#                        fallback up, whose file for the system answers       #
+#               text     the version that the address source gives            #
+#               head     the head of the branch of source (no version)        #
+#               commit   the commit fallback of source                        #
+#               url      no dependency: source is an address that the files   #
+#                        of the others name as {name}                         #
+#   source    the repository or the address                                   #
+#   tag       the tags taken (an extended regular expression), whose group    #
+#             is the version                                                  #
+#   cap       the major.minor version kept, where a newer one breaks SMS++    #
+#             (an API, or a licence that holds for one major version)         #
+#   fallback  the version taken when the latest cannot be read                #
+#   linux,    the file to download on each system, where {v} is the version,  #
+#   macos,    {tag} its tag, {cap} the cap, {vnodot} the version without      #
+#   windows   dots, {<name>} the address of the record <name>, and the other  #
+#             {<key>} what the installer gives (e.g., the platform)           #
+#                                                                             #
+# The caps are the only versions written by hand; the weekly workflow         #
+# deps-bump.yml of GitHub proposes, by a merge request that the CI tests, a   #
+# new fallback when a newer release is out, and a new cap when a newer major  #
+# version is.                                                                 #
+###############################################################################
+
+# name  kind  source  tag  cap  fallback  linux  macos  windows
+
+# --- addresses ---------------------------------------------------------------
+gh            url  https://github.com
+pytorch-cpu   url  https://download.pytorch.org/libtorch/cpu
+scipopt       url  https://www.scipopt.org/download/release
+gurobi-pkg    url  https://packages.gurobi.com
+mosek-stable  url  https://download.mosek.com/stable
+minizinc-dl   url  {gh}/MiniZinc/MiniZincIDE/releases/download
+
+# --- INSTALL.sh and INSTALL.ps1 ----------------------------------------------
+# LibTorch, whose C++ API BundleSolverML is checked against by the CI
+torch         release  pytorch/pytorch     ^v([0-9.]+)$          -     2.16.0 \
+    {pytorch-cpu}/libtorch-shared-with-deps-{v}%2Bcpu.zip \
+    {pytorch-cpu}/libtorch-macos-arm64-{v}.zip \
+    {pytorch-cpu}/libtorch-win-shared-with-deps-{v}%2Bcpu.zip
+
+# --- MILPSolver --------------------------------------------------------------
+# SCIP 10 changes the API that SCIPMILPSolver uses
+scip          probe    -                   -                     9.2   9.2.4 \
+    {scipopt}/scip-{v}.tgz {scipopt}/scip-{v}.tgz \
+    {scipopt}/SCIPOptSuite-{v}-win64.exe
+# a licence of Gurobi holds for one major version
+gurobi        probe    -                   -                     13.0  13.0.4 \
+    {gurobi-pkg}/{cap}/gurobi{v}_{plat}.tar.gz \
+    {gurobi-pkg}/{cap}/gurobi{v}_macos_universal2.pkg \
+    {gurobi-pkg}/{cap}/Gurobi-{v}-win64.msi
+# a licence of MOSEK holds for one major version
+mosek         text     {mosek-stable}/{cap}/version  -           12.0  12.0.3 \
+    {mosek-stable}/{v}/mosektools{plat}.tar.bz2 \
+    {mosek-stable}/{v}/mosektools{plat}.tar.bz2 \
+    {mosek-stable}/{v}/moseksetupwin64x86.msi
+highs         head     {gh}/ERGO-Code/HiGHS.git          -       -  -  -  -  -
+papilo        head     {gh}/scipopt/papilo.git           -       -  -  -  -  -
+pips          head     https://gitlab.com/pips-ipmpp/pips-ipmpp.git \
+    -  -  -  -  -  -
+daqp          tag      {gh}/darnstrom/daqp.git   ^v([0-9.]+)$    -  -  -  -  -
+qpoases       tag      {gh}/coin-or/qpOASES.git  ^releases/([0-9.]+)$ \
+    -  -  -  -  -
+proxsuite     tag      {gh}/Simple-Robotics/proxsuite.git  ^v([0-9.]+)$ \
+    -  -  -  -  -
+piqp          tag      {gh}/PREDICT-EPFL/piqp.git  ^v([0-9.]+)$  -  -  -  -  -
+osqp          tag      {gh}/osqp/osqp.git        ^v([0-9.]+)$    -  -  -  -  -
+qpmad         tag      {gh}/asherikov/qpmad.git  ^([0-9.]+)$     -  -  -  -  -
+blasfeo       tag      {gh}/giaf/blasfeo.git     ^([0-9.]+)$     -  -  -  -  -
+hpipm         tag      {gh}/giaf/hpipm.git       ^([0-9.]+)$     -  -  -  -  -
+permon        tag      {gh}/permon/permon.git    ^v([0-9.]+)$    -  -  -  -  -
+quadprog      tag      {gh}/quadprog/quadprog.git  ^v([0-9.]+)$  -  -  -  -  -
+clarabel      tag      {gh}/oxfordcontrol/Clarabel.cpp.git  ^v([0-9.]+)$ \
+    -  -  -  -  -
+
+# --- SATBlock, SDDPBlock, MCFLemonSolver, BinaryKnapsackBlock ----------------
+cadical       tag      {gh}/arminbiere/cadical.git  ^rel-([0-9.]+)$ \
+    -  -  -  -  -
+minisat       tag      {gh}/stp/minisat.git      ^releases/([0-9.]+)$ \
+    -  -  -  -  -
+stopt         head     https://gitlab.com/stochastic-control/StOpt.git \
+    -  -  -  -  -  -
+ablemon       tag      {gh}/dmeoli/abLEMON.git   ^([0-9.]+)$     -  -  -  -  -
+record        head     https://gitlab.com/renanfernandofranco/record.git \
+    -  -  -  -  -  -
+
+# --- CSPBlock and PlanningBlock ----------------------------------------------
+# the bundle of MiniZinc (on macOS the cask minizincide of Homebrew)
+minizinc      release  MiniZinc/MiniZincIDE      ^([0-9.]+)$     -  2.11.1 \
+    {minizinc-dl}/{tag}/MiniZincIDE-{v}-x86_64-linux-gnu.tgz - \
+    {minizinc-dl}/{tag}/MiniZincIDE-{v}-x86_64-windows-setup.exe
+fastdownward  tag      {gh}/aibasel/downward.git  ^(release-[0-9.]+)$ \
+    -  release-26.6.0  -  -  -
+# Scorpion has no release
+scorpion      commit   {gh}/jendrikseipp/scorpion.git  -  -  1fe247a09e2b \
+    -  -  -

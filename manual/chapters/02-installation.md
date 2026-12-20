@@ -125,16 +125,20 @@ configured by the generator of CMake for that Visual Studio, whatever
 its version, and vcpkg builds its ports with the same one.
 When run again, the scripts install anew a dependency whose installed
 version differs from the one they require, and leave the others as they
-are. A dependency is taken at its latest release where its interface
-has not changed for a long time (e.g., Fast Downward, MiniZinc and
-Clarabel), or at the latest patch release of the one minor version that
-the CI tests (SCIP 9.2, Gurobi 13.0, whose license holds for one major
-version, and MOSEK 12.0). The ports of vcpkg are those of the baseline
-that `vcpkg.json` names, which `-updatevcpkg` moves to the commit of
-vcpkg at hand, with HiGHS 1.16 or later; DAQP and PIQP come from the
-vcpkg registry of SMS++ at their latest releases, as the installer of
-`MILPSolver` takes them on Linux, while StOpt stays at 6.3, the last
-version whose port works.
+are. No version is written in a script (since SMS++ 0.9.0): what the
+scripts and the installers of the modules download, its repository, its
+files and how its version is found are the records of
+[`deps.tsv`](https://gitlab.com/smspp/smspp-project/-/blob/develop/deps.tsv)
+in the umbrella, and each dependency is taken at its latest release at run
+time, within the cap of its record where a newer major version would
+break SMS++ (an API, or a license that holds for one major version), and
+at the fallback of its record when the latest cannot be read;
+`--version` (`-Version`) of an installer asks for another one. On
+Windows, the ports of vcpkg are those of the latest vcpkg, whose commit
+`INSTALL.ps1` writes as the builtin-baseline of `vcpkg.json`
+(`-vcpkgBaseline` names another one). A weekly job of the CI proposes
+the new fallbacks, the new caps and the new baseline, each by a merge
+request that the CI tries, so that no version is edited by hand.
 
 A dependency that only one module needs may be installed (since SMS++
 0.9.0) by an installer in the `tools/` of that module
