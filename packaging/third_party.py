@@ -277,26 +277,22 @@ SHA256 = r'"sha256": "([0-9a-f]{32})"\s*"([0-9a-f]{32})"'
 VERSION = r'"version": "([^"]+)"'
 
 
-def port(name, ref=None, readme=True):
+def port(name, ref=None):
     """The places of a port: its portfile, whose first download has the
-    SHA512 (and the REF, if it is written there by ref), its versions and
-    its row in the table of the README of the registry."""
+    SHA512 (and the REF, if it is written there by ref), and its versions;
+    the README of the registry writes no version."""
     fields = {"sha512": [r"SHA512\s+([0-9a-f]{128})"]}
     if ref:
         fields["ref"] = [ref]
-    out = [Place("%s/ports/%s/portfile.cmake" % (REG, name), fields,
-                 scope=r"vcpkg_from_git(?:hub|lab)\(.*?\)"), Port(name)]
-    if readme:
-        out.append(Place(REG + "/README.md",
-                         {"ref": [r"^\| %s +\| (\S+) " % re.escape(name)]}))
-    return out
+    return [Place("%s/ports/%s/portfile.cmake" % (REG, name), fields,
+                  scope=r"vcpkg_from_git(?:hub|lab)\(.*?\)"), Port(name)]
 
 
-def installer(module, script):
-    return [Place("%s/tools/%s.sh" % (module, script),
-                  {"ref": [r"^version=\$\{version:-([^}]+)\}"]}),
-            Place("%s/tools/%s.ps1" % (module, script),
-                  {"ref": [r'\[string\]\$Version = "([^"]+)"']})]
+def deps_tsv(name):
+    """The fallback of the record name of deps.tsv, which the installers of
+    the modules take when the latest release cannot be read."""
+    return [Place("deps.tsv",
+                  {"ref": [r"^%s\s+(?:\S+\s+){4}(\S+)" % re.escape(name)]})]
 
 
 # --------------------------------------------------------------------------
@@ -373,16 +369,16 @@ def deps(pbefs_tree=None):
                             ("lemon-ng", "dmeoli/abLEMON", "{}")):
         D[name] = dict(host="github.com", repo=repo, tag=tag,
                        why="the latest release (vcpkg only)",
-                       places=port(name, readme=name != "lemon-ng"))
+                       places=port(name))
     D["minizinc"] = dict(
         host="github.com", repo="MiniZinc/MiniZincIDE", tag="{}",
-        why="the latest release (installer of CSPBlock)",
-        places=installer("CSPBlock", "install_flatzinc_backends"))
+        why="the latest release (deps.tsv, installer of CSPBlock)",
+        places=deps_tsv("minizinc"))
     D["fast-downward"] = dict(
         host="github.com", repo="aibasel/downward", tag="{}",
         version=r"release-\d+(?:\.\d+)+",
-        why="the latest release (installer of PlanningBlock)",
-        places=installer("PlanningBlock", "install_fast_downward"))
+        why="the latest release (deps.tsv, installer of PlanningBlock)",
+        places=deps_tsv("fastdownward"))
     return D
 
 

@@ -105,8 +105,7 @@ record        head     https://gitlab.com/renanfernandofranco/record.git \
 minizinc      release  MiniZinc/MiniZincIDE      ^([0-9.]+)$     -  2.11.1 \
     {minizinc-dl}/{tag}/MiniZincIDE-{v}-x86_64-linux-gnu.tgz - \
     {minizinc-dl}/{tag}/MiniZincIDE-{v}-x86_64-windows-setup.exe
-fastdownward  tag      {gh}/aibasel/downward.git  ^(release-[0-9.]+)$ \
-    -  release-26.6.0  -  -  -
+fastdownward  tag  {gh}/aibasel/downward.git  ^(release-[0-9.]+)$  -  release-26.6.0
 # Scorpion has no release
 scorpion      commit   {gh}/jendrikseipp/scorpion.git  -  -  1fe247a09e2b \
     -  -  -

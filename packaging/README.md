@@ -299,7 +299,8 @@ A source that the build or a recipe fetches is pinned at the latest release
 that works, or, if it has none, at a commit (the head of its default branch
 when the pin was last moved), and the same pin is written in all its
 places: `modules.py`, the `cmake/` of the modules that fetch it, the ports of
-the vcpkg registry and the installers of the modules. `third_party.py`
+the vcpkg registry and the fallbacks of `deps.tsv`, which the installers of
+the modules read [see `deps.tsv` and `deps` in the umbrella]. `third_party.py`
 lists them, with the reason of each pin, and
 
     third_party.py check
