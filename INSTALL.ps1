@@ -118,8 +118,12 @@ if (-not $MAX_JOBS) {
     $MAX_JOBS = (Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
 }
 
-# Set the VCPKG_ROOT environment variable
-$env:VCPKG_ROOT = "C:\vcpkg"
+# Set the VCPKG_ROOT environment variable: the clone of vcpkg of SMS++,
+# which is set again before SMS++ is built, as the environment of the
+# compiler of Visual Studio, which an installer of a module may enter, sets
+# it to the vcpkg that comes with Visual Studio
+$VcpkgHome = "C:\vcpkg"
+$env:VCPKG_ROOT = $VcpkgHome
 
 function Add-ToSystemPath
 {
@@ -902,6 +906,8 @@ if (-not $withoutSMSpp)
     Sync-SMSpp
     Set-Location $SMSPP_ROOT
     $experimentsFlag = if ($withExperiments) { '-DBUILD_experiments=ON' } else { '-DBUILD_experiments=OFF' }
+
+    $env:VCPKG_ROOT = $VcpkgHome
 
     # the ports of vcpkg are those of the vcpkg at hand, pulled above: its
     # commit is written as the builtin-baseline of vcpkg.json, unless
