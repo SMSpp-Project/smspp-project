@@ -224,6 +224,7 @@ jobs:
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
       - name: SMS++ and its tests by CMake, and the unit tests
+        id: unit
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
                 -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DBUILD_tests=ON \
@@ -233,6 +234,7 @@ jobs:
           cmake --build build --parallel 4
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
       - name: the makefiles of every module, on the packages of MSYS2
+        if: success() || steps.unit.outcome == 'failure'
         run: |
           # the prefix as a path of Windows, as the compilers are programs of
           # Windows and MSYS2 turns no POSIX path given by -isystem into one

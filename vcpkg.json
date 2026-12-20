@@ -44,7 +44,7 @@
   ],
   "overrides": [
     {
-      "$comment": "the HiGHS of the builtin-baseline is 1.13.1, while INSTALL.sh builds the head of its branch and the tests of MILPSolver run on HiGHS 1.16 or later",
+      "$comment": "the HiGHS of the builtin-baseline is 1.13.1, while the tests of MILPSolver run on HiGHS 1.16 or later: the release that the installer of MILPSolver builds elsewhere [see packaging/third_party.py]",
       "name": "highs",
       "version": "1.16.0"
     },

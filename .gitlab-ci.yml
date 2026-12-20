@@ -59,6 +59,37 @@ installers:
   script:
     - ./installers check --repo .
 
+# The pins of the sources of third parties that the build fetches (FastFlow,
+# RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases and the
+# commits that the installers of the modules take), which have to be the same
+# in all their places [see packaging/third_party.py]: the submodules that hold
+# some of them, at the commits the umbrella pins, and PBeFS at the commit of
+# modules.py, which pins ADS. A pin left behind fails the pipeline:
+# `third_party.py bump` moves all its places together.
+third_party:
+  stage: check
+  image: alpine
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $SMSPP_MODULE
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  before_script:
+    - apk add --no-cache git python3
+  script:
+    - git submodule sync
+    - git submodule update --init SMS++ UCBlock BranchAndXSolver PlanningBlock
+                                  CSPBlock vcpkg-registry BinaryKnapsackBlock
+                                  SDDPBlock MCFLemonSolver SATBlock MILPSolver
+    - C=$(python3 -c 'import sys; sys.path.insert(0, "packaging");
+                      import modules; print(modules.PBEFS["commit"])')
+    - git init -q /tmp/pbefs
+    - git -C /tmp/pbefs fetch -q --depth 1
+             https://github.com/dmeoli/PBeFS.git "$C"
+    - python3 packaging/third_party.py check --pbefs /tmp/pbefs
+
 # The same over the whole project, submodules comprised, plus what the entries
 # of their [Unreleased] do not say about the commits since their last tag.
 # It is a report and not a gate, so it runs on a schedule and is allowed to
@@ -125,9 +156,16 @@ changelog_all:
 nightly:build:
   extends: .nightly
   stage: check
-  timeout: 55m
+  # as integration:build: a build with a cold or old cache takes about an
+  # hour, and a job stopped by its timeout saves no cache
+  timeout: 90m
+  # a branch with no cache of its own starts from that of develop, and the
+  # cache is saved also when the job fails
   cache:
     key: nightly-$CI_COMMIT_REF_SLUG
+    fallback_keys:
+      - nightly-develop
+    when: always
     paths:
       - .ccache
   script:
@@ -155,26 +193,24 @@ nightly:build:
 # the modules instead of including the headers [see SMSpp_TESTS_IMPORT in
 # the tests], and installed, and a program imports the installed modules
 # [see ci/import], as one who uses the packages does.
+# No ccache here: ccache hashes the path of each module a file imports, not
+# its content, so that an importer is taken from the cache even when the
+# module it imports has changed, and the object of the test then frees what
+# the new core never allocated.
 nightly:modules:
   extends: .nightly
   stage: check
   timeout: 2h
-  cache:
-    key: nightly-modules-$CI_COMMIT_REF_SLUG
-    paths:
-      - .ccache
   script:
     - set -o pipefail
     - apt-get update && apt-get install -y --no-install-recommends
-                         ccache clang clang-tools ninja-build
+                         clang clang-tools ninja-build
     - git submodule sync --recursive
     - git submodule update --init --recursive
-    - ccache --zero-stats
     # abLEMON again with its module, which smspp.mcflemonsolver re-exports
     - cmake -S /opt/abLEMON -B /tmp/ablemon-mod -G Ninja
             -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
             -DCMAKE_INSTALL_PREFIX=/opt/abLEMON -DLEMON_BUILD_MODULE=ON
             -DLEMON_BUILD_TESTS=NO -DLEMON_BUILD_DEMOS=NO
             -DLEMON_BUILD_TOOLS=NO -DLEMON_BUILD_DOC=NO
@@ -182,8 +218,6 @@ nightly:modules:
     - cmake --install /tmp/ablemon-mod
     - cmake -S . -B build-modules -G Ninja -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
             -DBUILD_tests=ON -DSMSpp_TESTS_IMPORT=ON 2>&1 | tee cmake.log
     - "! grep -q 'SMSpp_BUILD_MODULE is' cmake.log"
@@ -192,7 +226,6 @@ nightly:modules:
                 sed -n 's/^\([A-Za-z+]*_module\):.*/\1/p')
     - test -n "$MODULES"
     - cmake --build build-modules -j$(nproc) --target $MODULES Module_test
-    - ccache --show-stats
     - python3 SMS++/cmake/smspp_module_exports.py --clang clang++
               --compdb build-modules/compile_commands.json
               --check --update */src/*.cppm
@@ -215,39 +248,40 @@ nightly:modules:
 # The makefiles of all the modules, which have to keep building what CMake
 # builds [see ci/makefile]: first with g++, then with clang++ and the C++20
 # modules, which the test of the core then imports. FastFlow, which CMake
-# would fetch, is cloned, and the headers of PBeFS and ADS, which
-# BranchAndXSolver, PlanningBlock and UCBlock use, are those that the
-# release tarball carries.
+# would fetch, and the headers of PBeFS and ADS, which BranchAndXSolver,
+# PlanningBlock and UCBlock use, are those that the release tarball carries,
+# at the commits of packaging/modules.py.
 nightly:makefiles:
   extends: .nightly
   stage: check
   timeout: 3h
   cache:
     key: nightly-makefiles-$CI_COMMIT_REF_SLUG
+    fallback_keys:
+      - nightly-makefiles-develop
+    when: always
     paths:
       - .ccache
   script:
     - apt-get update && apt-get install -y --no-install-recommends ccache
     - git submodule sync --recursive
     - git submodule update --init --recursive
-    - git clone --quiet --depth 1 https://github.com/fastflow/fastflow.git
-                /tmp/fastflow
     - python3 packaging/third_party.py /tmp/third-party
     - ccache --zero-stats
     # the modules and the makefiles of the tests, of the tools and of the
     # experiments [see ci/makefiles], then the modules again with clang++
-    # and the C++20 modules
-    - ci/makefiles CC="ccache g++" FastFlow_ROOT=/tmp/fastflow
+    # and the C++20 modules, without ccache [see nightly:modules]
+    - ci/makefiles CC="ccache g++" FastFlow_ROOT=/tmp/third-party/fastflow
                    PBeFS_ROOT=/tmp/third-party/pbefs
                    ADS_ROOT=/tmp/third-party/ads
+    - ccache --show-stats
     - make -f ci/makefile clean-all
-    - MODULES_ONLY=1 ci/makefiles CC="ccache clang++" SMSppMOD=1
-                                  FastFlow_ROOT=/tmp/fastflow
+    - MODULES_ONLY=1 ci/makefiles CC=clang++ SMSppMOD=1
+                                  FastFlow_ROOT=/tmp/third-party/fastflow
                                   PBeFS_ROOT=/tmp/third-party/pbefs
                                   ADS_ROOT=/tmp/third-party/ads
-    - ccache --show-stats
     - cd SMS++/test && make -f makefile-Module -j$(nproc) CC=clang++
-                           FastFlow_ROOT=/tmp/fastflow
+                           FastFlow_ROOT=/tmp/third-party/fastflow
     - ./Module_test
 
 # the build is not carried from one job to another: what is carried is the
@@ -282,6 +316,8 @@ nightly:makefiles:
       artifacts: false
   cache:
     key: nightly-$CI_COMMIT_REF_SLUG
+    fallback_keys:
+      - nightly-develop
     paths:
       - .ccache
     policy: pull
@@ -365,6 +401,8 @@ nightly:mcf:
 
 nightly:flows:
   extends: .nightly:test
+  # with core, quad and rest in gurobi-a, the two groups take about as long
+  resource_group: gurobi-b
   variables:
     CTEST_WHICH: -R
     CTEST_RE: ^(MMCFBlock|CFL_test|SingleFlowDCR)
@@ -489,6 +527,7 @@ integration:mcf:
 
 integration:flows:
   extends: .integration:test
+  resource_group: gurobi-b
   variables: !reference [ nightly:flows , variables ]
 
 integration:quad:
@@ -714,8 +753,10 @@ packaging:aur:
     - useradd -m builder
     - mkdir -p /tmp/pkg && cp packaging/aur/smspp-project/PKGBUILD /tmp/pkg/
     - chown -R builder /tmp/pkg
-    - su builder -c "cd /tmp/pkg && MAKEFLAGS=-j$(nproc)
-                     CMAKE_BUILD_PARALLEL_LEVEL=$(nproc) makepkg --noconfirm"
+    # two compilers at a time: the flags of makepkg add -g, and with one
+    # compiler per core PlanningSearchSolver.cpp runs out of memory
+    - su builder -c "cd /tmp/pkg && MAKEFLAGS=-j2
+                     CMAKE_BUILD_PARALLEL_LEVEL=2 makepkg --noconfirm"
     - namcap /tmp/pkg/PKGBUILD /tmp/pkg/*.pkg.tar.zst || true
     - pacman -U --noconfirm /tmp/pkg/*.pkg.tar.zst
     - P=/usr

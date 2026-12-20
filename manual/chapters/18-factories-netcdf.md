@@ -3,12 +3,13 @@
 [Source: [`SMS++/include/SMSFactory.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h) (factory macros),
 [`SMSnetCDF.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h), [`SMSTypedefs.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h), [`Block.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h), [`Configuration.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Configuration.h),
 [`Solution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h), [`Change.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Change.h),
-[`SMS++/src/SMSFactory.cpp`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp), [`SMS++/cmake/SMSppModule.cmake`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake)]
+[`SMS++/src/SMSFactory.cpp`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp), [`SMS++/cmake/SMSppModule.cmake`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake),
+[`SMS++/lib/makefile-shared`](https://gitlab.com/smspp/smspp/-/blob/develop/lib/makefile-shared)]
 
 We are concerned in this chapter with two mechanisms to which the rest of the
 manual refers without treating them head-on: the *class-name factories*,
 which let an object be created out of the name of its class, and the
-*netCDF serialization*, which lets a whole `Block` tree be written to and
+*netCDF serialization*, which lets a `Block` tree be written to and
 read from disk; we also discharge the promise of
 [§15.7](15-methods-factory.md#sec-15-7) about the linker.
 
@@ -24,7 +25,7 @@ idioms of both mechanisms ([§18.6](18-factories-netcdf.md#sec-18-6)).
 Finally, we describe how the factories are kept unique, and their classes
 kept in the program, when the modules are shared libraries
 ([§18.7](18-factories-netcdf.md#sec-18-7)). Such a library can also be
-loaded while the program runs, when the factory is asked for one of its
+loaded while the program runs, when the factory has to construct one of its
 classes ([§18.8](18-factories-netcdf.md#sec-18-8)).
 
 ## 18.1 The class-name factories {#sec-18-1}
@@ -49,26 +50,27 @@ with an overload taking a `netCDF::NcGroup` for `Block`, `Configuration`,
 ([§18.5](18-factories-netcdf.md#sec-18-5)). Outside the core, other families
 have the same structure, e.g., those of `ScenarioGenerator`
 (`StochasticBlock`), of `Stepsize` and `Deflection` (`SubGradSolver`) and of
-`NetworkBlock::NetworkData` (`UCBlock`). Each map is defined once in the whole
+`NetworkBlock::NetworkData` (`UCBlock`). Each map is defined once in the
 program ([§18.7](18-factories-netcdf.md#sec-18-7)), and since SMS++ 0.9.0
 `new_Block()` and `new_Solver()` load the shared library that registers a
 class not yet in their factory ([§18.8](18-factories-netcdf.md#sec-18-8)).
 
-Each returns a freshly constructed object of the concrete type
-named by the string, as a pointer to the base class. Hence one
+Each of them returns a freshly constructed object of the concrete type
+named by the string, as a pointer to the base class. Hence, one
 can read "the inner `Block` is a `UCBlock`", or "attach a
 `CPXMILPSolver`", or "this serialized object is a
 `BinaryKnapsackBlockRngdChange`" from a configuration file or a
-netCDF group and *build the right object* without the reading code
-having any compile-time dependency on the concrete type. This factory
-is the companion of the *methods* factory of [Chapter 15](15-methods-factory.md#ch-15): that one
-*mutates* an existing object by method name, this one *creates*
-objects by class name.
+netCDF group and build the right object without the reading code
+having any compile-time dependency on the concrete type. This factory,
+which *creates* objects by class name, is the companion of the *methods*
+factory of [Chapter 15](15-methods-factory.md#ch-15), by which the data of
+an existing `:Block` are *changed* (or read) through a function retrieved
+by name.
 
 ### Registering a class
 
 A concrete class joins its factory through two macros
-([`SMSFactory.h:59-149`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L59-149) and [`SMSFactory.h:289-572`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L289-572)):
+([`SMSFactory.h:59-149`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L59-149) and [`SMSFactory.h:282-551`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L282-551)):
 
 - in the class declaration (private part of the `.h`):
   `SMSpp_insert_in_factory_h;`
@@ -76,20 +78,22 @@ A concrete class joins its factory through two macros
   `SMSpp_insert_in_factory_cpp_0( ClassName );` if the base-class
   constructor takes no argument, or
   `SMSpp_insert_in_factory_cpp_1( ClassName );` if it takes one
-    (e.g., a `:Block`, whose constructor takes the father `Block *`,
+  (e.g., a `:Block`, whose constructor takes the father `Block *`,
   which is why [`MCFBlock.cpp`](https://gitlab.com/smspp/mcfblock/-/blob/develop/src/MCFBlock.cpp) uses the `_1` form,
-  [§4.5](04-block.md#sec-4-5)); the number only says which constructor
-  the factory calls, since `boost::factory` forwards any number of
+  [§4.5](04-block.md#sec-4-5)); the number only refers to the constructor
+  that the factory calls, since `boost::factory` forwards any number of
   arguments and the two macros expand to the same code. *Template*
   classes use the `_t` variants
   (`SMSpp_insert_in_factory_cpp_0_t` / `_1_t`), which add the
   `template<>` specialization the compiler requires; this is the case of
-the `SimpleConfiguration< T >` family of
-[Chapter 11](11-configuration.md#ch-11), whose instantiations (e.g.,
-`SimpleConfiguration< int >`) are registered with a `_t` macro. If the class name
-  contains commas (a template instantiation with more than one
-  parameter), it is wrapped in extra parentheses so the
-  preprocessor does not read them as macro-argument separators.
+  the `SimpleConfiguration< T >` family of
+  [Chapter 11](11-configuration.md#ch-11), whose instantiations (e.g.,
+  `SimpleConfiguration< int >`) are registered with a `_t` macro. Since
+  the `_t` macros take the class name as a variable number of arguments, a
+  name with commas (a template instantiation with more than one parameter,
+  e.g., `SimpleConfiguration< std::pair< int , int > >`) is passed as it
+  is; extra parentheses around it are accepted, and stripped from the name
+  in the factory, but not needed.
 
 The `_h` macro defines a tiny private `_init` class with a single
 static member `_initializer`; the `_cpp` macro defines that
@@ -105,24 +109,23 @@ initialization.
 ## 18.2 Factories and the linker {#sec-18-2}
 
 The registration code lives inside the static `_initializer` of a
-translation unit, and *nothing in the rest of the program
-references that translation unit by symbol*, since the program only
-ever asks the factory for the class by string. From a static library the
-linker takes only the objects that resolve a symbol asked for, and therefore
-it leaves out an object whose only business is a registration. A shared
-library is taken whole or not at all; however, some linkers (in particular
-the ELF ones under `--as-needed`, the default of several distributions)
-record it as needed only if a regular object of the link asks for one of its
-symbols.
-Either way, the `_initializer` then never runs, and the program fails at
-run time with
+translation unit, which the rest of the program usually does not reference
+by any symbol, since it only gives the factory the name of the class as a
+string. From a static library the linker takes only the objects that
+resolve a symbol still undefined in the link, and therefore it leaves out an
+object whose only business is a registration. A shared library is taken
+whole or not at all; however, some linkers (in particular the ELF ones
+under `--as-needed`, the default of several distributions) record it as
+needed only if a regular object of the link uses one of its symbols. Either
+way, the `_initializer` then never runs, and the program fails at run time
+with
 
 ```
 terminate called after throwing an instance of 'std::invalid_argument'
   what():  XXXX not present in YYYY factory
 ```
 
-even though the class is present in the source ([`SMSFactory.h:88-131`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L88-131)).
+even though the class is present in the source ([`SMSFactory.h:88-130`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L88-130)).
 If the class does carry the two macros, the cause is a translation unit
 that the linker has left out or, with shared libraries, a module that the
 program does not link and that no table of the plugins names
@@ -139,12 +142,12 @@ There are four remedies:
    (closed by `-Wl,--no-whole-archive`) with the GNU linkers, by
    `-force_load` followed by the archive (or `-all_load`, for all of them)
    with `ld64`, and by `/WHOLEARCHIVE:` with MSVC. A shared library is kept
-   by `-Wl,--no-as-needed` with the ELF linkers and, where the import of a
-   DLL is recorded only for the symbols asked for (MinGW and MSVC), by
-   asking for one of its symbols, i.e., by `-u` followed by the name of the
-   function of remedy 3 with MinGW and by `/INCLUDE:` with MSVC, while
-   `ld64` keeps a dylib unless `-dead_strip_dylibs` is given. Note that the
-   default behavior varies across toolchains and even across OS
+   by `-Wl,--no-as-needed` with the ELF linkers, while `ld64` keeps a dylib
+   unless `-dead_strip_dylibs` is given. Where the import of a DLL is
+   recorded only for the symbols that are used (MinGW and MSVC), the DLL is
+   kept by requiring one of its symbols, i.e., by `-u` followed by the name
+   of the function of remedy 3 with MinGW and by `/INCLUDE:` with MSVC. Note
+   that the default behavior varies across toolchains, and even across OS
    distributions of the *same* toolchain, and that the options for a static
    library retain *everything* in it.
 3. *Linking the module through its CMake target.* The `_cpp`
@@ -163,27 +166,24 @@ There are four remedies:
    module has not been built or installed, or that its table is not on the
    search path.
 
-The phenomenon is the price of resolving types by name at run time, and the
-symptom ("not present in factory") is hard to interpret until one knows the
-cause.
+Since the types are resolved by name at run time, none of these failures can
+be detected when the program is linked, and the message ("not present in
+factory") is the same whichever of the causes above is at work.
 
 ## 18.3 Why netCDF {#sec-18-3}
 
 SMS++ serializes `Block`s, `Configuration`s, `Solution`s,
 `State`s and `Change`s to
 [netCDF](https://www.unidata.ucar.edu/software/netcdf/), a binary,
-self-describing, hierarchical file format. The choice fits the
-framework's structure for two reasons:
-
-- netCDF files are organized into nested *groups*, which map
-  directly onto the nested structure of a `Block` tree: a `Block`
-  serializes into a group, its sub-`Block`s into nested
-  sub-groups, recursively, so that the on-disk shape mirrors the
-  in-memory shape.
-- netCDF stores *native binary arrays* efficiently, which suits
-  the large numeric data (cost vectors, constraint matrices,
-  scenario trees) of the problems SMS++ targets, far better than a
-  text format such as JSON would.
+self-describing, hierarchical file format, which fits the structure of the
+framework in two respects. First, netCDF files are organized into nested
+*groups*, which map directly onto the nested structure of a `Block` tree: a
+`Block` serializes into a group and its sub-`Block`s into nested sub-groups,
+recursively, and therefore the shape of the file mirrors that of the objects
+in memory. Second, netCDF stores native binary arrays efficiently, which
+suits the large numeric data (cost vectors, constraint matrices, scenario
+trees) of the problems SMS++ targets far better than a text format such as
+JSON would.
 
 Since netCDF is a widely adopted standard, an SMS++ file can also be
 inspected with general-purpose tools: the standard `ncdump` utility turns it
@@ -193,15 +193,14 @@ the groups and the arrays of a file.
 
 ## 18.4 The cost of netCDF groups {#sec-18-4}
 
-netCDF buys the structural fit of [§18.3](18-factories-netcdf.md#sec-18-3) at a price that users must
-know about: creating a file with a very large number of groups is
-very inefficient, since netCDF groups are designed as an organizing
-device of moderate cardinality (rather than as a container to be
-instantiated by the thousand). The cost of writing a file grows
-badly with the number of groups in it.
+The structural fit of [§18.3](18-factories-netcdf.md#sec-18-3) comes at a
+price of which the user should be aware: creating a file with a very large
+number of groups is rather inefficient, since netCDF groups are (apparently)
+meant as an organizing device of moderate cardinality, and the cost of
+writing a file grows rapidly with the number of groups in it.
 
 The canonical serialization of a deeply or widely nested
-`Block` tree can fall into exactly this trap. The standard example
+`Block` tree may well incur this cost. The standard example
 is the `Solution` of a `UCBlock`, which contains, among other things,
 the `Solution` of a `NetworkBlock` *for each time instant*, and whose
 canonical encoding would put each `NetworkBlockSolution` in its own
@@ -210,19 +209,19 @@ hours of a year), writing 8760 (or many more) groups per solution
 makes solution files very slow to produce.
 
 Two further facts make the matter worse. First, netCDF-C (up to
-4.9.3 at least) crashes when a file gets its 32768-th group, so
-that past some size the one-group-per-object encoding is not slow
-but impossible. Second, in a netCDF-4 file each passage from the
+4.9.3 at least) crashes when a file gets its 32768-th group, and
+therefore, past some size, the one-group-per-object encoding cannot be
+written at all. Second, in a netCDF-4 file each passage from the
 define mode to the data mode, which netCDF does by itself at the
 first write after a definition, writes the metadata of the file
-and flushes every dataset open in the process; a `serialize()`
+and flushes every dataset open in the process. Therefore, a `serialize()`
 that writes its variables one at a time, as those of `Block` and
-`Solution` do, therefore costs a time quadratic in the number of
+`Solution` do, costs a time quadratic in the number of
 the variables of the file.
 
 To cope with this, [`SMSnetCDF.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h) provides a few general functions
 that any `:Block` or `:Solution` can use to write a group made of
-many parts ([`SMSnetCDF.h:2203-2360`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h#L2203-2360)):
+many parts ([`SMSnetCDF.h:2316-2472`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h#L2316-2472)):
 
 - `write_via_memory()` has a given function write each part into
   an in-memory netCDF file of its own (an `NcMemFile`), and then
@@ -234,12 +233,12 @@ any value, at the price of holding all the parts in memory together
   *stacks* those whose netCDF trees are identical (values apart)
   into a single group, each variable of which gets a leading
   dimension `Stacked` indexed by the part (one stack per distinct
-  tree, with the variables `PartStack` and `PartPosition` telling
-  where each part is when there are several); a file of many parts
-  of few kinds then has the groups of one part of each kind,
-  however many the parts are. Stacks can be nested (e.g., the
-  `Solution` of a multi-stage `Block` whose scenarios have stacked
-  scenarios), the dimension of a stack being then `Stacked_n`;
+  tree, with the variables `PartStack` and `PartPosition` giving the stack
+  and the position of each part when there are several). Hence, a file of
+  many parts of few kinds has the groups of one part of each kind, however
+  many the parts are. Stacks can also be nested (e.g., in the `Solution` of a
+  multi-stage `Block` whose scenarios have stacked scenarios), in which case
+  the dimension of a stack is `Stacked_n`;
 - `read_stacked()` gives back the i-th part of a stack, rebuilt in
   an in-memory file, and `stacked_size()` the number of the parts
   in it.
@@ -250,16 +249,16 @@ With a netCDF-C earlier than 4.6.2, which has no in-memory files,
 throws `std::logic_error`. Also, `copy_group()` throws `std::length_error`,
 without copying, if the destination file would have more than 32767 groups.
 
-The standard example above uses them: a `UCBlockSolution` writes
-the `NetworkBlockSolution`s of all the time instants stacked in a
-single group `NetworkBlock` when there is one for every time instant, and
-one group per time instant (by `write_via_memory()`) otherwise
-([`UCBlock.cpp:3841-3862`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3841-3862)), and the solutions of its units
-stacked in the group `UnitBlock`, one stack per type of unit; the
-`Solution` of a `TwoStageStochasticBlock` writes those of its
-scenarios stacked in the group `ScenarioSolution`; their
-`deserialize()` reads both the stacked and the one-group-per-part
-encodings.
+These functions are used in the standard example above: a `UCBlockSolution` writes the
+`NetworkBlockSolution`s of all the time instants stacked in a single group
+`NetworkBlock` when there is one for every time instant, and one group per
+time instant (by `write_via_memory()`) otherwise
+([`UCBlock.cpp:3862-3883`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3862-3883)),
+and the solutions of its units stacked in the group `UnitBlock`, with one
+stack per tree (in practice, per type of unit). Similarly, the `Solution` of
+a `TwoStageStochasticBlock` writes those of its scenarios stacked in the
+group `ScenarioSolution`, and the `deserialize()` of both reads the stacked
+and the one-group-per-part encodings.
 
 The cost model behind these functions is the following, where we count
 only the passages from the define mode to the data mode, each of which
@@ -288,16 +287,16 @@ all the definitions and then one passage, of cost $\Theta(n)$, and
 writes the values in a time linear in their size. If $n_k \le c$ for
 all $k$, then $\sum_k n_k^2 \le c \sum_k n_k = c\, n$. $\square$
 
-This is why the header calls the writing linear: the parts (the solution
-of a time instant, of a unit, of a scenario) are small and of bounded
-size, while their number grows with the instance. The stacking of
-`write_stacked()` is a different saving, on the number of groups: by
-construction, a file of $p$ parts whose netCDF trees fall into $q$
+In practice, the writing is therefore linear, as the comments of
+`SMSnetCDF.h` state, since the parts (the solution of a time instant, of a
+unit, of a scenario) are small and of bounded size, while their number
+grows with the instance. The stacking of `write_stacked()` saves instead on
+the number of groups; by construction, a file of $p$ parts whose netCDF trees fall into $q$
 distinct shapes has the groups of $q$ parts, whatever $p$ is, which
 also keeps the file far from the limit of 32767 groups.
 
 The quadratic term of Lemma 18.1 is also removed, without changing the
-format, by `NcDeferredPuts` (since SMS++ 0.9.0): within the life of an
+format, by `NcDeferredPuts` (since SMS++ 0.9.0). Within the life of an
 object of this class, the `serialize()` functions of `SMSnetCDF.h` define
 their variable at once and keep a copy of its values, which the `flush()`
 of the object writes after all the definitions, in a single passage to the
@@ -308,14 +307,14 @@ file and to the image of a file, open one such scope, and
 `write_via_memory()` and `write_stacked()` open one per part, which they
 flush before the in-memory file of the part is closed. Writing the $n$
 variables of a group then costs $O(n)$ passages' worth of time plus the
-values, at the price of a copy of the values held until the `flush()`; on
-a `MultiStageStochasticBlock` of 21 `TwoStageStochasticBlock` (some 5000
-groups and 23000 variables), writing it in memory and reading it back, as
-the tester of the class does, went from about 2200 to about 90 seconds. Of course, a value written by calling
-`NcVar::putVar()` directly is not deferred, and its first write still
-causes a passage; a `serialize()` that writes many variables in this way
-keeps a part of the quadratic cost, which it loses by using the functions
-of `SMSnetCDF.h` instead.
+values, at the price of a copy of the values held until the `flush()`. For
+instance, a `MultiStageStochasticBlock` of 21 `TwoStageStochasticBlock`
+(some 5000 groups and 23000 variables) is written in memory and read back,
+as the tester of the class does, in about 90 seconds instead of about 2200.
+Of course, a value written by calling `NcVar::putVar()` directly is not
+deferred, and its first write still causes a passage; hence, a `serialize()`
+that writes many variables in this way keeps a part of the quadratic cost,
+which it avoids by using the functions of `SMSnetCDF.h` instead.
 
 We remark that `write_via_memory()` and `write_stacked()` are a facility that
 a `:Block`/`:Solution` author calls in its own `serialize()` and
@@ -331,8 +330,8 @@ stacked encoding is a different file format, the readers of the file
 Serialization is symmetric and recursive. On the writing side,
 `serialize( netCDF::NcGroup & group ) const` writes the object into the
 given group; the `serialize()` of a `:Block` writes its own data and
-then that of each sub-`Block` into a nested group, so that the whole
-tree is written by one top-level call. The recursion is the business of
+then that of each sub-`Block` into a nested group, and therefore the
+tree is written by one top-level call. Yet, the recursion is the business of
 each `:Block`, since the base `Block::serialize()` and
 `Block::deserialize()` only handle the attributes common to every
 `Block` (the sub-`Block`s may be structured in groups with different
@@ -344,51 +343,54 @@ On the reading side, the contract has two levels. The *static* `deserialize(
 const netCDF::NcGroup & )` (or `new_Block()` with a group) reads the string
 attribute `"type"` from the group, passes it to the factory (`new_Block`,
 `new_Configuration`, ...) to construct an empty object of the right concrete
-type, and then calls that object's *virtual* `deserialize` to fill it in. This
-is why the factory and the serialization are inseparable: deserializing an
-object of a type not known at compile time *requires* the class-name factory
-of [§18.1](18-factories-netcdf.md#sec-18-1) to turn the stored `"type"` string
-into the right object. A group may also describe a `Block` *indirectly*, with
+type, and then calls the *virtual* `deserialize` of that object to fill it in.
+Hence, deserializing an object of a type not known at compile time requires
+the class-name factory of [§18.1](18-factories-netcdf.md#sec-18-1), which
+turns the stored `"type"` string into the right object. A group may also describe a `Block` *indirectly*, with
 no `"type"` and a string attribute `"filename"`, which names the file (netCDF,
 where the name can also give the position of the object, or text) from which
 the `Block` is read. If both attributes are there, `"type"` takes precedence;
 the same holds for a `Configuration`, a `Solution` and a `State`. Note that
 `new_Block()` with a group returns `nullptr`, instead of throwing, if anything
 goes wrong
-([`Block.h:1298-1341`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1298-1341)).
+([`Block.h:1301-1349`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1301-1349)).
 
-The same pattern, a `"type"` tag resolved by the factory, lets a
-`Configuration` file name an `RBlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)), a
-serialized solution name a `CapacitatedFacilityLocationSolution`
-([Chapter 9](09-solution.md#ch-9)), and a shipped `Change` name a
-`BinaryKnapsackBlockRngdChange` ([Chapter 16](16-change.md#ch-16)): in every case the reader constructs the right concrete object from the stored class
-name, with no compile-time knowledge of the type.
+By the same `"type"` attribute, a `Configuration` file names an
+`RBlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)), a serialized
+solution a `CapacitatedFacilityLocationSolution`
+([Chapter 9](09-solution.md#ch-9)), and a shipped `Change` a
+`BinaryKnapsackBlockRngdChange` ([Chapter 16](16-change.md#ch-16)), which the
+reader constructs with no compile-time knowledge of their type.
 
 At the top level, an SMS++ netCDF file carries an `int` attribute
 `SMS++_file_type`, one of the values of the enum `smspp_netCDF_file_type`
 ([`SMSTypedefs.h:162-219`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L162-219)),
-which says how its child groups are organized: `eProbFile` (child groups
+which determines how its child groups are organized: `eProbFile` (child groups
 `Prob_0`, `Prob_1`, ..., each with the three child groups `Block`,
 `BlockConfig` and `BlockSolver`), `eBlockFile` (`Block_0`, `Block_1`, ...),
 `eConfigFile` (`Config_0`, ...), `eSolutionFile` (`Solution_0`, ...) and
-`eStateFile` (`State_0`, ...); the filename-taking `deserialize()` can be told
-which of the objects to read by appending its index in square brackets to the
-name. The group of a `Block` has, besides `"type"`, the optional attributes
+`eStateFile` (`State_0`, ...). The `deserialize()` that takes a filename
+reads the object whose index is appended to the name in square brackets.
+Besides `"type"`, the group of a `Block` has the optional attributes
 `"name"`, `"ObjectiveWeight"` and `"VariableWeight"` (the weights of
 [§12.2](12-sub-block.md#sec-12-2), written only when they are not 1, and 1
 when absent), and whatever the specific `:Block` needs; the formats of the
 existing `:Block`s are described in the SMS++ File Format Manual in the `doc/`
-folder of the umbrella project. Finally, a `Block` can also be written to, and
-read from, an image of a netCDF-4 file in memory, with `void serialize(
-std::vector< unsigned char > & image , int type = eProbFile ) const` and the
-static `Block::deserialize( std::span< const unsigned char > image , unsigned
-int idx = 0 , Block * father = nullptr , std::function< void( Block * ) > * f
-= nullptr )` (which need netCDF-C 4.6.2 or later), e.g., to copy a `Block` as
-it is now, its changes included, without passing through the filesystem. The
-latter returns `nullptr` if anything goes wrong. Through a pointer to a
-`:Block` that redefines `serialize( netCDF::NcGroup & )`, which hides the
-other forms, the former is called as `myBlock->Block::serialize( image )`
-([`Block.h:1265-1294`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1265-1294)).
+folder of the umbrella project.
+
+Finally, a `Block` can also be written to, and read from, an image of a
+netCDF-4 file in memory, with `void serialize( std::vector< unsigned char > &
+image , int type = eProbFile ) const` and the static `Block::deserialize(
+std::span< const unsigned char > image , unsigned int idx = 0 , Block * father
+= nullptr , std::function< void( Block * ) > * f = nullptr )`, which need
+netCDF-C 4.6.2 or later. This allows one, e.g., to copy a `Block` as it is
+now, its changes included, without passing through the filesystem. The latter
+returns `nullptr` if anything goes wrong, while the former throws and leaves
+the image as it was. Through a pointer to a `:Block` that redefines
+`serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
+called as `myBlock->Block::serialize( image )`
+([`Block.h:1270-1298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1270-1298)
+and [`Block.h:7202-7222`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7208-7228)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -398,7 +400,7 @@ created from a string (and almost all are) must carry the
 `SMSpp_insert_in_factory_h` / `_cpp_k` macro pair. Forgetting it makes the
 class invisible to `new_X( name )`.
 
-*"Not present in factory": the linker first, then the plugins.* If the
+*The error "not present in factory".* If the
 class carries the two macros, the error means that the registering
 translation unit was left out by the linker or, for a module that the
 program does not link, that no table of the plugins names the class. Link
@@ -406,30 +408,28 @@ the module through its CMake target, which keeps the registering units, or
 use the linker options of [§18.2](18-factories-netcdf.md#sec-18-2); for a
 plugin, check that the module is built or installed and
 that its table is on the search path of
-[§18.8](18-factories-netcdf.md#sec-18-8). `Solver::has_Solver()` answers,
-without throwing, whether a `:Solver` can be constructed, which allows a
-program to leave out one whose module (or external library) is missing.
+[§18.8](18-factories-netcdf.md#sec-18-8).
 
-*The tree, not the pieces.* Since `serialize()` and `deserialize()`
-recurse, a whole `Block` tree (with its
-`Configuration`s and `Solution`s) round-trips through a single
-top-level call. Build on that rather than serializing each
-sub-`Block` separately.
+*Serializing the tree.* Since the `serialize()` and `deserialize()` of a
+`:Block` recurse into its sub-`Block`s, a `Block` tree round-trips through a
+single top-level call, on which one should build instead of serializing each
+sub-`Block` separately. The `Configuration`s and the `Solution`s of the tree
+are not part of it, and are written by their own `serialize()`.
 
 *Acting on a `Block` before it is read.* The last argument `f` of
 `new_Block( netCDF::NcGroup )` and of the `deserialize()` that end in it,
 if not `nullptr`, is called on the newly minted `:Block` after the factory
 has built it and before it reads its data, e.g., to give it something that
-is not in the file; only the `:Block` that is returned is passed to it, not
-the inner ones it builds while reading itself, since
-`deserialize( netCDF::NcGroup )` has no such argument. The same is done by
+is not in the file. Only the `:Block` that is returned is passed to `f` (the
+inner ones that it builds while reading itself are not, since
+`deserialize( netCDF::NcGroup )` has no such argument). The same is done by
 hand with `almost_new_Block()` (and `almost_deserialize()`), which returns
 the `:Block` not yet read together with the group to read it from
-([`Block.h:1324-1334`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1324-1334)).
+([`Block.h:1328-1338`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1328-1338)).
 
 *`ncdump` for debugging.* When a serialized
 `Block` does not deserialize as expected, `ncdump` on the file is
-the fastest way to see what was actually written, including the `"type"`
+usually the fastest way to see what was actually written, including the `"type"`
 attributes.
 
 ## 18.7 Factories across shared libraries {#sec-18-7}
@@ -444,30 +444,31 @@ program that links it, although the program never names any of its symbols.
 of an inline function or of a template, that a header defines may exist once
 per library that uses it. This is the case of the DLLs, each of which would
 then have a map of its own, so that a class registered by the DLL of a module
-would go into a map that the core never reads. Hence each map is a static
+would go into a map that the core never reads. Hence, each map is a static
 local variable of a function defined once, in a source file of the core:
 `f_factory()` of `Block`, `Solver`, `Configuration`, `Solution`, `Change` and
 `State` is in `Block.cpp`, `Solver.cpp`, `Configuration.cpp`, `Solution.cpp`,
 `Change.cpp` and `ThinComputeInterface.cpp`, respectively, and the maps of the
 methods factory of [Chapter 15](15-methods-factory.md#ch-15) are in
 `Block.cpp`. The DLLs built by the umbrella export all their functions
-(`CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS`), but not their data, and therefore every
-library calls the same function and reaches the same map. The factories of
+(`CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS`), but not their data, and therefore all
+the libraries call the same function and reach the same map. Also, the factories of
 the modules are defined in the same way, in a source file of the module: that
 of `ScenarioGenerator` in
-[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L613-622),
+[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L615-624),
 those of `Stepsize` and `Deflection` in `SubGradSolver.cpp`, and that of
 `NetworkBlock::NetworkData` in `NetworkBlock.cpp`.
 
 *Keeping a library.* For each non-template class, the macros
 `SMSpp_insert_in_factory_cpp_0` and `_1` define the empty function `extern "C"
 void SMSpp_force_load_<ClassName>( void )`. The function `smspp_keep_module(
-<target> [<name> ...] )` of `SMSppModule.cmake` generates a source, compiled
+<target> [<name> ...] )` of `SMSppModule.cmake` (since SMS++ 0.9.0, as
+`smspp_keep_modules()` below) generates a source, compiled
 into every target that links `<target>`, whose static object calls
 `SMSpp_force_load_<name>()` for each `<name>` (`<target>` if none is given)
 when the program starts
-([`SMSppModule.cmake:56-90`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L56-90));
-a module that has no non-template class named after it (e.g.,
+([`SMSppModule.cmake:57-91`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L63-97)).
+A module that has no non-template class named after it (e.g.,
 `MCFClassSolver`, whose classes are `MCFSolver< ... >` and `MCFSolverState`)
 defines that function by `SMSpp_define_force_load( <module> )`, as
 `MCFSolver.cpp` does, or passes the name of one of its classes as `<name>`, as
@@ -479,20 +480,21 @@ source is installed with the package configuration file of the module, and
 hence a project that finds the module with `find_package()` and links it with
 `target_link_libraries()` gets it as well. A static library, instead, loses
 the objects that nothing names: `smspp_keep_modules()` makes each program and
-library of the directory in which it is called (and of those below it) link
-whole the static SMS++ libraries that it reaches through its links, by the
-`WHOLE_ARCHIVE` feature of CMake
-([`SMSppModule.cmake:92-167`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L92-167)).
+shared library of the directory in which it is called (and of those below it)
+link whole, by the `WHOLE_ARCHIVE` feature of CMake, the static libraries that
+it reaches through its links, i.e., those of the build tree and the installed
+ones of SMS++
+([`SMSppModule.cmake:93-168`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L99-174)).
 This needs CMake 3.30 or later; an older one stops the configuration with an
-error, instead of linking an archive whole twice. The makefiles do the same
+error, instead of linking an archive whole twice. Finally, the makefiles do the same
 with the options of remedy 2 of [§18.2](18-factories-netcdf.md#sec-18-2)
 (`--no-as-needed` on Linux, `-u` on Windows).
 
 ## 18.8 Plugins {#sec-18-8}
 
 A `:Block` or a `:Solver` may also be in a shared library that the program
-does not link at all, a *plugin*. When `new_Block()` or `new_Solver()` is
-asked for a class that their factory does not hold, they look for the plugin
+does not link at all, a *plugin* (since SMS++ 0.9.0). When `new_Block()` or
+`new_Solver()` is given the name of a class that their factory does not hold, they look for the plugin
 that registers it and load it, which registers its classes as if it were
 linked, and then look again. The entry points are
 
@@ -511,20 +513,77 @@ the file of its plugin, relative to the directory of the table. The build
 writes them after the link, by the tool `smspp_plugin_names` of the core,
 which loads the shared libraries that the plugin links (whose classes are
 not its own) and then the plugin, and lists each `:Block` and `:Solver` that
-the plugin has added to the factories; the tool runs with OpenBLAS on one
-thread (since the next release), as a plugin linked to it would start one
-thread per core, whose buffers may not fit under a limit on the address space
-(`ulimit -v`) of a machine with many cores. The shared library of every module is
-a plugin, whose table is written in the directory of the plugins of the build
-tree and next to the library, and is installed with it. A library that
-nothing links becomes a plugin by `smspp_plugin( <target> )`: `MILPSolver`
-does so with each of its back-ends when the libraries are shared, so that a
-program built with no MILP solver runs with those that are there. A static
-library is no plugin. The tables are looked for in a *search path* made of the
-directories of the environment variable `SMSpp_PLUGIN_PATH` (separated as in
-`PATH`), the directory of the plugins of the build tree, that of the library of
-SMS++ and (where this is a DLL among the programs) that of the libraries of its
-installation, in this order.
+the plugin has added to the factories. This tool runs with OpenBLAS on one
+thread, since a plugin linked to OpenBLAS would otherwise start one thread
+per core, whose buffers may not fit under a limit on the address space
+(`ulimit -v`) of a machine with many cores.
+
+The shared library of every module is a plugin, whose table is written in the
+directory of the plugins of the build tree and next to the library (with the
+makefiles, since SMS++ 0.9.0, in `SMS++/obj/`, next to `libSMS++`), and is
+installed with it; a static library is no plugin. A library that nothing
+links becomes a plugin by `smspp_plugin( <target> )`, and a class that wraps
+an optional external library (e.g., a solver that may be missing) is put by
+`smspp_backend( <module> <name> <var> )` in a plugin `<name>` of its own,
+which links the library of the module and the external one, so that neither
+the library of the module nor the programs that link it need the external
+library; with static libraries, instead, the class stays in the library of
+its module, and every program that links the module needs the external
+library (i.e., each solver found by the build is then a dependency of the
+programs). The plugins of this kind are those of
+[Table 18.1](18-factories-netcdf.md#tab-18-1), i.e., the back-ends of
+`MILPSolver` and (since SMS++ 0.9.0, before which they were in the library
+of their module) the classes of the other rows; hence, a program built
+where an external library is missing runs with the plugins that are there.
+
+<span id="tab-18-1"></span>**Table 18.1.** The classes that wrap an
+optional external library, each in a plugin of its own when the libraries
+are shared.
+
+| Module | Plugin | Classes | External library |
+|---|---|---|---|
+| `MILPSolver` | one per back-end, named as its class | `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `PIPSMILPSolver`, `DAQPMILPSolver`, `QPOASESMILPSolver`, `ClarabelMILPSolver`, `MOSEKMILPSolver`, `ProxQPMILPSolver`, `PIQPMILPSolver`, `OSQPMILPSolver`, `QPMADMILPSolver`, `QuadProgMILPSolver`, `HPIPMMILPSolver`, `PERMONMILPSolver` | the solver of each |
+| `MCFClassSolver` | `MCFCplexSolver` | `MCFSolver< MCFCplex >` | CPLEX, through the library `MCFClass::MCFCplex` |
+| `SVMBlock` | `LIBSVMSolver`, `LIBLINEARSolver` | the same | LIBSVM, LIBLINEAR |
+| `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver` | the same | CaDiCaL, MiniSat |
+| `HQPBlock` | `HQPDAQPSolver` | the same | DAQP |
+
+The libraries of the modules that link Torch (`BundleSolverML`,
+`LagrangianDualSolverML` and `SATBlockML`) are, instead, plugins as those
+of the other modules. A program that asks the factory for its `:Block`s or
+its `:Solver`s by name, without naming their classes in its code, links the
+libraries of their modules by `smspp_link_modules( <target> <name> ... )`,
+which links only those that are static, the shared ones being loaded as
+plugins (since SMS++ 0.9.0). Thus, `block_solver` links the core alone, and
+neither it nor `mcfblock_solver`, `cflblock_solver`, `svm_solver` and
+`planningblock_solver` need CPLEX, Gurobi, SCIP, HiGHS, StOpt, Torch,
+LIBSVM or a SAT solver to start, each plugin being loaded only by the run
+that asks for one of its classes. A program that names such a class in its
+code still links its library (e.g., `investmentblock_solver`, which uses
+`SDDPBlock` and `SDDPSolver`, and hence StOpt). Every program that
+calls `smspp_copy_runtime()` (e.g., the tests of the modules and of the
+umbrella) depends on the
+target `smspp_plugins`, which builds all the plugins made by
+`smspp_plugin()`; hence, building a program alone (`cmake --build build
+--target <program>`) builds the back-ends it may load as well.
+
+The makefiles ([Chapter 2](02-installation.md#ch-2)) make the plugins of
+[Table 18.1](18-factories-netcdf.md#tab-18-1) too (since SMS++ 0.9.0), by
+`SMSppSOplugin` of
+[`SMS++/lib/makefile-shared`](https://gitlab.com/smspp/smspp/-/blob/develop/lib/makefile-shared),
+wherever the objects of their module go in its shared library, as they do
+in the `makefile-c` of a module and in the programs of the tests and of the
+tools, which put their objects in the libraries by `SMSppSOlib`; the tables
+are written in `SMS++/obj`, next to `libSMS++`, by the same tool
+`smspp_plugin_names`. The libraries of the other modules are no plugins
+there, and a program that links the objects of a module as they are (by its
+`makefile-s`) links its back-ends and their libraries as well, as the static
+build does (`SMSppSTATIC`), which makes no plugin. Finally, the tables are
+looked for in a *search path* made of the directories of the environment
+variable `SMSpp_PLUGIN_PATH` (separated as in `PATH`), the directory of the
+plugins of the build tree, that of the library of SMS++ and (where this is a
+DLL among the programs) that of the libraries of its installation, in this
+order.
 
 <span id="alg-18-1"></span>**Algorithm 18.1** (loading the plugin of a
 class).
@@ -559,7 +618,7 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:75-179`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L75-179)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
+([`SMSFactory.cpp:75-180`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L75-180)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
 and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there, and `false` if LOAD-PLUGIN throws. The registration of
 the classes happens at line 10, where loading the library runs its static
@@ -606,22 +665,22 @@ cases line 6 finds $c$. If $f$ cannot be loaded, it is never recorded at line
 
 If no table names $c$, LOAD-PLUGIN returns `false` and `NEW` throws
 `std::invalid_argument`, as it would without plugins. Since the tables are
-read once per run, a table written after that is not seen until the next
-run. The hypothesis that only $f$ registers $c$ matters: a class registered
-by two libraries is constructed by the one of them that has been loaded
-last, whose registration replaces the other. So does the hypothesis on the
-tables, since those of a directory are read in an unspecified order and the
-first one that names $c$ is kept. The same static initialization writes
-the factories of `Configuration`, `Solution`, `Change` and `State`, those of
-the modules of [§18.1](18-factories-netcdf.md#sec-18-1) (e.g., of
-`ScenarioGenerator` and `Stepsize`) and the methods factory, which are instead
-read with no lock; hence, a program that
-loads plugins from several threads has to construct those objects by name
-only when no plugin is being loaded.
+read once per run, a table written after the first reading is not seen until
+the next run. Both hypotheses of the lemma are needed, since a class
+registered by two libraries is constructed by the one of them that has been
+loaded last, whose registration replaces the other; likewise, the tables of a
+directory are read in an unspecified order, and the first one that names $c$
+is kept. Furthermore, the same static initialization writes the factories of
+`Configuration`, `Solution`, `Change` and `State` and the methods factory,
+which are read under the shared lock as well, and those of the modules of
+[§18.1](18-factories-netcdf.md#sec-18-1) (e.g., of `ScenarioGenerator` and
+`Stepsize`), which are read with no lock; hence, a program that loads plugins
+from several threads has to construct the objects of the latter families by
+name only when no plugin is being loaded.
 
 Consequently, a program linked to the core alone can construct any `:Block`
 and any `:Solver` of the modules whose tables are on the search path, e.g.,
 those built in the same build tree or installed with the core. A program
-that applies a configuration naming a `:Solver` can ask `has_Solver()` first,
+that applies a configuration naming a `:Solver` can call `has_Solver()` first,
 and leave out (with a message) one whose module, or external library, is not
 there.

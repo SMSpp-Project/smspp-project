@@ -26,8 +26,8 @@ the other parallel `:Solver`s are listed in
 
 ## 17.1 Locking a `Block` {#sec-17-1}
 
-Because several threads may want to read or modify the same
-`Block` tree, SMS++ provides a locking protocol on `Block`:
+Since several threads may read or modify the same `Block` tree, SMS++
+provides a locking protocol on `Block`, made of the following methods:
 
 - `bool lock( const void * owner )` acquires an *exclusive* (write) lock on
   behalf of `owner`, which identifies the locking entity (usually the
@@ -38,25 +38,25 @@ Because several threads may want to read or modify the same
   12](12-sub-block.md#ch-12)). It returns `true` at once if `owner` already
   holds the `Block`. It returns `false` if the `Block` is write-locked by
   another owner running in the same thread, or read-locked by the same thread
-  (either would otherwise deadlock), or if a sub-`Block` cannot be locked, in
-  which case the sub-`Block`s it had locked are released; otherwise it sleeps
-  on a mutex until the `Block` is free. It throws `std::logic_error` for a
+  (either would otherwise deadlock), and otherwise it sleeps on a mutex until
+  the `Block` is free. It also returns `false` if a sub-`Block` cannot be
+  locked, in which case the sub-`Block`s it had locked are released. It throws `std::logic_error` for a
   null or reserved `owner`.
 - `void unlock( const void * owner )` releases it, and the sub-tree.
 - `bool read_lock( void )` and `read_unlock()` acquire and release a *shared*
   (read) lock. Any number of concurrent readers are allowed, as long as no
   writer holds the `Block`.
 
-The lock records an *owner*, instead of relying on a plain `std::mutex`,
-since the same entity may need to re-enter a `Block` it already holds (say,
-a `Solver` recursing into a sub-`Block`), and a plain mutex would deadlock on
-re-entry. The recorded owner lets the protocol distinguish "someone else holds
-this" from "I already hold this".
+Besides taking a `std::mutex`, the lock records an *owner*, since the same
+entity may need to re-enter a `Block` it already holds (say, a `Solver`
+recursing into a sub-`Block`), and a plain mutex would deadlock on re-entry.
+By comparing the caller with the recorded owner, `lock()` distinguishes a
+`Block` held by another entity from one that the caller already holds.
 
-The one rule the user must respect is the *direction*: an entity that owns a
+A single rule of *direction* is left to the user: an entity that owns a
 sub-`Block` never tries to own a `Block` that includes it, and no entity tries
 to own two different `Block`s
-([`Block.h:1901-1958`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1901-1958)).
+([`Block.h:1905-1962`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1905-1962)).
 Under this rule the protocol cannot deadlock, as the following lemma
 states.
 
@@ -96,46 +96,50 @@ guarantee of fairness.
 
 <span id="rem-17-1"></span>**Remark 17.1.** The protocol gives no precedence
 to a waiting writer
-([`Block.h:2158-2230`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2158-2230)).
+([`Block.h:2162-2235`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2162-2238)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
-another thread then sleeps, and a `read_lock()` on a `Block` that is already
-read-locked joins the readers at once, without the mutex: it only updates the
-count of the readers of its thread, under a short active wait on the atomic
-field that records the owner. Hence, a steady stream of overlapping readers
-can, in principle, keep a writer waiting indefinitely.
+another thread then sleeps. A `read_lock()` on a `Block` that is already
+read-locked, instead, joins the readers at once without the mutex, since it
+only updates the count of the readers of its thread (under a short active wait
+on the atomic field that records the owner). Hence, a steady stream of overlapping readers
+can, in principle, keep a writer waiting indefinitely. A `read_lock()` on a
+`Block` that is write-locked by another thread, finally, sleeps on the mutex,
+and once woken up releases it at once and tries again, as `lock()` does when
+its attempt fails; the mutex is then taken again only by whoever gets the
+`Block` (possibly this same reader, if it is the first one). Before SMS++
+0.9.0 the reader tried again holding the mutex, which it then locked a second
+time from the same thread, and therefore it could block itself forever.
 
 The immediacy of [Lemma 8.3](08-modification-janus.md#lem-8-3) does not
-depend on the locks; however, it holds for one thread at a time, and a change
-made by a thread while another one works on the same `Block` is safe only if
+depend on the locks, but it holds for one thread at a time. A change made by a
+thread while another one works on the same `Block` is therefore safe only if
 the changer holds the lock of the `Block` (or of an ancestor), which the code
 does not take on its behalf.
 
 ### Lending an ID
 
-The recursive lock raises a problem as soon as a `:Solver`
-*delegates*. Suppose a `:Solver` has `lock()`-ed a `Block` to perform
-an atomic computation, and in the course of it wants a sub-`Solver` to
-work on a part of the tree, say, a sub-`Block`.
-The sub-`Solver` needs to `lock()` that sub-`Block`; but the
-sub-`Block` is *already* locked, as part of the sub-tree the outer
-`:Solver` holds, and the outer `:Solver` cannot simply release it
-either, since another entity could then grab it before the outer
-`:Solver`'s atomic computation is finished.
+Suppose that a `:Solver` that has `lock()`-ed a `Block` to perform an atomic
+computation *delegates* a part of it to a sub-`Solver`, which works on a part
+of the tree (say, a sub-`Block`) and therefore needs to `lock()` it. The
+sub-`Block` is *already* locked, as a part of the sub-tree that the outer
+`:Solver` holds, and the outer `:Solver` cannot release it either, since
+another entity could then grab it before the atomic computation is finished.
 
-The framework resolves this by letting the outer `:Solver` *lend its identity*
+This is resolved by letting the outer `:Solver` *lend its identity*
 to the inner `:Solver`s, with `ThinComputeInterface::set_id( void * id =
 nullptr )`
-([`ThinComputeInterface.h:935-1015`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L935-1015)),
+([`ThinComputeInterface.h:942-1022`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L942-1022)),
 where `nullptr` ends the lease; the base implementation is empty, as is
 appropriate for an object that never changes the `Block`. The inner `:Solver`
 then follows the usual pattern: it checks `is_owned_by( me )` with the lent
 identity, finds the `Block` already owned, does its work, and does *not*
-unlock it, since the lender still assumes it is locked; a `lock()` with the
-lent identity would equally return `true` at once. Thus, the outer `:Solver`
-delegates work on a part of the tree it holds, without releasing the lock and
-without deadlocking.
+unlock it, since the lender still assumes it is locked. A `lock()` with the
+lent identity would equally return `true` at once, without changing
+anything. Hence, the outer `:Solver` can delegate work on a part of the
+tree it holds without releasing the lock, and therefore without letting
+another entity in before the atomic computation is finished.
 
-The mechanism only solves the *locking* side of delegation. It is
+Of course, the mechanism only solves the *locking* side of delegation. It is
 the responsibility of the lending `:Solver` to ensure, by other means,
 that the inner `:Solver`s behave, i.e., that they confine themselves to
 the part of the tree they were delegated and do not corrupt the
@@ -147,14 +151,17 @@ requires is up to the lender.
 ## 17.2 Asynchronous computation {#sec-17-2}
 
 Any `ThinComputeInterface`, hence any `Solver`, but also any `Function` such
-as a `LagBFunction` or a `BendersBFunction`, can be evaluated asynchronously:
-`std::future< int > compute_async( bool changedvars = true )` launches
-`compute()` in a separate task and returns a `std::future< int >` on which the
+as a `LagBFunction` or a `BendersBFunction`, can be evaluated asynchronously.
+In fact, `std::future< int > compute_async( bool changedvars = true )`
+launches `compute()` in a separate task (by `std::async`) and returns a `std::future< int >` on which the
 caller can later wait for the result
-([`ThinComputeInterface.h:1286`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L1286)).
-This is the primitive on top of which coarse-grained parallel solution is
-built: a driver can fire off the `compute_async()` of several independent
-subproblems and collect their results as the futures resolve.
+([`ThinComputeInterface.h:1278-1297`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L1278-1297)).
+Coarse-grained parallel solution can be built on top of this primitive, since
+a driver can launch the `compute_async()` of several independent subproblems
+and collect their results as the futures resolve. However, the parallel
+`:Solver`s of [§17.4](17-parallel.md#sec-17-4) and
+[§17.5](17-parallel.md#sec-17-5) manage their threads directly, and among the
+objects of the catalog only `C05SumFunction` uses it.
 
 For this to be safe, the `compute()` of a `:Solver` must be
 *thread-safe* with respect to the `Block` it solves, and the recursive
@@ -169,92 +176,97 @@ A `ThinComputeInterface` may expose a
 object, a snapshot of its internal algorithmic state, through `virtual State *
 get_State( void ) const` and `put_State( const State & )` or `put_State( State
 && )`
-([`ThinComputeInterface.h:1997-2049`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L1997-2049)).
+([`ThinComputeInterface.h:2018-2070`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L2018-2070)).
 A `State` can be serialized to netCDF, stored, and later restored into a
-(compatible) `:Solver`, for the following purposes:
+(compatible) `:Solver`. This serves (at least) three purposes: (i)
+*checkpointing*, whereby a long-running solve saves its `State` periodically
+and resumes from it after an interruption; (ii) *reoptimization across
+invocations or processes*, whereby a `State` captured from one `:Solver`
+warm-starts another; and (iii) *restoring the same `:Solver` to an earlier
+condition*, when it is invoked under different conditions in an order that is
+not topological. The second is mostly of use in the distributed and SDDP
+settings, where the same kind of subproblem is solved at many nodes.
 
-- *checkpointing*: a long-running solve can save its `State`
-  periodically and resume from it after an interruption;
-- *reoptimization across invocations or processes*: a `State`
-  captured from one `:Solver` can warm-start another, which is
-  especially valuable in the distributed and SDDP settings where
-  the same kind of subproblem is solved at many nodes;
-- *restoring the same `:Solver` to an earlier condition*: a `State`
-  is useful even within a single `:Solver`, when that
-  `:Solver` is invoked under different conditions in an order that
-  is not topological. The prototypical case is a branch-and-X
-  search with a non-topological visit order: the driver solves a
-  node with a `:Solver`, then jumps to an unrelated part of the
-  tree, then comes back to explore one of that node's children. To
-  resume the children efficiently, one wants the `:Solver` put
-  back into the condition it was in *right after the children of the
-  node were generated* (e.g., for an LP relaxation `:Solver`, holding
-  the optimal basis at that node, whence the child is solved by a few
-  dual-simplex pivots instead of from scratch). This is possible by
-  capturing the `State` of the node when it is first solved, and
-  re-installing it when a child is later visited.
-
-A `:Solver` with no meaningful internal state returns `nullptr` from
-`get_State()`, and then the mechanism has no cost.
+The third case typically arises in a branch-and-X search, which solves a node,
+jumps to an unrelated part of the tree and only later comes back to one of
+the children of the node. In order to resume the children efficiently, one
+wants the `:Solver` back in the condition it was in *right after the children
+of the node were generated* (e.g., for an LP relaxation `:Solver`, holding
+the optimal basis at that node, whence the child is solved by a few
+dual-simplex pivots instead of from scratch). This is obtained by capturing
+the `State` of the node when it is first solved, and by re-installing it when
+a child is visited. A `:Solver` with no meaningful internal state returns
+`nullptr` from `get_State()`, and then the mechanism has no cost.
 
 ## 17.4 Example: a parallel Lagrangian dual {#sec-17-4}
 
 The knapsack formulation of CFL (Chapters [12](12-sub-block.md#ch-12) and
 [14](14-lag-benders-bfunction.md#ch-14)) decomposes into one Lagrangian
-knapsack per facility. Evaluating the Lagrangian function at a vector of
-multipliers means solving all these knapsacks, which are independent, and
-therefore can be solved in parallel. The
+knapsack per facility, and therefore evaluating the Lagrangian function at a
+vector of multipliers means solving as many knapsacks, which are independent
+and can be solved in parallel. This is done by the
 [`ParallelBundleSolver`](https://smspp.gitlab.io/smspp-project/df/d0d/_parallel_bundle_solver_8h.html),
 the parallel variant of `BundleSolver` ([Chapter
-19](19-nondifferentiable.md#ch-19)), exploits this: it evaluates the
-`LagBFunction`s of the facilities concurrently, gathers the linearizations,
-and drives the bundle method as usual. The evaluations run on a fixed set of
-threads, started the first time they are needed and kept waiting between one
-evaluation and the next, and hence no thread is created per evaluation. Their
-number is the minimum between `intMaxThread` (the parameter of
-`ThinComputeInterface` that `BundleSolver` ignores) and the number of the hard
-components. The parameter `intParFrm` chooses whether the results are
-consumed in completion order (faster, but not reproducible) or in a fixed
-order ([§19.4](19-nondifferentiable.md#sec-19-4)). The linearizations are
-gathered, and the master problem is updated, by the thread that drives the
-method, which is therefore the sequential part of it; whatever a component can
+19](19-nondifferentiable.md#ch-19)), which evaluates the `LagBFunction`s of
+the facilities concurrently and otherwise drives the bundle method as
+`BundleSolver` does. The evaluations run on a fixed set of threads, started
+the first time they are needed and kept waiting between one evaluation and the
+next, and hence no thread is created per evaluation. Their number is usually
+the minimum of the threads that `intMaxThread` allows (the parameter of
+`ThinComputeInterface` that `BundleSolver` ignores) and of the hard
+components; it reaches the former when the hard components are fewer than the
+threads and some of them are groups, whose members are then evaluated on the
+same threads ([§17.5](17-parallel.md#sec-17-5)). The order in which the
+results are consumed is chosen by `intParFrm`, i.e., the order of completion
+(faster, but not reproducible) or a fixed one
+([§19.4](19-nondifferentiable.md#sec-19-4)). The linearizations are gathered,
+and the master problem is updated, by the thread that drives the method,
+which is therefore the sequential part of it. Hence, whatever a component can
 do on its own is better done in its `compute()`, as a `BendersBFunction` does
-with the dual solution of its inner `Block` and its linearization (since SMS++
-0.9.0, [§14.3](14-lag-benders-bfunction.md#sec-14-3)).
+(since SMS++ 0.9.0) with the dual solution of its inner `Block` and the
+linearization computed out of it
+([§14.3](14-lag-benders-bfunction.md#sec-14-3)).
 
-From the point of view of the user, switching from the serial to the parallel
-solution of the Lagrangian dual is a change of configuration: the
-`BlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)) names
-`ParallelBundleSolver` instead of `BundleSolver`, and it has to set the number
-of threads (`intMaxThread`, 1 by default, i.e., a sequential run, and 0 for
-one per core). The
+For the user, switching from the serial to the parallel solution of the
+Lagrangian dual is a change of configuration. The `BlockSolverConfig`
+([Chapter 11](11-configuration.md#ch-11)) names `ParallelBundleSolver` instead
+of `BundleSolver`, and it has to set the number of threads (`intMaxThread`,
+which is 1 by default since SMS++ 0.9.0, i.e., a sequential run, and 0 for one
+per core). The
 decomposition structure ([Chapter 12](12-sub-block.md#ch-12)), the
-`LagBFunction`s ([Chapter
-14](14-lag-benders-bfunction.md#ch-14)), the recursive locking
-([§17.1](17-parallel.md#sec-17-1)) and the asynchronous evaluation
-([§17.2](17-parallel.md#sec-17-2)) do the rest, and the code of the user does
-not change.
+`LagBFunction`s ([Chapter 14](14-lag-benders-bfunction.md#ch-14)) and the
+`compute()` of each of them on a thread of the pool do the rest, and the code
+of the user does not change.
 
 ## 17.5 Other parallel `Solver`s {#sec-17-5}
 
 The same pattern, i.e., independent subproblems evaluated concurrently by
-a `:Solver` that holds their common ancestor, recurs elsewhere, the
-`:Solver`s taking the number of threads from `intMaxThread` (1 by default,
-i.e., a sequential run, $k > 1$ for at most $k$ threads, the calling one
-included, and 0 for one per core, as for the solvers of MILP; since the next
-release, the same convention everywhere):
+a `:Solver` that holds their common ancestor, recurs elsewhere. In the
+`:Solver`s below the number of threads is given by `intMaxThread`, which all
+of them read (since SMS++ 0.9.0) with the convention of the solvers of MILP:
+1 by default, i.e., a sequential run, $k > 1$ for at most $k$ threads, the
+calling one included, and 0 for one per core. `C05SumFunction`, which is not
+a `:Solver`, does not read it, and the number of members it evaluates at once
+is set by whoever drives it (`set_members_at_once()`).
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
-  evaluates the subproblems of a round in parallel in its MILP regime, while
-  in the convex one the parallelism is that of the bundle-type master
-  (`ParallelBundleSolver`); in both regimes, it attaches the `:Solver`s of
-  the subproblems in parallel;
+  reads `intMaxThread` in both regimes for attaching the `:Solver`s of the
+  subproblems when the reformulation is made and for solving the subproblems
+  once more at the design of the master in the recovery of `strRecoveryBSC`,
+  and in the MILP regime also for evaluating the subproblems of a round. In
+  the convex regime, the default, the subproblems are evaluated by the master
+  `:Solver`, which asks the value functions for their linearizations, and
+  hence they are evaluated in parallel only if this is a
+  `ParallelBundleSolver` with an `intMaxThread` of its own (with `intParFrm`
+  5 it evaluates all of them at each iteration, in a fixed order, as the
+  cutting-plane method of Kelley does in `BDSMCfg-Kelley-par.txt` of the
+  tests of `TwoStageStochasticBlock`);
 - `PrimalProximalHeur` solves the components of its consensus
   recovery in parallel;
 - `FrankWolfeSolver` runs the linear minimization oracles of its
-  sub-`Block`s in parallel, one per sub-`Block`, lending its identity to
-  their `:Solver`s ([§17.1](17-parallel.md#sec-17-1)), and hence their locks
-  never contend;
+  sub-`Block`s, one per sub-`Block`, in parallel on at most as many threads,
+  lending its identity to their `:Solver`s
+  ([§17.1](17-parallel.md#sec-17-1)), and hence their locks never contend;
 - `C05SumFunction` ([§13.5](13-function-family.md#sec-13-5)), a `Function`
   instead of a `:Solver`, can evaluate its members in parallel
   (`set_members_at_once()`), possibly on the threads of whoever drives it,
@@ -262,24 +274,35 @@ release, the same convention everywhere):
   of `BundleSolver`;
 - `BranchAndXSolver` explores the tree with several workers, each on a
   private copy of the `Block`, when it searches depth-first and
-  `intMaxThread` is not 1, and it can also run the `:Solver`s of one
-  node concurrently ([§16.10](16-change.md#sec-16-10));
+  `intMaxThread` is not 1, and with `intTreeExplorer` = `PBeFS` (since SMS++
+  0.9.0) the branch-and-bound of PBeFS explores it on `intMaxThread` workers
+  whatever the strategy. Besides, `intThreadForDifferentSolvers` runs the
+  `:Solver`s of one node concurrently ([§16.10](16-change.md#sec-16-10));
 - `ThermalUnitDPSolver` of UCBlock solves the economic dispatches of the
   different on nodes of its graph, which are independent, on a pool of
-  threads of its own (an executor) with as many threads, the caller
-  included, as `intMaxThread` asks for when it is not 1 and the
-  horizon has at least `intParMinN` periods (768 by default, 0 forcing the
-  parallel path on every horizon); the `:Solver` makes the pool at its
-  first parallel solve, keeps it for all the others and makes it again
-  only when `intMaxThread` changes (since the next release, before which
-  they were FastFlow workers); `NuclearUnitDPSolver` (since SMS++
-  0.9.0), whose graph has labelled nodes, solves in parallel, instant by
-  instant, the dispatches of the on nodes of that instant that have been
-  reached and are not dominated, and then scans them in topological order,
-  which gives the schedule of the sequential search; the search with
-  `intBoundPrune` 1 stays sequential, while the best-first searches of
-  `intBoundPrune` 2 that the string parameter `strAStarScheme` names (since
-  the next release) expand their nodes on the same pool.
+  threads that it keeps (an executor). This happens when `intMaxThread` is not 1
+  and the horizon has at least `intParMinN` periods (768 by default, while 0
+  forces the parallel path on every horizon), with as many threads as
+  `intMaxThread` allows (the caller included, and at most one per core). The pool is made at the first
+  parallel solve, kept for the following ones and made again only when
+  `intMaxThread` changes (since SMS++ 0.9.0, before which the threads were
+  FastFlow workers). Also, the graph may be searched by bounds with
+  `intBoundPrune` (since SMS++ 0.9.0, 0 by default). With 1 the search stays
+  sequential, whereas with 2 the best-first searches that the string
+  parameter `strAStarScheme` names, save A* (`"astar"`), expand their nodes
+  on the same pool under the same two conditions, and otherwise run as the
+  sequential A* (cf. the paragraph on `UCBlock` in
+  [§D.2](D-concept-block-map.md#sec-D-2)). We remark that the parameter
+  `intBoundPrune` of the `DPBinaryKnapsackSolver` of [Recipe
+  R2](R2-knapsack-reopt.md#rec-R2) and of `ThermalUnitExtDPSolver` (both
+  since SMS++ 0.9.0, 0 by default in the former and 1 in the latter) only
+  distinguishes 0 from nonzero values;
+- `NuclearUnitDPSolver` (since SMS++ 0.9.0) is a `ThermalUnitDPSolver`
+  (through the mixin `NuclearUnitRules`) and has its parameters, but the
+  nodes of its graph carry labels. Instant by instant, it solves in parallel the dispatches of
+  the on nodes of that instant that have been reached and are not dominated,
+  and then scans them in topological order, which gives the schedule of the
+  sequential search.
 
 ## 17.6 Idioms {#sec-17-6}
 
@@ -292,17 +315,18 @@ cannot deadlock against other top-down lockers.
 its identity with `set_id()` instead of inventing a new owner per level, and
 this keeps the recursive locks re-entrant.
 
-*`get_State()` only for a real state.* Implementing a `State` pays off only
-for a `:Solver` that benefits from checkpointing or warm-starting; otherwise,
-the default `nullptr` keeps the machinery free.
+*`get_State()` only for a real state.* A `State` pays off only for a
+`:Solver` that benefits from checkpointing or warm-starting, while the others
+are usually better left with the default `get_State()`, which returns
+`nullptr` ([§17.3](17-parallel.md#sec-17-3)).
 
-*The formulation decides the parallelism.* Once a parallel `:Solver` is
-applicable, selecting it is a change of the `BlockSolverConfig`; yet,
+*Parallelism and formulation.* Once a parallel `:Solver` is
+applicable, selecting it is a change of the `BlockSolverConfig`. Yet,
 *whether* it is applicable is decided earlier, before the `:Solver`, by the
 formulation chosen for the `:Block` through the `BlockConfig` ([Chapter
 11](11-configuration.md#ch-11)), which determines the `:Solver`s that can be
-attached to it and hence the parallelism that is available. CFL is a clear
-illustration: only the knapsack formulation exposes the block-diagonal
+attached to it and hence the parallelism that is available. In CFL, for
+instance, only the knapsack formulation exposes the block-diagonal
 structure that `LagrangianDualSolver` (and hence `ParallelBundleSolver` on
 the dual) requires, while the natural formulation does not, and the Benders
 one has a single (transportation) subproblem, i.e., no evaluations to run in

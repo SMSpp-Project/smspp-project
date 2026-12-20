@@ -17,9 +17,9 @@ decompositions out of them, `LagrangianDualSolver` and
 `Block` and presents it, evaluated, as a first-order function of some outer
 `Variable`s. This turns the idea "the value of a function is the optimum of
 a subproblem" ([§13.2](13-function-family.md#sec-13-2)) into reusable
-components, which are the engines of Lagrangian relaxation
-([Recipe R4](R4-cfl-lagrangian.md#rec-R4)) and of Benders decomposition
-([Recipe R5](R5-cfl-benders.md#rec-R5)).
+components, on which Lagrangian relaxation
+([Recipe R4](R4-cfl-lagrangian.md#rec-R4)) and Benders decomposition
+([Recipe R5](R5-cfl-benders.md#rec-R5)) are built.
 
 We first describe the pattern that the two functions share
 ([§14.1](14-lag-benders-bfunction.md#sec-14-1)). Then we discuss the
@@ -51,16 +51,16 @@ pattern that both follow has four parts:
 - to *evaluate* the function at given values of the outer `Variable`s, the
   hybrid sets up $(B)$ accordingly and calls `compute()` of a generic
   `:Solver` registered to $(B)$ (in a `LagBFunction`, the first one, unless
-  the parameter `intInnrSlvr` names another, or is $-1$, in which case
+  the parameter `intInnrSlvr` names another, or is negative, in which case
   there is none and `compute()` throws);
 - the *linearization* of the function at that point is read off the primal or
   the dual solution of $(B)$, as in [Lemma
-  13.1](13-function-family.md#lem-13-1); a `LagBFunction` takes it (since
-  SMS++ 0.11.0) only from a primal solution that its `:Solver` says feasible
-  (`is_var_feasible()`), since $c(x^*)$ plus the Lagrangian term bounds the
-  function only for a feasible $x^*$, and an inner `:Solver` stopped early
-  (say, a `LagrangianDualSolver` at a target, whose convexified solution
-  violates the relaxed constraints) has none;
+  13.1](13-function-family.md#lem-13-1), and a `LagBFunction` takes it
+  (since SMS++ 0.9.0) only from a primal solution that its `:Solver`
+  reports as feasible (`is_var_feasible()`). In fact, $c(x^*)$ plus the
+  Lagrangian term bounds the function only for a feasible $x^*$, which an
+  inner `:Solver` stopped early may not have (say, a `LagrangianDualSolver`
+  at a target, whose convexified solution violates the relaxed constraints);
 - the hybrid keeps *pools of primal or dual `Solution`s* of $(B)$, one per
   linearization, so that the surrounding cutting-plane, bundle ([Chapter
   19](19-nondifferentiable.md#ch-19)) or Benders method can reoptimize;
@@ -74,26 +74,32 @@ Both hybrids also apply the weight of the `Objective` of their inner `Block`
 see. The value, the linearizations and the constant term of a
 `BendersBFunction` are those of its inner `:Solver` multiplied by the weight
 of $(B)$ and by that of the `BendersBFunction`, and so are (since SMS++
-0.9.0) its lower and upper estimates, which are the lower and the upper
-bound of the `:Solver` (they differ when it stops before optimality, say at
-a cutoff); the cutoffs and the absolute accuracy it gives to the inner
-`:Solver` are divided by the same weight, the two cutoffs swapped if it is
-negative. A `LagBFunction` does
-the same with the value and the constants of its linearizations, and it
-divides the cutoffs and the absolute accuracy it gives to the inner `:Solver`
-by the weight of $(B)$. With the default `intPushCostToOwner` 1, it writes the
-Lagrangian cost of each `Variable` in the `Objective` of the `Block` of $(B)$
-that defines it, divided by the weight of that `Objective`, and hence the
-Lagrangian term enters with no weight. With 0, all of it goes into the
-`Objective` of $(B)$, and those of the sub-`Block`s, which are then left
-untouched, may be of any kind. A change of the weights inside $(B)$ reaches
-the hybrid as a `BlockWeightMod`, which a `LagBFunction` turns into new
-Lagrangian costs and an `AlphaChanged` `LagBFunctionMod`.
-
-Since the inner `Block` may be "almost any" `Block`, solved by "almost
-any" `:Solver`, these two classes give a generic way to build the two
-most important decomposition functions over arbitrary structured
-subproblems.
+0.9.0) its lower and upper estimates. These come from the lower and the
+upper bound of the `:Solver` (swapped if the product is negative), which
+differ when it stops before optimality, say at a cutoff. Conversely, the
+cutoffs that the `BendersBFunction` gives to the inner `:Solver` are divided
+by the same product, and swapped if the product is negative, while the
+absolute accuracy is divided by its absolute value; none of them is given
+when the product is zero. A `LagBFunction` treats its value, its
+estimates and the constants of its linearizations in the same way, with the
+product $W$ of the weight of $(B)$ and its own, to which it adds the linear
+term $y b$ of the dualized constraints: its value is $W v + y b$, with $v$
+that of the inner `:Solver`. Hence, it gives the inner `:Solver` a cutoff $c$
+as $( c - y b ) /
+W$, anew at each `compute()` since $y b$ changes with $y$ (since SMS++ 0.9.0;
+before, as $c / W$), and the absolute accuracy divided by $W$; the inner
+`:Solver` gets none of them when $W$ is not positive. With no inner
+`:Solver`, nothing being known of the value, the lower estimate of a
+`LagBFunction` is $-\infty$ and the upper one $+\infty$ (the latter since
+SMS++ 0.9.0; before, it was $-\infty$ as well). With the default
+`intPushCostToOwner` 1, the Lagrangian cost of each `Variable` is written in
+the `Objective` of the `Block` of $(B)$ that defines it, divided by the
+weight with which that `Objective` enters the value, and hence the Lagrangian
+term enters with no weight. With 0, all of it goes into the `Objective` of
+$(B)$, and those of the sub-`Block`s, which are then left untouched, may be
+of any kind. A change of the weights inside $(B)$ reaches the hybrid as a
+`BlockWeightMod`, which a `LagBFunction` turns into new Lagrangian costs and
+an `AlphaChanged` `LagBFunctionMod`.
 
 ## 14.2 `LagBFunction`: the Lagrangian function of a `Block` {#sec-14-2}
 
@@ -155,11 +161,11 @@ registered to $(B)$, maintaining the local and global pools, and keeping
 $\varphi$ in sync as $(B)$ changes. It is not supposed to have any
 `Variable` or `Constraint` beyond those of $(B)$.
 
-When $X$ is unbounded, $\varphi(y)$ may be $+\infty$, and the inner
-`:Solver` proves it by a direction $\chi$ of $X$ along which the objective of
-(14.1) grows indefinitely; `has_var_direction()` then tells it, and
+When $X$ is unbounded, $\varphi(y)$ may be $+\infty$. The inner `:Solver`
+then proves it by a direction $\chi$ of $X$ along which the objective of
+(14.1) grows indefinitely, its `has_var_direction()` returns true, and
 `LagBFunction` turns $\chi$ into a vertical linearization
-([`LagBFunction.cpp:1954-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1954-1969)).
+([`LagBFunction.cpp:1954-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1960-1975)).
 For a linear $c$ and $g(x) = b - A x$ (as in
 [§13.2](13-function-family.md#sec-13-2)), $\varphi(y) = +\infty$ wherever
 $c \chi > y (A \chi)$, hence $c \chi \le y (A \chi)$ holds on the domain of
@@ -169,18 +175,19 @@ $\min \{ \varphi(y) \}$, which cuts off the current $y$.
 ### The global pool
 
 An entry of the global pool is a solution $x^*$ of $(B)$, or a convex
-combination $\sum_k \theta_k x^k$ of solutions (a *convexified* entry),
-together with the constant of its linearization, which is $c(x^*)$, or $\sum_k
-\theta_k c(x^k)$ for a convexified entry, plus the Lagrangian term. The
-parameter `intPoolExtMem` chooses how this constant is kept
+combination $\sum_k \theta_k x^k$ of solutions (a *convexified* entry), whose
+linearization has the coefficients $[ g_i(x^*) ]_{i \in I}$ and the constant
+$c(x^*)$, or $\sum_k \theta_k c(x^k)$ for a convexified entry, the
+Lagrangian term $\sum_{i \in I} y_i g_i(x^*)$ being all in the coefficients.
+The parameter `intPoolExtMem` chooses how this constant is kept
 ([`LagBFunction.h:467-485`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L467-485)).
 With 0, the default, the constant is stored, and a change of the linear costs
 of $(B)$ updates it in place by the scalar product of the change with the
 stored point. With 1, only the difference between the constant and the value
 of $c$ at the stored point is kept, and the constant is computed again from
-that point when it is needed. This is correct only for an affine $c$: when
-$c$ is not affine, the two differ, since $\sum_k \theta_k c(x^k)$ and
-$c(\sum_k \theta_k x^k)$ then differ in general.
+that point when it is needed. This is correct only for an affine $c$, for
+which the difference is zero, since $\sum_k \theta_k c(x^k)$ and
+$c(\sum_k \theta_k x^k)$ differ in general when $c$ is not affine.
 
 A change of the quadratic coefficients of the `DQuadFunction` in the
 `Objective` of $(B)$ is a case in point, and the parameter `intPoolQuadMem`
@@ -215,14 +222,42 @@ carry the linear and the quadratic coefficients of the removed `Variable`s,
 and `LagBFunction` uses them to update the constants of the global pool in the
 same way.
 
+The other parameters of `LagBFunction`
+([`LagBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h),
+`set_par()`) concern the solutions of $(B)$ and the Lagrangian costs. With
+`intNoSol` 1 the solutions of $(B)$ are neither stored nor used, which is
+meant for a `Block` that cannot produce them. However, since then no
+linearization can be updated, almost any change of $(B)$ issues a
+`C05FunctionMod` that invalidates all of them; hence, the default is 0. With
+`intChkState` 1, `put_State()` checks that the solutions in the
+`LagBFunctionState` are still feasible for $(B)$, which allows a `State` to be
+reused (at the cost of the check) on a $(B)$ whose constraints may have
+changed in the meantime. With 0, the default, the solutions are trusted, and
+it is up to the user to keep $(B)$ as it was. Also, the string parameter
+`strChkCfg` names the file of the `Configuration` (typically, a tolerance)
+given to `is_sol_feasible()` of $(B)$ when an entry of the global pool is
+checked; the empty default means that of the `BlockConfig` of $(B)$, or else
+`Block::DefaultFeasTol`. Finally, the new Lagrangian cost $c^{new}_j$ of a
+`Variable` replaces the one in the `Objective` of $(B)$, $c^{old}_j$, only if
+
+$$
+| c^{new}_j - c^{old}_j | > \tau \max \{ 1 , |c^{new}_j| \} ,
+$$
+
+where $\tau$ is `dblCostTol` ($10^{-12}$ by default); thus, numerical noise in
+the multipliers does not cost a `Modification` of $(B)$. Note that the
+comparison is with the cost that is currently loaded, and therefore changes
+below $\tau$ add up until they cross it; for this reason, $\tau$ should
+usually be well below the relative accuracy asked of the inner `:Solver`.
+
 ### Reoptimization: mapping inner `Modification`s to `FunctionMod*`
 
-`LagBFunction` is where the vocabulary of
-[§13.3](13-function-family.md#sec-13-3) is put to work. When $(B)$ changes (a
-cost of its objective, a side of one of its constraints, a `Variable` added or
-removed), it issues a `Modification`, which `LagBFunction` translates into a
-`C05FunctionMod` for $\varphi$. The `shift()` of this is finite only when the
-`Objective` of $(B)$ moves by a constant, i.e., when its constant term
+The vocabulary of [§13.3](13-function-family.md#sec-13-3) is put to work by
+`LagBFunction`. When $(B)$ changes (a cost of its objective, a side of one of
+its constraints, a `Variable` added or removed), it issues a `Modification`,
+which `LagBFunction` translates into a `C05FunctionMod` for $\varphi$. The
+`shift()` of this is finite only when the `Objective` of $(B)$ moves by a
+constant, i.e., when its constant term
 changes: then $\varphi$ moves by a constant, and the constants of the global
 pool are shifted with it. A change of the constant term of one of the $g_i$
 changes the $i$-th entry of all the linearizations by the same known amount,
@@ -236,7 +271,9 @@ solutions in the global pool, which is therefore kept whole, but it changes
 the value of $\varphi$ by an amount that is not known. A change that may
 shrink $X$, instead, may make some of the stored solutions infeasible: each of
 them is checked, those that are no longer feasible are deleted, and the
-`C05FunctionMod` lists them.
+`C05FunctionMod` lists them. Since the value of $\varphi$ at the stability
+centre is no longer known either, `BundleSolver` then restarts that
+component from an empty model (since SMS++ 0.9.0).
 
 The addition and removal of Lagrangian pairs, instead, change the outer
 `Variable`s, and they are issued as `C05FunctionModVarsAddd`,
@@ -249,13 +286,13 @@ keeping the parts of its bundle that remain valid ([Lemma
 13.2](13-function-family.md#lem-13-2)), instead of rebuilding the dual from
 scratch.
 
-Two general facts support the translation. First, the hybrid only reads
+The translation rests on two general facts. First, the hybrid only reads
 the kinds of `Modification` of $(B)$ that can affect it (its
 `concerned_by()`), and a `Modification` it does not recognize is judged
 by what that `Modification` declares to change (`Modification::changes()`,
 [Chapter 8](08-modification-janus.md#ch-8)), instead of being taken as a
 change of everything. Second, the primal `Solution`s stored in the global
-pool are adapted to a change of $(B)$ (`Solution::adapt()`, which answers
+pool are adapted to a change of $(B)$ (`Solution::adapt()`, which returns
 whether a `Solution` is unchanged, adapted or invalid); for instance, the
 global pool of a `LagBFunction` survives the removal of an inner `Variable`.
 
@@ -265,47 +302,64 @@ A `LagBFunction` is rarely constructed by hand: the usual route is the
 [`LagrangianDualSolver`](https://smspp.gitlab.io/smspp-project/d4/dc3/class_s_m_spp__di__unipi__it_1_1_lagrangian_dual_solver.html),
 a `CDASolver` that solves the Lagrangian dual of a "generic" `Block` $(B)$
 with a precise structure
-([`LagrangianDualSolver.h:63-98`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L63-98)).
+([`LagrangianDualSolver.h:63-98`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L67-102)).
 It has no `Variable`, at least one sub-`Block`, no `Objective` or one with no
 `Variable` (its constant term being part of the dual value), and no dependence
 on `Variable`s outside of $(B)$. If there is more than one sub-`Block`, its
 `Constraint`s are all and only the linking constraints between the
 sub-`Block`s; in any case, all of them are `FRowConstraint`s with a
 `LinearFunction` (with no constant term) inside, while `OneVarConstraint`s are
-not supported. A relaxed row has one multiplier, and therefore a ranged row
+not supported. A `ConeConstraint` among them cannot be dualized, since its
+multiplier would have to lie in the dual cone $K^*$ (cf.
+[§5.3](05-variable-constraint-objective.md#sec-5-3)), which the Lagrangian
+dual has no means to impose; `set_Block()` refuses it with
+`std::invalid_argument`, naming the cone (since SMS++ 0.9.0). The cones
+inside a sub-`Block`, instead, are a matter of the `:Solver` of its
+`LagBFunction`. A relaxed row has one multiplier, and therefore a ranged row
 ($-\infty < l < u < +\infty$) is refused with `std::invalid_argument`, by
 `set_Block()` or, for a dynamic row added later, by `compute()`, and so is a
 row with $l > u$; a ranged row has to be written as two one-sided ones. For
-the same reason the type of a relaxed row (equality, $\le$, $\ge$ or free) is
-fixed when its multiplier is created, and a change of its sides that changes
+the same reason, the type of a relaxed row (equality, $\le$, $\ge$ or free)
+is fixed when its multiplier is created. A change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
-([`LagrangianDualSolver.h:337-362`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L337-362)).
-With `intRecursive` (0 by default) the decomposition does not stop at the
-children of $(B)$: a child that has the same shape as $(B)$ is decomposed in
-turn, and its linking rows are relaxed too. Finally, no sub-`Block` of $(B)$
+([`LagrangianDualSolver.h:337-362`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L341-366)).
+Finally, no sub-`Block` of $(B)$
 may make any assumption on the type of $(B)$, or refer to its data, and this
 allows the following arrangement.
 
 Given such a $(B)$, the `LagrangianDualSolver` builds a hidden
 `LagrangianDualBlock` $(LB)$ with one sub-`Block` $(LB_i)$ per sub-`Block`
-$(B_i)$ of $(B)$. Each $(LB_i)$ is empty, save for an `FRealObjective`
+$(B_i)$ of $(B)$ (with `intRecursive`, see below, per `Block` at which the
+decomposition stops). Each $(LB_i)$ is empty, save for an `FRealObjective`
 containing a `LagBFunction` whose inner `Block` is $(B_i)$, with the linking
 constraints dualized, and the inner `:Solver` chosen by the user (typically a
 `BundleSolver`) is registered to $(LB)$. While the `LagrangianDualSolver`
-needs the dual whole, i.e., within `compute()`, `get_var_solution()` and
-`get_dual_solution()`, the father of $(B_i)$ is its `LagBFunction` (although
-$(B)$ still "believes" that $(B_i)$ is its sub-`Block`), and $(B)$ is made the
-father of the `LagBFunction`; hence, each `Modification` of $(B_i)$ reaches
-both $(LB)$, translated, and $(B)$
-([`LagrangianDualSolver.h:100-130`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L100-130)).
-The rest of the time $(B_i)$ is given back to $(B)$, which is then whole for
-any other `Solver` attached to it, and a `Modification` that $(B_i)$ issues
-meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
+holds the components, i.e., within `compute()`, `get_var_solution()` and
+`get_dual_solution()`, the father of $(B_i)$ is its `LagBFunction` (or the
+`MasterProblemBlock` of the inner `:Solver`, if this handles the component
+as an "easy" one), although $(B)$ still "believes" that $(B_i)$ is its
+sub-`Block`. Also, $(B)$ is made the father of the `LagBFunction`, and hence
+each `Modification` of $(B_i)$ reaches both $(LB)$, translated, and $(B)$
+([`LagrangianDualSolver.h:100-131`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L104-135)).
+The rest of the time $(B_i)$ is given back to $(B)$, which any other `Solver`
+attached to it then sees as it was built, and a `Modification` that $(B_i)$
+issues meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
 `LagrangianDualSolver` keeps it aside, and hands it to the `LagBFunction` when
 it takes $(B_i)$ again
-([`LagrangianDualSolver.h:1393-1406`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1393-1406)).
-All this is undone when the `LagrangianDualSolver` is unregistered. If
+([`LagrangianDualSolver.h:1413-1428`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1417-1432)).
+All this is undone when the `LagrangianDualSolver` is unregistered. More than
+one `LagrangianDualSolver` may share the same $(B_i)$ (say, a battery that
+compares several configurations of the Lagrangian Dual on one `Block`): the
+`Solver` that each `LagBFunction` registers on $(B_i)$ at its first
+`compute()` stay there while the other `LagrangianDualSolver` compute, and
+hence each of them, when it starts computing, suspends those of the others
+that are idle, i.e., unregisters them without deleting them, so that they do
+not queue the `Modification` of the Lagrangian costs it writes; a suspended
+`LagrangianDualSolver` registers its own again (and they reload $(B_i)$) at
+its next `compute()`, or before it is unregistered, and with only one
+`LagrangianDualSolver` on the `Block` nothing of this happens (since SMS++
+0.9.0). If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
 kept in sync by an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)), which
@@ -400,15 +454,16 @@ dual constraints $\sum_k \lambda_k (d - G x^k) = 0$ becoming $\sum_k
 \lambda_k (d - G x^k) \ge 0$, i.e., $G x \le d$ in the convexified
 relaxation; a minimization is the maximization of the opposite objective.
 
-In words, the convexified solution is optimal for the convexified
-relaxation, and this is the precise sense in which it is "better" than
-any single inner solution, none of which needs to satisfy $G x = d$. It
-is not, in general, feasible for $(O)$, and the gap between
-$\min_y \varphi$ and $v(O)$ is the price of the convexification.
+In other words, the convexified solution is optimal for the convexified
+relaxation, and this is the precise sense in which it is "better" than any
+single inner solution, none of which needs to satisfy $G x = d$. Of course,
+it is not, in general, feasible for $(O)$, and $\min_y \varphi(y)$ may be
+strictly larger than $v(O)$ when $X$ is not convex.
 
 *The running example.* CFL in the knapsack formulation ([Chapter
 12](12-sub-block.md#ch-12)) is a `Block` of this shape: a master carrying only
-the linking constraints $\sum_i X_{ij} = 1$, over one `BinaryKnapsackBlock`
+the linking constraints $\sum_i X_{ij} = 1$ (and, if it has one, the row of
+the bound on the number of open facilities), over one `BinaryKnapsackBlock`
 sub-`Block` per facility. Attaching a `LagrangianDualSolver` to it dualizes
 the linking constraints, leaving one Lagrangian knapsack per facility, each a
 `LagBFunction` over a `BinaryKnapsackBlock` solved by a
@@ -419,6 +474,69 @@ as strong as the strong continuous relaxation of CFL. [Recipe
 R4](R4-cfl-lagrangian.md#rec-R4) develops this end to end, and shows how
 `PrimalProximalHeur` turns the convexified primal solution into a feasible
 one.
+
+The parameters of the `LagrangianDualSolver` are listed in [Table
+14.2](14-lag-benders-bfunction.md#tab-14-2); all the others, i.e., those that
+it does not know, are passed on to the inner `:Solver`, whose class is given
+by `str_LDSlv_ISName`. Its default `FakeCDASolver` is only a placeholder,
+which keeps the module dependent on the core only, and therefore it has to be
+replaced (typically, by `BundleSolver`). Three of the parameters change what
+the inner `:Solver` sees. With `int_LDSlv_NNMult` 1 (the default) the
+multiplier of each relaxed inequality row is nonnegative in the Lagrangian
+dual. In fact, a row whose multiplier would be nonpositive ($g(x)
+\ge l$ in a minimization, $g(x) \le u$ in a maximization) enters the dual
+multiplied by $-1$, and its multiplier is changed in sign again when it is
+written as the dual value of the row, where the user finds the usual sign.
+The multiplier of an equality row is free, whatever the value of the parameter.
+With
+`intSparseLagPairs` 1 (the default) each `LagBFunction` gets only the
+multipliers of the rows in which its sub-`Block` appears (0 gives it all of
+them), which on a very sparse coupling saves time and memory, but requires
+the inner `:Solver` to handle components with different sets of active
+`Variable`s. With `intRecursive` 1 the decomposition does not stop at the
+children of $(B)$, since a child with the same shape as $(B)$ is decomposed
+in turn and its linking rows are relaxed too, while with 0 (the default) it is
+one component, solved by its `:Solver`. If the latter is exact (e.g., a
+`:MILPSolver`) the bound is that of the dual with respect to the children,
+which is at least as strong as the one obtained with 1. If it is a
+`LagrangianDualSolver`, instead, the two settings give the same bound (that
+of the convexified relaxation with respect to the leaves), with many masters
+or with one, and which of the two is faster depends on the instance.
+
+Other parameters determine how the sub-`Block`s and the hidden $(LB)$ are
+configured. These are a `BlockConfig` and a `BlockSolverConfig` for all the
+sub-`Block`s (`str_LagBF_BCfg`, `str_LagBF_BSCfg`), one per sub-`Block` out of
+the list of files `vstr_LDSl_Cfg` (positionally with `vint_LDSl_WBCfg` and
+`vint_LDSl_WBSCfg`, or for the sub-`Block`s listed in `vint_LDSl_W2BCfg` and
+`vint_LDSl_W2BSCfg`), and one for the whole $(LB)$ (`str_LDBlck_BCfg`,
+`str_LDBlck_BSCfg`), which is applied last. A sub-`Block` that gets no
+`Solver` from any of them is assumed never to be computed. Finally,
+`int_InnerS_WVarSCfg` and `int_InnerS_WDualSCfg` pick, in the same list, the
+`Configuration` with which the multipliers and the convex multipliers are
+read from the inner `:Solver` (e.g., to read only a part of them)
+([`LagrangianDualSolver.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h),
+`set_par()`).
+
+<span id="tab-14-2"></span>**Table 14.2.** The parameters of
+`LagrangianDualSolver` and their defaults.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `int_LDSlv_iBCopy` | 0 | 1 wraps an R3B copy of each $(B_i)$, kept in sync by an `UpdateSolver` |
+| `int_LDSlv_NNMult` | 1 | nonnegative multipliers of the inequality rows (no effect on equalities) |
+| `int_InnerS_WVarSCfg` | $-1$ | position in `vstr_LDSl_Cfg` of the `Configuration` with which the multipliers are read ($-1$ none) |
+| `int_InnerS_WDualSCfg` | $-1$ | the same for the convex multipliers of the convexified solution |
+| `intPushCostToOwner` | 1 | the Lagrangian costs are written in the `Objective` of the sub-`Block` owning each `Variable` |
+| `intSparseLagPairs` | 1 | each `LagBFunction` gets only its own multipliers (0 all of them) |
+| `intRecursive` | 0 | 1 decomposes the children with the shape of $(B)$ too |
+| `str_LDSlv_ISName` | `FakeCDASolver` | class of the inner `:Solver` (the default is a placeholder) |
+| `str_LDSlv_ISCfg` | `""` | `ComputeConfig` of the inner `:Solver` |
+| `str_LagBF_BCfg`, `str_LagBF_BSCfg` | `""` | `BlockConfig` and `BlockSolverConfig` of all the sub-`Block`s |
+| `str_LDBlck_BCfg`, `str_LDBlck_BSCfg` | `""` | `BlockConfig` and `BlockSolverConfig` of the whole $(LB)$, applied last |
+| `vstr_LDSl_Cfg` | empty | the files of the per-sub-`Block` `Configuration`s |
+| `vint_LDSl_WBCfg`, `vint_LDSl_WBSCfg` | empty | which of them each sub-`Block` gets |
+| `vint_LDSl_W2BCfg`, `vint_LDSl_W2BSCfg` | empty | the sub-`Block`s the previous two refer to (empty: all, by position) |
+| `vintWhichPushCost` | empty | the `LagBFunction`s for which `intPushCostToOwner` is (not) set |
 
 ## 14.3 `BendersBFunction`: the value function of a `Block` {#sec-14-3}
 
@@ -494,40 +612,76 @@ from $(\lambda, \mu)$, $A$ and $b$; the
 `BendersBFunction` stores them in its pools. For a nonlinear convex $(B)$ the
 same holds with Lagrangian duality in place of linear duality, under a
 constraint qualification
-([Geoffrion 1972](Z-bibliography.md#ref-geoffrion1972)).
+([Geoffrion 1972](Z-bibliography.md#ref-geoffrion1972)). How the dual of a
+`ConeConstraint` of $(B)$ enters $\alpha$ (presumably through the constant
+term of its affine map) is still to be decided. Hence, since SMS++ 0.9.0, a
+cone of $(B)$ that is not relaxed makes the `BendersBFunction` throw
+`std::invalid_argument`, naming the cone, whenever $\alpha$ is computed from
+the dual values, i.e., for a feasibility cut and for an optimality cut whose
+constant is not computed from the bound.
 
-The dual solution of the last `compute()` is asked of the `:Solver` of $(B)$
-once, and $g$ is computed out of it once (since SMS++ 0.9.0):
-`get_linearization_coefficients()`, `get_linearization_constant()` (which,
-when $\alpha$ is computed from the bound, i.e., as the bound on
-$\varphi(\bar x)$ given by the `:Solver` minus $g \bar x$, as `intLinComp`
-asks by default, needs $g$ again) and `store_linearization()` all use them,
-which matters when $(B)$ is large, since reading the dual values of all its
+Since SMS++ 0.9.0, the dual solution of the last `compute()` is read from
+the `:Solver` of $(B)$ only once, and $g$ is computed out of it only once,
+for `get_linearization_coefficients()`, `get_linearization_constant()` and
+`store_linearization()` alike. The second one also needs $g$ when $\alpha$
+is computed from the bound (the default of `intLinComp`, see below), i.e.,
+as the bound on $\varphi(\bar x)$ given by the `:Solver` minus $g \bar x$.
+This matters when $(B)$ is large, since reading the dual values of all its
 rows and the reduced costs of all its columns may cost a sizable fraction of
-the solve. They are asked again after a `Solution` of the global pool has been
-written in $(B)$, a `Modification` of $(B)$, a new dual solution
-(`compute_new_linearization()`) and a new `compute()`. When the last
-linearization asked was a diagonal one, `compute()` itself fetches the dual
-solution and computes the next one, its constant comprised when it comes from
-the bound, so that the calls above only copy them: a `ParallelBundleSolver`
-([§17.4](17-parallel.md#sec-17-4)) thus has this work done by the thread that
-has evaluated the component, rather than by the one that gathers the
+the solve. Both are read again after a `Solution` of the global
+pool has been written in $(B)$, after a `Modification` of $(B)$, after a new
+dual solution
+(`compute_new_linearization()`) and after a new `compute()`. Furthermore,
+when the last linearization asked for was a diagonal one, `compute()` itself
+fetches the dual solution and computes the next linearization (its constant
+comprised, when this comes from the bound), and the calls above then only
+copy them. Hence, in a `ParallelBundleSolver`
+([§17.4](17-parallel.md#sec-17-4)) this work is done by the thread that has
+evaluated the component, instead of by the one that gathers the
 linearizations of all of them, where it would add to the sequential part of
 the method.
 
-Entries of $A$ that are tiny, e.g., the numerical noise of the computation
-that produced the matrix, can be taken as zero by two parameters (since SMS++
-0.9.0): an entry $a_{ij}$ is set to 0 when $|a_{ij}| \le \max \{ T_a ,\, T_r
+Since SMS++ 0.9.0, two parameters allow the "tiny" entries of $A$ (say, the
+numerical noise of the computation that produced the matrix) to be taken as
+zero. An entry $a_{ij}$ is set to 0 when $|a_{ij}| \le \max \{ T_a ,\, T_r
 \max_k |a_{ik}| \}$, where $T_a \ge 0$ is `dblAZeroAbs` and $0 \le T_r < 1$ is
 `dblAZeroRel`, i.e., when it is small in absolute terms or relative to the
 largest entry (in absolute value) of its row
 ([`BendersBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h),
-`dbl_par_type_BendersBF`). The test is made when an entry enters $A$
-(`set_mapping()`, the rows added or modified, the columns added, the latter
-against the whole row) and, on the whole of $A$, when either parameter is set,
-in which case the rows that change issue the `BendersBFunctionMod` of
-`modify_rows()`; an entry set to 0 stays so if the parameter is then
-decreased. Both are 0 by default, so that $A$ is taken as it is given.
+`dbl_par_type_BendersBF`). The test is made when an entry enters $A$ (by
+`set_mapping()`, in the rows added or modified, or in the columns added, an
+entry of the latter being compared with the largest one of its whole row) and
+on all of $A$ when
+either parameter is set, in which case the rows that change issue the
+`BendersBFunctionMod` of `modify_rows()`. Note that an entry set to 0 stays
+so if the parameter is then decreased. Both parameters are 0 by default, and
+therefore $A$ is taken as it is given.
+
+Furthermore, the computation of the linearizations is set by `intLinComp`,
+coded bit-wise and 7 by default
+([`BendersBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h),
+`set_par()`). With bit 0, the constant of an optimality cut is computed from
+the bound as $\alpha = w \beta - g \bar x$, where $\beta$ is the lower bound
+given by the `:Solver` of $(B)$ (the upper one for a maximization) and $w$ is
+the product of the weights of $(B)$ and of the `BendersBFunction`. This is
+the cut $\varphi(x) \ge \varphi(\bar x) + g (x - \bar x)$ of (i) of [Lemma
+14.3](14-lag-benders-bfunction.md#lem-14-3) with $w \beta$ in place of
+$\varphi(\bar x)$, and therefore it is exact when $(B)$ is solved to
+optimality. Without bit 0, $\alpha$ is computed from the dual values of all
+the `RowConstraint`s of $(B)$ and of its sub-`Block`s. Bits 1 and 2 declare
+that the `Solution`s of $(B)$ stored in the global pool suffice to compute
+again, respectively, the coefficients and the constant of their
+linearizations; without them, a change of $(B)$ that affects the coefficients
+(or the constant) deletes the linearization from the global pool.
+
+The `:Solver` of $(B)$ is the one in position `intSolverIndex` (0 by default)
+among those registered to it, which has to be a `CDASolver`. The
+`BendersBFunction` forwards several of its own parameters to it: `intMaxIter`,
+`dblMaxTime` and `dblRelAcc` as they are, `dblAbsAcc`, `dblUpCutOff` and
+`dblLwCutOff` divided by the weight (cf.
+[§14.1](14-lag-benders-bfunction.md#sec-14-1)), `intLPMaxSz` as
+`intMaxDSol`, and `dblRAccLin` and `dblAAccLin` as `dblRAccDSol` and
+`dblAAccDSol`, since the linearization comes from the dual solution.
 
 ### The phase one and the global lower bound
 
@@ -536,7 +690,7 @@ $(B)$ may not give; e.g., a `:Solver` of convex QPs usually does not. For this
 case, `set_phase_one()` (since SMS++ 0.9.0) gives the `BendersBFunction` a
 second `BendersBFunction`, its *phase one*, with the same active `Variable`s
 in the same order
-([`BendersBFunction.h:2059-2092`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2059-2092)).
+([`BendersBFunction.h:2092-2124`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2093-2125)).
 Its inner `Block` is a copy of $(B)$ (cf. `AbstractBlock::mirror()`,
 [§10.4](10-r3block.md#sec-10-4)) in which the `Constraint`s that the mapping
 writes into are relaxed by nonnegative slacks, and whose `Objective` minimizes
@@ -545,10 +699,10 @@ gives no unbounded dual direction, and no `Constraint` has its left-hand side
 above its right-hand side, the phase one is computed. Its optimal dual
 solution, written in the `Constraint`s of $(B)$ of which those of the copy are
 the copies (0 in the others), is a dual direction of $(B)$, since the
-`Objective` of the copy is zero on the `Variable`s of $(B)$, and the vertical
+`Objective` of the copy is zero on the `Variable`s of $(B)$. The vertical
 linearization is that of the phase one, scaled by the ratio of the weights of
-the two inner `Block`s. This is valid by the following statement, in which we
-write $\psi$ for the value function of the phase one.
+the two inner `Block`s, and it is valid by the following statement, in which
+we write $\psi$ for the value function of the phase one.
 
 <span id="lem-14-4"></span>**Lemma 14.4.** *Let $\psi(x)$ be the least
 weighted violation, with nonnegative weights, of the `Constraint`s of a copy
@@ -590,16 +744,16 @@ relaxing or enforcing one) keeps all of them dual feasible, since dual
 feasibility in [Lemma 14.3](14-lag-benders-bfunction.md#lem-14-3) (i) does not
 involve the sides, and therefore only the constants of the linearizations are
 computed again. The value moves with the feasible region when this moves one
-way only, by the monotonicity of (14.2) in its feasible set: if a change turns
-the feasible region $Y(x)$ of $(B)$ into $Y'(x) \supseteq Y(x)$ for every $x$,
-and leaves the `Objective` unchanged, then the new function satisfies
-$\varphi' \le \varphi$ everywhere, since each $y$ feasible before is still
-feasible, and symmetrically $Y'(x) \subseteq Y(x)$ gives $\varphi' \ge
-\varphi$. Accordingly, `sides_changed()` issues the `C05FunctionMod` with
+way only, by the monotonicity of (14.2) in its feasible set. In fact, if a
+change turns the feasible region $Y(x)$ of $(B)$ into $Y'(x) \supseteq Y(x)$
+for every $x$, and leaves the `Objective` unchanged, then each $y$ feasible
+before is still feasible, and hence the new function satisfies $\varphi' \le
+\varphi$ everywhere; symmetrically, $Y'(x) \subseteq Y(x)$ gives $\varphi'
+\ge \varphi$. Accordingly, `sides_changed()` issues the `C05FunctionMod` with
 `shift()` $-\infty$ or $+\infty$ (exchanged if $(B)$ maximizes) when the
 `Modification` declares that the region may only grow or only shrink, and NaN
 otherwise
-([`BendersBFunction.cpp:1911-1941`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1911-1941)).
+([`BendersBFunction.cpp:1914-1946`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1914-1946)).
 
 Removing `Variable`s from $(B)$ also keeps the pool (a removed column only
 drops one of the equations of dual feasibility), the value changing
@@ -616,10 +770,11 @@ the design `Variable`s $Y$ and a single epigraphic `Variable` $v$, and the
 transportation subproblem is a hidden `MCFBlock` (the flow relaxation of
 [§10.5](10-r3block.md#sec-10-5), with the facility arcs at cost 0) wrapped
 in a `BendersBFunction`. At each design point $\hat Y$ at which the master
-`:MILPSolver` asks the CFL `Block` for cuts (by its separation loop or by
-its lazy-constraint callback), the `BendersBFunction` is evaluated (one MCF
-solve), and it gives either an optimality cut, from the dual, or a
-feasibility cut, from the Farkas ray in the feasibility-cuts variant. [Recipe R5](R5-cfl-benders.md#rec-R5)
+`:MILPSolver` calls `generate_dynamic_constraints()` of the CFL `Block` (in
+its separation loop or in its lazy-constraint callback), the
+`BendersBFunction` is evaluated (one MCF solve), and it gives either an
+optimality cut, from the dual, or, in the feasibility-cuts variant, a
+feasibility cut, from the Farkas ray. [Recipe R5](R5-cfl-benders.md#rec-R5)
 develops this end to end.
 
 `BendersBFunction` is also the component that produces the cuts in an
@@ -631,7 +786,7 @@ Benders master of a generic `Block` is built by the
 `BendersDecompositionSolver` of [§14.6](14-lag-benders-bfunction.md#sec-14-6),
 in the way in which `LagrangianDualSolver` builds the Lagrangian one.
 
-## 14.4 Why "almost any `Block`, almost any `Solver`" {#sec-14-4}
+## 14.4 Generality of the two constructions {#sec-14-4}
 
 The inner `Block` $(B)$ of the two hybrids is not constrained to be of any
 particular type, and neither is the `:Solver` that evaluates it. A
@@ -639,21 +794,25 @@ particular type, and neither is the `:Solver` that evaluates it. A
 a `UCBlock` solved by a `:MILPSolver`, or a `Block` that is in turn decomposed
 and solved by a nested `LagrangianDualSolver`; a `BendersBFunction` can wrap
 an `MCFBlock` solved by a network simplex, or a far more complex subproblem
-solved by whatever fits. Hence, SMS++ can express multi-level, heterogeneous,
-nested decompositions (Benders outside, SDDP in the middle, Lagrange inside,
-dynamic programming at the leaves) by composing these components, each
-indifferent to what the others are. We remark that the guarantees of Lemmas
+solved by whatever fits. Hence, SMS++ can (at least in principle) express
+multi-level, heterogeneous, nested decompositions (Benders outside, SDDP in
+the middle, Lagrange inside, dynamic programming at the leaves) by composing
+these components, none of which makes any assumption on the others. We remark
+that the guarantees of Lemmas
 [14.1](14-lag-benders-bfunction.md#lem-14-1) and
 [14.3](14-lag-benders-bfunction.md#lem-14-3) hold only as far as the inner
 `:Solver` returns optimal (or $\varepsilon$-optimal) primal and dual
-solutions, which is what makes the linearizations exact at the point where
-they are computed. A solution of $(B)$ that is only feasible still gives a
-valid linearization of (14.1), i.e., a minorant of $\varphi$ when $(B)$ is a
-maximization, but the value that `LagBFunction` gives as a bound is not that
-of the solution: it is `get_upper_estimate()`, i.e., the upper bound
-`get_ub()` of the inner `:Solver` (the lower bound for a minimization), which
-is valid only as far as that of the inner `:Solver` is
-([`LagBFunction.h:2002-2058`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2002-2058)).
+solutions, since only then are the linearizations exact (or
+$\varepsilon$-exact) at the point where they are computed. A solution of
+$(B)$ that is only feasible still gives a valid linearization of (14.1),
+i.e., a minorant of $\varphi$ when $(B)$ is a maximization. However, the
+value that `LagBFunction` gives as a bound comes from the upper bound
+`get_ub()` of the inner `:Solver` (the lower bound `get_lb()` for a
+minimization), weighted as in
+[§14.1](14-lag-benders-bfunction.md#sec-14-1) and plus the constant of the
+Lagrangian term, and therefore it is valid only as far as the bound of the
+inner `:Solver` is
+([`LagBFunction.h:2041-2097`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2048-2111)).
 
 ## 14.5 Idioms {#sec-14-5}
 
@@ -663,7 +822,7 @@ sub-`Block`s", attaching a `LagrangianDualSolver` builds the
 `LagBFunction`s and the hidden `LagrangianDualBlock`; constructing
 `LagBFunction`s by hand is for the cases that fall outside that shape.
 
-*The inner `Solver` configured, not only the outer one.* Both hybrids
+*The configuration of the inner `Solver`.* Both hybrids
 evaluate their inner `Block` with a `:Solver` that must be registered and
 configured. For a `BendersBFunction` whose inner `Block` is hidden (as
 in CFL/BenForm), the inner `:Solver` is configured through the
@@ -671,12 +830,14 @@ in CFL/BenForm), the inner `:Solver` is configured through the
 ([§11.6](11-configuration.md#sec-11-6)), and forgetting it makes the
 `Block` throw.
 
-*A bound and a convexified or fractional solution, not the integer optimum.* A
-dual built on `LagBFunction`s gives a bound and a convexified primal solution
-([Theorem 14.1](14-lag-benders-bfunction.md#thm-14-1)), and a master built on
-`BendersBFunction`s gives a bound and the solution of the master. Turning
-either into a feasible integer solution is the job of a subsequent heuristic
-(`PrimalProximalHeur`, rounding, branching), not of the hybrid.
+*A bound, then a heuristic.* A dual built on `LagBFunction`s gives a bound
+and a convexified primal solution ([Theorem
+14.1](14-lag-benders-bfunction.md#thm-14-1)), and a master built on
+`BendersBFunction`s gives a bound and the solution of the master, which is
+fractional if the master is a continuous relaxation. Either has to be turned
+into a feasible integer solution by a subsequent heuristic
+(`PrimalProximalHeur`, rounding, branching), which the hybrids do not
+provide.
 
 *A phase one for a `:Solver` that gives no rays.* When the inner `:Solver` of
 a `BendersBFunction` gives no unbounded dual direction, as a `:Solver` of
@@ -689,7 +850,7 @@ $x$ can make unsatisfiable carry a slack with a large cost) needs none.
 
 The `BendersDecompositionSolver` is a `CDASolver` that, attached to a suitably
 structured `Block` $(B)$, builds and solves its Benders decomposition
-([`BendersDecompositionSolver.h:122-313`](https://gitlab.com/smspp/bendersdecompositionsolver/-/blob/develop/include/BendersDecompositionSolver.h#L122-313)).
+([`BendersDecompositionSolver.h:122-333`](https://gitlab.com/smspp/bendersdecompositionsolver/-/blob/develop/include/BendersDecompositionSolver.h#L122-333)).
 The `Block` is assumed to encode
 
 $$
@@ -729,10 +890,10 @@ default, which means that the root is the master, that each sub-`Block` of it
 is a subproblem, and that each `ColVariable` of the root is complicating.
 These defaults are used by the test `test_bds.cpp` of
 `TwoStageStochasticBlock` and by the option `-k` of `smspp_tssb_solver` (whose
-`TSSBSCfg-BDS.txt`, since the next release, solves the master and the
-subproblems by HiGHS), both on the form that a `TwoStageStochasticBlock` gives
-through
-`get_Benders_form()`, while the test of `AbstractBlock` sets them
+`TSSBSCfg-BDS.txt`, since SMS++ 0.9.0, solves the master by the cutting-plane
+method of Kelley of a `BundleSolver`, whose master problem HiGHS solves, and
+the subproblems by HiGHS), both on the form that a `TwoStageStochasticBlock`
+gives through `get_Benders_form()`, while the test of `AbstractBlock` sets them
 (`BSPar-BDS-Keep.txt`). The `:Solver` then finds, in each subproblem, the rows
 that are linear in $x$, takes the term $F^k x$ out of them (recording $F^k$),
 and builds one `BendersBFunction` per subproblem. The master is assembled
@@ -740,11 +901,18 @@ differently in the two regimes, since they add different things to $(B)$. In
 the MILP regime the master is a `Block` of the `:Solver`, holding the epigraph
 `Variable`s and the cuts, in which $(B)$ is grafted as the only sub-`Block`,
 and any `Block` can be the root. In the convex regime the value functions are
-carried by sub-`Block`s of the `Block` that holds the $x$, i.e., $(B)$ if it
-is an `AbstractBlock`, and otherwise the copy of its abstract representation
-([§10.4](10-r3block.md#sec-10-4)). In both regimes the subproblems stay in
-$(B)$, inside their `BendersBFunction`s, and they are declared excluded to the
-`:Solver` of the master (`Solver::set_excluded_blocks()`).
+carried by sub-`Block`s of the `Block` that holds the $x$, which (since SMS++
+0.9.0) is always the copy of the abstract representation of $(B)$
+([§10.4](10-r3block.md#sec-10-4)), the sub-`Block`s that `vintMasterBlock`
+keeps in the master being copied into its root (the argument `flat` of
+`AbstractBlock::mirror()`). Thus, what the master `:Solver` changes in the
+copy reaches no other `Solver` of $(B)$, the solution and the dual values are
+written back into $(B)$, and a change of $(B)$ out of the subproblems made in
+between two calls to `compute()` is made to the copy as well
+(`AbstractBlock::mirror_forward_Modification()`), one that the copy cannot
+follow having the reformulation done again. In both regimes the subproblems
+stay in $(B)$, inside their `BendersBFunction`s, and they are declared excluded
+to the `:Solver` of the master (`Solver::set_excluded_blocks()`).
 
 *The convex regime* (`int_BDSlv_Regime` 0, the default). The `Objective` of
 the master is $d(x) + \sum_k v^k(x)$, the $v^k$ entering as `C05Function`s,
@@ -753,24 +921,49 @@ and the master is handed to a `CDASolver` of the bundle family
 cutting-plane method by asking the `BendersBFunction`s for linearizations
 ([van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016)). With
 continuous $x$ this solves $(O')$; with integer $x$, it solves either its
-continuous relaxation or, with a `BundleSolver` that keeps them integer, the
-stabilized decomposition over the integer $x$. The bound of the
+continuous relaxation or, with a `BundleSolver` that keeps them integer
+(`intIntVars` 1), the stabilized decomposition over the integer $x$. Since
+SMS++ 0.9.0 this is the one path of the `:Solver`, used by all the
+configurations of the tests. The bound of the
 decomposition is the lower bound that the master gives, which a
 `BundleSolver` certifies only when $z^*$ is "0"; with `intCertBound` 1 in
 the configuration of the master it does not stop before (since SMS++ 0.9.0;
-e.g., `BDSMCfg-INV.txt` of the tests of `TwoStageStochasticBlock`).
+e.g., `BDSMCfg-INV.txt` of the tests of `TwoStageStochasticBlock`). The cutting-plane method of [Kelley
+1960](Z-bibliography.md#ref-kelley1960) is a `BundleSolver` with no
+stabilization and the primal master (`intMPStbl` 3, `intMPPrimal` 1), which
+evaluates all the components at each iteration (`dblMinNrEvls` $-1$), never
+discards a linearization, and stops when the value at the stability center
+exceeds the minimum of the model by at most `dblRelAcc` times $\max\{1,
+|f|\}$ (cf. [Chapter 19](19-nondifferentiable.md#ch-19)). The trust region of
+the MILP regime is then the `intMPStbl` 4 of the `BundleSolver`, the single
+cut the aggregation of its components, and the cap on the rounds its
+`intMaxIter`; hence, the parameters of the MILP regime alone
+(`int_BDSlv_CutType` 1, `int_BDSlv_MaxRounds`, `int_BDSlv_CutNorm`,
+`dblTRRadius` and `int_BDSlv_Pareto` 2) are refused in the convex regime by an
+exception, instead of being silently ignored. We remark that the epigraph
+`Variable`s of the MILP regime are nonnegative, which bounds the first master
+when the value functions are known to be nonnegative; in the convex regime
+the same bound is given by `dblSubLB` 0, and without it a component with no
+linearization yet gets a fictitious lower bound
+(`BundleSolver::sync_fictitious_LB()`). Also, the stopping test is (in
+practice) absolute for values below 1, and it may not go below the accuracy to
+which the master problem is solved: on the levels of an `HQPBlock`, whose
+values are of the order of $10^{-4}$ and whose master problem is solved to
+$10^{-9}$, a `dblRelAcc` below about $3 \cdot 10^{-8}$ makes the method stop
+with `kLowPrecision`.
 
-*The MILP regime* (`int_BDSlv_Regime` 1). The master is a MILP with one
-epigraph `Variable` $\eta^k$ per subproblem (`int_BDSlv_CutType` 0, the
-multi-cut default) or a single one for their sum (`int_BDSlv_CutType` 1),
-solved by a `:MILPSolver`, and the cuts are added to it as dynamic
-`Constraint`s by the following loop
-([Baena et al. 2020](Z-bibliography.md#ref-baena2020)). On continuous $x$,
-with a master that is an LP or a convex QP, it is the cutting-plane method
-([Kelley 1960](Z-bibliography.md#ref-kelley1960)). In it, $f(x) = d(x) +
-\sum_k v^k(x)$ is the objective of $(O')$, and the box $\| x - c \|_\infty
-\le \delta$ around a center $c$ is the *trust region*, used only if
-`dblTRRadius` is positive.
+*The MILP regime* (`int_BDSlv_Regime` 1). It is still needed by the cuts that
+are not linearizations of a value function, i.e., the combinatorial cut and
+the unified cut below, which the convex regime cannot give to its master
+`:Solver`. The master is a MILP with one epigraph `Variable` $\eta^k$ per
+subproblem (`int_BDSlv_CutType` 0, the multi-cut default) or a single one for
+their sum (`int_BDSlv_CutType` 1), solved by a `:MILPSolver`, and the cuts are
+added to it as dynamic `Constraint`s by the following loop ([Baena et al.
+2020](Z-bibliography.md#ref-baena2020)). On continuous $x$, with a master that
+is an LP or a convex QP, it is the cutting-plane method ([Kelley
+1960](Z-bibliography.md#ref-kelley1960)). In it, $f(x) = d(x) + \sum_k v^k(x)$
+is the objective of $(O')$, and the box $\| x - c \|_\infty \le \delta$ around
+a center $c$ is the *trust region*, used only if `dblTRRadius` is positive.
 
 <span id="alg-14-1"></span>**Algorithm 14.1** (the cut loop of the MILP
 regime, with the trust region).
@@ -839,22 +1032,22 @@ needs all of them to be binary; it is the weakest form of the combinatorial
 Benders cuts of [Codato and Fischetti 2006](Z-bibliography.md#ref-codato2006),
 which restrict it to the `Variable`s of a minimal infeasible subsystem, and
 it requires nothing of the `:Solver`, but it is much weaker, and it is
-rejected in the convex regime, where it is not a linearization. With 3, it is
-the cut of the phase one of a
-replica of the subproblem, as in [Lemma
-14.4](14-lag-benders-bfunction.md#lem-14-4), made by `AbstractBlock::mirror()`
-and solved by the `BlockSolverConfig` in `strPhaseOneBSC` (since SMS++ 0.9.0;
-that of the subproblems if empty); the Farkas certificate is asked for only if
-this cut does not cut off $\hat x$. The multipliers of the phase one are
+rejected in the convex regime, where it is not a linearization. With 3, in
+both regimes, it is the cut of the phase one of a replica of the subproblem, as
+in [Lemma 14.4](14-lag-benders-bfunction.md#lem-14-4), made by
+`AbstractBlock::mirror()` and solved by the `BlockSolverConfig` in
+`strPhaseOneBSC` (since SMS++ 0.9.0; that of the subproblems if empty); the
+Farkas certificate is asked for only if this cut does not cut off $\hat x$ (in
+the convex regime since SMS++ 0.9.0, through the argument `first` of
+`BendersBFunction::set_phase_one()`). The multipliers of the phase one are
 bounded by the costs of its slacks, which are therefore the normalization that
-selects the cut ([Fischetti et al.
-2010](Z-bibliography.md#ref-fischetti2010)), and `int_BDSlv_PhaseOneWeights`
-chooses them: 1 for each slack (0, the default), the inverse of the 2-norm of
-the coefficients of its row (1), which makes the cut independent of the
-scaling of the rows, or a single slack for all the rows, weighted by the row
-sums of the mapping (2). Also, `int_BDSlv_CutNorm` scales a feasibility cut by
-the 1-norm (1), the 2-norm (2) or the largest (3) of its coefficients, or not
-at all (0, the default).
+selects the cut ([Fischetti et al. 2010](Z-bibliography.md#ref-fischetti2010)),
+and `int_BDSlv_PhaseOneWeights` chooses them: 1 for each slack (0, the
+default), the inverse of the 2-norm of the coefficients of its row (1), which
+makes the cut independent of the scaling of the rows, or a single slack for all
+the rows, weighted by the row sums of the mapping (2). Also,
+`int_BDSlv_CutNorm` scales a feasibility cut by the 1-norm (1), the 2-norm (2)
+or the largest (3) of its coefficients, or not at all (0, the default).
 
 We remark that the presolve of the `:Solver` of the subproblems has to be
 switched off if Farkas cuts are wanted, since a presolve that detects the
@@ -874,25 +1067,32 @@ per round in the one-step form of [Papadakos
 function at a *core point* $x^\circ$. The core point starts where the $x$ are
 when the loop starts, and after each round that adds cuts it moves towards the
 incumbent, $x^\circ \leftarrow x^\circ + \beta (\hat x - x^\circ)$, with
-$\beta$ = `dbl_BDSlv_CoreMove` (0.5 by default). The two questions that the
-classical decomposition poses to a subproblem (is it feasible, and what is its
-value function) can also be answered together, by one cut-generating problem
-whose cut is a feasibility cut or an optimality cut according to the solution
-([Fischetti et al. 2010](Z-bibliography.md#ref-fischetti2010)). With
-`int_BDSlv_Unified` 1 this problem is the phase one with the epigraph row
-$c^k(y^k) \le \eta^k$ added, whose slack costs `dbl_BDSlv_EpiWeight` (1 by
-default). Since the multipliers are bounded by the costs, the ratio of this
-weight to those of the coupling rows decides how strong the cut is, and on a
-model whose `Objective` and coupling rows are measured in different units it
-has to be set accordingly. With `int_BDSlv_Unified` 2, the *deepest* cut, the
-normalization bounds the coefficients of the cut instead of the multipliers,
-and the cut is the one whose $\ell_1$ distance from $(\hat x, \hat \eta)$ is
-largest, with no weight to tune. Both require the MILP regime and the
-multi-cut aggregation. With either of them, `int_BDSlv_Pareto` 2 (which is
-rejected otherwise) separates the unified cut once per round at the incumbent
-moved towards the core point by the step `dbl_BDSlv_ParetoMu` (0.1 by
-default), which gives a nondominated cut with one problem per subproblem
-([Sherali and Lunday 2013](Z-bibliography.md#ref-sherali2013)).
+$\beta$ = `dbl_BDSlv_CoreMove` (0.5 by default). In the convex regime (since
+SMS++ 0.9.0) the cut at the core point is that of a replica of the subproblem
+whose active `Variable`s hold $x^\circ$, which the value function gives to
+the master `:Solver` as one more linearization after that of the `:Solver` of
+the subproblem (`BendersBFunction::set_pareto()`); the configuration of the
+master has then to ask for two linearizations per component and iteration
+(`intBPar3` 2 of a `BundleSolver`, as in `BDSMCfg-Pareto.txt` of the tests of
+`AbstractBlock`). The two questions that the classical decomposition poses to a
+subproblem (is it feasible, and what is its value function) can also be
+answered together, by one cut-generating problem whose cut is a feasibility cut
+or an optimality cut according to the solution ([Fischetti et al.
+2010](Z-bibliography.md#ref-fischetti2010)). With `int_BDSlv_Unified` 1 this
+problem is the phase one with the epigraph row $c^k(y^k) \le \eta^k$ added,
+whose slack costs `dbl_BDSlv_EpiWeight` (1 by default). Since the multipliers
+are bounded by the costs, the ratio of this weight to those of the coupling
+rows decides how strong the cut is, and on a model whose `Objective` and
+coupling rows are measured in different units it has to be set accordingly.
+With `int_BDSlv_Unified` 2, the *deepest* cut, the normalization bounds the
+coefficients of the cut instead of the multipliers, and the cut is the one
+whose $\ell_1$ distance from $(\hat x, \hat \eta)$ is largest, with no weight
+to tune. Both require the MILP regime and the multi-cut aggregation. With
+either of them, `int_BDSlv_Pareto` 2 (which is rejected otherwise) separates
+the unified cut once per round at the incumbent moved towards the core point by
+the step `dbl_BDSlv_ParetoMu` (0.1 by default), which gives a nondominated cut
+with one problem per subproblem ([Sherali and Lunday
+2013](Z-bibliography.md#ref-sherali2013)).
 
 *Giving the `Block` back.* The reformulation is a change of $(B)$, since the
 $x$ are taken out of the `Constraint`s of the subproblems and, in the MILP
@@ -912,7 +1112,8 @@ master `Solver` is told of the change by the value function, and keeps its
 bundle). Two `BendersDecompositionSolver`s that keep their reformulation
 cannot share $(B)$, the second one reformulating what the first one has
 already changed: an `HQPSolver` with one of them as its inner `Solver` wants
-`intOneInner` 1, a single one for all the levels.
+`intOneInner` 1 and all its levels on the same `BlockSolverConfig` (no
+`vintLevelBSCfg`), so that a single one solves all the levels.
 
 *Nested Benders' decomposition.* A subproblem may be in the form of a
 Benders' decomposition in turn, and be solved by another
@@ -927,15 +1128,19 @@ subproblem is read off the dual solution of the master of the inner
 value of the subproblem that is exact at its optimum, hence its duals of the
 rows that couple the subproblem to the master above give a linearization of
 that value, as for a linear program, provided that the master is
-continuous. Since SMS++ 0.9.0 the MILP regime gives this dual solution, its
-duals of the rows of $(B)$ divided by the weight of the `Objective` of
-$(B)$ in the master, as the bounds are; the inner `:Solver` keeps its
-reformulation (`int_BDSlv_Restore` 0), or the master would be gone when the
-dual solution is asked for, and the subproblems of the deepest level are
-solved as linear programs. The configurations `BSPar-NBDS.txt` (two levels)
-and `BSPar-NBDS-4.txt` (one per level of four stages) of the suite
-`tests/TwoStageStochasticBlock` are examples, used by `batch-planning` of
-the suite `tests/MultiStageStochasticBlock`.
+continuous. Since SMS++ 0.9.0 both regimes give this dual solution: the MILP
+one its duals of the rows of $(B)$ divided by the weight of the `Objective` of
+$(B)$ in the master, as the bounds are, and the convex one the duals that the
+`:Solver` of the master problem of the `BundleSolver` writes in the rows of
+the copy of $(B)$, which are written back into $(B)$. The inner `:Solver`
+keeps its reformulation (`int_BDSlv_Restore` 0), or the master would be gone
+when the dual solution is asked for, its copy following the sides of the
+coupling rows that the value function above changes at each evaluation, and
+the subproblems of the deepest level are solved as linear programs. The
+configurations `BSPar-NBDS.txt` (two levels) and `BSPar-NBDS-4.txt` (one per
+level of four stages) of the suite `tests/TwoStageStochasticBlock` are
+examples, used by `batch-planning` of the suite
+`tests/MultiStageStochasticBlock`.
 
 <span id="tab-14-1"></span>**Table 14.1.** The parameters of
 `BendersDecompositionSolver` and their defaults.
@@ -943,17 +1148,17 @@ the suite `tests/MultiStageStochasticBlock`.
 | Parameter | Default | Meaning |
 |---|---|---|
 | `int_BDSlv_Regime` | 0 | 0 convex master, 1 MILP master |
-| `int_BDSlv_CutType` | 0 | 0 multi-cut, 1 single-cut (MILP regime) |
+| `int_BDSlv_CutType` | 0 | 0 multi-cut, 1 single-cut (MILP regime; refused by the convex one) |
 | `int_BDSlv_FeasCut` | 1 | 0 always feasible, 1 Farkas, 2 combinatorial, 3 phase one |
-| `int_BDSlv_MaxRounds` | $+\infty$ | rounds of the cut loop of the MILP regime |
-| `int_BDSlv_Pareto` | 0 | 0 none, 1 core point, 2 perturbed incumbent |
-| `int_BDSlv_CutNorm` | 0 | scaling of the feasibility cuts |
+| `int_BDSlv_MaxRounds` | $+\infty$ | rounds of the cut loop of the MILP regime (refused by the convex one) |
+| `int_BDSlv_Pareto` | 0 | 0 none, 1 core point, 2 perturbed incumbent (MILP regime) |
+| `int_BDSlv_CutNorm` | 0 | scaling of the feasibility cuts (MILP regime) |
 | `int_BDSlv_PhaseOneWeights` | 0 | 0 unit, 1 row norms, 2 row sums, one slack |
 | `int_BDSlv_Unified` | 0 | 0 separate cuts, 1 unified, 2 deepest |
 | `int_BDSlv_Restore` | 0 | 1 gives $(B)$ back after each `compute()` |
 | `int_BDSlv_iBCopy` | 0 | reserved: any other value throws |
 | `intMaxThread` | 1 | threads for the subproblems of a round (0 one per core), for the attachment of their `:Solver`s and for the recovery |
-| `dblTRRadius` | 0 | initial radius of the trust region, 0 for none |
+| `dblTRRadius` | 0 | initial radius of the trust region of the MILP regime, 0 for none |
 | `dblCutTol` | $10^{-9}$ | relative violation for a cut to be added |
 | `dblSubLB` | $-\infty$ | global lower bound of each $v^k$ (convex regime; since SMS++ 0.9.0) |
 | `dbl_BDSlv_CoreMove` | 0.5 | step of the core point towards the incumbent |

@@ -43,23 +43,22 @@ and `Objective`, it derives from both
 `Variable`s, and `get_value()` reads the result, while first- and second-order
 information, and any specific algebraic form, are left to the derived classes.
 
-The base `Function` also *advertises* some mathematical properties that a
-`:Solver` can rely on to choose its algorithm, through a family of predicates
-([`Function.h:578-634`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L578-634)):
-`is_convex()` and `is_concave()` (both `false` by default, and both `false`
-for a function that is neither), `is_linear()`, defined as `is_convex() &&
+The base `Function` also *advertises* some mathematical properties on which a
+`:Solver` can rely to choose its algorithm, through a family of predicates
+([`Function.h:585-641`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L585-641)):
+`is_convex()` and `is_concave()`, `is_linear()`, defined as `is_convex() &&
 is_concave()`, and `is_lower_semicontinuous()`, `is_upper_semicontinuous()`
-and `is_continuous()` (true when both of the former hold). A bundle method,
-for example, checks `is_convex()` (or `is_concave()`) before treating the
-linearizations as subgradients (or supergradients), and a `:Solver` that
-requires a continuous objective checks `is_continuous()` (the bundle methods
-are those of [Chapter 19](19-nondifferentiable.md#ch-19)). The base class
-answers `false` to `is_convex()` and `is_concave()`, the conservative answer,
-but `true` to the two semicontinuity predicates (hence to `is_continuous()`),
-and a concrete `:Function` overrides them to declare the structure it has (a
-discontinuous one must override the latter; e.g., `PolyhedralFunction` answers
-`is_convex()` or `is_concave()` according to the sense given to its
-constructor).
+and `is_continuous()`, which holds when both of the former do. A bundle method
+(cf. [Chapter 19](19-nondifferentiable.md#ch-19)), for example, checks
+`is_convex()` (or `is_concave()`) before treating the linearizations as
+subgradients (or supergradients), and a `:Solver` that requires a continuous
+objective can check `is_continuous()` in the same way. The base class returns the conservative
+`false` to `is_convex()` and `is_concave()`, but `true` to the two
+semicontinuity predicates (hence to `is_continuous()`); a concrete
+`:Function` overrides them to declare the structure it has (a discontinuous one
+has to override the latter), as `PolyhedralFunction` does by returning `true`
+to `is_convex()` or to `is_concave()` according to the sense given to its
+constructor.
 
 Three further facts about the base class should be kept in mind. First,
 a `Function` reports its `Modification`s to *one* `Observer`
@@ -70,6 +69,36 @@ lower and an upper estimate of the value (`get_lower_estimate()` and
 `get_upper_estimate()`), provided they are accurate enough, which makes
 inexact bundle and Benders methods possible.
 
+Whether the estimates are "accurate enough" is decided by four parameters that
+a `Function` has besides those of `ThinComputeInterface` (`intMaxIter`,
+`intMaxThread`, `intEverykIt`, `dblMaxTime` and `dblEveryTTm`, cf.
+[§6.4](06-solver.md#sec-6-4)). Their meaning is that of the homonymous
+parameters of a `Solver`, with the value of the function in place of the
+optimal value
+([`Function.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h),
+`dbl_par_type_F`). With $ub$ and $lb$ the upper and the lower estimate,
+`compute()` can stop when $ub - lb \le \epsilon_r \max \{ |lb| , 1 \}$, where
+$\epsilon_r$ is `dblRelAcc` ($10^{-6}$ by default), or when $ub - lb \le
+\epsilon_a$, where $\epsilon_a$ is `dblAbsAcc` ($\infty$ by default, i.e.,
+only the relative test is made). It can also stop when $lb \ge$ `dblUpCutOff`
+or $ub \le$ `dblLwCutOff` ($+\infty$ and $-\infty$ by default), since either
+condition certifies that the value is at least, or at most, the cutoff. A
+`LagBFunction` and a `BendersBFunction` pass these parameters to the `:Solver`
+of their inner `Block`, with the absolute accuracy and the cutoffs divided by
+the weight $w$ of its `Objective`, which the inner `:Solver` does not see
+(cf.
+[§14.1](14-lag-benders-bfunction.md#sec-14-1)); a `LagBFunction`, whose value
+is $w v + y b$ with $v$ the value of the inner `:Solver` and $y b$ the linear
+term of the dualized constraints, which the inner `:Solver` does not see
+either, gives it a cutoff $c$ as $( c - y b ) / w$, anew at each `compute()`
+(since SMS++ 0.9.0; before, as $c / w$, which is not the same cutoff unless
+$y b = 0$). With $w = 0$ the three are
+not passed at all; with $w < 0$ a `LagBFunction` does not pass them either,
+while a `BendersBFunction` divides the accuracy by $|w|$ and exchanges the
+roles of the two cutoffs. Hence, a caller that only
+needs to know on which side of a given value the function lies can have the
+inner problem stopped (possibly well) before optimality.
+
 Third, a `Function` does *not* register with its active `Variable`s. A
 free-floating `Function` has no way of knowing whether it is a part of some
 `Constraint` or `Objective`, and therefore the responsibility of registering
@@ -78,11 +107,11 @@ with the `Variable`s falls on the `ThinVarDepInterface` that *uses* the
 `Variable` is added to or removed from the `Function`, the `Function` issues a
 `FunctionModVars`, which the containing object observes and reacts to by
 registering with that `Variable`, or unregistering from it
-([`Function.h:91-120`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L91-120)).
-The practical consequence is that `Function`s are handed to a carrier
-(`set_function()`, [§5.3](05-variable-constraint-objective.md#sec-5-3)) that
-takes care of this; one does not normally hold a bare `Function` and expect it
-to maintain its dependencies.
+([`Function.h:90-120`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L90-120)).
+Hence, a `Function` is normally handed to a carrier (`set_function()`,
+[§5.3](05-variable-constraint-objective.md#sec-5-3)) that takes care of this,
+and one does not hold a bare `Function` expecting it to maintain its
+dependencies.
 
 ## 13.2 `C05Function`: first-order information and linearization pools {#sec-13-2}
 
@@ -95,10 +124,10 @@ Geometrically it is an object in the graph space $\mathbb{R}^{n+1}$ that, for
 a convex function, supports the graph from below (a subgradient inequality),
 and for a concave one from above.
 
-This matters in SMS++ because, for many structured functions, computing the
-value already produces a linearization as a by-product. The canonical case is
-the Lagrangian function of a structured problem
-([`C05Function.h:97-135`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L97-135)).
+For many of the structured functions of SMS++ a linearization is a (more or
+less cheap) by-product of the computation of the value, the canonical case
+being the Lagrangian function of a structured problem
+([`C05Function.h:97-136`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L97-136)).
 Let $U$ be a set, $c$ a vector, $A$ a matrix and $b$ a vector of compatible
 sizes, and consider
 
@@ -133,7 +162,9 @@ functions $L_u$, $u \in U$, and therefore convex. $\square$
 
 The same argument with $\bar u$ an $\varepsilon$-optimal solution at
 $\bar x$ gives $f(y) \ge f(\bar x) - \varepsilon + g (y - \bar x)$,
-i.e., an $\varepsilon$-subgradient; this is why a linearization may
+i.e., an $\varepsilon$-subgradient (see [Hiriart-Urruty and Lemaréchal
+1993](Z-bibliography.md#ref-hiriarturruty1993), chapter XI, for the
+$\varepsilon$-subdifferential); this is why a linearization may
 "refer to several points", and one point may provide several
 linearizations. `LagBFunction` exploits this mechanism
 ([Chapter 14](14-lag-benders-bfunction.md#ch-14)).
@@ -159,7 +190,45 @@ linearizations. `LagBFunction` exploits this mechanism
   a problem in which $f$ is minimized. The maximum size of the global pool is
   the parameter `intGPMaxSz`, 0 by default (a smooth function needs none), and
   the base class refuses any value of the two parameters other than the
-  defaults.
+  defaults. Other values are accepted by the classes that do have pools:
+  `PolyhedralFunction` any $\text{intLPMaxSz} \ge 1$ and $\text{intGPMaxSz}
+  \ge 0$, and so do `LagBFunction` and `BendersBFunction` (the former since
+  SMS++ 0.9.0; before, it took any value), which throw `std::invalid_argument`
+  on the other values and pass
+  `intLPMaxSz` to the `:Solver` of the inner `Block` (as `intMaxSol` and
+  `intMaxDSol`, respectively), since each solution of the inner problem gives
+  one linearization.
+
+The accuracy of a linearization is measured by its *linearization error*:
+for a convex $f$ and a linearization $(g, \alpha)$ computed at $x$ one has
+$f(x) \ge g x + \alpha$, and the linearization is an $\varepsilon$-subgradient
+at $x$ when $f(x) - (g x + \alpha) \le \varepsilon$ (the concave case is
+symmetric). Three parameters of `C05Function`
+([`C05Function.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h),
+`dbl_par_type_C05F`) determine which linearizations are reported, and
+therefore stored in the local pool. Of these, `dblRAccLin` and
+`dblAAccLin`, both 0 by default (i.e., only exact linearizations are
+reported), require that
+
+$$
+f(x) - (g x + \alpha) \le \text{dblRAccLin} \cdot \max \{ |f(x)| , 1 \}
+\quad \text{and} \quad
+f(x) - (g x + \alpha) \le \text{dblAAccLin} .
+$$
+
+Note that $f(x)$ may only be known to within its estimates, and therefore the
+concrete class uses the available bound in its place (typically the upper
+estimate, for a convex function). A `LagBFunction` passes the two parameters
+to the inner `:Solver` as `dblRAccSol` and `dblAAccSol`, a `BendersBFunction`
+as `dblRAccDSol` and `dblAAccDSol`, since the error of the solution of the
+inner problem is that of the linearization (cf. [Lemma
+13.1](13-function-family.md#lem-13-1)). The third, `dblAAccMlt` ($10^{-10}$ by
+default), is the tolerance on the multipliers $\theta_1 , \ldots , \theta_n$
+given to `store_combination_of_linearizations()` and
+`set_important_linearization()`. For the usual unitary simplex these have to
+satisfy $\theta_i \ge - \text{dblAAccMlt}$ and $| 1 - \sum_i \theta_i | \le n
+\cdot \text{dblAAccMlt}$; the tolerance is absolute, since the simplex is
+(rather) well scaled.
 
 The linearization machinery is supported by a family of abstract
 `Modification`s ([Chapter 8](08-modification-janus.md#ch-8)), the
@@ -169,16 +238,16 @@ section.
 
 ## 13.3 Modifications, directionality, and reoptimization {#sec-13-3}
 
-The `Function` family has a rich vocabulary for describing *how* a
-function has changed, for one reason: to let a `:Solver` *reoptimize*,
-i.e., reuse the work it has already done, instead of starting over.
+The `Modification`s of the `Function` family describe in some detail *how* a
+function has changed, in order to allow a `:Solver` to *reoptimize*, i.e., to
+reuse the work it has already done instead of starting over.
 
 ### Directionality of a value change: `FunctionMod`
 
 The base `FunctionMod` describes a change of the *values* of a function, and
 its payload, the extended real returned by `shift()`, encodes the
 predictability and the direction of the change
-([`Function.h:805-858`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L805-858)
+([`Function.h:810-865`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L810-865)
 and the comment of `shift()`). Writing $f$ and $f'$ for the function before
 and after the change, the four cases are the following.
 
@@ -214,22 +283,22 @@ either sign) and arbitrarily large modulus, which is compatible with the
 information given. $\square$
 
 Hence, the more a `:Solver` knows about the direction of a change, the
-more of its previous work it can keep: an exact shift preserves
-everything up to a translation, a monotone change preserves the bounds
-on one side, and only the NaN case forces a fresh start. For a
-maximization the roles of (ii) and (iii) are exchanged. The same lemma
-applies to the linearizations of a convex $f$: a linearization
-$L \le f$ stays below $f'$ in case (ii), and $L + s$ is a linearization
-of $f'$ in case (i).
+more of its previous work it can keep, since after an exact shift its
+bounds and known values hold up to the translation by $s$, after a
+monotone change only the bounds on one side survive, and in the NaN case
+it has, in general, to start afresh. For a maximization the roles of (ii)
+and (iii) are exchanged. The same reasoning applies to the linearizations
+of a convex $f$, in that a linearization $L \le f$ stays below $f'$ in
+case (ii), and $L + s$ is a linearization of $f'$ in case (i).
 
 ### Quasi-additivity: `FunctionModVars`
 
 When the change is the *addition or removal of active `Variable`s*, the
 relevant `Modification` is a `FunctionModVars` (`FunctionModVarsAddd` for an
 addition, `FunctionModVarsRngd` and `FunctionModVarsSbst` for the removal of a
-range or of a subset), which carries the affected `Variable`s and, again
-through a `shift()` value, says whether the change is *quasi-additive*
-([`Function.h:1016-1157`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1016-1157)).
+range or of a subset), which carries the affected `Variable`s and encodes,
+again in the value of `shift()`, whether the change is *quasi-additive*
+([`Function.h:1020-1163`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1020-1163)).
 Adding `Variable`s $y$ to a function $f_{\text{old}}(x)$ is quasi-additive if
 
 $$
@@ -243,7 +312,8 @@ $f(x) = f_{\text{old}}(x, 0) + s$ for all $x$. A NaN `shift()` means that
 the change is not quasi-additive; $+\infty$ and $-\infty$ mean that it is
 not, but that it is monotone, i.e., $f(x, 0) \ge f_{\text{old}}(x)$ (or
 $\le$) for an addition, and $f(x) \ge f_{\text{old}}(x, 0)$ (or $\le$)
-for a removal. The definition makes the old values reusable.
+for a removal. A quasi-additive change, therefore, leaves the values
+computed before it usable after it, in the sense of the following lemma.
 
 <span id="lem-13-3"></span>**Lemma 13.3.** *If the addition of $y$ is
 quasi-additive with shift $s$, each value $f_{\text{old}}(\bar x)$ computed
@@ -269,7 +339,7 @@ For a `C05Function`, reusing *values* is not enough: one would like to reuse
 `C05FunctionModVarsAddd` (respectively, `C05FunctionModVarsRngd` and
 `C05FunctionModVarsSbst` for a removal) declares that the change is *strongly*
 quasi-additive
-([`C05Function.h:2205-2243`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2205-2243)),
+([`C05Function.h:2210-2247`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2210-2247)),
 which means that the linearizations in the global pool can be updated to
 linearizations of the new function: for an addition, by computing the $N$ new
 entries of their vector $g$ with `get_linearization_coefficients()`, for a
@@ -280,8 +350,8 @@ is only quasi-additive (a base `FunctionModVarsAddd` that is *not* a
 `C05FunctionModVarsAddd`), a `:Solver` has to consider each linearization
 computed at a point with $y \neq 0$ as invalid, even in its $g_x$ part, and
 the `C05Function` then has to issue also a `C05FunctionMod` of type
-`GlobalPoolRemoved` with an empty `which()`, saying explicitly that the whole
-global pool is invalid (before the `FunctionModVarsAddd`, as working on an
+`GlobalPoolRemoved` with an empty `which()`, which makes explicit that the
+whole global pool is invalid (before the `FunctionModVarsAddd`, as working on an
 empty pool is cheaper). Note that a `C05FunctionModVarsAddd` derives from
 `FunctionModVarsAddd`, and therefore it has to be tested for first. A
 `DQuadFunction` from which `Variable`s are removed issues a
@@ -329,13 +399,12 @@ $f_{\text{old}}(x, y) = x e^y$, i.e., $f(x) = x$, the old gradient $[e^{\bar
 y}, \bar x e^{\bar y}]$ reduced to its first entry is not a linearization of
 $f$ unless $\bar y = 0$, and it is unclear whether anything can be saved.
 
-This graduated vocabulary (exact shift, monotone direction, or
-unpredictable; quasi-additive or strongly quasi-additive) is the
-machinery of reoptimization in SMS++, and
-[Chapter 14](14-lag-benders-bfunction.md#ch-14) shows it at work:
-`LagBFunction` maps the `Modification`s coming from its inner `Block`
-into these types, and a `BundleSolver` driving the Lagrangian dual
-can reoptimize across changes of the inner problem.
+These types (exact shift, monotone or unpredictable change of the values;
+quasi-additive or strongly quasi-additive change of the `Variable`s) are
+used in [Chapter 14](14-lag-benders-bfunction.md#ch-14): `LagBFunction` maps
+into them the `Modification`s coming from its inner `Block`, and therefore a
+`BundleSolver` driving the Lagrangian dual can reoptimize across changes of
+the inner problem.
 
 ## 13.4 `C15Function`: second-order information {#sec-13-4}
 
@@ -345,7 +414,7 @@ Hessians, for the cases where a method can exploit curvature, and it has its
 own `C15FunctionMod`. It is used far less often than `C05Function` in the
 current catalog, since the structure-exploiting methods that dominate the
 applications of SMS++ (bundle, Benders, SDDP) are first-order; however, the
-quadratic leaf classes below derive from it.
+leaf classes `LinearFunction` and `DQuadFunction` below derive from it.
 
 ## 13.5 The "easy" leaf Functions {#sec-13-5}
 
@@ -373,10 +442,54 @@ following concrete leaf classes.
   defining pieces, which makes it the natural recipient of cuts generated
   elsewhere. The companion
   [`PolyhedralFunctionBlock`](https://smspp.gitlab.io/smspp-project/df/dcc/class_s_m_spp__di__unipi__it_1_1_polyhedral_function_block.html)
-  wraps one as a `Block`, which can present it either as an `FRealObjective`
-  with the `PolyhedralFunction` inside or as its epigraphic linear program.
+  wraps one as a `Block`, which can present it as an `FRealObjective` with the
+  `PolyhedralFunction` inside or as a linear program (that of its epigraph, or
+  its dual), as described below.
   `PolyhedralFunction` is, for instance, where the Benders cuts produced
-  inside an `SDDPBlock` are accumulated.
+  inside an `SDDPBlock` are accumulated. Since SMS++ 0.9.0 its constants may
+  depend affinely on a vector $p$ of *parameter* `ColVariable`s, $b_i(p) =
+  \bar b_i + D_i p$ (`set_parameter_variables()`, with the matrix $D$ given
+  with the data). These are not active `Variable`s, since the linearizations
+  have coefficients for $x$ only and $D_i p$ is in their constants. Also, a
+  change of the value of a `ColVariable` issues no `Modification`, and
+  therefore the code that changes $p$ has to call `update_from_parameters()`,
+  which issues the same `PolyhedralFunctionMod` as a change of the constants
+  ([`PolyhedralFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/PolyhedralFunction.h)).
+
+  In a `PolyhedralFunctionBlock`, the representation is chosen by the
+  `SimpleConfiguration<int>` passed to `generate_abstract_variables()`, coded
+  bit-wise and 0 by default
+  ([`PolyhedralFunctionBlock.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/PolyhedralFunctionBlock.h)).
+  Bit 0 selects a linearized representation instead of the natural one (an
+  `FRealObjective` with the `PolyhedralFunction` inside); with it, bit 1
+  selects the linearized dual representation (the abstract form of the
+  conjugate of the function) instead of the epigraphic primal one. Bit 4
+  leaves the `Block` with no `Objective`, for a caller that handles that part
+  by other means. Bits 2 and 3 scale either linearized representation. With
+  bit 2, each row $A_i x + b_i \le v$ of the epigraph ($\ge$ for a concave
+  function) is multiplied by
+
+  $$
+  s_i = 1 / \sqrt{M_i} , \qquad M_i = \max \{ 1 , \| A_i \|_\infty , |b_i| \} ,
+  $$
+
+  which, since $s_i > 0$, gives an equivalent row. With the square root, which
+  is our choice, the largest coefficient of the scaled row is at most
+  $\sqrt{M_i}$ and that of $v$ is $1 / \sqrt{M_i}$, both within a factor
+  $\sqrt{M_i}$ of 1. The factor $1 / M_i$ would instead bring the first to 1
+  and the second to $1 / M_i$. With bit 3, one factor $1 / \sqrt{M}$, where
+  $M$ is the median of the $M_i$, multiplies all the rows (on top of $s_i$, if
+  bit 2 is also set). Thus, a single row far out of scale (e.g., a cut taken
+  where the function is "huge") cannot push all the others below the
+  tolerances of the solver, as it would if the maximum were used. With bit 3,
+  in the primal representation the cuts use an internal `ColVariable` for the
+  scaled epigraph value, tied to the one seen outside by an equality, and
+  therefore the scaling is invisible outside the `Block`. Furthermore, the
+  factor is computed again only when the ratio of $M$ to the value it had at
+  the last scaling leaves $[10^{-2} , 10^2]$, a heuristic choice meant to keep
+  the rescaling (which rewrites all the coefficients that depend on it) a
+  rather occasional operation.
+
 - [`C05SumFunction`](https://smspp.gitlab.io/smspp-project/d9/d47/class_s_m_spp__di__unipi__it_1_1_c05_sum_function.html)
   is the sum $f(x) = \sum_{h \in G} f_h(x)$ of a given group $G$ of
   `C05Function`s, its members, which it neither owns nor changes, and which
@@ -409,17 +522,16 @@ L_h(\bar x)$ gives $f(\bar x) - \varepsilon \le L(\bar x)$, and $L$ is
 affine with $L \le f$, which is the definition of an
 $\varepsilon$-subgradient inequality. $\square$
 
-The lemma is the reason why a linearization of the group that is not vertical
-is the sum of the linearizations that the members have computed at the *same*
-point (those stored under the same name): summed at different points, they
-would still be below $f$, but the sum of the $\varepsilon_h$ would not be
-measured at any one point.
+This is why a linearization of the group that is not vertical is made of the
+linearizations that the members have computed at the *same* point (those
+stored under the same name): summed at different points, they would still be
+below $f$ by the first part of the lemma, but the sum of the $\varepsilon_h$
+would not be measured at any one point.
 
-## 13.6 Where the family points next {#sec-13-6}
+## 13.6 The hybrids of `Block` and `Function` {#sec-13-6}
 
 The two members of the family that matter most to the decomposition methods
-are not leaf functions at all, but the hybrids that are at the same time a
-`Block` and a `C05Function`,
+are the hybrids that are at the same time a `Block` and a `C05Function`,
 [`LagBFunction`](https://smspp.gitlab.io/smspp-project/d2/df7/class_s_m_spp__di__unipi__it_1_1_lag_b_function.html)
 and
 [`BendersBFunction`](https://smspp.gitlab.io/smspp-project/dd/d28/class_s_m_spp__di__unipi__it_1_1_benders_b_function.html).
@@ -444,13 +556,13 @@ managing the registration by hand.
 function comes with a linearization "for free" (a Lagrangian dual, a
 value function, a polyhedral epigraph), modeling it as a `C05Function`
 lets any bundle, cutting-plane or Benders `:Solver` exploit the
-linearization pools, while modeling it as a plain `Function` throws
-that information away.
+linearization pools, which a plain `Function` has no means to provide.
 
 *The pools for reoptimization.* When a function is evaluated at a sequence of
-nearby points, the global pool makes the sequence cheap: a `:Solver` adds to
-it and draws from it instead of computing linearizations again, which is the
-mechanism on which `BundleSolver` relies. The `Modification`s of
-[§13.3](13-function-family.md#sec-13-3) say which of the stored linearizations
+nearby points, a `:Solver` adds linearizations to the global pool and draws
+them from it instead of computing them again, which is the mechanism on which
+`BundleSolver` relies, and which usually makes the sequence much cheaper than
+the same evaluations made from scratch. The `Modification`s of
+[§13.3](13-function-family.md#sec-13-3) determine which of the stored linearizations
 survive a change (Lemmas [13.2](13-function-family.md#lem-13-2) to
 [13.4](13-function-family.md#lem-13-4)).

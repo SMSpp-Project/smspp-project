@@ -8,8 +8,8 @@ reference.
 
 **Abstract representation.** The explicit `Variable` / `Constraint` /
 `Objective` description of a `:Block`, built on demand by the
-`generate_*()` methods. General-purpose `Solver`s read it;
-specialized ones usually do not. The counterpart of the *physical
+`generate_*()` methods, which the general-purpose `Solver`s read and the
+specialized ones usually do not; the counterpart of the *physical
 representation* ([Chapter 7](07-physical-abstract.md#ch-7)).
 
 **AbstractChange.** The `Change` that edits the abstract
@@ -22,9 +22,9 @@ counterpart of the `:Block`-specific `Change` families
 **AModification.** The abstract base for `Modification`s that describe
 a change made through the *abstract* face of a `:Block` (e.g., of a
 `Variable`, a `Constraint` or a `Function`). Its `concerns_Block()` is
-`true` when the `:Block` has not seen the change yet, and the
-`add_Modification()` of the `:Block` sets it to `false` once it has
-reflected the change into its physical data
+`true` when it is issued with `eModBlck`, i.e., when the `:Block` still has
+to reflect the change into its physical data, and the `add_Modification()`
+of the `:Block` sets it to `false` once it has done so
 ([Chapter 8](08-modification-janus.md#ch-8)).
 
 **BendersBFunction.** A `Function` that is *also* a `Block`, computing
@@ -43,8 +43,8 @@ number of registered `Solver`s ([Chapter 4](04-block.md#ch-4)).
 **BlockConfig.** A `Configuration` with ten slots that configure a
 `:Block`: its structure, the generation of its abstract representation,
 its feasibility and optimality checks, the part of its solution that is
-saved, and an extra slot of its own; differential `BlockConfig`s
-override slot by slot ([Lemma 11.1](11-configuration.md#lem-11-1)); the `[C/O/R]BlockConfig` family
+saved, and an extra slot of its own. Differential `BlockConfig`s
+override slot by slot ([Lemma 11.1](11-configuration.md#lem-11-1)), and the `[C/O/R]BlockConfig` family
 adds the `ComputeConfig`s of its `Constraint`s (C) and of its
 `Objective` (O), and the `BlockConfig`s of its sub-`Block`s
 (R), so that the configuration recurses down the tree
@@ -86,9 +86,9 @@ by `Change`s.
 
 **ChangeSolver / RelaxationSolver.** Two traits of `ChangeSolver.h`
 that a concrete `:Solver` derives from alongside its `Solver`
-base: a `ChangeSolver` can apply a `Change` (and the UndoChange it
+base. A `ChangeSolver` can apply a `Change` (and the UndoChange it
 returns) to the problem it solves, possibly to its internal state
-only, so as to move along a sequence of related problems; a `RelaxationSolver`
+only, so as to move along a sequence of related problems, while a `RelaxationSolver`
 is a `ChangeSolver` that solves a relaxation, may give feasible
 solutions of the original problem, and can `branch()`, i.e., produce
 the `Change`s that generate the children of the current node
@@ -126,7 +126,17 @@ has a real-valued left/right-hand side; `FRowConstraint` carries a
 `ColVariable`. The one dual variable of a `RowConstraint` is the
 coefficient of its expression in the Lagrangian function (one value
 suffices by [Lemma 9.3](09-solution.md#lem-9-3), and its sign is that
-of [§9.4](09-solution.md#sec-9-4)).
+of [§9.4](09-solution.md#sec-9-4)). `ConeConstraint` (since SMS++ 0.9.0) imposes
+that an affine map $F x + g$ of its `ColVariable`s lies in a closed convex
+cone, and the dual of the four cones of the core (second-order, rotated
+second-order, exponential and power) is a vector of `VectorConeConstraint`
+([§5.3](05-variable-constraint-objective.md#sec-5-3)).
+
+**Core (of MaxSAT).** A set of soft clauses (or of the assumptions that
+satisfy them) that cannot be satisfied together with the hard clauses;
+hence, any solution violates at least one of them. The core-guided
+method OLL of `SATSolver` raises its lower bound by the smallest weight
+of each core it finds ([Appendix D](D-concept-block-map.md)).
 
 **Core point.** A point in the relative interior of the feasible set of
 the master at which `BendersDecompositionSolver` generates a
@@ -139,9 +149,9 @@ chosen by one of the rules of its factory
 ([§19.6](19-nondifferentiable.md#sec-19-6)).
 
 **Direction (of a `Block`).** A ray of the feasible region along which
-the `Objective` is unbounded, of which a `Block` is told by
-`is_direction( true )`; `has_directions()` says whether the `Block`
-accepts it ([Chapter 7](07-physical-abstract.md#ch-7)).
+the `Objective` is unbounded; by `is_direction( true )` the `Block` is
+declared to hold one in its `Variable`s instead of a solution, and
+`has_directions()` returns whether the `Block` accepts the declaration ([Chapter 7](07-physical-abstract.md#ch-7)).
 
 **Dual R3 Block.** The LP dual of an `AbstractBlock` whose subtree is a
 Linear Program, which `get_R3_Block()` produces when given a
@@ -282,8 +292,8 @@ registered with the `Block` or an ancestor and concerned by its kind
 **ModParam.** The argument by which a method that changes a `Block`
 chooses whether to issue a `Modification`: `eDryRun` (no change), `eNoMod`
 (the change without a `Modification`), `eNoBlck` (a `Modification`
-whose `concerns_Block()` is `false`) and `eModBlck` (one whose
-`concerns_Block()` is `true`)
+whose `concerns_Block()` is `false`, issued only if someone listens) and
+`eModBlck` (one whose `concerns_Block()` is `true`, issued in any case)
 ([Chapter 8](08-modification-janus.md#ch-8)).
 
 **netCDF.** The hierarchical binary format SMS++ uses for
@@ -305,9 +315,9 @@ direction ([Chapter 14](14-lag-benders-bfunction.md#ch-14)).
 
 **Physical representation.** The problem data of a `:Block` in its
 natural, semantic form (a graph and costs for `MCFBlock`; weights,
-profits, capacity for `BinaryKnapsackBlock`). Dictated by the problem,
-not chosen; read directly by specialized `Solver`s. The counterpart of
-the *abstract representation* ([Chapter 7](07-physical-abstract.md#ch-7)).
+profits, capacity for `BinaryKnapsackBlock`), which the problem dictates
+and the specialized `Solver`s read directly; the counterpart of the
+*abstract representation* ([Chapter 7](07-physical-abstract.md#ch-7)).
 
 **Plugin.** The shared library of a module, together with its table
 (a `.smspp` file naming the classes it registers), which the factories
@@ -345,16 +355,16 @@ example ([Chapter 10](10-r3block.md#ch-10)).
 **R3BSolver.** A `Solver` that solves the `Block` it is attached to
 through one of its R3 Blocks, configured from file only: the extra
 `Configuration` of its `ComputeConfig` gives how to make the R3 Block,
-its `BlockConfig` and the `BlockSolverConfig` of its inner `Solver`;
-`Modification`s are mapped forward as they come, solutions are mapped
-back, `intR3BKind` chooses which bounds of the R3 Block are bounds of
+its `BlockConfig` and the `BlockSolverConfig` of its inner `Solver`.
+The `Modification`s are mapped forward as they come, the solutions are
+mapped back, `intR3BKind` chooses which bounds of the R3 Block are bounds of
 the `Block`, and `intR3BDualSol` has the inner `Solver` write its dual
 solution too, as the dual R3 Block needs (since SMS++ 0.9.0; [Chapter
 10](10-r3block.md#ch-10)).
 
 **Reduced cost.** The derivative of the Lagrangian function with respect
 to a `ColVariable`, which `reduced_cost()` reconstructs out of the dual
-values of its rows; its sign tells which bound of the `ColVariable` is
+values of its rows; its sign shows which bound of the `ColVariable` is
 active, and with the dual values of the `OneVarConstraint`s it gives the
 part left to the bounds implied by the type, which have no dual value of
 their own (since SMS++ 0.9.0; [§9.4](09-solution.md#sec-9-4)).
@@ -418,13 +428,13 @@ Block in sync with its original as far as the mapping methods allow
 ([Lemma 10.4](10-r3block.md#lem-10-4), [Chapter 10](10-r3block.md#ch-10)).
 
 **Variable.** The primitive representing a decision variable;
-`ColVariable` is the concrete single-variable form. A `Function` never
-copies a `Variable`, it references it by address ([Chapter 5](05-variable-constraint-objective.md#ch-5)).
+`ColVariable` is the concrete single-variable form, and a `Function`
+references a `Variable` by its address, without copying it ([Chapter 5](05-variable-constraint-objective.md#ch-5)).
 
 **Weight (of a `Block`).** The factor by which the `Objective` of a
 `Block` (`set_objective_weight()`), or the coefficients of its
 `Variable`s in the `Constraint`s outside of it
-(`set_variable_weight()`), count in the problems of its ancestors,
-1 by default; a `:Solver` attached to the `Block` itself does not
-see it. A change issues a `BlockWeightMod`, refused if a `:Solver`
+(`set_variable_weight()`), count in the problems of its ancestors
+(1 by default); the weight does not apply to a `:Solver` attached to
+the `Block` itself. A change issues a `BlockWeightMod`, refused if a `:Solver`
 of an ancestor does not handle it ([§12.2](12-sub-block.md#sec-12-2)).

@@ -8,10 +8,10 @@ We are concerned in this chapter with the two representations that a
 3](03-mental-model.md#ch-3) introduced informally: the *physical* one, i.e.,
 the data of the problem in the form natural to it, and the *abstract* one,
 i.e., the same problem written with `Variable`s, `Constraint`s and an
-`Objective`. The machinery of the framework lets both coexist without forcing
-the user to pick one, and we state what it guarantees and what is still
-missing for the "on demand" rule to cover the `Variable`s (cf.
-[§3.3](03-mental-model.md#sec-3-3)).
+`Objective`. Both can coexist in the same `Block`, and the user does
+not have to pick one; we state what the framework guarantees about them, and
+what is still missing for the "on demand" rule to cover the `Variable`s as
+well (cf. [§3.3](03-mental-model.md#sec-3-3)).
 
 We first describe the two faces, and prove for `MCFBlock` that they define
 the same problem ([§7.1](07-physical-abstract.md#sec-7-1)); then we say why
@@ -53,7 +53,7 @@ in the vector), the `FRowConstraint`s of the flow conservation
 constraints (`NStaticNodes` in the vector), possibly the
 `LB0Constraint`s of the bounds given by the capacities, and an
 `FRealObjective` carrying a `LinearFunction` for the total cost of the
-flow. The `LB0Constraint`s can be omitted only when no capacity is
+flow. These `LB0Constraint`s can be omitted only when no capacity is
 given (all of them are infinite) *and* the `Configuration` of
 `generate_abstract_constraints()` requires it (cf.
 [§7.3](07-physical-abstract.md#sec-7-3)); then the bound $x_a \ge 0$
@@ -117,8 +117,8 @@ tedious) bookkeeping. The dynamic nodes and arcs are handled as the
 static ones, in their lists; a deleted arc keeps its `ColVariable`,
 fixed at 0, in the rows of its nodes (with its coefficients $-1$ and
 $+1$), and has a zero coefficient in the `Objective`, and therefore it
-contributes to neither problem. The changes made after the generation
-are covered by the Janus discipline of [Chapter
+contributes to neither problem. Finally, the changes made after the
+generation are covered by the Janus discipline of [Chapter
 8](08-modification-janus.md#ch-8), which keeps the two representations
 in step ([Proposition 8.1](08-modification-janus.md#prop-8-1)).
 
@@ -126,10 +126,12 @@ in step ([Proposition 8.1](08-modification-janus.md#prop-8-1)).
 
 The reasons for keeping both faces are those of
 [§3.3](03-mental-model.md#sec-3-3); here we follow the path of the data
-in the two kinds of `:Solver` on `MCFBlock`. The `MCFSolver< MCFC >` of
-[Chapter 6](06-solver.md#ch-6), a *specialized* `:Solver`, hands the
+in the two kinds of `:Solver` on `MCFBlock`. A *specialized* `:Solver`,
+such as the `MCFSolver< MCFC >` of [Chapter 6](06-solver.md#ch-6), hands the
 arrays `SN`, `EN`, `U`, `C` and `B` of the `MCFBlock` to the underlying
-algorithm of `MCFClass`, and never looks at the abstract representation.
+algorithm of `MCFClass`, and does not read the abstract representation,
+which it only uses (through `set_x()`, `set_pi()` and `set_rc()` of the
+`MCFBlock`) to write the solution.
 A *general-purpose* `:Solver`, such as a `:MILPSolver`, goes instead
 through the `Variable`s, builds the matrix of the constraints out of the
 `FRowConstraint`s that carry a `LinearFunction`, reads the `Objective`,
@@ -143,7 +145,7 @@ in memory.
 The physical representation exists as soon as the `:Block` has been
 loaded (cf. [§4.5](04-block.md#sec-4-5)), while the abstract one is
 built *on demand*, and its cost is paid only when a `:Solver` that
-needs it is attached. The construction is done by five virtual
+needs it is attached. This construction is done by five virtual
 methods, which the concrete `:Block`s override:
 
 ```cpp
@@ -179,6 +181,18 @@ holds a distinct `BlockConfig` for each sub-`Block`, named by index or
 by name, and a `MetaBlockConfig` gives the same one to every `Block`
 of a class.
 
+Since SMS++ 0.9.0, the same `Configuration`s also choose how a `:Block`
+writes a cone of its model, in one of the three forms of
+[§5.3](05-variable-constraint-objective.md#sec-5-3). These are (i) a
+`ConeConstraint`, i.e., the explicit cone, which only a `:Solver` that takes
+cones can load, (ii) a quadratic row built by `quadratic_form()`, and (iii)
+the perspective cuts, i.e., the linear outer approximation that the `:Block`
+separates itself, which any `:Solver` that takes linear rows can load. This
+form is chosen by the `Configuration` of `generate_abstract_constraints()` (or
+of `generate_objective()`, for a cone that belongs to the `Objective`), as
+any other optional part of the construction, and therefore by each `:Block`
+as it sees fit, since the core has no field or default for it.
+
 For the user, the rule is that if only specialized `:Solver`s are
 attached the abstract representation need not be constructed at all
 (with the exception of [§7.6](07-physical-abstract.md#sec-7-6)). A
@@ -195,11 +209,11 @@ with two exceptions. First, a `:Block` may be reset by another `load( ... )`
 (or by `deserialize( ... )`), which replaces the instance altogether. By
 convention, `load( ... )` issues a single `NBModification` (the nuclear option
 of [§4.6](04-block.md#sec-4-6)) to the listening `:Solver`s, and the abstract
-representation of the old instance is deleted (in `MCFBlock`, by the same code
-as the destructor, after the `Constraint`s have been emptied so that they do
-not unregister from `Variable`s that are being deleted anyway). Of the new
-instance, only the parts that `load( ... )` constructs exist afterwards (for
-`MCFBlock` and `BinaryKnapsackBlock`, the `Variable`s); the other ones are
+representation of the old instance is deleted. In `MCFBlock` this is done by
+the same code as the destructor, after the `Constraint`s have been emptied so
+that they do not unregister from `Variable`s that are being deleted anyway. Of
+the new instance, only the parts that `load( ... )` constructs exist afterwards
+(for `MCFBlock` and `BinaryKnapsackBlock`, the `Variable`s); the other ones are
 constructed again when a `:Solver` that needs them calls the `generate_*`
 methods, typically while it processes the `NBModification`, which is
 consistent with the "on demand" rule.
@@ -242,10 +256,13 @@ physical data
 The flows are still read from the `ColVariable`s, while the overloads of the
 two methods that take the flow as a vector, used by `is_sol_feasible()`, do
 without them. With `useabstract == true` the `:Block` checks the solution
-against its *abstract* representation, by computing each `Constraint` and
-calling its `feasible()`; this requires the abstract representation to have
-been built, and it is generally slower, its main use being by general-purpose
-`:Solver`s that do not know the physical representation.
+against its *abstract* representation, by computing each `Constraint` that is
+not relaxed and comparing its (relative) violation with the tolerance, which
+is generally slower and is mainly meant for the general-purpose `:Solver`s that
+do not know the physical representation. The flag is, however, only a hint: a
+`:Block` whose abstract representation has not been built falls back on the
+physical one (as `MCFBlock` does), since by the contract of
+`Block::is_feasible()` it has to return a meaningful answer anyway.
 
 The `Configuration *` gives the tolerance, and its form is documented by each
 `:Block` (typically, a `SimpleConfiguration< double >`, taken from the field
@@ -253,44 +270,64 @@ The `Configuration *` gives the tolerance, and its form is documented by each
 `nullptr`). When neither of the two gives one, the contract of
 `Block::is_feasible()` is that every `Constraint` has to be satisfied up to
 the relative violation `Block::DefaultFeasTol` $= 10^{-12}$, i.e., exactly but
-for rounding (a point computed in floating point may need this even on "small"
-integer data); the running examples `MCFBlock`, `BinaryKnapsackBlock` and
-`CapacitatedFacilityLocationBlock` keep this default since 0.9.0 (before,
-the first two used 0 and the third $10^{-10}$). Under the same tolerance the
-two answers should agree, by a property such as [Proposition
-7.1](07-physical-abstract.md#prop-7-1) of the `:Block` at hand. They can
+for rounding, which a point computed in floating point may need even on
+"small" integer data. Since SMS++ 0.9.0 the running examples `MCFBlock`,
+`BinaryKnapsackBlock` and `CapacitatedFacilityLocationBlock` keep this default
+(before, the first two used 0 and the third $10^{-10}$). Under the same
+tolerance the two answers should agree, by a property such as [Proposition
+7.1](07-physical-abstract.md#prop-7-1) of the `:Block` at hand; they can
 differ only when the abstract representation is not complete, in particular
-when some dynamic `Constraint`s have not been generated yet; the comment of
+when some dynamic `Constraint`s have not been generated yet, as the comment of
 `Block::is_feasible()`
-([`Block.h:4647-4757`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4647-4757))
-gives the precise contract. For `MCFBlock`, `is_optimal()` checks, within the
-tolerances, that the flows are feasible, that the duals of the flow
-conservation and bound constraints are dual feasible, and that the two satisfy
-the complementary slackness conditions. This requires both the `Variable`s and
-the `Constraint`s to have been generated, and the dual solution to have been
-written into the `Constraint`s. Its `Configuration *` is a
+([`Block.h:4651-4761`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4654-4764))
+states precisely.
+
+For `MCFBlock`, `is_optimal()` checks, within the tolerances, that the flows
+are feasible, that the duals of the flow conservation and bound constraints
+are dual feasible, and that the two satisfy the complementary slackness
+conditions. This requires both the `Variable`s and the `Constraint`s to have
+been generated, and the dual solution to have been written into the
+`Constraint`s. Its `Configuration *` is either a
 `SimpleConfiguration< std::pair< CNumber , FNumber > >`, with the dual and the
-primal tolerance, or a `SimpleConfiguration< CNumber >` with the dual one, the
-primal one being then taken as in `is_feasible()`; with `nullptr` both come
-from the `BlockConfig` (the dual one from `f_is_optimal_Configuration`), and
-they are `Block::DefaultFeasTol` when it gives none (since 0.9.0; before,
-both were 0)
+primal tolerance, or a `SimpleConfiguration< CNumber >` with the dual one,
+in which case the primal one is taken as in `is_feasible()`. With
+`nullptr` both come from the `BlockConfig` (the dual one from
+`f_is_optimal_Configuration`), and they are `Block::DefaultFeasTol` when it
+gives none (since SMS++ 0.9.0; before, both were 0)
 ([`MCFBlock.h:1148-1178`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1148-1178)).
 
-What the `Variable`s hold need not be a solution: it may be a *direction*,
-i.e., a ray of the feasible region along which the `Objective` is unbounded,
+Furthermore, the `Variable`s need not hold a solution: they may hold a
+*direction*, i.e., a ray of the feasible region along which the `Objective` is unbounded,
 which has to satisfy the homogeneous version of the `Constraint`s instead of
-the `Constraint`s themselves. The `Solver` that writes the values knows which
-of the two it has written, and informs the `Block` by `is_direction( true )`;
-`is_feasible()` reads the flag back with `is_direction()`, which is why one
-method serves for both. A `Block` whose feasible region has no rays (the
-default) accepts only `is_direction( false )`, and declares whether it can be
-told "yes" by `has_directions()`.
+the `Constraint`s themselves. Since only the `Solver` that writes the values
+knows which of the two it has written, it informs the `Block` by
+`is_direction( true )`, and `is_feasible()` reads the flag back with
+`is_direction()`; hence one method serves for both. A `Block` whose feasible
+region has no rays (the default) throws `std::invalid_argument` on
+`is_direction( true )`, and `has_directions()` returns whether the `Block`
+accepts it.
 
+In an `AbstractBlock`, `is_feasible( true )` also checks each
+`ConeConstraint` that is not relaxed (since SMS++ 0.9.0), by its `rel_viol()`
+or `abs_viol()` as a row is. A direction $d$ is checked as $F d \in K$, i.e.,
+with the constant $g$ left out, since the directions of $\{ x : F x + g \in K
+\}$ are those of the homogeneous system when $K$ is a closed convex cone. This
+holds for the four cones of the core and for the classes derived from them.
+A group of any other `ConeConstraint` makes the method throw
+`std::logic_error`, as a group of an unknown `Constraint` does; so does an
+empty group of a class derived from one of the four, which its type alone
+does not distinguish from a group of another `Constraint`. While `print()`
+prints the cones, `write_lp()`, `write_mps()` and `write_is()` throw
+`std::invalid_argument`, naming the cone, if a group of `Constraint`s holds a
+`ConeConstraint`, since these files have no form for a cone and leaving it
+out would write another model; an empty group of cones does not count. This
+also holds for `serialize()` as soon as some part of the `AbstractBlock` is
+not reserved to a derived class, since the model is then written as by
+`write_lp()`, and in this case a cone in a reserved group is refused as well.
 
-The first two methods have a counterpart that checks a `Solution`
-(cf. [Chapter 9](09-solution.md#ch-9)) instead of the values held by the
-`Variable`s:
+Both `is_feasible()` and `is_optimal()` have a counterpart that checks a
+`Solution` (cf. [Chapter 9](09-solution.md#ch-9)) instead of the values held
+by the `Variable`s:
 
 ```cpp
 virtual bool is_sol_feasible( Solution * sol , Configuration * fsbc = nullptr );
@@ -314,7 +351,7 @@ the `Variable`s).
  1  procedure CHECK(B, s, T)
  2     if s = nil then return false
  3     if s holds a direction and B has no directions then return false
- 4     c ← the complete current solution of B      ▷ get_Solution(nil, false)
+ 4     c ← a copy of s, filled by reading B        ▷ s.clone(false), c.read(B)
  5     if c = nil then throw logic_error
  6     d ← the flag is_direction() of B
  7     if s holds a direction then set the flag is_direction() of B
@@ -334,19 +371,30 @@ the `Variable`s).
 
 It is implemented by `check_Solution()`, called by
 `Block::is_sol_feasible()` and `Block::is_sol_optimal()`
-([`SMS++/src/Block.cpp:619-694`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L619-694)).
+([`SMS++/src/Block.cpp:619-692`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L623-703)).
 
 The property it relies upon is the round-trip contract (R) of a `Solution`
-([§9.2](09-solution.md#sec-9-2)), applied to the complete solution $c$
-returned by `B.get_Solution( nullptr , false )`.
+([§9.2](09-solution.md#sec-9-2)), applied to the solution $c$ that is a copy
+of $s$ filled by `c.read( B )`. Since $c$ has the configuration of $s$, it
+reads, and then writes back, every value that $s$ writes, provided that the
+`:Solution` of $s$ reads and writes the same part of $B$ (as the
+`:Solution`s of SMS++ do), which is a hypothesis of the following lemma.
+Before SMS++ 0.9.0, $c$ was `B.get_Solution( nullptr , false )`, which holds
+only the part of the solution that the `BlockConfig` of $B$ selects (cf.
+[§9.1](09-solution.md#sec-9-1)), and therefore the values that $s$ wrote out
+of that part were left in $B$. A copy of $s$ is used, rather than an empty
+one (`s.clone( true )`), since some `:Solution`s keep their configuration in
+the size of their vectors, which an empty copy does not have.
 
 <span id="lem-7-1"></span>**Lemma 7.1** (The default checks leave the `Block`
-as they find it). *Let $B$ satisfy (R). Then `is_sol_feasible( s )` and
-`is_sol_optimal( s )` either return the value of $T$ on the state written by
-$s$ (or `false`), or pass on the exception that $T$ or the write of $s$ throws
-when it is not a `std::domain_error`; in both cases, afterwards the values of
-the `Variable`s and of the duals of $B$, and its flag `is_direction()`, are
-those it had before the call.*
+as they find it). *Let $B$ satisfy (R), and let the `:Solution` of $s$ read
+from $B$ the same part that it writes into it, so that $c$ holds every value
+that $s$ writes. Then
+`is_sol_feasible( s )` and `is_sol_optimal( s )` either return the value of $T$
+on the state written by $s$ (or `false`), or pass on the exception that $T$ or
+the write of $s$ throws when it is not a `std::domain_error`; in both cases,
+afterwards the values of the `Variable`s and of the duals of $B$, and its flag
+`is_direction()`, are those it had before the call.*
 
 *Proof.* If one of the two early returns of [Algorithm
 7.1](07-physical-abstract.md#alg-7-1) is taken (lines 2 and 3), no value has
@@ -357,12 +405,13 @@ throws `std::domain_error` the exception is caught and the answer is `false`;
 if it throws an exception of any other type, the handler runs the restoring
 steps before passing it on (line 13). Hence control reaches RESTORE in every
 case: the flag is set back to the value $d$ saved before it was changed, and
-`c.write( B )` restores the values by (R). $\square$
+`c.write( B )` restores by (R) the values that $s$ has written, all of which
+$c$ holds, while the others have not been touched. $\square$
 
 In the implementation RESTORE is a single function, which also deletes $c$
 (it is held by a `std::unique_ptr`), called both on the normal exit and in
 the handler of the exceptions of the other types
-([`SMS++/src/Block.cpp:647-670`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L647-670)); we remark that the lemma takes for
+([`SMS++/src/Block.cpp:647-670`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L658-681)). We remark that the lemma takes for
 granted that `c.write( B )` itself does not throw, as the proof of (R)
 for the `ColVariableSolution` in [Lemma 9.1](09-solution.md#lem-9-1) shows.
 
@@ -372,19 +421,22 @@ methods, and declares it by returning `true` from
 which case the `Variable`s are not touched and need not even exist.
 `MCFBlock` does this for `MCFSolution`, while `BinaryKnapsackBlock`
 (for `BinaryKnapsackSolution`) and `ThermalUnitBlock` do it for
-feasibility only, the latter for the schedule of a unit that carries
-nothing the schedule does not answer for (e.g., no reactive power), and
-never for a `NuclearUnitBlock`.
+feasibility only, the latter unless the unit carries something that its
+schedule does not determine (a dimensioning variable, the reactive power, a
+reference schedule, or a fixed `Variable` of a formulation that the schedule
+only implies), and never for a `NuclearUnitBlock`.
 
 ## 7.6 The half-baked `Solution` {#sec-7-6}
 
-> **Status — under development.** The picture of
-> [§7.1](07-physical-abstract.md#sec-7-1), two faces that coexist with
-> neither being privileged, is the one towards which the implementation is
-> moving. The `Constraint`s and the `Objective` are built on demand, while the
-> `:Block`s of the running examples construct their `Variable`s in
+> *Status: under development.* The picture of
+> [§7.1](07-physical-abstract.md#sec-7-1), two faces that coexist and of
+> which neither is privileged, is the one towards which the implementation is
+> moving. The `Constraint`s and the `Objective` are built on demand, while
+> `MCFBlock` and `BinaryKnapsackBlock` construct their `Variable`s in
 > `load( ... )` whether or not any `:Solver` reads them, since the standard
-> way for a `:Solver` to report its solution is to write it into them. The
+> way for a `:Solver` to report its solution is to write it into them;
+> `CapacitatedFacilityLocationBlock`, whose `Variable`s depend on the
+> formulation, constructs them only in `generate_abstract_variables()`. The
 > `Solution` returned directly by a "physical" `:Solver`, which can be checked
 > by `is_sol_feasible()` and `is_sol_optimal()` of
 > [§7.5](07-physical-abstract.md#sec-7-5) without the `Variable`s, is the way
@@ -395,19 +447,18 @@ never for a `NuclearUnitBlock`.
 
 Code that uses a `:Block` need not call the `generate_*()` methods,
 since the `:Solver`s that need the abstract representation call them
-when they are registered. Calling them by hand is useful in two cases
-only: when the abstract representation has to be present for
-inspection or for `is_feasible( true )`, and when a `Configuration`
-different from the one in the `BlockConfig` of the `:Block` has to be
-passed.
+when they are registered. Calling them by hand is mostly useful when
+the abstract representation has to be present for inspection or for
+`is_feasible( true )`, and when a `Configuration` different from the
+one in the `BlockConfig` of the `:Block` has to be passed.
 
 When the solution in the `Variable`s of a `:Block` has been put there
 by a specialized `:Solver`, the physical check `is_feasible( false )`
-is both cheaper and more reliable, since the abstract one does not add
-to what the specialized `:Solver` already knows. The check
-`is_feasible( true )` is meant for the cases where the abstract
-representation is the only one available, and for debugging the
-differences between the two.
+is usually the cheaper one, and it checks the solution against the same
+data that the `:Solver` has used, which the abstract representation
+would only repeat in another form. The check `is_feasible( true )` is
+rather meant for the cases where the abstract representation is the
+only one available, and for debugging the differences between the two.
 
 Until the interface evolves along the lines of
 [§7.6](07-physical-abstract.md#sec-7-6), the abstract `Variable`s of a
