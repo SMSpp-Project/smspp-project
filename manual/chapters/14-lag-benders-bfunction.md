@@ -320,12 +320,14 @@ which is what `get_dual_solution()` writes. The dual bound does not depend on
 the $\alpha_i$; what changes is the metric in which the inner `:Solver` sees
 the multipliers, and with it the speed of a method of the bundle or of the
 subgradient family when families of rows have multipliers of very different
-size. With 1, the default, the factors come from the structure of $(B)$: the
+size. With 1 the factors come from the structure of $(B)$: the
 `Variable`s of the relaxed rows are grouped by the chains of rows that link
 them, and a row with side $b_i \neq 0$ has $\alpha_i = C_i / | b_i |$, with
 $C_i$ the number of groups it touches (a row with $b_i = 0$ takes the largest
 $C_j / | b_j |$ among the linear constraints $j$ that touch its group, those
-of the sub-`Block`s included, or 1 if there is none); 0 is no scaling, 2 and 3 take the factors
+of the sub-`Block`s included, or 1 if there is none); 0, the default, is no
+scaling, which suits a generic `Block`, where 1 may make the master problem of
+the bundle harder; 2 and 3 take the factors
 from the curvature of the dual function and from the range of the
 subgradient along each multiplier, 4 and 5 from the current multipliers, and
 6 from the duals in the file `strRowScaleFile`
