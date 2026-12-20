@@ -123,9 +123,19 @@ corresponding `-without<Dependency>` switches (`-withoutCplex`,
 On Windows, most of the open-source dependencies come from vcpkg and
 have no switch, HiGHS among them, which vcpkg builds with its HiPO
 interior point solver (and hence with OpenBLAS), as the installer of
-`MILPSolver` does on Linux and macOS. When run again, the scripts
-install anew a dependency whose installed version differs from the one
-they require, and leave the others as they are.
+`MILPSolver` does on Linux and macOS. The compiler on Windows is that
+of Visual Studio 2022 or later, or of its Build Tools, with the C++
+tools: `INSTALL.ps1` uses the installation it finds (the latest, if
+there are more) and, when there is none, installs (since SMS++ 0.9.0)
+the Build Tools of the latest Visual Studio from the bootstrapper of its
+Stable channel, which always installs the latest release; with
+`-latestBuildTools` it installs them, or brings them up to date, and
+builds with them even when another Visual Studio is there. SMS++ is then
+configured by the generator of CMake for that Visual Studio, whatever
+its version, and vcpkg builds its ports with the same one.
+When run again, the scripts install anew a dependency whose installed
+version differs from the one they require, and leave the others as they
+are.
 
 A dependency that only one module needs may be installed (since SMS++
 0.9.0) by an installer in the `tools/` of that module

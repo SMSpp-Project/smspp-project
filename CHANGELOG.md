@@ -113,6 +113,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `INSTALL.ps1` uses Visual Studio 2022 or later, or its Build Tools, with
+  the C++ tools, the latest if there are more (the Build Tools were not
+  looked for, and any older Visual Studio was taken), and, with none,
+  installs the Build Tools of the latest Visual Studio from the
+  bootstrapper of its Stable channel
+  (`https://aka.ms/vs/stable/vs_buildtools.exe`), unattended, with the
+  workload `Microsoft.VisualStudio.Workload.VCTools` and its recommended
+  components, in place of the installer of Visual Studio Community 2022,
+  which waited for the user; `-latestBuildTools` installs them, or brings
+  them up to date, and builds with them even when another Visual Studio is
+  there. The generator of CMake is read from those that CMake lists for
+  the major version found, with `CMAKE_GENERATOR_INSTANCE` set to that
+  installation, vcpkg builds its ports with the same one
+  (`VCPKG_VISUAL_STUDIO_PATH`) from the clone `C:\vcpkg` (the environment
+  of Visual Studio pointed `VCPKG_ROOT` to the vcpkg of Visual Studio), and
+  Python 3 is installed by Chocolatey where there is none, since Fast
+  Downward is built and run by it
+
+- `INSTALL.sh` and `INSTALL.ps1` install LibTorch 2.16.0, in place of
+  2.12.0, with which `BundleSolverML_test` passes with the same output;
+  `vcpkg.json` asks for HiGHS 1.16.1, the version that the installer of
+  `MILPSolver` builds elsewhere
+
+- the CP-SAT of `FlatZincCSPSolver` is asked for as `cp-sat`, its name in
+  the bundle of MiniZinc from 2.8.6 on, in `tests/CSPBlock` and in the
+  configuration of `cspblock_solver`, and the installer of `CSPBlock` pins
+  MiniZinc 2.11.1
+
+- `.github/workflows/platforms.yml`: `windows-plugins` and `linux-plugins`
+  install SMS++ with Gurobi, then run `smspp_block_solver` with Gurobi out
+  of reach (its directory renamed and off the `PATH`, or out of the cache
+  of `ldconfig`), which starts and solves an MCF with HiGHS, and with
+  Gurobi back check that asking for `GRBMILPSolver` loads its plugin;
+  `windows-buildtools` installs the latest Build Tools next to the Visual
+  Studio of the runner and builds with them, `windows-vs2022` builds with
+  the Visual Studio 2022 of Windows Server 2022, `windows-msvc` checks that
+  the Visual Studio of the runner is used, Ubuntu and Windows run the tests
+  of `MILPSolver` and of `CSPBlock` (with the MiniZinc installed on the
+  `PATH`), and `cspblock-old-minizinc` runs those of `CSPBlock` with the
+  MiniZinc 2.8.5 of the image of the CI
+
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
   `mcfblock_solver`, `mmcfblock_solver`, `planningblock_solver`,

@@ -484,7 +484,7 @@ EOL
   if [ "$install_torch" -eq 1 ]; then
     echo "Installing or updating Torch..."
     Torch_ROOT="$(resolve_dep_root torch)"
-    TORCH_VERSION="2.12.0"
+    TORCH_VERSION="2.16.0"
     if version_differs "$Torch_ROOT" "$TORCH_VERSION"; then
       set_aside "$Torch_ROOT"
       cd "$INSTALL_ROOT"
@@ -631,7 +631,7 @@ install_on_macos() {
   if [ "$install_torch" -eq 1 ]; then
     echo "Installing or updating Torch..."
     Torch_ROOT="${INSTALL_ROOT}/torch"
-    TORCH_VERSION="2.12.0"
+    TORCH_VERSION="2.16.0"
     if version_differs "$Torch_ROOT" "$TORCH_VERSION"; then
       set_aside "$Torch_ROOT"
       cd "$INSTALL_ROOT"

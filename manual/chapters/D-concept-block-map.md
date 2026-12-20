@@ -380,9 +380,11 @@ or a path to it), which has no default in the code; hence, `compute()`
 throws if it is empty, and returns `kError` if it is not found. Its
 arguments are the entries of the vector-of-string parameter
 `vstrFlatZincArgs` (empty by default), e.g., `--solver` followed by
-`com.google.ortools.sat` for the CP-SAT of OR-Tools, by
-`org.gecode.gecode` for Gecode or by `org.chuffed.chuffed` for Chuffed
-(identifiers that do not change from a version of MiniZinc to another).
+`cp-sat` for the CP-SAT of OR-Tools, by `org.gecode.gecode` for Gecode or
+by `org.chuffed.chuffed` for Chuffed. The CP-SAT of the bundle of
+MiniZinc is `cp-sat` from MiniZinc 2.8.6 on and `com.google.ortools.sat`
+before, and either name is taken and passed to the driver as the one it
+lists with `--solvers`.
 `FlatZincCSPSolver` solves exactly the hard problems, minimizing the
 costs of the values through an objective that it adds to the model.
 Since the backends minimize integers, the costs are multiplied by a
