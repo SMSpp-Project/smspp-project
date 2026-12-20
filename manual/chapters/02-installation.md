@@ -29,7 +29,8 @@ to [netCDF](https://www.unidata.ucar.edu/software/netcdf/)
 (`netCDF-cxx4`) and [Eigen](https://eigen.tuxfamily.org). Furthermore,
 the CMake build fetches the header-only
 [FastFlow](https://github.com/fastflow/fastflow) library at
-configuration time, and therefore needs the network, unless a local
+configuration time, at a fixed commit (the same that a release tarball
+carries), and therefore needs the network, unless a local
 copy is given by `FETCHCONTENT_SOURCE_DIR_FASTFLOW`. A release
 tarball, instead, carries FastFlow in its `third-party/` directory,
 together with the RECORD code of `BinaryKnapsackBlock` and with the
