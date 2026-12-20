@@ -82,9 +82,16 @@ by the same product, and swapped if the product is negative, while the
 absolute accuracy is divided by its absolute value; none of them is given
 when the product is zero. A `LagBFunction` treats its value, its
 estimates and the constants of its linearizations in the same way, with the
-weight of $(B)$ and its own, and it divides the cutoffs and the absolute
-accuracy by this product before giving them to the inner `:Solver`, which
-gets none of them when the product is not positive. With the default
+product $W$ of the weight of $(B)$ and its own, to which it adds the linear
+term $y b$ of the dualized constraints: its value is $W v + y b$, with $v$
+that of the inner `:Solver`. Hence, it gives the inner `:Solver` a cutoff $c$
+as $( c - y b ) /
+W$, anew at each `compute()` since $y b$ changes with $y$ (since SMS++ 0.9.0;
+before, as $c / W$), and the absolute accuracy divided by $W$; the inner
+`:Solver` gets none of them when $W$ is not positive. With no inner
+`:Solver`, nothing being known of the value, the lower estimate of a
+`LagBFunction` is $-\infty$ and the upper one $+\infty$ (the latter since
+SMS++ 0.9.0; before, it was $-\infty$ as well). With the default
 `intPushCostToOwner` 1, the Lagrangian cost of each `Variable` is written in
 the `Objective` of the `Block` of $(B)$ that defines it, divided by the
 weight with which that `Objective` enters the value, and hence the Lagrangian
@@ -158,7 +165,7 @@ When $X$ is unbounded, $\varphi(y)$ may be $+\infty$. The inner `:Solver`
 then proves it by a direction $\chi$ of $X$ along which the objective of
 (14.1) grows indefinitely, its `has_var_direction()` returns true, and
 `LagBFunction` turns $\chi$ into a vertical linearization
-([`LagBFunction.cpp:1954-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1954-1969)).
+([`LagBFunction.cpp:1954-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1960-1975)).
 For a linear $c$ and $g(x) = b - A x$ (as in
 [§13.2](13-function-family.md#sec-13-2)), $\varphi(y) = +\infty$ wherever
 $c \chi > y (A \chi)$, hence $c \chi \le y (A \chi)$ holds on the domain of
@@ -295,7 +302,7 @@ A `LagBFunction` is rarely constructed by hand: the usual route is the
 [`LagrangianDualSolver`](https://smspp.gitlab.io/smspp-project/d4/dc3/class_s_m_spp__di__unipi__it_1_1_lagrangian_dual_solver.html),
 a `CDASolver` that solves the Lagrangian dual of a "generic" `Block` $(B)$
 with a precise structure
-([`LagrangianDualSolver.h:63-98`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L63-98)).
+([`LagrangianDualSolver.h:63-98`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L67-102)).
 It has no `Variable`, at least one sub-`Block`, no `Objective` or one with no
 `Variable` (its constant term being part of the dual value), and no dependence
 on `Variable`s outside of $(B)$. If there is more than one sub-`Block`, its
@@ -316,7 +323,7 @@ the same reason, the type of a relaxed row (equality, $\le$, $\ge$ or free)
 is fixed when its multiplier is created. A change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
-([`LagrangianDualSolver.h:337-362`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L337-362)).
+([`LagrangianDualSolver.h:337-362`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L341-366)).
 Finally, no sub-`Block` of $(B)$
 may make any assumption on the type of $(B)$, or refer to its data, and this
 allows the following arrangement.
@@ -334,13 +341,13 @@ holds the components, i.e., within `compute()`, `get_var_solution()` and
 as an "easy" one), although $(B)$ still "believes" that $(B_i)$ is its
 sub-`Block`. Also, $(B)$ is made the father of the `LagBFunction`, and hence
 each `Modification` of $(B_i)$ reaches both $(LB)$, translated, and $(B)$
-([`LagrangianDualSolver.h:100-131`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L100-131)).
+([`LagrangianDualSolver.h:100-131`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L104-135)).
 The rest of the time $(B_i)$ is given back to $(B)$, which any other `Solver`
 attached to it then sees as it was built, and a `Modification` that $(B_i)$
 issues meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
 `LagrangianDualSolver` keeps it aside, and hands it to the `LagBFunction` when
 it takes $(B_i)$ again
-([`LagrangianDualSolver.h:1413-1428`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1413-1428)).
+([`LagrangianDualSolver.h:1413-1428`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1417-1432)).
 All this is undone when the `LagrangianDualSolver` is unregistered. If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
@@ -404,7 +411,8 @@ strictly larger than $v(O)$ when $X$ is not convex.
 
 *The running example.* CFL in the knapsack formulation ([Chapter
 12](12-sub-block.md#ch-12)) is a `Block` of this shape: a master carrying only
-the linking constraints $\sum_i X_{ij} = 1$, over one `BinaryKnapsackBlock`
+the linking constraints $\sum_i X_{ij} = 1$ (and, if it has one, the row of
+the bound on the number of open facilities), over one `BinaryKnapsackBlock`
 sub-`Block` per facility. Attaching a `LagrangianDualSolver` to it dualizes
 the linking constraints, leaving one Lagrangian knapsack per facility, each a
 `LagBFunction` over a `BinaryKnapsackBlock` solved by a
@@ -631,7 +639,7 @@ $(B)$ may not give; e.g., a `:Solver` of convex QPs usually does not. For this
 case, `set_phase_one()` (since SMS++ 0.9.0) gives the `BendersBFunction` a
 second `BendersBFunction`, its *phase one*, with the same active `Variable`s
 in the same order
-([`BendersBFunction.h:2092-2124`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2092-2124)).
+([`BendersBFunction.h:2092-2124`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2093-2125)).
 Its inner `Block` is a copy of $(B)$ (cf. `AbstractBlock::mirror()`,
 [§10.4](10-r3block.md#sec-10-4)) in which the `Constraint`s that the mapping
 writes into are relaxed by nonnegative slacks, and whose `Objective` minimizes
@@ -753,7 +761,7 @@ minimization), weighted as in
 [§14.1](14-lag-benders-bfunction.md#sec-14-1) and plus the constant of the
 Lagrangian term, and therefore it is valid only as far as the bound of the
 inner `:Solver` is
-([`LagBFunction.h:2041-2097`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2041-2097)).
+([`LagBFunction.h:2041-2097`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2048-2111)).
 
 ## 14.5 Idioms {#sec-14-5}
 

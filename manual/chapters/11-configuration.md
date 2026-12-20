@@ -136,7 +136,7 @@ selection).
 ```
 
 It is implemented by `for_each_selected()`
-([`Block.h:10207-10250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10207-10250)). The visit is breadth-first, hence father-first,
+([`Block.h:10207-10250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10213-10256)). The visit is breadth-first, hence father-first,
 and a chosen `Block` stops it on its branch (line 6 or 7), even when the
 `Configuration` it is mapped to is `nullptr`, while `has_selected()` returns
 whether the map chooses any `Block` at all. The latter is used by a
@@ -150,7 +150,7 @@ never less).
 A
 [`BlockConfig`](https://smspp.gitlab.io/smspp-project/d6/d34/class_s_m_spp__di__unipi__it_1_1_block_config.html)
 gathers, in one object, all the `Configuration` slots that a `Block`
-exposes. Its fields ([`Block.h:9965-9997`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9965-9997)), in the order in which they
+exposes. Its fields ([`Block.h:9965-9997`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9971-10003)), in the order in which they
 are declared and in which the text format lists them, are the
 following.
 
@@ -209,7 +209,7 @@ that slot in the last $c_h$, $h \ge h_0$, in which it is not `nullptr`, and it
 is `nullptr` if there is no such $c_h$.*
 
 *Proof.* By induction on $k$, using the semantics documented for
-`set_BlockConfig()` ([`Block.h:2353-2389`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2353-2389)). A non-differential $c_h$ is
+`set_BlockConfig()` ([`Block.h:2353-2389`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2356-2392)). A non-differential $c_h$ is
 moved into the `Block`, the previous `BlockConfig` being deleted, and
 hence after it each slot is that of $c_h$, which is the statement for
 $k = h = h_0$. A differential $c_h$ is moved as it is if the `Block`
@@ -397,7 +397,7 @@ that hidden `BendersBFunction` and of its inner `MCFBlock` (including the
 `BlockSolverConfig` that attaches a `:Solver` to the inner `MCFBlock`, which
 BenForm requires) is then passed through `f_extra_Configuration`. Its
 format is documented at
-[`CapacitatedFacilityLocationBlock.h:801-854`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L801-854):
+[`CapacitatedFacilityLocationBlock.h:801-854`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L808-861):
 it is a
 `SimpleConfiguration< std::pair< Configuration * , Configuration * > >`
 whose first element is the R3 Block configuration of the inner `MCFBlock`,
@@ -601,8 +601,9 @@ The two halves are independent. The `BlockConfig` decides *what model* `cfl`
 exposes, here KskForm with its `BinaryKnapsackBlock` sub-`Block`s, since the
 file sets `f_structure_Configuration` and `f_static_variables_Configuration`
 to a `SimpleConfiguration< int >` of value 1 (and
-`f_static_constraints_Configuration` to one of value 1, by which only the
-satisfaction constraints of the customers are generated). The
+`f_static_constraints_Configuration` to one of value 9, by which only the
+satisfaction constraints of the customers and the row of the bound on the
+number of open facilities are generated). The
 `BlockSolverConfig` decides *how it is solved*, here by the `LagrangianDualSolver` that
 [`BSPar-LDS.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/BSPar-LDS.txt)
 names. Changing the formulation is a change of a few numbers in the first

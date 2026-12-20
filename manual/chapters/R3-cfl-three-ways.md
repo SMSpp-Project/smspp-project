@@ -108,9 +108,12 @@ row "inner `:Solver`" gives the `:Solver`s of each $B_2$.
 The rows of the table read as follows. In the formulations, NF is the natural
 formulation and KF the knapsack one (`wf` 0 and 1 in the
 `f_static_variables_Configuration`). "SF" means that the third bit of the
-`f_static_constraints_Configuration` (value 7) adds the group of the strong
+`f_static_constraints_Configuration` adds the group of the strong
 forcing constraints $X_{ij} \le Y_i$, as dynamic `Constraint`s separated on
-demand. In turn, "sep" means that the `f_dynamic_constraints_Configuration`
+demand, and the value 15 of these files (since SMS++ 0.9.0, 7 before) also
+has the fourth one, which adds the row of the bound on the number of open
+facilities, so that the copy has it as the original does. In turn, "sep" means
+that the `f_dynamic_constraints_Configuration`
 gives the separation parameters (at most 375 constraints per round, with violation at
 least $10^{-4}$). The default 15 of
 [`CFLBCfg-NF.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBCfg-NF.txt)
@@ -221,13 +224,19 @@ after each round of changes ([Lemma R3.1](R3-cfl-three-ways.md#lem-R3-1)); the
 
 The batteries select the changes by the bit-mask of the option `-k`.
 [`batches/batch`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/batches/batch)
-and
-[`batches/batch-cuts`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/batches/batch-cuts)
-set it to 831, i.e., the changes of the costs, capacities and demands and the
+sets it to 831, i.e., the changes of the costs, capacities and demands and the
 closing and reopening of facilities (bits 0 to 5), some of them made through
-the abstract representation (bit 8), and the bit 9.
+the abstract representation (bit 8), and the bit 9, while
+[`batches/batch-cuts`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/batches/batch-cuts)
+sets it to 1855, i.e., also the changes of the bound on the number of open
+facilities (bit 10, since SMS++ 0.9.0), which half of the times is set to
+the least number of open facilities that can cover the demand, where it
+usually binds, and otherwise to a larger one or to none.
 [`batches/batch-ld`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/batches/batch-ld)
-sets it to 257, i.e., only the facility costs, with bit 8. The bit 9 is
+sets it to 1281, i.e., only the facility costs and the bound on the number of
+open facilities, with bit 8, and compares the bounds with `-T` $10^{-4}$,
+since `BundleSolver` may stop some $10^{-5}$ away from the continuous
+relaxation when the bound binds. The bit 9 is
 required by the `MCF` arrangement: it keeps the facility costs nonnegative and
 scales the absolute tolerances of the `:Solver`s of each $B_2$ to the data,
 without which the weak LP and the flow relaxation may drift apart after a

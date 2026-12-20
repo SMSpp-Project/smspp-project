@@ -87,7 +87,12 @@ condition certifies that the value is at least, or at most, the cutoff. A
 of their inner `Block`, with the absolute accuracy and the cutoffs divided by
 the weight $w$ of its `Objective`, which the inner `:Solver` does not see
 (cf.
-[§14.1](14-lag-benders-bfunction.md#sec-14-1)). With $w = 0$ the three are
+[§14.1](14-lag-benders-bfunction.md#sec-14-1)); a `LagBFunction`, whose value
+is $w v + y b$ with $v$ the value of the inner `:Solver` and $y b$ the linear
+term of the dualized constraints, which the inner `:Solver` does not see
+either, gives it a cutoff $c$ as $( c - y b ) / w$, anew at each `compute()`
+(since SMS++ 0.9.0; before, as $c / w$, which is not the same cutoff unless
+$y b = 0$). With $w = 0$ the three are
 not passed at all; with $w < 0$ a `LagBFunction` does not pass them either,
 while a `BendersBFunction` divides the accuracy by $|w|$ and exchanges the
 roles of the two cutoffs. Hence, a caller that only
@@ -187,7 +192,9 @@ linearizations. `LagBFunction` exploits this mechanism
   the base class refuses any value of the two parameters other than the
   defaults. Other values are accepted by the classes that do have pools:
   `PolyhedralFunction` any $\text{intLPMaxSz} \ge 1$ and $\text{intGPMaxSz}
-  \ge 0$, and so do `LagBFunction` and `BendersBFunction`, which pass
+  \ge 0$, and so do `LagBFunction` and `BendersBFunction` (the former since
+  SMS++ 0.9.0; before, it took any value), which throw `std::invalid_argument`
+  on the other values and pass
   `intLPMaxSz` to the `:Solver` of the inner `Block` (as `intMaxSol` and
   `intMaxDSol`, respectively), since each solution of the inner problem gives
   one linearization.

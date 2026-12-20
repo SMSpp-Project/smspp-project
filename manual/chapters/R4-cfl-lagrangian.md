@@ -11,7 +11,8 @@ and the files it leads to, run by the `CFL_test` of
 We are concerned in this recipe with the solution of a Capacitated
 Facility Location problem by *Lagrangian relaxation*: the problem is
 put in its knapsack formulation, the customer satisfaction constraints
-are dualized by a `LagrangianDualSolver`, and the result is a strong
+(and the bound on the number of open facilities) are dualized by a
+`LagrangianDualSolver`, and the result is a strong
 lower bound together with a convexified primal solution. The
 convexified (fractional) solution is then turned into feasible ones by
 `PrimalProximalHeur`, which derives from `LagrangianDualSolver` and takes
@@ -58,9 +59,12 @@ ones that matter here.
   the `BlockConfig` is applied). As
   [Chapter 12](12-sub-block.md#ch-12) described, this grows one
   `BinaryKnapsackBlock` sub-`Block` per facility, leaving only the
-  linking constraints $\sum_i X_{ij} = 1$ in the master. Its
-  `f_static_constraints_Configuration` of value 1 builds these linking
-  constraints, but not the abstract knapsack constraints inside the
+  linking constraints in the master, i.e., $\sum_i X_{ij} = 1$ and the row
+  $\sum_i Y_i \le k$ of the bound $k$ on the number of open facilities
+  (the number of facilities if there is none). Its
+  `f_static_constraints_Configuration` of value 9 builds these linking
+  constraints (bits 0 and 3; the second since SMS++ 0.9.0, the value having
+  been 1 before), but not the abstract knapsack constraints inside the
   sub-`Block`s, which bit 1 (value 2) would build. They are not needed,
   since the knapsack `Solver`s used here read the physical data of their
   `BinaryKnapsackBlock`, and a leaf `:MILPSolver` generates the abstract
@@ -90,7 +94,7 @@ dual returns with the bound.
               +-- LagBFunction_0  --> BinaryKnapsackBlock (facility 0)  --> DP solver
               +-- LagBFunction_1  --> BinaryKnapsackBlock (facility 1)  --> DP solver
               +-- ...
-   master CFL Block: customer satisfaction linking constraints (dualized)
+   master CFL Block: linking constraints, satisfaction and maxF (dualized)
 ```
 
 ## How a solve proceeds

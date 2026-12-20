@@ -224,9 +224,11 @@ stores the *dual* solution of a `Block` whose `Constraint`s are all
 [`ColRowSolution`](https://smspp.gitlab.io/smspp-project/de/d2a/class_s_m_spp__di__unipi__it_1_1_col_row_solution.html)
 stores both. A `Block` that defines no `:Solution`, but whose abstract
 representation has one of these forms, can use them by overriding
-`get_Solution()` to construct one (the base one returns `nullptr`, with
-which the default `is_sol_feasible()` of
-[§7.5](07-physical-abstract.md#sec-7-5) throws `std::logic_error`). Unlike
+`get_Solution()` to construct one (the base one returns `nullptr`; with it,
+the default `is_sol_feasible()` of
+[§7.5](07-physical-abstract.md#sec-7-5) threw `std::logic_error` before
+SMS++ 0.9.0, while it now saves the state of the `Block` by a copy of the
+`Solution` it checks). Unlike
 what the contract of [§9.1](09-solution.md#sec-9-1) would suggest,
 `ColVariableSolution::read()` does not throw when the groups of the
 `Block` differ from those it holds: it re-initializes on the structure
@@ -329,7 +331,7 @@ multipliers that its algorithm produces. A `:MILPSolver`, for instance,
 obtains from its back-end one multiplier $\pi_i$ per row with the sign of
 the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
-([`MILPSolver.cpp:5276-5278`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5276-5278)). In the same way, it writes
+([`MILPSolver.cpp:5276-5278`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5274-5276)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
 constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
 than one `OneVarConstraint`, only one of them receives it (all the others
@@ -339,7 +341,7 @@ $r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
 `BoxConstraint`, which is the tightest bound of both sides, takes it whatever
 its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
 it is the one the sign points to
-([`MILPSolver.cpp:5337-5385`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5337-5385)). For a fixed `ColVariable` it is
+([`MILPSolver.cpp:5337-5385`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5335-5383)). For a fixed `ColVariable` it is
 the `OneVarConstraint` whose two sides are both equal to its value. A reduced
 cost whose sign points to a side with no `OneVarConstraint`, while the other
 side has one, is dropped if it is below $10^{-6}$ in absolute value (the sign
@@ -431,7 +433,7 @@ $( F^\top d )_j$) is still to be decided.
 A concrete `:Block` typically defines a `:Solution`, which stores the
 solution in terms of its *physical* representation, usually far more
 compactly than the abstract one; each of the three running examples
-has one. `MCFSolution` ([`MCFBlock.h:2693`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2693)) stores the flows of the
+has one. `MCFSolution` ([`MCFBlock.h:2693`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2696)) stores the flows of the
 arcs and/or the potentials of the nodes, i.e., the natural primal and
 dual data of a min-cost flow problem (the potentials with the signs of
 `get_pi()`).
@@ -519,7 +521,9 @@ its data structures, without writing into the `Block` and hence without
 produce their `Solution`s in parallel; it declares this by returning `true`
 from `is_get_Solution_physical()`, which the caller can query *before* the
 call. This is the case of `MCFSolver`, `MCFLemonSolver`, the
-`:BinaryKnapsackSolver`s, `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`,
+`:BinaryKnapsackSolver`s, `DPBinaryKnapsackSolver` (which, not deriving
+from `BinaryKnapsackSolver`, declared it only since SMS++ 0.9.0),
+`ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`,
 `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver`, and the
 `:Solver`s of `SVMBlock` (`SMOSolver`, `LIBSVMSolver` and `LIBLINEARSolver`),
 and the `Solution` so obtained can be checked against the physical data by

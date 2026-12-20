@@ -101,11 +101,11 @@ classes, all in [`SMS++/include/Modification.h`](https://gitlab.com/smspp/smspp/
 
 A concrete `:Block` typically defines `:Modification`s for the
 changes that its physical representation supports. For `MCFBlock` they
-are `MCFBlockMod` ([`MCFBlock.h:2435`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2435)), the base of all its physical
+are `MCFBlockMod` ([`MCFBlock.h:2435`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2438)), the base of all its physical
 changes, and its two derived classes. `MCFBlockRngdMod`
-([`MCFBlock.h:2540`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2540)) is a change of a contiguous range of arcs or nodes
+([`MCFBlock.h:2540`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2543)) is a change of a contiguous range of arcs or nodes
 (new costs, capacities or deficits, or arcs opened, closed, added or
-removed), and `MCFBlockSbstMod` ([`MCFBlock.h:2591`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2591)) is the same change
+removed), and `MCFBlockSbstMod` ([`MCFBlock.h:2591`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2594)) is the same change
 for an arbitrary subset of arcs or nodes. Analogous pairs exist for
 `BinaryKnapsackBlock` (`BinaryKnapsackBlockMod`,
 `BinaryKnapsackBlockRngdMod`, `BinaryKnapsackBlockSbstMod`), for
@@ -126,7 +126,7 @@ constructed. A specialized `:Solver` processes them by recomputing
 what it can: a change of costs of an `MCFBlock`, for instance, issues
 an `MCFBlockRngdMod` of type `eChgCost` that carries only the range of
 the changed arcs, and the `:Solver` reads the new costs from the `:Block`
-([`MCFBlock.h:1772-1825`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1772-1825)).
+([`MCFBlock.h:1772-1825`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1775-1828)).
 
 The *abstract* stream consists of the `Modification`s issued by the
 abstract representation of the `:Block` when something in it changes:
@@ -154,7 +154,7 @@ does).
 ### The delivery
 
 Routing is done by the base method `Block::add_Modification( mod , chnl )`
-([`SMS++/src/Block.cpp:777-823`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L777-823)), which the overrides of the `:Block`s call at
+([`SMS++/src/Block.cpp:777-823`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L788-834)), which the overrides of the `:Block`s call at
 their end (the channels are discussed in
 [§8.6](08-modification-janus.md#sec-8-6)).
 
@@ -341,7 +341,7 @@ made on either of them is propagated to the other one. Hence,
 specialized and general-purpose `:Solver`s alike receive the
 `Modification`s of the face they read. The scheme of the override is
 fixed by the comment of `Block::add_Modification()`
-([`Block.h:5824-5834`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5824-5834)).
+([`Block.h:5824-5834`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5830-5840)).
 
 <span id="alg-8-3"></span>**Algorithm 8.3** (the override of
 `add_Modification()` in a `:Block`).
@@ -407,7 +407,7 @@ the override sees `mod` before any of them. As for the second claim, every
 constructs one or adopts the one it is given (as `PolyhedralFunctionBlock`
 does with a `VariableGroupMod`). When its channel is closed in some
 `Block` $D$, it is dispatched by the qualified call
-`Block::add_Modification()` of $D$ ([`SMS++/src/Block.cpp:926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L926)), which
+`Block::add_Modification()` of $D$ ([`SMS++/src/Block.cpp:926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L937)), which
 does not run the override of $D$, and then calls the overrides of the
 strict ancestors of $D$ only. By the pseudocode, the `Modification`s
 that enter the group of a channel defined in $D$ come from `Block`s in
@@ -520,7 +520,7 @@ has four values, listed in
 
 | `ModParam` | Value | Meaning |
 |---|---|---|
-| `eDryRun` | 0 | The method does *not* make the change, and therefore issues no `Modification`; it serves to switch off one face of a method that changes both, when the change on that face has already been made by other means. For the `issueMod` of such a method the meaning is the one the `:Block` documents (for `MCFBlock`, no physical `Modification` is issued, and the physical data are changed only by those methods that change them together with the abstract representation, see [`MCFBlock.h:1758-1769`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1758-1769)). |
+| `eDryRun` | 0 | The method does *not* make the change, and therefore issues no `Modification`; it serves to switch off one face of a method that changes both, when the change on that face has already been made by other means. For the `issueMod` of such a method the meaning is the one the `:Block` documents (for `MCFBlock`, no physical `Modification` is issued, and the physical data are changed only by those methods that change them together with the abstract representation, see [`MCFBlock.h:1758-1769`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1761-1772)). |
 | `eNoMod` | 1 | The method makes the change but issues no `Modification`; to be used only when it is certain that neither the `:Block` nor any `:Solver` will ever need the information (typically, while a new `:Block` is filled in, before any `:Solver` is attached). |
 | `eNoBlck` | 2 | The method makes the change and issues the `Modification` only if anyone is listening (`anyone_there()`), with `concerns_Block() == false`, by which the receiving `:Block` knows not to apply the change again to its physical representation. |
 | `eModBlck` | 3 | The method makes the change and issues the `Modification` whether or not anyone is listening, with `concerns_Block() == true`, so that the `:Block` applies the change to its physical face if needed; it is the default of the abstract representation. |
@@ -540,7 +540,7 @@ are on channel 0, and the channels need not be touched.
 
 So far, a `Modification` has been dispatched the moment it is issued, which
 is the default; however, SMS++ also provides, through the *channels*
-([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5865-5904`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5865-5904)),
+([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5865-5904`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5871-5910)),
 a mechanism to *batch* a set of related `Modification`s and deliver them
 together, as a single `GroupModification`.
 
@@ -612,16 +612,16 @@ are kept in `v_GroupMod`. `open_channel( 0 )` pushes a new pair with a group
 without father. `open_channel( c )` with `c` defined in $D$ (or reaching $D$
 from a descendant, which passes it upwards) sets the father of the new group
 to the current one, appends the new group to it, and makes it current
-([`SMS++/src/Block.cpp:845-865`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L845-865)).
+([`SMS++/src/Block.cpp:845-865`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L856-876)).
 `close_channel( c )` without `force`, on a current group with a father, makes
 the father current again
-([`SMS++/src/Block.cpp:928-948`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L928-948)).
+([`SMS++/src/Block.cpp:928-948`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L939-959)).
 The current groups therefore form a stack whose bottom is the root group, and
 each group is appended to its father once, when opened. At the closure in root
 mode or forced, the code climbs from the current group to the root and passes
 the root to `Block::add_Modification()` of $D$ once, after having removed the
 channel
-([`SMS++/src/Block.cpp:896-926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L896-926)).
+([`SMS++/src/Block.cpp:896-926`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L907-937)).
 (ii) By [Algorithm 8.1](08-modification-janus.md#alg-8-1), a `Modification`
 sent on `c` from a `Block` $B$ of the sub-tree of $D$ is forwarded upwards,
 since `c` is not defined below $D$, until it reaches $D$. There it is appended

@@ -131,7 +131,9 @@ the capacities $Q_i Y_i$ ($+\infty$ if it is infeasible), and $\epsilon$
 is the relative tolerance of the separation.
 
 <span id="lem-R5-1"></span>**Lemma R5.1.** *(i) The weak LP equals $\min \{ F
-Y + \varphi(Y) : Y \in [0, 1]^m \}$ (with the fixings of $Y$). (ii) When the
+Y + \varphi(Y) : Y \in [0, 1]^m \}$ (with the fixings of $Y$ and the row
+$\sum_i Y_i \le k$ of the bound $k$ on the number of open facilities, which
+both formulations have). (ii) When the
 separation loop of the feasibility-cuts variant stops because no cut is
 violated by more than the tolerance at the master solution $(\hat Y, \hat v)$,
 $\hat Y$ being feasible for the transportation problem and the inner `:Solver`

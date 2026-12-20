@@ -178,8 +178,9 @@ makes the MP a mixed-integer program (a linear one with the trust region or
 with no stabilization, when the 0-th component is linear). Only the dual one,
 instead, can have easy components. Both can carry a global lower bound on the
 function: in the dual one as the coefficient of the multiplier of a
-horizontal linearization at the bound, in the primal one as the left-hand
-side of the row of the value. Only the primal one carries a separable
+horizontal linearization at the bound, where it bounds something only if the
+mass $\lambda$ is free (cf. *Easy components* below), in the primal one as the
+left-hand side of the row of the value. Only the primal one carries a separable
 quadratic 0-th component: inside the stabilizing term with the proximal
 stabilization, and as it is in the `Objective` with the trust region or with
 no stabilization (these two since SMS++ 0.9.0). With the dual form, and with
@@ -322,7 +323,7 @@ returns, i.e., the targets less what the other components contribute. Bits 2
 and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
 or (almost) the accuracy that the method has currently achieved (bit 3), the
 larger one if both are set
-([`BundleSolver.cpp:6198-6344`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6198-6344)).
+([`BundleSolver.cpp:6198-6344`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6203-6349)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
@@ -614,7 +615,20 @@ solution of the easy components (`get_var_solution()` throws
 $\lambda$ of the lower model, which gives a cheaper MP but loses the
 global lower bound. Without bit 3, each easy component is scaled by
 $\lambda$ through a size `Variable` of its inner `Block` or, with bit 4
-(+16), through a copy of the inner `Block` that follows its changes.
+(+16), through a copy of the inner `Block` that follows its changes. An easy
+component that can be scaled in neither way (no size `Variable`, and bit 4
+off) fixes $\lambda$ to 1 as bit 3 does, and then the global lower bound,
+hence also the cutoff that a caller gives (`dblUpCutOff` for a concave
+function, `dblLwCutOff` for a convex one, which `BundleSolver` takes as a
+lower bound on the function it minimizes), is in the MP but bounds nothing.
+A hard component with no linearization and no bound of its own is given
+the fictitious lower bound $v^k \ge 0$ of
+`MasterProblemBlock::set_fictitious_LB()`, which keeps the MP bounded until
+the component has a linearization, unless the MP has a finite global lower
+bound. With easy components in the MP the global lower bound is not
+trusted, and those components keep the fictitious bound (since SMS++ 0.9.0;
+before, they lost it, and a `compute()` given a finite cutoff found its first
+MP unbounded, and returned `kUnbounded` with no evaluation).
 Hence, 1 uses the easy components without keeping their duals, 7 keeps
 them all, 9 and 15 are the same without the size `Variable`, and 17 and
 23 use the copies. With `intRstAlg` (2 by default) one chooses what a
@@ -666,7 +680,7 @@ relative gap tighter than `dblRelAcc`. We are then in the stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3199-3305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3199-3305)).
+([`BundleSolver.h:3199-3305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3225-3331)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).

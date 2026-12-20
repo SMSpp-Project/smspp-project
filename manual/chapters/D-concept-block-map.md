@@ -99,7 +99,7 @@ named in the configuration of the `:Solver` that uses them.
 | `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver`, `PlanningSearchSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver`, `HQPDAQPSolver` (since SMS++ 0.9.0, built where DAQP is) |
-| `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver` (since SMS++ 0.9.0), `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
+| `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver` (since SMS++ 0.9.0), `FASTQPARelaxationSolver` (a `:RelaxationSolver`, since SMS++ 0.9.0), `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
 | `BundleSolver` | | `BundleSolver`, `ParallelBundleSolver`; `BundleSolverML` in the library `BundleSolverML`, built where Torch is |
 | `BDMinQuadSolver` (not distributed) | | `BDMinQuadSolver` (a `:Solver` of the primal `MasterProblemBlock`) |
 | `SubGradSolver` | | `SubGradSolver`, with the step-size rules `Polyak`, `ColorTV`, `FumeroTV`, `PrimalDual` and the deflection rules `Volume`, `PrimalDual` |
@@ -235,7 +235,9 @@ choice of the branching variable to a branching rule given by name
 (`strBranchRule`), such as the `GQSAT` of the library `SATBlockML`, a policy
 learned after [Kurin et al. 2020](Z-bibliography.md#ref-kurin2020) and run by
 Torch. CaDiCaL and MiniSat
-are optional dependencies, each `:Solver` being built with its library. In the
+are optional dependencies, each `:Solver` being built with its library, in
+a plugin of its own when the libraries are shared (since SMS++ 0.9.0,
+[Table 18.1](18-factories-netcdf.md#tab-18-1)). In the
 battery of `SATBlock`,
 [`BPar-R.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SATBlock/BPar-R.txt)
 and
@@ -295,7 +297,9 @@ $1 / ( m \, \mathrm{Var}(X) )$ for `dGammaScale` (0) and as $1 / m$ for
 `dGammaAuto` ($-1$), where $m$ is the number of active features. `LIBSVMSolver`
 and `LIBLINEARSolver` wrap the two libraries ([Chang and Lin
 2011](Z-bibliography.md#ref-chang2011), [Fan et al.
-2008](Z-bibliography.md#ref-fan2008)), which are optional dependencies.
+2008](Z-bibliography.md#ref-fan2008)), which are optional dependencies;
+each of the two is in a plugin of its own when the libraries are shared
+(since SMS++ 0.9.0, [Table 18.1](18-factories-netcdf.md#tab-18-1)).
 LIBSVM takes any kernel but the Laplacian one, only the linear loss and
 an unregularized bias. Its parameters are the tolerance `dblLSVMTol`
 ($10^{-3}$), the cache `dblLSVMCache` (100 MB, 0 meaning the budget of
@@ -733,7 +737,9 @@ level, and keeps its own otherwise (e.g., at the last stage); if the solution
 of this subproblem violates some row, it tries them by index as with 1.
 
 `HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
-with `daqp_set_soft_weights()`. Derived from `HQPSolver`, whose interface it
+with `daqp_set_soft_weights()`, in a plugin of its own when the libraries are
+shared ([Table 18.1](18-factories-netcdf.md#tab-18-1)). Derived from
+`HQPSolver`, whose interface it
 keeps for the results, it solves all the levels of an `HQPBlock` with
 linear hard rows one after the other, on a single workspace of the dual
 active-set method of DAQP
@@ -766,7 +772,10 @@ in its `test/` directory, and the battery in the suite `tests/HQPBlock`.
 *`MCFClassSolver`.* The template `MCFSolver< MCFC >` of
 [§6.7](06-solver.md#sec-6-7) wraps the solvers of the `MCFClass`
 interface ([Frangioni and Manca 2006](Z-bibliography.md#ref-frangioni2006c)).
-Each of them is registered in the factory if the module is built with it.
+Each of them is registered in the factory if the module is built with it,
+and `MCFSolver< MCFCplex >` is (since SMS++ 0.9.0) in a plugin of its own,
+`MCFCplexSolver`, the only binary that links CPLEX
+([Table 18.1](18-factories-netcdf.md#tab-18-1)).
 They are `MCFSimplex` (the primal and dual network simplex), `RelaxIV` (the
 relaxation method of [Bertsekas and Tseng
 1988](Z-bibliography.md#ref-bertsekas1988),
@@ -778,10 +787,16 @@ in their RELAX-IV code, [Bertsekas and Tseng
 1996](Z-bibliography.md#ref-loebel1996)),
 `MCFCplex` (the network simplex of CPLEX) and `SPTree` (the shortest
 path tree algorithms, for the uncapacitated problems with one source).
-All of them have the `int` parameter `kReopt` (default 1, i.e., start
-from the last optimal solution, while 0 starts from scratch) and the
+All of them have the `int` parameter `kReopt` (1, i.e., start from the
+last optimal solution, while 0 starts from scratch), and the
 string parameter `strDMXFile` (empty by default), the name of a file to
-which `compute()` writes the instance in DIMACS format. In
+which `compute()` writes the instance in DIMACS format. The default of
+each parameter of an `MCFSolver` is the value that it has in the
+`:MCFClass` as constructed, which `MCFSolver` does not change; hence,
+`kReopt` is 1 by default, save for `MCFSimplex`, which is constructed with
+0, its reoptimization not being trusted yet (since SMS++ 0.9.0
+`get_dflt_int_par()` says so; before, it gave 1, which was taken only when
+the parameters were reset to their defaults). In
 `MCFSolver<MCFSimplex>`, furthermore, `kAlgPrimal` chooses the primal
 (1, the default) or the dual (0) simplex, and `kAlgPricing` the pricing rule
 (0 Dantzig's one, which only the primal simplex accepts, 1 the first
@@ -790,9 +805,14 @@ eligible arc, 2 the candidate list, the default). Also, `kNumCandList` and
 list, which with their default 0 are chosen by the size of the network
 (the number of arcs for the primal simplex, that of nodes for the dual
 one). `MCFSolver<RelaxIV>` has `kAuction`, the auction
-initialization, which `RelaxIV` refuses unless it has been compiled with
-it, and `MCFSolver<MCFCplex>` has `kQPMethod`, the algorithm of CPLEX for
-a quadratic problem (from 0, automatic, to 4, barrier; 1 by default).
+initialization, 0 by default (since SMS++ 0.9.0; before, the default
+was 1, and a reset to the defaults threw), which is also the only value
+that `RelaxIV` accepts unless it has been compiled with it, and
+`MCFSolver<MCFCplex>` has `kQPMethod`, the algorithm of CPLEX for
+a quadratic problem (from 0, automatic, to 4, barrier; 1 by default). A
+deleted arc, to which `MCFBlock` gives a NaN cost, is loaded in the
+`:MCFClass` with cost 0 and then deleted (since SMS++ 0.9.0; before, the NaN
+cost was passed on, and the network simplex of CPLEX did not end on it).
 Finally, `kNegCycl` of `MCFSolver<SPTree>` declares what the costs may be:
 0 (the default) that no cost is negative, 1 that some are but no cycle
 is, and 2 that there may be a negative cycle, which is found, and
@@ -1109,11 +1129,15 @@ two `:Solver`s on a `NuclearUnitBlock`, with the same parameters. Their
 nodes or states also carry the label of the operating rules (the state of
 the modulations and the counters of the day), and the moves between the
 labels are those of the rules. They solve all the formulations of the
-rules alike, since these describe the same schedules. Of course, with the
-labels the search by bounds of `NuclearUnitDPSolver` still gives the value
-of `intBoundPrune` 0, but its schedule may be another one of the same
-value, since the on nodes dominated by another one of the same instant
-make the ties go otherwise.
+rules alike, since these describe the same schedules. The costs of the
+rules that a decomposition writes in the `Objective` may be negative, and
+the two `:Solver`s are exact for any sign (since SMS++ 0.9.0), while the
+rows of the formulations bound the starts of the downward modulations and
+the deep decreases only from below, so that their optimum is then lower.
+Of course, with the labels the search by bounds of `NuclearUnitDPSolver`
+still gives the value of `intBoundPrune` 0, but its schedule may be
+another one of the same value, since the on nodes dominated by another one
+of the same instant make the ties go otherwise.
 
 *`InvestmentBlock`.* Its `InvestmentFunction` is the value
 $$
@@ -1309,7 +1333,14 @@ Instead, `init_representative_pool(K)` restricts the set to $K$
 representatives, chosen by the `Solver` of a `ScenarioReductionBlock` if
 a `BlockSolverConfig` has been given (by `set_solver_config()` or by the
 `SimpleConfiguration<pair<int,Configuration*>>` of `set_config()`), and
-otherwise as the $K$ scenarios of largest probability. The
+otherwise as the $K$ scenarios of largest probability. The `Solver` chooses
+them among all the scenarios, with their probabilities, and reads $K$ from
+`ScenarioReductionBlock::get_nb_reduced()`; each representative gets the
+sum of the probabilities of the scenarios assigned to it, the `Solver` is
+unregistered and deleted at the end, and the reduction is given back by a
+later call with the same $K$ until the data or the configuration change
+(since SMS++ 0.9.0; before, the call threw, since the pool was emptied
+before the `Solver` read it and the `Solver` was not told $K$). The
 `ScenarioReductionSolver` chooses the set $R$ of the representatives so
 as to make small
 $$
@@ -1331,21 +1362,31 @@ and Römisch 2003](Z-bibliography.md#ref-heitsch2003), which adds $K$ times
 the scenario that most decreases $D$. BestFit and FirstFit are our local
 search from a random set, which swaps a representative with another
 scenario as long as $D$ decreases (taking the best swap, resp. the first
-one). Its parameters are given by setters instead of a `ComputeConfig`:
-`set_nb_reduced()` (the $K$, required), `set_algorithm()`, `set_seed()`
-(12345) and `set_shuffle()` (false; if true, FirstFit shuffles the
-representatives at each pass). The `CSSCScenarioReductionSolver` clusters
+one). The method is the `int` parameter `intAlgorithm` (0 Baseline, 1
+Dupacova, the default, 2 BestFit, 3 FirstFit), with `intSeed` (12345) and
+`intShuffle` (0; with 1, FirstFit shuffles the representatives at each
+pass), which `set_algorithm()`, `set_seed()` and `set_shuffle()` also set;
+these are parameters since SMS++ 0.9.0, before which the method could not
+be chosen in the `ComputeConfig` of a `BlockSolverConfig`, e.g., of the one
+that `init_representative_pool()` applies. $K$ is that of
+`set_nb_reduced()` or, if this is not called,
+`ScenarioReductionBlock::get_nb_reduced()`. The `CSSCScenarioReductionSolver`
+clusters
 instead the scenarios in the space of the costs, as in [Keutchayan,
 Ortmann and Rei 2023](Z-bibliography.md#ref-keutchayan2023). It solves
 each scenario and evaluates the here-and-now decision of each on all the
 others (an $N \times N$ matrix $V$ of solves). Then it partitions the
 scenarios into $K$ clusters by a MILP whose objective is
-$\frac{1}{N} \sum_j |\sum_{i} (V_{ji} - V_{jj}) x_{ij}|$ (the sum running
-over the candidate representatives $j$), solved by the `Solver` of
+$\sum_j |\sum_{i} p_i (V_{ji} - V_{jj}) x_{ij}|$ (the sum running
+over the candidate representatives $j$), which with uniform probabilities is
+the $\frac{1}{N} \sum_j |\sum_{i} (V_{ji} - V_{jj}) x_{ij}|$ of the
+reference; the MILP is solved by the `Solver` of
 `set_milp_config()` within `set_milp_time_limit()` (120 s by default).
-Its `get_var_value()` is $D(R)$ with the equal probabilities $1/N$, for
-comparison with the other methods, instead of the value of the MILP, and
-its representatives are taken with uniform probability.
+Its `get_var_value()` is $D(R)$, for comparison with the other methods,
+instead of the value of the MILP, and each representative gets the
+probability of its cluster (since SMS++ 0.9.0; before, the probabilities of
+the pool were ignored, the MILP and $D(R)$ were those of the uniform ones,
+and the representatives had uniform probabilities).
 
 *`SingleFlowDCRBlock`.* This `Block` represents the delay-constrained
 routing of a single flow
@@ -1431,15 +1472,18 @@ model as a single `Block` for a `:MILPSolver`. A `LagrangianDualSolver`
 relaxes the rows of the father. `DiscreteSatelliteSolver`
 solves the subproblem of a `DiscreteSatelliteBlock` exactly by a scan of
 the coefficients of its pairs. `SatelliteSolver` solves instead that of a
-`SatelliteBlock` by enumerating its orbits with $\theta$ fixed to its
-largest value. Hence, it is optimal only among the solutions with that
-threshold, and the Lagrangian value it gives is not necessarily a lower
-bound. The module has no external dependency. Its suite
+`SatelliteBlock` exactly, by enumerating its orbits and, for each orbit, the
+thresholds $\theta \in [ \theta^{\max} / 20 , \theta^{\max} ]$ at which the
+set of the targets it can observe changes, since the cost of $\theta$ is
+linear (in $O( n t \log( n t ) )$ time per orbit, $n$ targets and $t$ time
+stamps). Hence, the Lagrangian value it gives is a lower bound (since
+SMS++ 0.9.0; before, $\theta$ was fixed to $\theta^{\max}$, the solution
+was optimal only among those with that threshold, and the value was not
+necessarily a lower bound). The module has no external dependency. Its suite
 `tests/SatellitesBlock` compares a `:MILPSolver` with the
 `LagrangianDualSolver` over a `BundleSolver`, whose subproblems are
 solved by the `DiscreteSatelliteSolver` or by a `:MILPSolver`
-(`SubBSPar.txt`), while the `SatelliteSolver` is left out for the reason
-above.
+(`SubBSPar.txt`), while the `SatelliteSolver` is not used there.
 
 *`LukFiBlock`.* This `Block` is the unconstrained minimization of one of
 26 test functions of nonsmooth optimization
@@ -1459,8 +1503,10 @@ is one `ColVariable` per variable and an `FRealObjective` whose
 the integer parameters of the latter, `intNrCmp` (default 1) and `intseed`
 (default 0), are the number $m$ of the cones of MaxQR and the seed of the
 generator that draws their data at each `compute()`. Seven of the
-functions are nonconvex, although `is_convex()` returns true for all of
-them; the header lists them, with the optimal value of each function
+functions are nonconvex (Rosenbrock, Crescent, Mifflin2, Colville1, HS78,
+Gill and Lewis), and `is_convex()` returns false for them (since SMS++
+0.9.0; before, it returned true for all the functions); the header lists
+them, with the optimal value of each function
 (but for MaxQR, whose data are random). The module has no `:Solver` and
 no external dependency; the suite `tests/LukFiBlock` loads one function and
 solves it with a `BundleSolver`, which is little more than a check of the

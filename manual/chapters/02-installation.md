@@ -286,7 +286,11 @@ run as `make -f makefile-lib` in `SMS++/lib/`, into `SMS++/lib/libSMS++.a`.
 With `SMSppMOD` set (e.g., `make SMSppMOD=1`), `clang++` 16 or
 later builds the C++20 modules as well
 ([`SMS++/lib/makefile-mod`](https://gitlab.com/smspp/smspp/-/blob/develop/lib/makefile-mod)),
-while the plugins are a feature of the CMake build only.
+while the libraries of the modules are plugins with CMake only; the
+classes that wrap an optional external library (e.g., the back-ends of
+`MILPSolver`) are plugins with the makefiles as well (since SMS++ 0.9.0),
+wherever the objects of their module go in its shared library (see
+[§18.8](18-factories-netcdf.md#sec-18-8)).
 
 The dependencies between modules rest on three include files that the
 modules other than the core provide in their root directory. Of these, the
@@ -359,7 +363,8 @@ has registered the class. With static libraries this is usually due to
 the linker having discarded a translation unit whose only purpose was
 to register a class in a factory, and
 [§18.2](18-factories-netcdf.md#sec-18-2) explains the cause and the
-remedies. With shared libraries built by CMake, instead, it
+remedies. With shared libraries built by CMake (or, for a class that
+wraps an optional external library, by the makefiles), instead, it
 means that no plugin table names the class: either the module was not
 built or installed, or its directory is neither one of those searched
 by default nor in the environment variable `SMSpp_PLUGIN_PATH` (cf.

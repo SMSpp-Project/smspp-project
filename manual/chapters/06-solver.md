@@ -157,7 +157,16 @@ specific value only refining it within the range:
   as `kUnbounded` (the model is provably unbounded) and `kInfeasible`
   (the model is provably infeasible). In all of these cases the
   `Solver` has a *certificate* of its claim, whose form depends on
-  the class of problems and is not exposed by a uniform interface;
+  the class of problems and is not exposed by a uniform interface.
+  After `kUnbounded` and `kInfeasible`, furthermore, `get_lb()` and
+  `get_ub()` both give the infinity that the status proves, i.e., for a
+  minimization $-\infty$ after `kUnbounded` and $+\infty$ after
+  `kInfeasible`, and the converse for a maximization
+  ([`Solver.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h),
+  `get_lb()` and `get_ub()`), as `BundleSolver`, `LagrangianDualSolver`
+  and `PrimalProximalHeur` do since SMS++ 0.9.0 (before, they gave the
+  bounds they had computed, e.g., the opposite infinity when nothing had
+  been evaluated);
 - a code in (`kOK`, `kError`), both excluded, means that the
   computation stopped early in a recoverable state. The main codes are
   `kStopTime` (the time limit has been reached), `kStopIter` (the
@@ -582,8 +591,11 @@ All of them give dual solutions of a continuous problem, and
 `FASTQPAMILPSolver` those of the continuous relaxation at the node of its
 best solution. `SCIPMILPSolver` gives them only with its parameter
 `intComputeDuals` nonzero, which switches off in SCIP the presolve, the
-propagation, the primal heuristics and the dual reductions, since otherwise
-the LP that SCIP solves is not the one whose duals are required. Without
+propagation, the primal heuristics, the dual reductions and the solutions
+kept from the previous solve (`limits/maxorigsol`), since otherwise the LP
+that SCIP solves is not the one whose duals are required; setting it back to
+0, its default, gives all of them their defaults in SCIP (since SMS++ 0.9.0;
+before, setting it to any value, 0 included, switched them off). Without
 it, `has_dual_solution()` throws `std::runtime_error`. Note that "convex QP" includes the Linear Programs, since the
 Hessian is only required to be positive semidefinite, save for three
 classes: `QPMADMILPSolver` and `QuadProgMILPSolver` need it positive
@@ -602,9 +614,19 @@ iterations a problem whose nodes have a degenerate dual with many rows, such
 as the dual master problem of a bundle method with hundreds of cuts, whose
 bounds are rows, and it then returns `kError` (`kLowPrecision` if it has an
 incumbent), while it solves the primal master problems and, in general, the
-problems with few rows. Finally, `PIPSMILPSolver`
+problems with few rows. Also, the term on the integer variables weakens the
+bounds of the nodes where many of them are free, so that a Hessian singular
+on tens of binary variables may take thousands of nodes. The same tree can be
+explored by `BranchAndXSolver`, whose relaxation is then the
+`FASTQPARelaxationSolver` (since SMS++ 0.9.0,
+[§16.12](16-change.md#sec-16-12)), which evaluates one node of
+`FASTQPAMILPSolver` at a time. Finally, `PIPSMILPSolver`
 needs a `Block` with at least one sub-`Block`; hence, not every `:MILPSolver` solves
-an arbitrary Linear Program. A row whose left-hand side is above its right-hand
+an arbitrary Linear Program. It also ignores `dblRelAcc`, since the tolerances
+at which the interior point method of PIPS stops are no options of PIPS (since
+SMS++ 0.9.0; before, `dblRelAcc` was mapped onto `OUTER_BICG_TOL`, the
+tolerance of the BiCGStab that solves its linear systems, which is not a gap
+and is set by its own name). A row whose left-hand side is above its right-hand
 side makes `compute()` of every `:MILPSolver` return `kInfeasible` without
 calling the engine, and with no solution (since SMS++ 0.9.0), since in the
 format of sense, right-hand side and range of the engines it would read as the
@@ -644,8 +666,11 @@ that the parameter is ignored. Since `intMaxIter` counts branch-and-bound
 nodes, it has no effect on a continuous problem. With Gurobi, SCIP, HiGHS
 and MOSEK, `intMaxSol` stops the search once that many (improving)
 solutions have been found, while for CPLEX it is the size of the pool of
-solutions, which is not read back (only the best solution is written in
-the `Block`).
+solutions, through which, after a MIP solve, `new_var_solution()` goes, the
+incumbent excluded and the better solutions first, until the next
+`compute()` starts again from the incumbent (since SMS++ 0.9.0; before, the
+pool was not read back, and only the best solution was written in the
+`Block`).
 
 | Parameter | CPLEX | Gurobi | SCIP | HiGHS | MOSEK |
 |---|---|---|---|---|---|
@@ -721,7 +746,8 @@ have no effect.
 On a continuous QP that the active-set method of HiGHS fails to solve,
 `HiGHSMILPSolver` tries again from scratch, then with larger regularizations
 of the Hessian, and throws `std::runtime_error` if none of these attempts
-solves it. On a Linear Program that HiGHS leaves with an unknown status or a
+solves it. On a Linear Program that HiGHS leaves with an unknown status, with
+no status at all (a run that ends in error, since SMS++ 0.9.0) or with a
 solve error it tries again from scratch, and then with the other algorithm
 (the interior point after the simplex, and vice versa). Since SMS++ 0.9.0,
 the last attempt is the primal simplex from scratch and without the

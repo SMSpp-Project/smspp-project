@@ -96,13 +96,19 @@ guarantee of fairness.
 
 <span id="rem-17-1"></span>**Remark 17.1.** The protocol gives no precedence
 to a waiting writer
-([`Block.h:2162-2235`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2162-2235)).
+([`Block.h:2162-2235`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2162-2238)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
 another thread then sleeps. A `read_lock()` on a `Block` that is already
 read-locked, instead, joins the readers at once without the mutex, since it
 only updates the count of the readers of its thread (under a short active wait
 on the atomic field that records the owner). Hence, a steady stream of overlapping readers
-can, in principle, keep a writer waiting indefinitely.
+can, in principle, keep a writer waiting indefinitely. A `read_lock()` on a
+`Block` that is write-locked by another thread, finally, sleeps on the mutex,
+and once woken up releases it at once and tries again, as `lock()` does when
+its attempt fails; the mutex is then taken again only by whoever gets the
+`Block` (possibly this same reader, if it is the first one). Before SMS++
+0.9.0 the reader tried again holding the mutex, which it then locked a second
+time from the same thread, and therefore it could block itself forever.
 
 The immediacy of [Lemma 8.3](08-modification-janus.md#lem-8-3) does not
 depend on the locks, but it holds for one thread at a time. A change made by a

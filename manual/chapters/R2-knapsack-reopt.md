@@ -111,9 +111,16 @@ of the memory of the Solver. Then, `compute()` adds to the value the profit
 of the items preprocessed at 1, and fills the continuous items, if any, by a
 greedy algorithm on the capacity left by each entry of $L_N$. The index
 $i_0$, i.e., the first item whose data the pending `Modification`s change, is
-set to 0 by a larger capacity, a smaller weight (given by range; given by
-subset, only a smaller negative weight), an item no longer fixed, a change of
-the integrality and a change of the sense of the objective. It is set to $N$
+set to 0 by a larger capacity, an item no longer fixed, a change of the
+integrality and a change of the sense of the objective; furthermore,
+`preprocessing()` sets it to 0 whenever the residual capacity (the capacity
+minus the weights of the items fixed, or preprocessed, to 1) is larger than
+that of the stored slices, whatever made it grow (e.g., a lighter item fixed
+or preprocessed to 1), so that the hypothesis $C' \le C$ of [Lemma
+R2.1](R2-knapsack-reopt.md#lem-R2-1) is checked on its actual value (since
+SMS++ 0.9.0; before, $i_0$ was set to 0 by a smaller weight given by range,
+and only by a smaller negative one given by subset, and a positive weight
+made smaller by subset could make the restart inexact). It is set to $N$
 by a capacity that does not grow, with no other change; the recursion then
 restarts from the stored slice of index $\lfloor N / s \rfloor s$, which is
 $L_N$ itself when $s$ divides $N$ (as with `dblReopt` 0 or 1). As we now
@@ -152,8 +159,7 @@ entry cannot lead to a better solution); indeed, the entry of $L'$ at $j$
 still depends only on the entries of $L$ at the weights up to $j$. Note that
 [Lemma R2.1](R2-knapsack-reopt.md#lem-R2-1) does not necessarily hold if the
 residual capacity grows, since the items that were preprocessed as too heavy
-may then enter the slices before $i_0$; this is why the changes listed above
-set $i_0 = 0$.
+may then enter the slices before $i_0$; this is why $i_0$ is then set to 0.
 
 The parameter `intBoundPrune` (since SMS++ 0.9.0, 0 by default) turns
 [Algorithm R2.1](R2-knapsack-reopt.md#alg-R2-1) into a branch-and-bound on

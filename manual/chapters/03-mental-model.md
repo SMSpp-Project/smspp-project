@@ -310,7 +310,9 @@ the `Configuration` passed to `generate_abstract_variables()`):
   facility, carrying the capacity constraint of the facility, its
   transportation variables and its design variable, while the
   `Block` itself only carries the constraints that link the
-  sub-`Block`s (those that satisfy the customers);
+  sub-`Block`s (those that satisfy the customers and, since SMS++ 0.9.0,
+  the optional bound on the number of open facilities, as the natural and
+  the "Benders friendly" formulations do);
 - two *Benders* formulations (values 2 and 3, `BenForm`), in which the
   abstract representation only has the design variables $y_i$ and a
   single continuous epigraphic variable $v$, while the transportation
