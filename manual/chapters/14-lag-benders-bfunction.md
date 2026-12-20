@@ -330,11 +330,25 @@ from the curvature of the dual function and from the range of the
 subgradient along each multiplier, 4 and 5 from the current multipliers, and
 6 from the duals in the file `strRowScaleFile`
 ([`LagrangianDualSolver.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h),
-`intRowScaling`). Together with the diagonal metric that `BundleSolver`
-can update at the serious steps (`intMetricUpd` > 0,
-[§19.3](19-nondifferentiable.md#sec-19-3)),
-the structural scaling gives the best results that we have on the
-Lagrangian dual of the fixed-charge network design problem.
+`intRowScaling`). Whichever factors `intRowScaling` gives, they can also
+change while the inner `:Solver` runs (`intRowScalingGrp` > 0, since SMS++
+0.9.0): every `intRowScalingGrpIter` iterations, for each group $g$ of
+relaxed constraints, $D_g$ is the distance travelled by its multipliers since
+`compute()` started and $Q_g$ the sum of the squares of their subgradients,
+both in the space of the inner `:Solver`, and the factors of $g$ are
+multiplied by $(D_g^2 / Q_g)^{1/4}$, normalized to keep their geometric mean,
+when one of these numbers is beyond `dblRowScalingGrpThr` (1.2) or below its
+inverse. This is the group version of the diagonal $\alpha_i =
+\sqrt{ | \lambda^*_i | / G_i }$ that minimizes the complexity bound of the
+method, estimated online; the inner `:Solver` is then registered again and
+starts from its stability centre in the new space, keeping its algorithmic
+parameters (bits 0 and 1 of `intRstAlg` for a `BundleSolver`, which then
+keeps $t$). The residuals of the easy components of a `BundleSolver` are
+taken at the solution of its master problem. Together with the diagonal
+metric that `BundleSolver` can update at the serious steps
+(`intMetricUpd` > 0, [§19.3](19-nondifferentiable.md#sec-19-3)), the structural scaling,
+possibly changed online by groups, gives the best results that we have on
+the Lagrangian dual of the fixed-charge network design problem.
 
 The output is a dual bound and a *convexified* primal solution, i.e.,
 the convex combination of inner solutions given by the multipliers of
