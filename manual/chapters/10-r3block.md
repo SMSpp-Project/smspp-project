@@ -452,11 +452,12 @@ has no effect, and `nullptr` takes away a `Variable` given by this method,
 which gives back the plain copy (a size `Variable` owned or kept from the
 mirrored `Block` cannot be taken away, and `false` is returned). Note that
 `mirror()` keeps the size `Variable` of the mirrored `Block`, if any, i.e.,
-its copy if the `Block` owns it and the same `Variable` if the `Block` is an
-`AbstractBlock` that has been given one, and that `get_given_size_variable()`
-returns the size `Variable` of the copy, given or kept. The size `Variable`
-given to another `:Block` cannot be read through the base class, and it is
-not kept. Since each scaled row is the original one with its sides multiplied by
+its copy if the `Block` owns it and the same `Variable` if the `Block` has
+been given one, which `Block::get_given_size_variable()` returns for every
+`:Block` (since SMS++ 0.9.0; e.g., the multiplier lambda of a
+`PolyhedralFunctionBlock`), and that `get_given_size_variable()` of the copy
+returns the size `Variable` of the copy, given or kept. Since each scaled row
+is the original one with its sides multiplied by
 $v$, for $v > 0$ a point $x$ is feasible for the original if and only if $v x$
 is feasible for the sized copy, whose feasible region is therefore the
 perspective of the original one (on which, e.g., a capacity-expansion master

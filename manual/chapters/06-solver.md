@@ -596,7 +596,13 @@ kept from the previous solve (`limits/maxorigsol`), since otherwise the LP
 that SCIP solves is not the one whose duals are required; setting it back to
 0, its default, gives all of them their defaults in SCIP (since SMS++ 0.9.0;
 before, setting it to any value, 0 included, switched them off). Without
-it, `has_dual_solution()` throws `std::runtime_error`. Note that "convex QP" includes the Linear Programs, since the
+it, `has_dual_solution()` and (since SMS++ 0.9.0) `get_dual_solution()`
+throw `std::runtime_error`. Since SMS++ 0.9.0, a back-end that has no dual
+solution to give (`SCIPMILPSolver` when SCIP says so, `HiGHSMILPSolver`
+after a MIP) throws `std::logic_error` in `get_dual_solution()` rather than
+writing in the `Block` duals that mean nothing, and `HiGHSMILPSolver` does
+the same in `get_var_solution()` when it has no solution. Note that "convex QP"
+includes the Linear Programs, since the
 Hessian is only required to be positive semidefinite, save for three
 classes: `QPMADMILPSolver` and `QuadProgMILPSolver` need it positive
 definite, and on a Linear Program they end with `kError` unless it is

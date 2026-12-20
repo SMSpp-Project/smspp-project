@@ -72,7 +72,10 @@ functionality is not needed:
   is in a separate library (`SMS++::BundleSolverML`,
   `SMS++::LagrangianDualSolverML` and `SMS++::SATBlockML`, respectively),
   built only if Torch is found, and hence a program that does not use
-  them does not load Torch;
+  them does not load Torch (with the makefiles too, since SMS++ 0.9.0,
+  where `BundleSolverML` and `LagrangianDualRelaxationSolverML` are the
+  plugins `libBundleSolverML` and `libLagrangianDualSolverML` of their
+  modules);
 - the SDDP battery of the tests of `InvestmentBlock` writes its
   instances by a Python script through `ncgen`, the tool of netCDF
   (`netcdf-bin` on Debian and Ubuntu, which the installation script
@@ -277,11 +280,13 @@ run as `make -f makefile-lib` in `SMS++/lib/`, into `SMS++/lib/libSMS++.a`.
 With `SMSppMOD` set (e.g., `make SMSppMOD=1`), `clang++` 16 or
 later builds the C++20 modules as well
 ([`SMS++/lib/makefile-mod`](https://gitlab.com/smspp/smspp/-/blob/develop/lib/makefile-mod)),
-while the libraries of the modules are plugins with CMake only; the
+and, since SMS++ 0.9.0, the library of each module other than the core is
+a plugin as with CMake, its table being in `SMS++/obj/`, as are the
 classes that wrap an optional external library (e.g., the back-ends of
-`MILPSolver`) are plugins with the makefiles as well (since SMS++ 0.9.0),
-wherever the objects of their module go in its shared library (see
-[§18.8](18-factories-netcdf.md#sec-18-8)).
+`MILPSolver`) wherever the objects of their module go in its shared
+library (see [§18.8](18-factories-netcdf.md#sec-18-8)), while a program
+that calls `SMSppSOload` after `SMSppSOlib` links only the core and the
+modules whose classes it names, the others being loaded by the factory.
 
 The dependencies between modules rest on three include files that the
 modules other than the core provide in their root directory. Of these, the

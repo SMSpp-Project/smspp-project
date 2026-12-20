@@ -810,7 +810,7 @@ $x$ can make unsatisfiable carry a slack with a large cost) needs none.
 
 The `BendersDecompositionSolver` is a `CDASolver` that, attached to a suitably
 structured `Block` $(B)$, builds and solves its Benders decomposition
-([`BendersDecompositionSolver.h:122-313`](https://gitlab.com/smspp/bendersdecompositionsolver/-/blob/develop/include/BendersDecompositionSolver.h#L122-313)).
+([`BendersDecompositionSolver.h:122-333`](https://gitlab.com/smspp/bendersdecompositionsolver/-/blob/develop/include/BendersDecompositionSolver.h#L122-333)).
 The `Block` is assumed to encode
 
 $$
@@ -850,10 +850,10 @@ default, which means that the root is the master, that each sub-`Block` of it
 is a subproblem, and that each `ColVariable` of the root is complicating.
 These defaults are used by the test `test_bds.cpp` of
 `TwoStageStochasticBlock` and by the option `-k` of `smspp_tssb_solver` (whose
-`TSSBSCfg-BDS.txt`, since the next release, solves the master and the
-subproblems by HiGHS), both on the form that a `TwoStageStochasticBlock` gives
-through
-`get_Benders_form()`, while the test of `AbstractBlock` sets them
+`TSSBSCfg-BDS.txt`, since SMS++ 0.9.0, solves the master by the cutting-plane
+method of Kelley of a `BundleSolver`, whose master problem HiGHS solves, and
+the subproblems by HiGHS), both on the form that a `TwoStageStochasticBlock`
+gives through `get_Benders_form()`, while the test of `AbstractBlock` sets them
 (`BSPar-BDS-Keep.txt`). The `:Solver` then finds, in each subproblem, the rows
 that are linear in $x$, takes the term $F^k x$ out of them (recording $F^k$),
 and builds one `BendersBFunction` per subproblem. The master is assembled
@@ -861,11 +861,18 @@ differently in the two regimes, since they add different things to $(B)$. In
 the MILP regime the master is a `Block` of the `:Solver`, holding the epigraph
 `Variable`s and the cuts, in which $(B)$ is grafted as the only sub-`Block`,
 and any `Block` can be the root. In the convex regime the value functions are
-carried by sub-`Block`s of the `Block` that holds the $x$, i.e., $(B)$ if it
-is an `AbstractBlock`, and otherwise the copy of its abstract representation
-([§10.4](10-r3block.md#sec-10-4)). In both regimes the subproblems stay in
-$(B)$, inside their `BendersBFunction`s, and they are declared excluded to the
-`:Solver` of the master (`Solver::set_excluded_blocks()`).
+carried by sub-`Block`s of the `Block` that holds the $x$, which (since SMS++
+0.9.0) is always the copy of the abstract representation of $(B)$
+([§10.4](10-r3block.md#sec-10-4)), the sub-`Block`s that `vintMasterBlock`
+keeps in the master being copied into its root (the argument `flat` of
+`AbstractBlock::mirror()`). Thus, what the master `:Solver` changes in the
+copy reaches no other `Solver` of $(B)$, the solution and the dual values are
+written back into $(B)$, and a change of $(B)$ out of the subproblems made in
+between two calls to `compute()` is made to the copy as well
+(`AbstractBlock::mirror_forward_Modification()`), one that the copy cannot
+follow having the reformulation done again. In both regimes the subproblems
+stay in $(B)$, inside their `BendersBFunction`s, and they are declared excluded
+to the `:Solver` of the master (`Solver::set_excluded_blocks()`).
 
 *The convex regime* (`int_BDSlv_Regime` 0, the default). The `Objective` of
 the master is $d(x) + \sum_k v^k(x)$, the $v^k$ entering as `C05Function`s,
@@ -874,20 +881,45 @@ and the master is handed to a `CDASolver` of the bundle family
 cutting-plane method by asking the `BendersBFunction`s for linearizations
 ([van Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016)). With
 continuous $x$ this solves $(O')$; with integer $x$, it solves either its
-continuous relaxation or, with a `BundleSolver` that keeps them integer, the
-stabilized decomposition over the integer $x$.
+continuous relaxation or, with a `BundleSolver` that keeps them integer
+(`intIntVars` 1), the stabilized decomposition over the integer $x$. Since
+SMS++ 0.9.0 this is the one path of the `:Solver`, used by all the
+configurations of the tests. The cutting-plane method of [Kelley
+1960](Z-bibliography.md#ref-kelley1960) is a `BundleSolver` with no
+stabilization and the primal master (`intMPStbl` 3, `intMPPrimal` 1), which
+evaluates all the components at each iteration (`dblMinNrEvls` $-1$), never
+discards a linearization, and stops when the value at the stability center
+exceeds the minimum of the model by at most `dblRelAcc` times $\max\{1,
+|f|\}$ (cf. [Chapter 19](19-nondifferentiable.md#ch-19)). The trust region of
+the MILP regime is then the `intMPStbl` 4 of the `BundleSolver`, the single
+cut the aggregation of its components, and the cap on the rounds its
+`intMaxIter`; hence, the parameters of the MILP regime alone
+(`int_BDSlv_CutType` 1, `int_BDSlv_MaxRounds`, `int_BDSlv_CutNorm`,
+`dblTRRadius` and `int_BDSlv_Pareto` 2) are refused in the convex regime by an
+exception, instead of being silently ignored. We remark that the epigraph
+`Variable`s of the MILP regime are nonnegative, which bounds the first master
+when the value functions are known to be nonnegative; in the convex regime
+the same bound is given by `dblSubLB` 0, and without it a component with no
+linearization yet gets a fictitious lower bound
+(`BundleSolver::sync_fictitious_LB()`). Also, the stopping test is (in
+practice) absolute for values below 1, and it may not go below the accuracy to
+which the master problem is solved: on the levels of an `HQPBlock`, whose
+values are of the order of $10^{-4}$ and whose master problem is solved to
+$10^{-9}$, a `dblRelAcc` below about $3 \cdot 10^{-8}$ makes the method stop
+with `kLowPrecision`.
 
-*The MILP regime* (`int_BDSlv_Regime` 1). The master is a MILP with one
-epigraph `Variable` $\eta^k$ per subproblem (`int_BDSlv_CutType` 0, the
-multi-cut default) or a single one for their sum (`int_BDSlv_CutType` 1),
-solved by a `:MILPSolver`, and the cuts are added to it as dynamic
-`Constraint`s by the following loop
-([Baena et al. 2020](Z-bibliography.md#ref-baena2020)). On continuous $x$,
-with a master that is an LP or a convex QP, it is the cutting-plane method
-([Kelley 1960](Z-bibliography.md#ref-kelley1960)). In it, $f(x) = d(x) +
-\sum_k v^k(x)$ is the objective of $(O')$, and the box $\| x - c \|_\infty
-\le \delta$ around a center $c$ is the *trust region*, used only if
-`dblTRRadius` is positive.
+*The MILP regime* (`int_BDSlv_Regime` 1). It is still needed by the cuts that
+are not linearizations of a value function, i.e., the combinatorial cut and
+the unified cut below, which the convex regime cannot give to its master
+`:Solver`. The master is a MILP with one epigraph `Variable` $\eta^k$ per
+subproblem (`int_BDSlv_CutType` 0, the multi-cut default) or a single one for
+their sum (`int_BDSlv_CutType` 1), solved by a `:MILPSolver`, and the cuts are
+added to it as dynamic `Constraint`s by the following loop ([Baena et al.
+2020](Z-bibliography.md#ref-baena2020)). On continuous $x$, with a master that
+is an LP or a convex QP, it is the cutting-plane method ([Kelley
+1960](Z-bibliography.md#ref-kelley1960)). In it, $f(x) = d(x) + \sum_k v^k(x)$
+is the objective of $(O')$, and the box $\| x - c \|_\infty \le \delta$ around
+a center $c$ is the *trust region*, used only if `dblTRRadius` is positive.
 
 <span id="alg-14-1"></span>**Algorithm 14.1** (the cut loop of the MILP
 regime, with the trust region).
@@ -956,22 +988,22 @@ needs all of them to be binary; it is the weakest form of the combinatorial
 Benders cuts of [Codato and Fischetti 2006](Z-bibliography.md#ref-codato2006),
 which restrict it to the `Variable`s of a minimal infeasible subsystem, and
 it requires nothing of the `:Solver`, but it is much weaker, and it is
-rejected in the convex regime, where it is not a linearization. With 3, it is
-the cut of the phase one of a
-replica of the subproblem, as in [Lemma
-14.4](14-lag-benders-bfunction.md#lem-14-4), made by `AbstractBlock::mirror()`
-and solved by the `BlockSolverConfig` in `strPhaseOneBSC` (since SMS++ 0.9.0;
-that of the subproblems if empty); the Farkas certificate is asked for only if
-this cut does not cut off $\hat x$. The multipliers of the phase one are
+rejected in the convex regime, where it is not a linearization. With 3, in
+both regimes, it is the cut of the phase one of a replica of the subproblem, as
+in [Lemma 14.4](14-lag-benders-bfunction.md#lem-14-4), made by
+`AbstractBlock::mirror()` and solved by the `BlockSolverConfig` in
+`strPhaseOneBSC` (since SMS++ 0.9.0; that of the subproblems if empty); the
+Farkas certificate is asked for only if this cut does not cut off $\hat x$ (in
+the convex regime since SMS++ 0.9.0, through the argument `first` of
+`BendersBFunction::set_phase_one()`). The multipliers of the phase one are
 bounded by the costs of its slacks, which are therefore the normalization that
-selects the cut ([Fischetti et al.
-2010](Z-bibliography.md#ref-fischetti2010)), and `int_BDSlv_PhaseOneWeights`
-chooses them: 1 for each slack (0, the default), the inverse of the 2-norm of
-the coefficients of its row (1), which makes the cut independent of the
-scaling of the rows, or a single slack for all the rows, weighted by the row
-sums of the mapping (2). Also, `int_BDSlv_CutNorm` scales a feasibility cut by
-the 1-norm (1), the 2-norm (2) or the largest (3) of its coefficients, or not
-at all (0, the default).
+selects the cut ([Fischetti et al. 2010](Z-bibliography.md#ref-fischetti2010)),
+and `int_BDSlv_PhaseOneWeights` chooses them: 1 for each slack (0, the
+default), the inverse of the 2-norm of the coefficients of its row (1), which
+makes the cut independent of the scaling of the rows, or a single slack for all
+the rows, weighted by the row sums of the mapping (2). Also,
+`int_BDSlv_CutNorm` scales a feasibility cut by the 1-norm (1), the 2-norm (2)
+or the largest (3) of its coefficients, or not at all (0, the default).
 
 We remark that the presolve of the `:Solver` of the subproblems has to be
 switched off if Farkas cuts are wanted, since a presolve that detects the
@@ -991,25 +1023,32 @@ per round in the one-step form of [Papadakos
 function at a *core point* $x^\circ$. The core point starts where the $x$ are
 when the loop starts, and after each round that adds cuts it moves towards the
 incumbent, $x^\circ \leftarrow x^\circ + \beta (\hat x - x^\circ)$, with
-$\beta$ = `dbl_BDSlv_CoreMove` (0.5 by default). The two questions that the
-classical decomposition poses to a subproblem (is it feasible, and what is its
-value function) can also be answered together, by one cut-generating problem
-whose cut is a feasibility cut or an optimality cut according to the solution
-([Fischetti et al. 2010](Z-bibliography.md#ref-fischetti2010)). With
-`int_BDSlv_Unified` 1 this problem is the phase one with the epigraph row
-$c^k(y^k) \le \eta^k$ added, whose slack costs `dbl_BDSlv_EpiWeight` (1 by
-default). Since the multipliers are bounded by the costs, the ratio of this
-weight to those of the coupling rows decides how strong the cut is, and on a
-model whose `Objective` and coupling rows are measured in different units it
-has to be set accordingly. With `int_BDSlv_Unified` 2, the *deepest* cut, the
-normalization bounds the coefficients of the cut instead of the multipliers,
-and the cut is the one whose $\ell_1$ distance from $(\hat x, \hat \eta)$ is
-largest, with no weight to tune. Both require the MILP regime and the
-multi-cut aggregation. With either of them, `int_BDSlv_Pareto` 2 (which is
-rejected otherwise) separates the unified cut once per round at the incumbent
-moved towards the core point by the step `dbl_BDSlv_ParetoMu` (0.1 by
-default), which gives a nondominated cut with one problem per subproblem
-([Sherali and Lunday 2013](Z-bibliography.md#ref-sherali2013)).
+$\beta$ = `dbl_BDSlv_CoreMove` (0.5 by default). In the convex regime (since
+SMS++ 0.9.0) the cut at the core point is that of a replica of the subproblem
+whose active `Variable`s hold $x^\circ$, which the value function gives to
+the master `:Solver` as one more linearization after that of the `:Solver` of
+the subproblem (`BendersBFunction::set_pareto()`); the configuration of the
+master has then to ask for two linearizations per component and iteration
+(`intBPar3` 2 of a `BundleSolver`, as in `BDSMCfg-Pareto.txt` of the tests of
+`AbstractBlock`). The two questions that the classical decomposition poses to a
+subproblem (is it feasible, and what is its value function) can also be
+answered together, by one cut-generating problem whose cut is a feasibility cut
+or an optimality cut according to the solution ([Fischetti et al.
+2010](Z-bibliography.md#ref-fischetti2010)). With `int_BDSlv_Unified` 1 this
+problem is the phase one with the epigraph row $c^k(y^k) \le \eta^k$ added,
+whose slack costs `dbl_BDSlv_EpiWeight` (1 by default). Since the multipliers
+are bounded by the costs, the ratio of this weight to those of the coupling
+rows decides how strong the cut is, and on a model whose `Objective` and
+coupling rows are measured in different units it has to be set accordingly.
+With `int_BDSlv_Unified` 2, the *deepest* cut, the normalization bounds the
+coefficients of the cut instead of the multipliers, and the cut is the one
+whose $\ell_1$ distance from $(\hat x, \hat \eta)$ is largest, with no weight
+to tune. Both require the MILP regime and the multi-cut aggregation. With
+either of them, `int_BDSlv_Pareto` 2 (which is rejected otherwise) separates
+the unified cut once per round at the incumbent moved towards the core point by
+the step `dbl_BDSlv_ParetoMu` (0.1 by default), which gives a nondominated cut
+with one problem per subproblem ([Sherali and Lunday
+2013](Z-bibliography.md#ref-sherali2013)).
 
 *Giving the `Block` back.* The reformulation is a change of $(B)$, since the
 $x$ are taken out of the `Constraint`s of the subproblems and, in the MILP
@@ -1045,15 +1084,19 @@ subproblem is read off the dual solution of the master of the inner
 value of the subproblem that is exact at its optimum, hence its duals of the
 rows that couple the subproblem to the master above give a linearization of
 that value, as for a linear program, provided that the master is
-continuous. Since SMS++ 0.9.0 the MILP regime gives this dual solution, its
-duals of the rows of $(B)$ divided by the weight of the `Objective` of
-$(B)$ in the master, as the bounds are; the inner `:Solver` keeps its
-reformulation (`int_BDSlv_Restore` 0), or the master would be gone when the
-dual solution is asked for, and the subproblems of the deepest level are
-solved as linear programs. The configurations `BSPar-NBDS.txt` (two levels)
-and `BSPar-NBDS-4.txt` (one per level of four stages) of the suite
-`tests/TwoStageStochasticBlock` are examples, used by `batch-planning` of
-the suite `tests/MultiStageStochasticBlock`.
+continuous. Since SMS++ 0.9.0 both regimes give this dual solution: the MILP
+one its duals of the rows of $(B)$ divided by the weight of the `Objective` of
+$(B)$ in the master, as the bounds are, and the convex one the duals that the
+`:Solver` of the master problem of the `BundleSolver` writes in the rows of
+the copy of $(B)$, which are written back into $(B)$. The inner `:Solver`
+keeps its reformulation (`int_BDSlv_Restore` 0), or the master would be gone
+when the dual solution is asked for, its copy following the sides of the
+coupling rows that the value function above changes at each evaluation, and
+the subproblems of the deepest level are solved as linear programs. The
+configurations `BSPar-NBDS.txt` (two levels) and `BSPar-NBDS-4.txt` (one per
+level of four stages) of the suite `tests/TwoStageStochasticBlock` are
+examples, used by `batch-planning` of the suite
+`tests/MultiStageStochasticBlock`.
 
 <span id="tab-14-1"></span>**Table 14.1.** The parameters of
 `BendersDecompositionSolver` and their defaults.
@@ -1061,17 +1104,17 @@ the suite `tests/MultiStageStochasticBlock`.
 | Parameter | Default | Meaning |
 |---|---|---|
 | `int_BDSlv_Regime` | 0 | 0 convex master, 1 MILP master |
-| `int_BDSlv_CutType` | 0 | 0 multi-cut, 1 single-cut (MILP regime) |
+| `int_BDSlv_CutType` | 0 | 0 multi-cut, 1 single-cut (MILP regime; refused by the convex one) |
 | `int_BDSlv_FeasCut` | 1 | 0 always feasible, 1 Farkas, 2 combinatorial, 3 phase one |
-| `int_BDSlv_MaxRounds` | $+\infty$ | rounds of the cut loop of the MILP regime |
-| `int_BDSlv_Pareto` | 0 | 0 none, 1 core point, 2 perturbed incumbent |
-| `int_BDSlv_CutNorm` | 0 | scaling of the feasibility cuts |
+| `int_BDSlv_MaxRounds` | $+\infty$ | rounds of the cut loop of the MILP regime (refused by the convex one) |
+| `int_BDSlv_Pareto` | 0 | 0 none, 1 core point, 2 perturbed incumbent (MILP regime) |
+| `int_BDSlv_CutNorm` | 0 | scaling of the feasibility cuts (MILP regime) |
 | `int_BDSlv_PhaseOneWeights` | 0 | 0 unit, 1 row norms, 2 row sums, one slack |
 | `int_BDSlv_Unified` | 0 | 0 separate cuts, 1 unified, 2 deepest |
 | `int_BDSlv_Restore` | 0 | 1 gives $(B)$ back after each `compute()` |
 | `int_BDSlv_iBCopy` | 0 | reserved: any other value throws |
 | `intMaxThread` | 1 | threads for the subproblems of a round (0 one per core), for the attachment of their `:Solver`s and for the recovery |
-| `dblTRRadius` | 0 | initial radius of the trust region, 0 for none |
+| `dblTRRadius` | 0 | initial radius of the trust region of the MILP regime, 0 for none |
 | `dblCutTol` | $10^{-9}$ | relative violation for a cut to be added |
 | `dblSubLB` | $-\infty$ | global lower bound of each $v^k$ (convex regime; since SMS++ 0.9.0) |
 | `dbl_BDSlv_CoreMove` | 0.5 | step of the core point towards the incumbent |

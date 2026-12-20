@@ -519,7 +519,8 @@ per core, whose buffers may not fit under a limit on the address space
 (`ulimit -v`) of a machine with many cores.
 
 The shared library of every module is a plugin, whose table is written in the
-directory of the plugins of the build tree and next to the library, and is
+directory of the plugins of the build tree and next to the library (with the
+makefiles, since SMS++ 0.9.0, in `SMS++/obj/`, next to `libSMS++`), and is
 installed with it; a static library is no plugin. A library that nothing
 links becomes a plugin by `smspp_plugin( <target> )`, and a class that wraps
 an optional external library (e.g., a solver that may be missing) is put by

@@ -50,7 +50,7 @@ develops, together with two results on their decompositions that follow from
 | `PrimalProximalHeur` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
 | The nondifferentiable `:Solver`s (bundle, subgradient, Frank-Wolfe) | CFL / KskForm, `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | [§19](19-nondifferentiable.md#ch-19), [R4](R4-cfl-lagrangian.md#rec-R4), [§D.2](D-concept-block-map.md#sec-D-2) |
 | Benders cuts generated on the request of the master `:MILPSolver` | CFL / BenForm | [R5](R5-cfl-benders.md#rec-R5) |
-| `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
+| `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock`; the Benders forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
 | Writing a new `:Block`, `:Solver`, `:Modification` / `:Change` from scratch | `BinPackingBlock` (pedagogical) | Appendices [A](A-writing-block.md#app-A), [B](B-writing-solver.md#app-B), [C](C-writing-modification.md#app-C) |
 
 The table may be read in either direction, since a reader following a
@@ -145,7 +145,9 @@ that learns its branching rule while the branch-and-bound proceeds
 `SATBlock` with that module below. All three need Torch:
 each is in a separate library (`BundleSolverML`,
 `LagrangianDualSolverML`, `SATBlockML`), built only where Torch is
-found, which a program has to link in order to use them.
+found, which a program has to link in order to use them (with the
+makefiles, since SMS++ 0.9.0, the first two are plugins of their modules,
+loaded when they are asked for).
 
 *`BDMinQuadSolver`.* A `:Solver` of the primal `MasterProblemBlock` of
 `BundleSolver`, in the proximal and in the doubly stabilized forms, by
@@ -744,11 +746,14 @@ active-set method of DAQP
 ([Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022)). The hard rows are
 the first level of DAQP, and the rows of each level of the `HQPBlock` are soft
 constraints whose violation $s$ costs $\tfrac{1}{2} \| s \|^2$. After each
-level the slack of an equality row is fixed on both sides, and therefore the
-results are those of an `HQPSolver` with `intProxCenter` 0. The value 1
+level the slack of an equality row is fixed on both sides, up to the
+primal tolerance of DAQP (at the value itself, rows of the levels solved
+that put $x$ on the boundary of a hard row may make DAQP find the next level
+infeasible by rounding), and therefore the results are those of an
+`HQPSolver` with `intProxCenter` 0. The value 1
 makes `compute()` throw, as do nonzero `dblSlackTol` or `dblSlackRelTol`
 (since the regularization of DAQP has the same center at all the levels
-and the slacks are fixed exactly). It reads the data of the `HQPBlock`,
+and the slacks are fixed). It reads the data of the `HQPBlock`,
 not its abstract representation, and keeps the workspace of DAQP between
 two calls to `compute()`. Whenever the data of its linear rows change (e.g.,
 by `set_A()` or `set_hard_C()`), the `HQPBlock` issues a physical
@@ -1196,8 +1201,10 @@ SMS++ 0.9.0) gives the nested Benders form ([Birge
 1985](Z-bibliography.md#ref-birge1985)) of the whole tree, at any depth
 and in both the baked and the shared-tree formats, which give the same tree
 of `Block`s. A `BendersDecompositionSolver` on the root solves it with its
-subproblems solved by another one, and so on
-([§14.6](14-lag-benders-bfunction.md#sec-14-6)), and the
+subproblems solved by another one, and so on, each in the convex regime and
+keeping its reformulation, the copy that is its master following the sides
+of the rows that the value function of the level above changes at each
+evaluation ([§14.6](14-lag-benders-bfunction.md#sec-14-6)), and the
 leaves go back to the `MultiStageStochasticBlock` with
 `give_back_Benders_form()`.
 

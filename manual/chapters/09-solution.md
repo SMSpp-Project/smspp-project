@@ -350,7 +350,8 @@ otherwise. The reduced cost of a column with no `OneVarConstraint` at all is
 lost, as the bounds of its type hold no dual value (see below), and so is
 that of a fixed column with no `OneVarConstraint` whose two sides equal its
 value; however, if the parameter `intThrowReducedCostException` is nonzero
-(as it is by default), `write_dual_solution()` throws instead, in the first
+(it is 0 by default since SMS++ 0.9.0), `write_dual_solution()` throws instead,
+in the first
 case when the column has a finite nonzero bound and in the second when its
 value is nonzero. For a dual direction (a certificate
 of infeasibility), the values written for the columns are rather those of
