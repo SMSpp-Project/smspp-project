@@ -35,6 +35,12 @@ copy is given by `FETCHCONTENT_SOURCE_DIR_FASTFLOW`. A release
 tarball, instead, carries FastFlow in its `third-party/` directory,
 together with the RECORD code of `BinaryKnapsackBlock` and with the
 PBeFS and ADS described below, and hence its build fetches nothing.
+Each of these sources is pinned at the same commit, or release, in all
+the places that name it (the `cmake/` of the modules, the recipes of
+`packaging/`, the vcpkg registry), which
+`packaging/third_party.py check` compares and
+`packaging/third_party.py bump` moves together (since SMS++ 0.9.0; see
+`packaging/README.md`).
 
 Beyond the core, the individual modules require optional
 dependencies, each of which can be omitted if the corresponding
