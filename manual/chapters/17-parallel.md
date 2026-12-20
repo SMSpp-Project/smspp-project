@@ -274,10 +274,11 @@ is set by whoever drives it (`set_members_at_once()`).
   of `BundleSolver`;
 - `BranchAndXSolver` explores the tree with several workers, each on a
   private copy of the `Block`, when it searches depth-first and
-  `intMaxThread` is not 1, and with `intTreeExplorer` = `PBeFS` (since SMS++
-  0.9.0) the branch-and-bound of PBeFS explores it on `intMaxThread` workers
-  whatever the strategy. Besides, `intThreadForDifferentSolvers` runs the
-  `:Solver`s of one node concurrently ([§16.10](16-change.md#sec-16-10));
+  `intMaxThread` is not 1, and with `intTreeExplorer` = `SchemeExplorer`
+  (since SMS++ 0.9.0) a parallel branch-and-bound scheme explores it on
+  `intMaxThread` workers whatever the strategy. Besides,
+  `intThreadForDifferentSolvers` runs the `:Solver`s of one node
+  concurrently ([§16.10](16-change.md#sec-16-10));
 - `ThermalUnitDPSolver` of UCBlock solves the economic dispatches of the
   different on nodes of its graph, which are independent, on a pool of
   threads that it keeps (an executor). This happens when `intMaxThread` is not 1

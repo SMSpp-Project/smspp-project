@@ -1200,8 +1200,8 @@ kept for each open node, which may still be "large" for a bundle method. In
 the parallel exploration a node of the pool carries the `State` saved when
 it was evaluated, and the worker claiming it gives that `State` to its
 `:RelaxationSolver`s before each child of the node. Within the depth-first
-recursion of a worker nothing is saved, and the branch-and-bound of PBeFS
-uses no `State`. Since a `State` is only a warm start
+recursion of a worker nothing is saved, and the parallel branch-and-bound
+schemes use no `State`. Since a `State` is only a warm start
 ([§17.3](17-parallel.md#sec-17-3)), one that a `:Solver` refuses is ignored;
 whatever the `:Solver` does with it, the bounds stay valid, and only the
 time of the evaluations (possibly) changes.
@@ -1232,18 +1232,18 @@ from there with the exploration and the number of workers that are set. A
 `Change`
 whose class cannot read back what it writes (say, a `GroupChange`) makes
 `compute()` throw `std::logic_error`, the frontier staying in memory, and the
-`State`s of the nodes are not written. The branch-and-bound of PBeFS keeps no
-frontier.
+`State`s of the nodes are not written. The parallel branch-and-bound schemes
+keep no frontier.
 
-*The branch-and-bound of PBeFS.* With `intTreeExplorer` = `PBeFS` (1) the tree
-is explored by the parallel branch-and-bound of
-[PBeFS](https://github.com/dmeoli/PBeFS) (since SMS++ 0.9.0), on
+*The parallel branch-and-bound schemes.* With `intTreeExplorer` =
+`SchemeExplorer` (1) the tree is explored by a parallel branch-and-bound
+scheme (since SMS++ 0.9.0), on
 $K$ workers for $K$ = `intMaxThread` (one per core with 0), each with a copy
 of the `Block` and a set of inner `:Solver`s, while the strategy, the bounding
 protocol, the tolerances and the budgets are those of the serial exploration;
 `intReoptimize` is ignored, and the tree is kept across `compute()` calls only
-with `intPBeFSIncremental` (see below). The scheme by which the workers share
-the open nodes is named by `strPBeFSScheme`, and it is any of those of PBeFS.
+with `intBnXIncremental` (see below). The scheme by which the workers share
+the open nodes is named by `strBnXScheme`.
 Among the best-first ones, `sequential` has one worker, `shared` one queue
 for all, `distributed` a queue per worker, `deterministic` proceeds by
 synchronous rounds, `selfsplit` gives each worker its share of a sampling of
@@ -1255,11 +1255,11 @@ within a window of the best bound it sees and handing the others to the
 pool; finally, `depthbounded`, `budget`, `stackstealing` and `ordered` are
 the depth-first skeletons of [Archibald et al.
 2018](Z-bibliography.md#ref-archibald2018).
-The spawn depth and the budget of the latter are `intPBeFSSpawnDepth` and
-`intPBeFSBudget`, while `intPBeFSSplitShared` makes the workers of
-`selfsplit` share their incumbent. With `vintPBeFSRace` the search
+The spawn depth and the budget of the latter are `intBnXSpawnDepth` and
+`intBnXBudget`, while `intBnXSplitShared` makes the workers of
+`selfsplit` share their incumbent. With `vintBnXRace` the search
 starts with a race, one worker for each of the strategies given exploring the
-tree from the root for at most `intPBeFSRaceNodes` nodes, after which the
+tree from the root for at most `intBnXRaceNodes` nodes, after which the
 scheme goes on from the open nodes of the racer with the best bound; the
 workers but the first may have inner `:Solver`s configured otherwise, by the
 files of `vstrWorkerBlockSolverConfigurationFile`. Which scheme is best
@@ -1270,39 +1270,42 @@ its subtree, and on 16 workers it was about three times as fast as `shared`;
 for this reason it is the default, while on the generalized assignment, whose
 nodes take a tenth of a second, the moves are negligible and `shared` was
 better. An evaluation that fails (i.e., whose status ends the serial
-exploration) is reported to PBeFS as an error, which stops the search, and
-`compute()` returns the status of the failure (`kError` if PBeFS aborts for
+exploration) is reported to the scheme as an error, which stops the search,
+and `compute()` returns the status of the failure (`kError` if the scheme
+aborts for
 another reason), with the incumbent found so far and no bound. With the eager
 protocol, a child whose evaluation fails is given to the search with the
 bound of its father, instead of being dropped, and therefore the search
 reaches it
-(since SMS++ 0.9.0; before, a failed node was given to PBeFS as infeasible,
+(since SMS++ 0.9.0; before, a failed node was given to the scheme as
+infeasible,
 and the search went on).
 
 In the schemes `sequential`, `shared` and `affinity` the open nodes can also
-be chosen by their locality (`intPBeFSLocality` = 1, since SMS++ 0.9.0). For
+be chosen by their locality (`intBnXLocality` = 1, since SMS++ 0.9.0). For
 a maximization with incumbent value $\bar{z}$, let $g$ =
-`dblPBeFSLocalityGap` and let $D^{\max}$ be the best bound of the open nodes;
+`dblBnXLocalityGap` and let $D^{\max}$ be the best bound of the open nodes;
 among the open nodes $\nu$ of the window
 $D(\nu) \geq D^{\max} - g (D^{\max} - \bar{z})$, which holds only the nodes
 of the best bound while there is no incumbent, a worker extracts the one
 whose path from the node it has evaluated last has the fewest `Change`s,
 i.e., the one that moves its inner `:Solver`s the least. To this end it looks
-at no more than `intPBeFSLocalityScan` nodes in the queue of `sequential`,
-and at no more than `intPBeFSLocalityLockedScan` in the queues under a lock
-(that of `shared` and the pool of `affinity`), where the default 1 of PBeFS
+at no more than `intBnXLocalityScan` nodes in the queue of `sequential`,
+and at no more than `intBnXLocalityLockedScan` in the queues under a lock
+(that of `shared` and the pool of `affinity`), where the default 1
 leaves the order to the bound alone. The ties of the bound go to
-the deeper node and then to the last one pushed (`intPBeFSTiesByDepth`), the
+the deeper node and then to the last one pushed (`intBnXTiesByDepth`), the
 children of a node come out in the order of its branches, and with the eager
 protocol the value of a feasible solution that the evaluation of a child
-finds reaches the incumbent of PBeFS when the child is generated; hence,
+finds reaches the incumbent of the scheme when the child is generated; hence,
 `sequential` with one worker evaluates the nodes of the serial best-first
 exploration. `BranchAndXSolver` uses the commit of the branch `main` of
 PBeFS pinned by `BXS_PBEFS_COMMIT` (in `cmake/PBeFS.cmake`).
 
-*The tree kept by PBeFS.* With `intPBeFSIncremental` not 0 (0 by default,
-since SMS++ 0.9.0) the branch-and-bound of PBeFS keeps the leaves of its tree
-across `compute()` calls, by the `IncrementalBranchAndBound` of PBeFS, and a
+*The tree kept by the schemes.* With `intBnXIncremental` not 0 (0 by
+default, since SMS++ 0.9.0) the branch-and-bound of the schemes keeps the
+leaves of its tree across `compute()` calls, by an incremental
+branch-and-bound, and a
 new `compute()` passes it what each `Modification` received since the last
 one has changed, the `Modification`s being those that `keeps_tree()` accepts
 for the serial explorations. A change that may only shrink the feasible region
@@ -1317,7 +1320,8 @@ evaluated, as a difference from those of its father, so that a restriction
 of the bounds of a `ColVariable` concerns only the nodes whose bounds of it
 are not within the new ones. The incumbent stays, with its value computed
 again if the `Objective` has changed, when its `Solution` satisfies the
-changed `RowConstraint`s and the `Variable`s made integer; PBeFS then searches
+changed `RowConstraint`s and the `Variable`s made integer; the scheme then
+searches
 again only the leaves that the changes reopen, or the whole tree when these
 are more than the nodes of its last search from the root, and
 `get_kept_tree_repair()` gives the numbers of the leaves that the last
@@ -1345,26 +1349,31 @@ solve from scratch; the testers of `BinaryKnapsackBlock` and of
 | `intThreadForDifferentSolvers` | 1 | threads over the inner `:Solver`s of a node (positive) |
 | `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations); 2: the frontier is bounded again by `shifted_bound()` first (since SMS++ 0.9.0) |
 | `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit; a stopped solve is resumed by the next `compute()` (since SMS++ 0.9.0) |
-| `intMaxThread` (inherited) | 1 | $K > 1$: $K$ workers of the parallel depth-first exploration (with `DFS`) or of the branch-and-bound of PBeFS (with `intTreeExplorer` = `PBeFS`, whatever `intSolveMethod`), 0 one per core; ignored by the other explorations of `OwnExplorer` |
+| `intMaxThread` (inherited) | 1 | $K > 1$: $K$ workers of the parallel depth-first exploration (with `DFS`) or of the branch-and-bound schemes (with `intTreeExplorer` = `SchemeExplorer`, whatever `intSolveMethod`), 0 one per core; ignored by the other explorations of `OwnExplorer` |
 | `dblMaxTime` (inherited) | $+\infty$ | the time budget of the whole solve, in seconds |
 | `dblRelAcc` (inherited) | $10^{-6}$ | $\varepsilon_r$ of the pruning |
 | `dblAbsAcc` (inherited) | $+\infty$ (inactive) | $\varepsilon_a$ of the pruning |
 | `dblLwCutOff`, `dblUpCutOff` (inherited) | $-\infty$, $+\infty$ | the cutoff of a maximization (minimization), from which the exploration starts as from an incumbent; `kCutOff` if no solution is better (since SMS++ 0.9.0) |
 | `strNameOfBlockSolverConfigurationFile` | `""` | the file of the `BlockSolverConfig` of the inner `:Solver`s |
-| `intTreeExplorer` | `OwnExplorer` (0) | `PBeFS` (1): the tree explored by the branch-and-bound of PBeFS (since SMS++ 0.9.0) |
-| `strPBeFSScheme` | `"stealing"` | the scheme of PBeFS, any of those of PBeFS (since SMS++ 0.9.0) |
-| `intPBeFSSpawnDepth`, `intPBeFSBudget` | 0 (that of PBeFS) | the spawn depth and the budget of the depth-first skeletons of PBeFS (since SMS++ 0.9.0) |
-| `intPBeFSSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent (since SMS++ 0.9.0) |
-| `vintPBeFSRace`, `intPBeFSRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer (since SMS++ 0.9.0) |
+| `intTreeExplorer` | `OwnExplorer` (0) | `SchemeExplorer` (1): the tree explored by a parallel branch-and-bound scheme (since SMS++ 0.9.0) |
+| `strBnXScheme` | `"stealing"` | the scheme: `sequential`, `shared`, `distributed`, `deterministic`, `selfsplit`, `stealing`, `multiqueue`, `affinity`, `depthbounded`, `budget`, `stackstealing`, `ordered` (since SMS++ 0.9.0) |
+| `intBnXSpawnDepth`, `intBnXBudget` | 0 (the default of the scheme) | the spawn depth and the budget of the depth-first skeletons (since SMS++ 0.9.0) |
+| `intBnXSplitShared` | 0 | not 0: the workers of `selfsplit` share their incumbent (since SMS++ 0.9.0) |
+| `vintBnXRace`, `intBnXRaceNodes` | empty, 0 | the strategies of the race that starts the search, and the nodes of each racer (since SMS++ 0.9.0) |
 | `vstrWorkerBlockSolverConfigurationFile` | empty | the files of the `BlockSolverConfig`s of the workers but the first (since SMS++ 0.9.0) |
-| `intPBeFSLocality` | 0 | 1: the open nodes of `sequential`, `shared` and `affinity` chosen by their locality within a window of the best bound (since SMS++ 0.9.0) |
-| `dblPBeFSLocalityGap` | 0.25 | the width of the window, as a fraction of the gap (since SMS++ 0.9.0) |
-| `intPBeFSLocalityScan`, `intPBeFSLocalityLockedScan` | 16, 1 | the most nodes looked at in the queue of `sequential` and in the queues under a lock (since SMS++ 0.9.0) |
-| `intPBeFSTiesByDepth` | 1 | not 0: the ties of the bound go to the deeper node, then to the last pushed (since SMS++ 0.9.0) |
-| `intPBeFSIncremental` | 0 | not 0: the branch-and-bound of PBeFS keeps its tree across `compute()` calls and searches again only the leaves that the `Modification`s reopen (since SMS++ 0.9.0) |
+| `intBnXLocality` | 0 | 1: the open nodes of `sequential`, `shared` and `affinity` chosen by their locality within a window of the best bound (since SMS++ 0.9.0) |
+| `dblBnXLocalityGap` | 0.25 | the width of the window, as a fraction of the gap (since SMS++ 0.9.0) |
+| `intBnXLocalityScan`, `intBnXLocalityLockedScan` | 16, 1 | the most nodes looked at in the queue of `sequential` and in the queues under a lock (since SMS++ 0.9.0) |
+| `intBnXTiesByDepth` | 1 | not 0: the ties of the bound go to the deeper node, then to the last pushed (since SMS++ 0.9.0) |
+| `intBnXIncremental` | 0 | not 0: the branch-and-bound of the schemes keeps its tree across `compute()` calls and searches again only the leaves that the `Modification`s reopen (since SMS++ 0.9.0) |
 | `intNodeState` | 0 | not 0: the `State` of the `:RelaxationSolver`s saved at a node and given back before its children (since SMS++ 0.9.0) |
 | `strCheckpointFile` | `""` | the netCDF file to which a solve stopped by a budget writes its frontier (since SMS++ 0.9.0) |
 | `strRestartFile` | `""` | the netCDF file out of which the next `compute()` rebuilds the frontier and goes on (since SMS++ 0.9.0) |
+
+The parameters of the schemes had `PBeFS` where they now have `BnX`
+(e.g., `strPBeFSScheme`, `intPBeFSIncremental`): the old names are
+deprecated aliases of the new ones, both in the configuration files and as
+values of the enums of `BranchAndXSolver`.
 
 A new `BlockSolverConfig` replaces the inner `:Solver`s of the previous one.
 Giving `BranchAndXSolver` another `Block` drops all that belongs to the old

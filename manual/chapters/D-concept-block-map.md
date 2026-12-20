@@ -1611,8 +1611,8 @@ path relinking from the given start) and a `PrimalProximalHeur` whose primal
 recovery is a `RepairGeneralizedAssignmentSolver`. It also runs four
 `BranchAndXSolver`s, stopped after 10 nodes, whose nodes are solved by the
 `LagrangianDualRelaxationSolver`: the serial best-first exploration, the same
-with `intReoptimize` 1, and the branch-and-bound of PBeFS on 4 workers, with
-and without `intPBeFSIncremental`. That of `MultiKnapsackAssignBlock` has
+with `intReoptimize` 1, and a parallel branch-and-bound scheme on 4 workers,
+with and without `intBnXIncremental`. That of `MultiKnapsackAssignBlock` has
 instead two `BranchAndXSolver`s (since SMS++ 0.9.0), held to the interval of
 the `GRBMILPSolver`, which solve the problem themselves by a depth-first
 exploration whose nodes are solved by the `LagrangianDualRelaxationSolver` (in
