@@ -753,8 +753,10 @@ packaging:aur:
     - useradd -m builder
     - mkdir -p /tmp/pkg && cp packaging/aur/smspp-project/PKGBUILD /tmp/pkg/
     - chown -R builder /tmp/pkg
-    - su builder -c "cd /tmp/pkg && MAKEFLAGS=-j$(nproc)
-                     CMAKE_BUILD_PARALLEL_LEVEL=$(nproc) makepkg --noconfirm"
+    # two compilers at a time: the flags of makepkg add -g, and with one
+    # compiler per core PlanningSearchSolver.cpp runs out of memory
+    - su builder -c "cd /tmp/pkg && MAKEFLAGS=-j2
+                     CMAKE_BUILD_PARALLEL_LEVEL=2 makepkg --noconfirm"
     - namcap /tmp/pkg/PKGBUILD /tmp/pkg/*.pkg.tar.zst || true
     - pacman -U --noconfirm /tmp/pkg/*.pkg.tar.zst
     - P=/usr
