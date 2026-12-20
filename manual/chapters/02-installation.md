@@ -37,7 +37,7 @@ together with the RECORD code of `BinaryKnapsackBlock` and with the
 PBeFS and ADS described below, and hence its build fetches nothing.
 Each of these sources is pinned at the same commit, or release, in all
 the places that name it (the `cmake/` of the modules, the recipes of
-`packaging/`, the vcpkg registry), which
+`packaging/`, the vcpkg registry, the installers of the modules), which
 `packaging/third_party.py check` compares and
 `packaging/third_party.py bump` moves together (since SMS++ 0.9.0; see
 `packaging/README.md`).
@@ -141,8 +141,11 @@ commit that the umbrella pins, or, with no checkout, from the `develop`
 of the repository of the module. Every installer takes the same
 arguments (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`,
 and `--backend`, which chooses one of the back-ends of `MILPSolver` or
-of `SATBlock`), keeps the version it has installed, and sets the old
-installation aside until the new one is in place. Installing the
+of `SATBlock`), installs the release that it pins (or a fixed commit,
+for RECORD, which has none), the same as in the other places of that
+source, unless `--version` asks for another one, keeps the version it has
+installed, and sets the old installation aside until the new one is in
+place. Installing the
 licenses of Gurobi and of MOSEK is left to the user, to whom the
 installer of `MILPSolver` prints where they go. Both the exact invocations and the
 full table of the options are in the [installation

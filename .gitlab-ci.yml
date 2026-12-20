@@ -60,12 +60,12 @@ installers:
     - ./installers check --repo .
 
 # The pins of the sources of third parties that the build fetches (FastFlow,
-# RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases that the
-# installers take), which have to be the same in all their places [see
-# packaging/third_party.py]: the submodules that hold some of them, at the
-# commits the umbrella pins, and PBeFS at the commit of modules.py, which
-# pins ADS. It is allowed to fail, so that a pin left behind does not stop
-# the pages: `third_party.py bump` moves all its places together.
+# RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases and the
+# commits that the installers of the modules take), which have to be the same
+# in all their places [see packaging/third_party.py]: the submodules that hold
+# some of them, at the commits the umbrella pins, and PBeFS at the commit of
+# modules.py, which pins ADS. It is allowed to fail, so that a pin left behind
+# does not stop the pages: `third_party.py bump` moves all its places together.
 third_party:
   stage: check
   image: alpine
@@ -82,7 +82,8 @@ third_party:
   script:
     - git submodule sync
     - git submodule update --init SMS++ UCBlock BranchAndXSolver PlanningBlock
-                                  CSPBlock vcpkg-registry
+                                  CSPBlock vcpkg-registry BinaryKnapsackBlock
+                                  SDDPBlock MCFLemonSolver SATBlock MILPSolver
     - C=$(python3 -c 'import sys; sys.path.insert(0, "packaging");
                       import modules; print(modules.PBEFS["commit"])')
     - git init -q /tmp/pbefs

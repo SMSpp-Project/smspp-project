@@ -98,11 +98,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compares, with no network, the pins of the sources of third parties that
   the build, the recipes, the vcpkg registry and the installers of the
   modules fetch (FastFlow, RECORD, PBeFS, ADS, StOpt, abLEMON, netCDF-C++,
-  the ports of the registry, MiniZinc, Fast Downward) in all their places,
+  the ports of the registry, MiniZinc, Fast Downward, and the releases and
+  the commit that the installers of `BinaryKnapsackBlock`, `SDDPBlock`,
+  `MCFLemonSolver`, `SATBlock` and `MILPSolver` take, which pin them in
+  place of the head of a branch or of the latest tag at installation time,
+  HiGHS at the 1.16.0 of the overrides of `vcpkg.json`) in all their places,
   and the job `third_party` runs it; the second moves all the places of one
-  source to a ref or to its latest release (or the head of its branch),
-  with the new hashes, and says which repositories have to commit; the
-  makefiles of the nightly take FastFlow from `third-party/` too, at the
+  source to a ref or to its latest release (or the head of its branch; an
+  archive with no repository, as SCIP, MOSEK and Gurobi, only to the version
+  given), with the new hashes, and says which repositories have to commit;
+  the makefiles of the nightly take FastFlow from `third-party/` too, at the
   commit of `packaging/modules.py`, instead of the head of its master;
   `packaging/README.md` and chapter 2 of the manual say so
 
