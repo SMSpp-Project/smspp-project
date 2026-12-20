@@ -109,6 +109,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the download, so that the recipes build it without fetching anything;
   the makefiles of the nightly take them from there too
 
+- `packaging/third_party.py check` and `bump <source> [<ref>]`: the first
+  compares, with no network, the pins of the sources of third parties that
+  the build, the recipes, the vcpkg registry and the installers of the
+  modules fetch (FastFlow, RECORD, PBeFS, ADS, StOpt, abLEMON, netCDF-C++,
+  the ports of the registry, MiniZinc, Fast Downward) in all their places,
+  and the job `third_party` runs it; the second moves all the places of one
+  source to a ref or to its latest release (or the head of its branch),
+  with the new hashes, and says which repositories have to commit; the
+  makefiles of the nightly take FastFlow from `third-party/` too, at the
+  commit of `packaging/modules.py`, instead of the head of its master;
+  `packaging/README.md` and chapter 2 of the manual say so
+
 ### Changed
 
 - `INSTALL.ps1` writes the commit of the vcpkg it pulls as the

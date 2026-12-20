@@ -18,6 +18,9 @@ never CPLEX, Gurobi or MOSEK.
     gen_recipes.py    the generator of the recipes from modules.py
     release.json      the version and the SHA-256 of the tarball that the
                       recipes build
+    third_party.py    the sources of third parties that the build fetches
+                      (FastFlow, RECORD, PBeFS, ADS), which the tarball
+                      carries, and the check and the move of their pins
     tarball.sh        the tarball of a release, made out of a checkout of
                       the umbrella, which the release job publishes
     consumer/         a program that finds UCBlock and MILPSolver by CMake
@@ -289,6 +292,29 @@ of `conan/smspp/conanfile.py`, `spack/.../smspp/package.py`,
 `nix/package.nix` and `xmake/packages/s/smspp/xmake.lua` (and in
 `CMAKE_NAME` and `ROOT_VAR` of `modules.py` when a Find module of SMS++ looks
 for it).
+
+## The pins of the third parties
+
+A source that the build or a recipe fetches is pinned at the latest release
+that works, or, if it has none, at a commit (the head of its default branch
+when the pin was last moved), and the same pin is written in all its
+places: `modules.py`, the `cmake/` of the modules that fetch it, the ports of
+the vcpkg registry and the installers of the modules. `third_party.py`
+lists them, with the reason of each pin, and
+
+    third_party.py check
+    third_party.py bump <source> [<ref>] [--dry-run]
+
+the first compares them, with no network, and exits with 1 if two places
+of a source differ (the job `third_party` runs it); the second moves all
+the places of one source to `<ref>`, by default to the head of its branch
+or to its latest release, with the hashes of the new archives, the new
+version of a vcpkg port in the versions of the registry, and the recipes
+written again. It commits nothing and says which repositories (the
+umbrella, the submodules) have to; `--dry-run` reads only the refs and
+says what it would write. The commit of ADS is the one that PBeFS pins,
+which `check` reads from a clone of PBeFS (`--pbefs`, by default `../PBeFS`
+next to the umbrella) and which `bump pbefs` follows.
 
 ## How the recipes are tested
 

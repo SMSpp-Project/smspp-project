@@ -59,6 +59,37 @@ installers:
   script:
     - ./installers check --repo .
 
+# The pins of the sources of third parties that the build fetches (FastFlow,
+# RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases that the
+# installers take), which have to be the same in all their places [see
+# packaging/third_party.py]: the submodules that hold some of them, at the
+# commits the umbrella pins, and PBeFS at the commit of modules.py, which
+# pins ADS. It is allowed to fail, so that a pin left behind does not stop
+# the pages: `third_party.py bump` moves all its places together.
+third_party:
+  stage: check
+  image: alpine
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $SMSPP_MODULE
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  before_script:
+    - apk add --no-cache git python3
+  script:
+    - git submodule sync
+    - git submodule update --init SMS++ UCBlock BranchAndXSolver PlanningBlock
+                                  CSPBlock vcpkg-registry
+    - C=$(python3 -c 'import sys; sys.path.insert(0, "packaging");
+                      import modules; print(modules.PBEFS["commit"])')
+    - git init -q /tmp/pbefs
+    - git -C /tmp/pbefs fetch -q --depth 1
+             https://github.com/dmeoli/PBeFS.git "$C"
+    - python3 packaging/third_party.py check --pbefs /tmp/pbefs
+
 # The same over the whole project, submodules comprised, plus what the entries
 # of their [Unreleased] do not say about the commits since their last tag.
 # It is a report and not a gate, so it runs on a schedule and is allowed to
@@ -217,9 +248,9 @@ nightly:modules:
 # The makefiles of all the modules, which have to keep building what CMake
 # builds [see ci/makefile]: first with g++, then with clang++ and the C++20
 # modules, which the test of the core then imports. FastFlow, which CMake
-# would fetch, is cloned, and the headers of PBeFS and ADS, which
-# BranchAndXSolver, PlanningBlock and UCBlock use, are those that the
-# release tarball carries.
+# would fetch, and the headers of PBeFS and ADS, which BranchAndXSolver,
+# PlanningBlock and UCBlock use, are those that the release tarball carries,
+# at the commits of packaging/modules.py.
 nightly:makefiles:
   extends: .nightly
   stage: check
@@ -235,24 +266,22 @@ nightly:makefiles:
     - apt-get update && apt-get install -y --no-install-recommends ccache
     - git submodule sync --recursive
     - git submodule update --init --recursive
-    - git clone --quiet --depth 1 https://github.com/fastflow/fastflow.git
-                /tmp/fastflow
     - python3 packaging/third_party.py /tmp/third-party
     - ccache --zero-stats
     # the modules and the makefiles of the tests, of the tools and of the
     # experiments [see ci/makefiles], then the modules again with clang++
     # and the C++20 modules, without ccache [see nightly:modules]
-    - ci/makefiles CC="ccache g++" FastFlow_ROOT=/tmp/fastflow
+    - ci/makefiles CC="ccache g++" FastFlow_ROOT=/tmp/third-party/fastflow
                    PBeFS_ROOT=/tmp/third-party/pbefs
                    ADS_ROOT=/tmp/third-party/ads
     - ccache --show-stats
     - make -f ci/makefile clean-all
     - MODULES_ONLY=1 ci/makefiles CC=clang++ SMSppMOD=1
-                                  FastFlow_ROOT=/tmp/fastflow
+                                  FastFlow_ROOT=/tmp/third-party/fastflow
                                   PBeFS_ROOT=/tmp/third-party/pbefs
                                   ADS_ROOT=/tmp/third-party/ads
     - cd SMS++/test && make -f makefile-Module -j$(nproc) CC=clang++
-                           FastFlow_ROOT=/tmp/fastflow
+                           FastFlow_ROOT=/tmp/third-party/fastflow
     - ./Module_test
 
 # the build is not carried from one job to another: what is carried is the
