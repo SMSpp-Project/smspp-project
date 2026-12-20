@@ -393,6 +393,114 @@ jobs:
            throw "not configured by the generator of Visual Studio 2022"
            }
 
+  # INSTALL.sh with Gurobi, then the tools run with Gurobi out of reach, as
+  # windows-plugins does on Windows: each back-end of MILPSolver is a plugin
+  # that no tool links, loaded only when a configuration asks for it [see
+  # SMSpp_load_plugin()], hence a tool starts, and solves with HiGHS, where
+  # the library of Gurobi cannot be found, and with it back the plugin loads
+  # it when GRBMILPSolver is asked for
+  linux-plugins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ROOT: ${{ github.workspace }}
+    steps:
+      # the runner has some 14 GB free, fewer than the build of everything
+      - name: room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: |
+          git -c submodule.experiments.update=none \
+              submodule update --init --recursive
+      - name: INSTALL.sh with Gurobi, the other commercial solvers left out
+        working-directory: smspp-project
+        run: |
+          sudo -E bash INSTALL.sh --install-root="$ROOT" --without-cplex \
+                       --without-mosek --without-scip --without-pips \
+                       --without-torch
+          sudo chown -R "$(id -u):$(id -g)" "$ROOT"
+      - name: the tool, the plugin of Gurobi and the configurations
+        id: find
+        run: |
+          tool=$(find "$ROOT" -type f -name smspp_block_solver -perm -u+x |
+                 head -1)
+          grb=$(find "$ROOT" -type f -name 'GRBMILPSolver.smspp' | head -1)
+          lib=$(find "$ROOT" -name 'libgurobi[0-9]*.so' | head -1)
+          [ -n "$tool" ] || { echo "smspp_block_solver not built"; exit 1; }
+          [ -n "$grb" ] || { echo "no plugin table of GRBMILPSolver"; exit 1; }
+          [ -n "$lib" ] || { echo "no library of Gurobi"; exit 1; }
+          echo "tool: $tool"
+          echo "GRBMILPSolver: $grb"
+          echo "Gurobi: $lib"
+          echo "tool=$tool" >> "$GITHUB_OUTPUT"
+          # the directory of Gurobi, the one that holds linux64
+          echo "gurobi=$(dirname "$(dirname "$(dirname "$lib")")")" \
+               >> "$GITHUB_OUTPUT"
+          for s in HiGHSMILPSolver GRBMILPSolver; do
+            printf '%s\n' BlockSolverConfig 0 1 "$s" 1 ComputeConfig 0 1 \
+                   'intLogVerb 0' 1 'dblRelAcc 1e-6' 0 0 0 0 '*' \
+                   > "$ROOT/${s%MILPSolver}Cfg.txt"
+          done
+      # the directory of Gurobi renamed, and the cache of the dynamic linker
+      # made again, so that its library cannot be found by any means
+      - name: Gurobi out of reach
+        run: |
+          g="${{ steps.find.outputs.gurobi }}"
+          sudo mv "$g" "$g-away"
+          sudo ldconfig
+          echo "LD_LIBRARY_PATH=$(echo "${LD_LIBRARY_PATH:-}" | tr ':' '\n' |
+                grep -v gurobi | paste -sd:)" >> "$GITHUB_ENV"
+      - name: the libraries the tool needs, and none of Gurobi
+        run: |
+          tool="${{ steps.find.outputs.tool }}"
+          ldd "$tool"
+          if ldd "$tool" | grep -qi gurobi; then
+            echo "the tool needs the library of Gurobi"
+            exit 1
+          fi
+          if ldd "$tool" | grep -q 'not found'; then
+            echo "the tool misses a library"
+            exit 1
+          fi
+      - name: the tool starts, and solves with HiGHS, without Gurobi
+        working-directory: smspp-project
+        run: |
+          tool="${{ steps.find.outputs.tool }}"
+          inst=MCFClassSolver/test/data/N3-0-0-0-0.nc4
+          "$tool" --help | head -3
+          out=$("$tool" -S "$ROOT/HiGHSCfg.txt" "$inst" 2>&1)
+          echo "$out"
+          echo "$out" | grep -q 'Status = 10' ||
+            { echo "HiGHS: no optimum"; exit 1; }
+      # Gurobi back, with no licence: asked for, the plugin loads Gurobi,
+      # which then refuses for the licence, as opposed to a class that the
+      # factory does not have
+      - name: Gurobi back, its plugin loaded when asked for
+        working-directory: smspp-project
+        run: |
+          g="${{ steps.find.outputs.gurobi }}"
+          sudo mv "$g-away" "$g"
+          sudo ldconfig
+          tool="${{ steps.find.outputs.tool }}"
+          inst=MCFClassSolver/test/data/N3-0-0-0-0.nc4
+          out=$("$tool" -S "$ROOT/GRBCfg.txt" "$inst" 2>&1 || true)
+          echo "$out"
+          if echo "$out" | grep -q 'not present in'; then
+            echo "GRBMILPSolver is not in the factory: the plugin did not load"
+            exit 1
+          fi
+          # with no licence, Gurobi refuses to start its environment
+          echo "$out" | grep -qiE 'Status = 10|gurobi|licen' || {
+            echo "GRBMILPSolver: neither a solution nor an error of Gurobi"
+            exit 1
+          }
+
   # INSTALL.ps1 with Gurobi, then the tools run with Gurobi out of reach:
   # each back-end of MILPSolver is a plugin that no tool links, loaded only
   # when a configuration asks for it [see SMSpp_load_plugin()], hence a tool
