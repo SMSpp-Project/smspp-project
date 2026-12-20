@@ -348,7 +348,18 @@ issues meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
 `LagrangianDualSolver` keeps it aside, and hands it to the `LagBFunction` when
 it takes $(B_i)$ again
 ([`LagrangianDualSolver.h:1413-1428`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1417-1432)).
-All this is undone when the `LagrangianDualSolver` is unregistered. If
+All this is undone when the `LagrangianDualSolver` is unregistered. More than
+one `LagrangianDualSolver` may share the same $(B_i)$ (say, a battery that
+compares several configurations of the Lagrangian Dual on one `Block`): the
+`Solver` that each `LagBFunction` registers on $(B_i)$ at its first
+`compute()` stay there while the other `LagrangianDualSolver` compute, and
+hence each of them, when it starts computing, suspends those of the others
+that are idle, i.e., unregisters them without deleting them, so that they do
+not queue the `Modification` of the Lagrangian costs it writes; a suspended
+`LagrangianDualSolver` registers its own again (and they reload $(B_i)$) at
+its next `compute()`, or before it is unregistered, and with only one
+`LagrangianDualSolver` on the `Block` nothing of this happens (since SMS++
+0.9.0). If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
 kept in sync by an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)), which
