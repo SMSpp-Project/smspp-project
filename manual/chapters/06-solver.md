@@ -577,7 +577,7 @@ class can give, respectively, a direction of unboundedness of the primal
 | Class | Engine (minimum version) | Problem class | Integers | Rays | Farkas | Cones |
 |---------------------|------------------|-------------------------------|----------|----------|----------|----------|
 | `CPXMILPSolver` | CPLEX (12.8) | MI-QCQP, within the convexity requirements of CPLEX | yes | yes | yes | no |
-| `GRBMILPSolver` | Gurobi (10.0), [reference manual](Z-bibliography.md#ref-gurobi) | MI-QCQP | yes | yes | yes | no |
+| `GRBMILPSolver` | Gurobi (11.0), [reference manual](Z-bibliography.md#ref-gurobi) | MI-QCQP | yes | yes | yes | no |
 | `SCIPMILPSolver` | SCIP (7.0), [Achterberg 2007](Z-bibliography.md#ref-achterberg2007), [Bolusani et al. 2024](Z-bibliography.md#ref-bolusani2024) | MI-QCQP, also with non-convex quadratic rows | yes | yes | yes | no |
 | `HiGHSMILPSolver` | HiGHS (1.8), [Huangfu and Hall 2018](Z-bibliography.md#ref-huangfu2018) | LP, MILP, convex QP; no quadratic row, no MIQP | yes | yes | yes | no |
 | `MOSEKMILPSolver` | MOSEK (11.0.1), [reference manual](Z-bibliography.md#ref-mosek) | LP, convex QP and QCQP, and their mixed-integer versions | yes | yes | yes | yes |
