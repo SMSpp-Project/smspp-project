@@ -37,6 +37,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `:MILPSolver` that do not solve a min-cost flow (R1), in the map of the
   concepts (appendix D), and its paper in the bibliography
 
+- `MILPRelaxationSolver` of `MILPSolver`, the base between `MILPSolver`
+  and every `:MILPSolver`, which makes each of them a `RelaxationSolver`
+  of `BranchAndXSolver` (a branch being a change of the bounds of an
+  integer variable, written in the engine only by `GRBMILPSolver`,
+  `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`), and the cones
+  of `ConeConstraint` taken by `MOSEKMILPSolver` and `ClarabelMILPSolver`
+  and refused by the other classes; the manual says so in chapters 6
+  and 16 and in appendix D
+
 - the submodule `PlanningBlock`, with the option `BUILD_PlanningBlock`
   (which needs `MCFBlock`), for the classical planning tasks in the
   finite-domain representation, read from the file `output.sas` of Fast
