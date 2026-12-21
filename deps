@@ -4,9 +4,12 @@
 #                                                                             #
 # The versions that are written by hand in the project, brought up to date:   #
 # the fallback of each record of deps.tsv to the latest version that the      #
-# installers would take within its cap, and the builtin-baseline of           #
-# vcpkg.json to the head of vcpkg; with --caps, instead, the cap of each      #
-# record to the newest major.minor version that is out, with its fallback:    #
+# installers would take within its cap, by packaging/third_party.py, which    #
+# moves with it the other places that pin the source (a source pinned also    #
+# in a submodule is only said, with the command that moves it), and the       #
+# builtin-baseline of vcpkg.json to the head of vcpkg; with --caps, instead,  #
+# the cap of each record to the newest major.minor version that is out, with  #
+# its fallback:                                                               #
 #                                                                             #
 #     ./deps bump [--caps] [--repo <umbrella>] [--dry-run]                    #
 #                                                                             #
@@ -106,7 +109,7 @@ def latest(recs, name, cap=None):
                              capture_output=True, text=True).stdout
         vs = [m.group(1) for t in out.split()
               for m in [re.search(rec["tag"], t.split("refs/tags/")[-1])]
-              if m]
+              if m and (not cap or m.group(1).startswith(cap + "."))]
         return max(vs, key=vkey) if vs else ""
     if rec["kind"] == "probe":
         n, v = 0, ""
@@ -147,6 +150,7 @@ def main():
     with open(path) as f:
         text = f.read()
     recs = records(text)
+    bumps = []
     for name, rec in recs.items():
         if rec["kind"] not in ("release", "tag", "probe", "text"):
             continue
@@ -166,10 +170,36 @@ def main():
             continue
         v = latest(recs, name)
         if v and v != rec["fallback"]:
-            print(f"{name}: fallback {rec['fallback']} -> {v}")
-            text = re.sub(rf"(^{re.escape(name)}\s(?:[^\n]*\\\n)*[^\n]*?\s)"
-                          rf"{re.escape(rec['fallback'])}(?=\s)",
-                          rf"\g<1>{v}", text, count=1, flags=re.M)
+            bumps.append((name, rec["fallback"], v))
+
+    # a cap is written here, a fallback by third_party.py, which moves the
+    # other places of the source with it, when all of them are files of the
+    # umbrella; one with places in a submodule is only said
+    if not args.dry_run:
+        with open(path, "w") as f:
+            f.write(text)
+    tp = f"{args.repo}/packaging/third_party.py"
+    subs = subprocess.run(["git", "-C", args.repo, "config", "-f",
+                           ".gitmodules", "--get-regexp", "path"],
+                          capture_output=True, text=True).stdout.split()[1::2]
+    where = subprocess.run([sys.executable, tp, "places"],
+                           capture_output=True, text=True).stdout
+    places = {}
+    for line in where.splitlines():
+        n, _, ps = line.partition(" ")
+        places[n] = ps.split()
+    for name, old, v in bumps:
+        inside = [p for p in places.get(name, [])
+                  if p.split("/")[0] in subs]
+        if inside:
+            print(f"{name}: fallback {old} -> {v}, not moved here: run "
+                  f"packaging/third_party.py bump {name} {v}, which moves "
+                  f"also {', '.join(inside)}")
+            continue
+        print(f"{name}: fallback {old} -> {v}")
+        subprocess.run([sys.executable, tp, "bump", name, v]
+                       + (["--dry-run"] if args.dry_run else []),
+                       check=True, stdout=subprocess.DEVNULL)
 
     manifest = f"{args.repo}/vcpkg.json"
     with open(manifest) as f:
@@ -185,8 +215,6 @@ def main():
             mtext = new
 
     if not args.dry_run:
-        with open(path, "w") as f:
-            f.write(text)
         with open(manifest, "w") as f:
             f.write(mtext)
     return 0

@@ -60,16 +60,15 @@ installers:
     - ./installers check --repo .
 
 # The pins of the sources of third parties that the build fetches (FastFlow,
-# RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases that the
-# installers take), which have to be the same in all their places [see
-# packaging/third_party.py]: the submodules that hold some of them, at the
-# commits the umbrella pins, and PBeFS at the commit of modules.py, which
-# pins ADS. It is allowed to fail, so that a pin left behind does not stop
-# the pages: `third_party.py bump` moves all its places together.
+# RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases and the
+# commits that the installers of the modules take), which have to be the same
+# in all their places [see packaging/third_party.py]: the submodules that hold
+# some of them, at the commits the umbrella pins, and PBeFS at the commit of
+# modules.py, which pins ADS. A pin left behind fails the pipeline:
+# `third_party.py bump` moves all its places together.
 third_party:
   stage: check
   image: alpine
-  allow_failure: true
   rules:
     - if: $CI_COMMIT_TAG
       when: never
@@ -82,7 +81,8 @@ third_party:
   script:
     - git submodule sync
     - git submodule update --init SMS++ UCBlock BranchAndXSolver PlanningBlock
-                                  CSPBlock vcpkg-registry
+                                  CSPBlock vcpkg-registry BinaryKnapsackBlock
+                                  SDDPBlock MCFLemonSolver SATBlock MILPSolver
     - C=$(python3 -c 'import sys; sys.path.insert(0, "packaging");
                       import modules; print(modules.PBEFS["commit"])')
     - git init -q /tmp/pbefs
@@ -753,8 +753,10 @@ packaging:aur:
     - useradd -m builder
     - mkdir -p /tmp/pkg && cp packaging/aur/smspp-project/PKGBUILD /tmp/pkg/
     - chown -R builder /tmp/pkg
-    - su builder -c "cd /tmp/pkg && MAKEFLAGS=-j$(nproc)
-                     CMAKE_BUILD_PARALLEL_LEVEL=$(nproc) makepkg --noconfirm"
+    # two compilers at a time: the flags of makepkg add -g, and with one
+    # compiler per core PlanningSearchSolver.cpp runs out of memory
+    - su builder -c "cd /tmp/pkg && MAKEFLAGS=-j2
+                     CMAKE_BUILD_PARALLEL_LEVEL=2 makepkg --noconfirm"
     - namcap /tmp/pkg/PKGBUILD /tmp/pkg/*.pkg.tar.zst || true
     - pacman -U --noconfirm /tmp/pkg/*.pkg.tar.zst
     - P=/usr

@@ -9,20 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `deps.tsv`, the dependencies that `INSTALL.sh`, `INSTALL.ps1` and the
-  installers of the modules download, one record each with its repository,
-  its files, how its latest version is found, the cap of its version where
-  a newer major one breaks SMS++ and a fallback, which they read by helpers
-  that all of them share (`dep_version`, `dep_url` and `dep_source`, in
-  PowerShell `Get-DepVersion`, `Get-DepUrl` and `Get-DepSource`), so that no
-  version is written in a script; `./installers check` checks that the
-  helpers are the same everywhere
+- `deps.tsv`, the third-party sources of SMS++, one record each with its
+  repository, its files, how its latest version is found, the cap of its
+  version where a newer major one breaks SMS++ and a fallback: `INSTALL.sh`,
+  `INSTALL.ps1` and the installers of the modules read it by helpers that
+  all of them share (`dep_version`, `dep_url` and `dep_source`, in
+  PowerShell `Get-DepVersion`, `Get-DepUrl` and `Get-DepSource`, which
+  `./installers check` checks to be the same everywhere), and take each
+  dependency at its latest release at run time, at the fallback when the
+  latest cannot be read, and at a fixed commit where there is no release
+  (RECORD, Scorpion), so that no version is written in a script
 
-- `deps`, whose `bump` brings the fallbacks of `deps.tsv` and the
-  builtin-baseline of `vcpkg.json` up to date (with `--caps`, the caps),
-  and `.github/workflows/deps-bump.yml`, which runs it every week and opens
-  a merge request on GitLab for each of the two, which the CI tries; the
-  job `deps` of `platforms.yml` runs it with `--dry-run`
+- `deps`, whose `bump` brings the fallbacks of `deps.tsv` (by
+  `packaging/third_party.py bump`, for a source whose places are all in
+  the umbrella; one pinned also in a submodule is listed with the command
+  that moves it) and the builtin-baseline of `vcpkg.json` up to date (with
+  `--caps`, the caps), and `.github/workflows/deps-bump.yml`, which runs it
+  every week and opens a merge request on GitLab for each of the two,
+  which the CI tries; the job `deps` of `platforms.yml` runs it with
+  `--dry-run`
 
 - `FASTQPAMILPSolver` of `MILPSolver`, the branch-and-bound of Buchheim
   et al. (2016) for the strictly convex MIQPs with few rows, which needs no
@@ -113,37 +118,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compares, with no network, the pins of the sources of third parties that
   the build, the recipes, the vcpkg registry and the installers of the
   modules fetch (FastFlow, RECORD, PBeFS, ADS, StOpt, abLEMON, netCDF-C++,
-  the ports of the registry, MiniZinc, Fast Downward) in all their places,
+  the ports of the registry, MiniZinc, Fast Downward, and the releases and
+  the commit that the installers of `BinaryKnapsackBlock`, `SDDPBlock`,
+  `MCFLemonSolver`, `SATBlock` and `MILPSolver` take, which pin them in
+  place of the head of a branch or of the latest tag at installation time,
+  HiGHS at the 1.16.0 of the overrides of `vcpkg.json`) in all their places,
   and the job `third_party` runs it; the second moves all the places of one
-  source to a ref or to its latest release (or the head of its branch),
-  with the new hashes, and says which repositories have to commit; the
-  makefiles of the nightly take FastFlow from `third-party/` too, at the
+  source to a ref or to its latest release (or the head of its branch; an
+  archive with no repository, as SCIP, MOSEK and Gurobi, only to the version
+  given), with the new hashes, and says which repositories have to commit;
+  the makefiles of the nightly take FastFlow from `third-party/` too, at the
   commit of `packaging/modules.py`, instead of the head of its master;
   `packaging/README.md` and chapter 2 of the manual say so
 
 ### Changed
 
+- `packaging/third_party.py` holds no table of its own: it reads the
+  sources and their versions from `deps.tsv`, its `check` verifies that
+  every other place (the FetchContent of FastFlow and PBeFS, the commit of
+  ADS that PBeFS pins, the ports of the vcpkg registry, `vcpkg.json`,
+  `packaging/modules.py`) agrees with the fallback of the record, its
+  `bump` moves the record together with them, and `places` lists them; the
+  installers of the modules take the latest release in place of the
+  version that was written in each of them, as `INSTALL.sh` and
+  `INSTALL.ps1` do for LibTorch
+
 - `INSTALL.ps1` writes the commit of the vcpkg it pulls as the
   builtin-baseline of `vcpkg.json` at every run (`-vcpkgBaseline` for
-  another one; `-updatevcpkg` did it on demand), installs the MS-MPI of the
-  port `msmpi` of that vcpkg, and LibTorch at the version of `deps.tsv`, as
-  `INSTALL.sh` does; the image of the CI is built again every week
-  (`.github/workflows/docker-image.yml`), so that the nightly pipeline meets
-  the latest dependencies
+  another one; `-updatevcpkg` did it on demand) and installs the MS-MPI of
+  the port `msmpi` of that vcpkg; the image of the CI is built again every
+  week (`.github/workflows/docker-image.yml`), so that the nightly pipeline
+  meets the latest dependencies
 
-- `INSTALL.sh` and `INSTALL.ps1` install LibTorch 2.16.0, in place of
-  2.12.0, with which `BundleSolverML_test` passes with the same output
+- the recipes of `packaging/`, the vcpkg registry and `install_ablemon.sh` of
+  `MCFLemonSolver` take abLEMON 1.10.0, its new release, which `MCFLemonSolver`
+  still needs at least at 1.9.0; `third_party.py bump` keeps the table of the
+  README of the registry aligned
 
-- the vcpkg registry of SMS++ is at its commit with DAQP 0.12.1 and PIQP
-  0.8.2 in `vcpkg.json`, in place of DAQP 0.10.3 and PIQP 0.7.0, the
-  versions that the installer of `MILPSolver` takes on Linux
-
-- the CP-SAT of `FlatZincCSPSolver` is asked for as `cp-sat`, its name in
-  the bundle of MiniZinc from 2.8.6 on, in `tests/CSPBlock` and in the
-  configuration of `cspblock_solver`, and the installer of `CSPBlock`
-  takes the latest MiniZinc, in place of 2.8.5;
-  `.github/workflows/platforms.yml` runs the tests of `CSPBlock` with the
-  MiniZinc that `INSTALL.sh` and `INSTALL.ps1` install on the `PATH`
+- breaking: the weight of the Variable of a `Block` is renamed its
+  constraints weight, `Block::set_constraints_weight()` and the netCDF
+  attribute `ConstraintsWeight`, with no alias for the old names: one
+  weight that multiplies the term of the `Block` in every Constraint
+  outside of it that is separable by `Block`; the manual says so in
+  chapters 4, 5, 9, 10, 12 and 18 and in the glossary, and the SMS++ File
+  Format Manual describes `ConstraintsWeight`
 
 - `INSTALL.ps1` uses Visual Studio 2022 or later, or its Build Tools, with
   the C++ tools, the latest if there are more (the Build Tools were not
@@ -154,26 +172,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workload `Microsoft.VisualStudio.Workload.VCTools` and its recommended
   components, in place of the installer of Visual Studio Community 2022,
   which waited for the user; `-latestBuildTools` installs them, or brings
-  them up to date, and builds with them even when another Visual Studio
-  is there. The generator of CMake is read from those that CMake lists for
+  them up to date, and builds with them even when another Visual Studio is
+  there. The generator of CMake is read from those that CMake lists for
   the major version found, with `CMAKE_GENERATOR_INSTANCE` set to that
-  installation, and vcpkg builds its ports with the same one
-  (`VCPKG_VISUAL_STUDIO_PATH`)
+  installation, vcpkg builds its ports with the same one
+  (`VCPKG_VISUAL_STUDIO_PATH`) from the clone `C:\vcpkg` (the environment
+  of Visual Studio pointed `VCPKG_ROOT` to the vcpkg of Visual Studio), and
+  Python 3 is installed by Chocolatey where there is none, since Fast
+  Downward is built and run by it
 
-- `INSTALL.ps1` installs Python 3 by Chocolatey where there is none,
-  since Fast Downward is built and run by it
+- `INSTALL.sh` and `INSTALL.ps1` install LibTorch 2.16.0, in place of
+  2.12.0, with which `BundleSolverML_test` passes with the same output;
+  `vcpkg.json` asks for HiGHS 1.16.1, the version that the installer of
+  `MILPSolver` builds elsewhere
 
-- the `builtin-baseline` of `vcpkg.json` is the vcpkg of 2026-12-18
-  (HiGHS 1.16.1, Boost 1.92, netCDF-C 4.10.1, ProxSuite 0.7.3), in place
-  of that of 2026-03-23, and the overrides of HiGHS and libaec are gone:
-  HiGHS is asked for at 1.16.0 or later
+- the CP-SAT of `FlatZincCSPSolver` is asked for as `cp-sat`, its name in
+  the bundle of MiniZinc from 2.8.6 on, in `tests/CSPBlock` and in the
+  configuration of `cspblock_solver`, and the installer of `CSPBlock` pins
+  MiniZinc 2.11.1
 
-- `.github/workflows/platforms.yml` runs `INSTALL.ps1` also with
-  `-latestBuildTools` (job `windows-buildtools`, which checks that SMS++ is
-  configured with the Build Tools it installs, and runs it again to bring
-  them up to date) and on Windows Server 2022 (job `windows-vs2022`, with
-  its Visual Studio 2022), and `windows-msvc` checks that the Visual
-  Studio of the runner is used
+- `.github/workflows/platforms.yml`: `windows-plugins` and `linux-plugins`
+  install SMS++ with Gurobi, then run `smspp_block_solver` with Gurobi out
+  of reach (its directory renamed and off the `PATH`, or out of the cache
+  of `ldconfig`), which starts and solves an MCF with HiGHS, and with
+  Gurobi back check that asking for `GRBMILPSolver` loads its plugin;
+  `windows-buildtools` installs the latest Build Tools next to the Visual
+  Studio of the runner and builds with them, `windows-vs2022` builds with
+  the Visual Studio 2022 of Windows Server 2022, `windows-msvc` checks that
+  the Visual Studio of the runner is used, Ubuntu and Windows run the tests
+  of `MILPSolver` and of `CSPBlock` (with the MiniZinc installed on the
+  `PATH`), and `cspblock-old-minizinc` runs those of `CSPBlock` with the
+  MiniZinc 2.8.5 of the image of the CI
 
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,

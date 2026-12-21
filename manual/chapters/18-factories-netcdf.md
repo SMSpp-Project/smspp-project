@@ -372,11 +372,12 @@ which determines how its child groups are organized: `eProbFile` (child groups
 `eStateFile` (`State_0`, ...). The `deserialize()` that takes a filename
 reads the object whose index is appended to the name in square brackets.
 Besides `"type"`, the group of a `Block` has the optional attributes
-`"name"`, `"ObjectiveWeight"` and `"VariableWeight"` (the weights of
+`"name"`, `"ObjectiveWeight"` and `"ConstraintsWeight"` (the weights of
 [§12.2](12-sub-block.md#sec-12-2), written only when they are not 1, and 1
-when absent), and whatever the specific `:Block` needs; the formats of the
-existing `:Block`s are described in the SMS++ File Format Manual in the `doc/`
-folder of the umbrella project.
+when absent; `"ConstraintsWeight"` since SMS++ 0.9.0), and whatever the
+specific `:Block` needs; the formats of the existing `:Block`s are
+described in the SMS++ File Format Manual in the `doc/` folder of the
+umbrella project.
 
 Finally, a `Block` can also be written to, and read from, an image of a
 netCDF-4 file in memory, with `void serialize( std::vector< unsigned char > &
@@ -519,7 +520,8 @@ per core, whose buffers may not fit under a limit on the address space
 (`ulimit -v`) of a machine with many cores.
 
 The shared library of every module is a plugin, whose table is written in the
-directory of the plugins of the build tree and next to the library, and is
+directory of the plugins of the build tree and next to the library (with the
+makefiles, since SMS++ 0.9.0, in `SMS++/obj/`, next to `libSMS++`), and is
 installed with it; a static library is no plugin. A library that nothing
 links becomes a plugin by `smspp_plugin( <target> )`, and a class that wraps
 an optional external library (e.g., a solver that may be missing) is put by

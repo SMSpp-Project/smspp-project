@@ -271,14 +271,15 @@ dep_answers() {
 
 # The version of the record $1 to install: the latest [see deps.tsv], or
 # its fallback if the latest cannot be read or has no file for this system;
-# the arguments after $1 are the {<key>} of its file, as key=value
+# the arguments after $1 are the {<key>} of its file, as key=value, and
+# $DEP_CAP, if set, is the cap in place of that of the record
 dep_version() {
   local d=$1 kind src re cap fb v="" t n
   shift
   kind=$(dep_field "$d" kind)
   src=$(dep_source "$d")
   re=$(dep_field "$d" tag)
-  cap=$(dep_field "$d" cap)
+  cap=${DEP_CAP:-$(dep_field "$d" cap)}
   fb=$(dep_field "$d" fallback)
   case "$kind" in
     release)
@@ -291,12 +292,16 @@ dep_version() {
       fi
       ;;
     tag)
-      t=$(git ls-remote --tags --refs --sort=-v:refname "$src" \
-            2> /dev/null | sed 's|^.*refs/tags/||' | grep -E "$re" |
-            head -1 || true)
-      if [[ $t =~ $re ]]; then
-        v=${BASH_REMATCH[1]:-$t}
-      fi
+      for t in $(git ls-remote --tags --refs --sort=-v:refname "$src" \
+                   2> /dev/null | sed 's|^.*refs/tags/||' |
+                   grep -E "$re" || true); do
+        [[ $t =~ $re ]] || continue
+        t=${BASH_REMATCH[1]:-$t}
+        if [ -z "$cap" ] || [ "${t#"$cap".}" != "$t" ]; then
+          v=$t
+          break
+        fi
+      done
       ;;
     probe)
       v=$fb

@@ -250,11 +250,17 @@ a `:Solver`, does not read it, and the number of members it evaluates at once
 is set by whoever drives it (`set_members_at_once()`).
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
-  evaluates the subproblems of a round in parallel in its MILP regime, while
-  in the convex one the parallelism is that of the bundle-type master
-  (`ParallelBundleSolver`). In both regimes, it attaches the `:Solver`s of
-  the subproblems in parallel, and so it solves them once more at the design
-  of the master in the recovery of `strRecoveryBSC`;
+  reads `intMaxThread` in both regimes for attaching the `:Solver`s of the
+  subproblems when the reformulation is made and for solving the subproblems
+  once more at the design of the master in the recovery of `strRecoveryBSC`,
+  and in the MILP regime also for evaluating the subproblems of a round. In
+  the convex regime, the default, the subproblems are evaluated by the master
+  `:Solver`, which asks the value functions for their linearizations, and
+  hence they are evaluated in parallel only if this is a
+  `ParallelBundleSolver` with an `intMaxThread` of its own (with `intParFrm`
+  5 it evaluates all of them at each iteration, in a fixed order, as the
+  cutting-plane method of Kelley does in `BDSMCfg-Kelley-par.txt` of the
+  tests of `TwoStageStochasticBlock`);
 - `PrimalProximalHeur` solves the components of its consensus
   recovery in parallel;
 - `FrankWolfeSolver` runs the linear minimization oracles of its

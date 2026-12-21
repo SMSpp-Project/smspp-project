@@ -356,6 +356,11 @@ both a SS and a NS may be possible when the target of $m_1$ is below that of
 $m_2$ (e.g., when $|m_1| < m_2$ with $m_1 \le 0$), and then the SS is
 preferred. Line 7 is a noise reduction, meant for oracles that do not deliver
 the accuracy they promise, which shows in a "too negative" aggregate error.
+A NS is taken before all the components are evaluated only if the target of
+$m_1$ is above the model at the trial point (since SMS++ 0.9.0), which
+$v^* < 0$ ensures: with an inexact oracle a negative $\sigma^*$ within the
+accuracy may give $v^* \geq 0$, and then all the components are evaluated
+and, if the MP does not change, the noise reduction increases $t$.
 
 *Management of t.* The rules for $t$ come in three layers, set by
 `inttSPar1` and `dbltSPar3`. These are (i) a long-term strategy, chosen by bits 2
@@ -640,7 +645,13 @@ the re-optimization. Bit 0 of `intFrcLstSS` ensures that
 all the hard components have been evaluated last at the point returned
 by `get_var_solution()`, as needed to read other results of the
 components (e.g., the primal solution of a `LagBFunction`), possibly at
-the cost of a further evaluation of all of them. Bit 1 makes the
+the cost of a further evaluation of all of them. This happens after
+`kStopTime` as well, and with no time limit on that evaluation, which may
+therefore go beyond `dblMaxTime` by one evaluation of all the hard
+components (since SMS++ 0.9.0; before, the time limit stopped it), so that
+a dual solution taken from the components is at the point of the bound
+([§6.3](06-solver.md#sec-6-3)) with no further solve of them by
+`LagrangianDualSolver`. Bit 1 makes the
 function values of a `BundleSolverState` untrusted when it is put back,
 for a `Block` that may have changed while the `Solver` was not
 receiving its `Modification`s.

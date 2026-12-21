@@ -20,9 +20,8 @@
     "eigen3",
     "getopt",
     {
-      "$comment": "extras builds the HiPO interior point solver, as INSTALL.sh does elsewhere, on OpenBLAS; the tests of MILPSolver need HiGHS 1.16 or later, and the builtin-baseline gives the latest",
+      "$comment": "extras builds the HiPO interior point solver, as INSTALL.sh does elsewhere, on OpenBLAS",
       "name": "highs",
-      "version>=": "1.16.0",
       "features": [ "extras" ]
     },
     "liblinear",
@@ -43,7 +42,20 @@
     "stopt",
     "zlib"
   ],
-  "builtin-baseline": "9818f30a97c7d9a6e00fc86708cd065773d16ec8",
+  "overrides": [
+    {
+      "$comment": "the HiGHS of the builtin-baseline is 1.13.1, while the tests of MILPSolver run on HiGHS 1.16 or later: the release that the installer of MILPSolver builds elsewhere [see packaging/third_party.py]",
+      "name": "highs",
+      "version": "1.16.1"
+    },
+    {
+      "$comment": "the libaec of the builtin-baseline downloads from gitlab.dkrz.de, which no longer serves it; 1.1.7#1 downloads from GitHub. To be dropped when the builtin-baseline is raised",
+      "name": "libaec",
+      "version": "1.1.7",
+      "port-version": 1
+    }
+  ],
+  "builtin-baseline": "f8be6942c0c5abd48bb325726d57af9ac39e251d",
   "configuration": {
     "registries": [
       {
@@ -56,10 +68,8 @@
       },
       {
         "kind": "git",
-        "$comment": "reference: the branch with DAQP 0.12.1 and PIQP 0.8.2, until it is in the develop of the registry",
         "repository": "https://gitlab.com/smspp/vcpkg-registry.git",
-        "reference": "ci/windows-latest",
-        "baseline": "71fee4b498b816f85feecdbf4a39e77bd3fcea53",
+        "baseline": "4f71fdd34d33b86d08a9acedbbc0ceb9b2dd5eff",
         "packages": [
           "ablemon",
           "daqp",

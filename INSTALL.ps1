@@ -482,15 +482,16 @@ function Test-DepAnswers
 
 # The version of the record $Name to install: the latest [see deps.tsv], or
 # its fallback if the latest cannot be read or has no file for Windows; $Extra
-# are the {<key>} of its file
+# are the {<key>} of its file, and $Cap, if given, the cap in place of that
+# of the record
 function Get-DepVersion
 {
-    param([string]$Name, [hashtable]$Extra = @{})
+    param([string]$Name, [hashtable]$Extra = @{}, [string]$Cap = "")
 
     $kind = Get-DepField $Name kind
     $src = Get-DepSource $Name
     $re = Get-DepField $Name tag
-    $cap = Get-DepField $Name cap
+    $cap = if ($Cap) { $Cap } else { Get-DepField $Name cap }
     $fb = Get-DepField $Name fallback
     $v = ""
     $t = ""
@@ -510,11 +511,19 @@ function Get-DepVersion
         }
         "tag" {
             try {
-                $t = git ls-remote --tags --refs --sort=-v:refname $src `
-                         2> $null |
-                     ForEach-Object { ($_ -split 'refs/tags/')[-1] } |
-                     Where-Object { $_ -match $re } | Select-Object -First 1
+                $tags = git ls-remote --tags --refs --sort=-v:refname $src `
+                            2> $null |
+                        ForEach-Object { ($_ -split 'refs/tags/')[-1] }
             } catch {
+                $tags = @()
+            }
+            foreach ($g in $tags) {
+                if ("$g" -notmatch $re) { continue }
+                $w = if ($Matches[1]) { $Matches[1] } else { "$g" }
+                if ((-not $cap) -or $w.StartsWith("$cap.")) {
+                    $v = $w
+                    break
+                }
             }
         }
         "probe" {

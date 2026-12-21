@@ -222,7 +222,13 @@ only the binaries at 1 fixed, and then with none fixed. Each of these
 problems is a restriction of the original one, and hence any of its
 solutions gives a valid upper bound. Also, a `:Solver` of `strRecoveryBSC`
 that returns `kLowPrecision` with a solution, as a heuristic does, counts
-as one that has found it (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
+as one that has found it (since SMS++ 0.9.0). An integral convexified
+solution that fails the feasibility check once its binary `Variable`s are
+rounded, because of the tiny values that the linearizations weighted next
+to nothing leave on the continuous ones, is passed to this recovery with
+the binaries fixed rather than discarded, and the `:Solver` of
+`strRecoveryBSC` may be any `:Solver`, since only its primal solution is
+read (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
 `RecoveryCfg.txt`, installed with the module in
 `share/LagrangianDualSolver`, which attaches a `GRBMILPSolver`. With the
 empty string (written `-` in a configuration file, whose strings cannot be
