@@ -113,6 +113,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the recipes of `packaging/`, the vcpkg registry and `install_ablemon.sh` of
+  `MCFLemonSolver` take abLEMON 1.10.0, its new release, which `MCFLemonSolver`
+  still needs at least at 1.9.0; `third_party.py bump` keeps the table of the
+  README of the registry aligned
+
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
   `mcfblock_solver`, `mmcfblock_solver`, `planningblock_solver`,
