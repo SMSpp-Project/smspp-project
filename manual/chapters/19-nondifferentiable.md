@@ -645,7 +645,13 @@ the re-optimization. Bit 0 of `intFrcLstSS` ensures that
 all the hard components have been evaluated last at the point returned
 by `get_var_solution()`, as needed to read other results of the
 components (e.g., the primal solution of a `LagBFunction`), possibly at
-the cost of a further evaluation of all of them. Bit 1 makes the
+the cost of a further evaluation of all of them. This happens after
+`kStopTime` as well, and with no time limit on that evaluation, which may
+therefore go beyond `dblMaxTime` by one evaluation of all the hard
+components (since SMS++ 0.9.0; before, the time limit stopped it), so that
+a dual solution taken from the components is at the point of the bound
+([§6.3](06-solver.md#sec-6-3)) with no further solve of them by
+`LagrangianDualSolver`. Bit 1 makes the
 function values of a `BundleSolverState` untrusted when it is put back,
 for a `Block` that may have changed while the `Solver` was not
 receiving its `Modification`s.

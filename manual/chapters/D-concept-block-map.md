@@ -1344,7 +1344,18 @@ relaxation in the backward pass and the integer problem in the forward
 one. In this case the cuts are valid for the relaxation, and they are not
 the Lagrangian cuts of SDDiP ([Zou, Ahmed and Sun
 2019](Z-bibliography.md#ref-zou2019)), which `SDDPSolver` does not
-compute. `SDDPGreedySolver` solves in sequence the stages of one
+compute. A subproblem whose `Solver` does not end with `kOK` or
+`kLowPrecision` ends `compute()` with an exception, unless
+`intAcceptStop` is 1 (since SMS++ 0.9.0): then a backward pass takes the
+cut of a `Solver` stopped at its limit on the iterations or on the time,
+if the `BendersBFunction` has a linearization and the bound its constant
+is made of is finite, and `get_number_accepted_stops()` counts these
+cuts. The cut is valid, if weaker, since a `CDASolver` gives its bound
+and its dual solution at the same dual point after such a stop (e.g.,
+the Lagrangian dual function at any multipliers, with the duals of the
+components solved there, which `LagrangianDualSolver` ensures by solving
+again the components last solved at another point), while the forward
+passes still need `kOK` or `kLowPrecision`. `SDDPGreedySolver` solves in sequence the stages of one
 scenario (`intScenarioId`, 0 by default) on the cuts read from
 `strLoadCuts`, and writes the values, the subgradients and the states of
 the simulation to `strSimulationData`. Its first stage takes the data of

@@ -174,7 +174,11 @@ specific value only refining it within the range:
   `dblUpCutOff` and `dblLwCutOff` has been reached, as requested,
   which is not a certificate of optimality). After `kStopTime` or
   `kStopIter`, calling `compute()` again with a fresh budget lets the
-  search proceed from where it stopped;
+  search proceed from where it stopped. A `CDASolver` that has a dual
+  solution after `kStopTime` or `kStopIter` gives it at the dual point of
+  its bound (`get_lb()` for a minimization), as after `kOK`, and otherwise
+  says false in `has_dual_solution()` (since SMS++ 0.9.0), so that a
+  linearization made of the two is valid, if weaker than at the optimum;
 - a code $\ge$ `kError` means that the computation hit an error for
   which no recourse is readily available, and that calling `compute()`
   again is not expected to solve it. Such an error may be numerical (a
