@@ -764,7 +764,16 @@ bounds (up to the primal feasibility tolerance of HiGHS) `compute()` returns
 `kOK`, with the dual solution of the last solve; otherwise, it returns
 `kCutOff` if the value of the basic solution, which is a valid bound, reaches
 the cutoff, and else HiGHS solves the problem from that basis (the other
-back-ends ignore the parameter). A starting solution
+back-ends ignore the parameter). The time of a `:MILPSolver` is split by
+`get_phase_time()` (since SMS++ 0.9.0) into the wall-clock seconds spent in
+all of `compute()` (`ePhaseCompute`), in loading the problem and processing
+the `Modification`s (`ePhaseModel`), in `guts_of_compute()` (`ePhaseGuts`),
+in the calls of the library of the engine that set it up and factorize its
+data (`ePhaseSetup`, e.g., `osqp_setup()`) and that solve (`ePhaseSolve`,
+e.g., `GRBoptimize()`), and in reading the primal and dual solutions
+(`ePhaseSolution`); the time of the interface between the `Block` and the
+engine is then that of `ePhaseCompute` and `ePhaseSolution` less that of
+`ePhaseSetup` and `ePhaseSolve`. A starting solution
 of a mixed-integer problem is given by `add_mip_starts()`, with the indices
 of the columns (`HiGHSMILPSolver` and `MOSEKMILPSolver` take only the first
 one). The parameters `intConsModification`, `intHomogeneousDirection`,
