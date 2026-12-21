@@ -51,6 +51,7 @@ develops, together with two results on their decompositions that follow from
 | The nondifferentiable `:Solver`s (bundle, subgradient, Frank-Wolfe) | CFL / KskForm, `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | [§19](19-nondifferentiable.md#ch-19), [R4](R4-cfl-lagrangian.md#rec-R4), [§D.2](D-concept-block-map.md#sec-D-2) |
 | Benders cuts generated on the request of the master `:MILPSolver` | CFL / BenForm | [R5](R5-cfl-benders.md#rec-R5) |
 | `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock`; the Benders forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
+| The no-good cuts of a `BendersBFunction` on binary outer `Variable`s, in both regimes of `BendersDecompositionSolver`, also for mixed-integer subproblems (since SMS++ 0.9.0) | the two-stage `AbstractBlock` of `AbstractBlock_BDS_test` with binary design | [§14.3](14-lag-benders-bfunction.md#sec-14-3), [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
 | Writing a new `:Block`, `:Solver`, `:Modification` / `:Change` from scratch | `BinPackingBlock` (pedagogical) | Appendices [A](A-writing-block.md#app-A), [B](B-writing-solver.md#app-B), [C](C-writing-modification.md#app-C) |
 
 The table may be read in either direction, since a reader following a

@@ -642,13 +642,16 @@ linearizations; without them, a change of $(B)$ that affects the coefficients
 (or the constant) deletes the linearization from the global pool.
 
 The `:Solver` of $(B)$ is the one in position `intSolverIndex` (0 by default)
-among those registered to it, which has to be a `CDASolver`. The
+among those registered to it, which has to be a `CDASolver` for the
+linearizations to come from its dual solution (since SMS++ 0.9.0 it may be
+any `:Solver`, whose linearizations are then the no-good cuts below). The
 `BendersBFunction` forwards several of its own parameters to it: `intMaxIter`,
 `dblMaxTime` and `dblRelAcc` as they are, `dblAbsAcc`, `dblUpCutOff` and
 `dblLwCutOff` divided by the weight (cf.
 [§14.1](14-lag-benders-bfunction.md#sec-14-1)), `intLPMaxSz` as
 `intMaxDSol`, and `dblRAccLin` and `dblAAccLin` as `dblRAccDSol` and
-`dblAAccDSol`, since the linearization comes from the dual solution.
+`dblAAccDSol`, since the linearization comes from the dual solution; the last
+three do nothing on a `:Solver` that is not a `CDASolver`.
 
 ### The phase one and the global lower bound
 
@@ -698,6 +701,81 @@ not to go (e.g., 0 when the `Objective` of $(B)$ is a sum of squares), which is
 not checked and is returned by `get_global_lower_bound()`; a bundle method uses
 it to keep its cutting-plane master bounded.
 
+### The no-good cuts
+
+When the `:Solver` of $(B)$ gives no dual solution, e.g., because $(B)$ has
+integer `Variable`s and is solved as the mixed-integer problem it is, or
+because the `:Solver` is not a `CDASolver`, [Lemma
+14.3](14-lag-benders-bfunction.md#lem-14-3) gives no linearization. If the
+outer `Variable`s are binary, the value function can still be bounded below by
+the values it takes, which is what the *no-good cuts* do (since SMS++ 0.9.0).
+Let $J$ be the set of the active `Variable`s with a nonzero column in $A$,
+the only ones $\varphi$ depends on, $\bar x$ the current point, with
+$\bar x_i \in \{0, 1\}$ for $i \in J$, $S = \{ i \in J : \bar x_i = 1 \}$
+and
+
+$$
+d(x) = \sum_{i \in S} x_i - \sum_{i \in J \setminus S} x_i - |S| + 1 .
+\tag{14.5}
+$$
+
+<span id="lem-14-5"></span>**Lemma 14.5.** *Let $x$ range over the points
+with $x_i \in \{0, 1\}$ for $i \in J$. (i) If $(B)$ is infeasible at $\bar
+x$, then $d(x) \le 0$ at every $x$ at which $(B)$ is feasible. (ii) If $L \le
+\varphi(x)$ for every such $x$ and $L \le \beta \le \varphi(\bar x)$, then
+$\varphi(x) \ge (\beta - L)\, d(x) + L$ for every such $x$.*
+
+*Proof.* For such an $x$, $1 - d(x)$ is the number of the $i \in J$ with
+$x_i \neq \bar x_i$, since each of them contributes 1 to it, whether $i \in
+S$ (through $1 - x_i$) or not (through $x_i$), and the others contribute 0.
+Hence $d(\bar x) = 1$, and $d(x) \le 0$ at any other point, where the $x_i$,
+$i \in J$, are not all equal to the $\bar x_i$. (i) At a point with $x_i =
+\bar x_i$ for all $i \in J$, $(B)$ is the same problem as at $\bar x$, since
+$M(x) = M(\bar x)$, and hence it is infeasible; therefore, $(B)$ feasible at
+$x$ implies $d(x) \le 0$. (ii) At such a point $\varphi(x) = \varphi(\bar
+x) \ge \beta = (\beta - L) d(x) + L$; at any other point $d(x) \le 0$ and
+$\beta - L \ge 0$, hence $(\beta - L) d(x) + L \le L \le \varphi(x)$.
+$\square$
+
+The vertical linearization $d(x) \le 0$ of (i) is the no-good cut, which
+forbids $\bar x$ alone, i.e., the weakest form of the combinatorial Benders
+cuts of [Codato and Fischetti 2006](Z-bibliography.md#ref-codato2006); the
+diagonal one of (ii) is the optimality cut of the integer L-shaped method of
+[Laporte and Louveaux 1993](Z-bibliography.md#ref-laporte1993), with $L$ the
+global lower bound of `set_global_lower_bound()` and $\beta$ the largest
+between $L$ and the lower estimate of $\varphi(\bar x)$ given by the bound of
+the `:Solver` (`get_lower_estimate()`), which is $\varphi(\bar x)$ if $(B)$
+is solved to optimality. For a concave `BendersBFunction` (a maximization, or
+a negative weight) the inequality is reversed, $L$ being the global upper
+bound and $\beta$ the smallest between $L$ and the upper estimate. We remark
+that neither cut is valid at a point where some $x_i$, $i \in J$, is not
+binary, and that the cut of (ii) is not a linearization of a convex function
+either, being valid on the binary points alone: hence they serve a `:Solver`
+that keeps the $x$ binary, such as a `BundleSolver` with `intIntVars` 1
+([Chapter 19](19-nondifferentiable.md#ch-19)), whose master problem is a
+MILP over them, or the MILP master of
+[§14.6](14-lag-benders-bfunction.md#sec-14-6).
+
+When the no-good cuts are given is set by `intNoGood`, coded bit-wise and 2 by
+default
+([`BendersBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h),
+`set_par()`). With bit 0, the vertical linearization is always the no-good
+cut, and the unbounded dual direction, the phase one and the rows with the
+left-hand side above the right-hand side are not looked at; the `Variable`s in
+$J$ have then to be binary, and `std::logic_error` is thrown if they are not.
+With bit 1, the no-good cuts are given when the `:Solver` of $(B)$ gives no
+dual information: the diagonal one when $(B)$ has been solved (`kOK` or
+`kLowPrecision`) and the `:Solver` has no dual solution, and the vertical one
+when no other vertical linearization is found, provided that the `Variable`s
+in $J$ are binary (there is no linearization otherwise, as without the bit);
+the diagonal one needs a finite $L$, and `std::logic_error` is thrown if there
+is none. In both cases, `std::logic_error` is thrown if one of the `Variable`s
+in $J$ is, at the current point, farther than $10^{-6}$ from 0 and from 1. A
+no-good cut has no dual solution to be stored with, hence it is stored in the
+global pool with its coefficients and its constant; so is a combination of
+linearizations that includes one, and in the `State` they are serialized as
+`BendersBFunction_Coef_X` over the dimension `BendersBFunction_NumCoef`.
+
 ### Reoptimization
 
 Like `LagBFunction`, `BendersBFunction` has no `Variable` or `Constraint`
@@ -729,7 +807,12 @@ and removing one keeps the entries in which its multiplier is zero. Any other
 change of the model of $(B)$ may take away the feasibility of the dual
 solutions, and it is reported as the "nuclear" `FunctionMod`; the mapping is
 therefore coarser than that of `LagBFunction` for changes of the
-coefficients and of the `Objective` of $(B)$.
+coefficients and of the `Objective` of $(B)$. The no-good cuts of the pool,
+instead, are written with the values of $\varphi$, and they are deleted (with
+the `BendersBFunctionMod` that says so) by any change of $(B)$ or of the
+mapping that may change $\varphi$, the removal of a `Constraint` and the
+addition of active `Variable`s included; the removal of an active `Variable`,
+which is as if it were 0, keeps them without its coefficient.
 
 *The running example.* CFL in the Benders formulation
 ([§3.5](03-mental-model.md#sec-3-5)) is built on this. The master carries
@@ -891,7 +974,7 @@ continuous $x$ this solves $(O')$; with integer $x$, it solves either its
 continuous relaxation or, with a `BundleSolver` that keeps them integer
 (`intIntVars` 1), the stabilized decomposition over the integer $x$. Since
 SMS++ 0.9.0 this is the one path of the `:Solver`, used by all the
-configurations of the tests. The cutting-plane method of [Kelley
+configurations of the tests but those of the unified cut. The cutting-plane method of [Kelley
 1960](Z-bibliography.md#ref-kelley1960) is a `BundleSolver` with no
 stabilization and the primal master (`intMPStbl` 3, `intMPPrimal` 1), which
 evaluates all the components at each iteration (`dblMinNrEvls` $-1$), never
@@ -915,10 +998,9 @@ values are of the order of $10^{-4}$ and whose master problem is solved to
 $10^{-9}$, a `dblRelAcc` below about $3 \cdot 10^{-8}$ makes the method stop
 with `kLowPrecision`.
 
-*The MILP regime* (`int_BDSlv_Regime` 1). It is still needed by the cuts that
-are not linearizations of a value function, i.e., the combinatorial cut and
-the unified cut below, which the convex regime cannot give to its master
-`:Solver`. The master is a MILP with one epigraph `Variable` $\eta^k$ per
+*The MILP regime* (`int_BDSlv_Regime` 1). It is still needed by the cut that
+is not a linearization of a value function, i.e., the unified cut below,
+which the convex regime cannot give to its master `:Solver`. The master is a MILP with one epigraph `Variable` $\eta^k$ per
 subproblem (`int_BDSlv_CutType` 0, the multi-cut default) or a single one for
 their sum (`int_BDSlv_CutType` 1), solved by a `:MILPSolver`, and the cuts are
 added to it as dynamic `Constraint`s by the following loop ([Baena et al.
@@ -989,13 +1071,18 @@ whenever the rows that the master can make unsatisfiable carry a slack with a
 large enough cost, and which requires nothing of the `:Solver` of the
 subproblems. With 1, the default, the cut is the Farkas certificate of [Lemma
 14.3](14-lag-benders-bfunction.md#lem-14-3) (ii), which the `:Solver` of the
-subproblem has to produce. With 2, it is a no-good cut on all the
-complicating `Variable`s, which only forbids their current assignment and
-needs all of them to be binary; it is the weakest form of the combinatorial
-Benders cuts of [Codato and Fischetti 2006](Z-bibliography.md#ref-codato2006),
-which restrict it to the `Variable`s of a minimal infeasible subsystem, and
-it requires nothing of the `:Solver`, but it is much weaker, and it is
-rejected in the convex regime, where it is not a linearization. With 3, in
+subproblem has to produce. With 2, it is the no-good cut of [Lemma
+14.5](14-lag-benders-bfunction.md#lem-14-5) (i) on the complicating
+`Variable`s that appear in the subproblem, which only forbids their current
+assignment and needs all of them to be binary; it is the weakest form of the
+combinatorial Benders cuts of [Codato and Fischetti
+2006](Z-bibliography.md#ref-codato2006), which restrict it to the `Variable`s
+of a minimal infeasible subsystem, and it requires nothing of the `:Solver`,
+but it is much weaker. In both regimes (in the convex one since SMS++ 0.9.0)
+it is the vertical linearization of the `BendersBFunction`, whose `intNoGood`
+is then 3; in the convex regime the master `:Solver` has to keep the $x$
+binary (e.g., a `BundleSolver` with `intIntVars` 1), since a point at which
+they are not makes the `BendersBFunction` throw `std::logic_error`. With 3, in
 both regimes, it is the cut of the phase one of a replica of the subproblem, as
 in [Lemma 14.4](14-lag-benders-bfunction.md#lem-14-4), made by
 `AbstractBlock::mirror()` and solved by the `BlockSolverConfig` in
@@ -1112,7 +1199,7 @@ examples, used by `batch-planning` of the suite
 |---|---|---|
 | `int_BDSlv_Regime` | 0 | 0 convex master, 1 MILP master |
 | `int_BDSlv_CutType` | 0 | 0 multi-cut, 1 single-cut (MILP regime; refused by the convex one) |
-| `int_BDSlv_FeasCut` | 1 | 0 always feasible, 1 Farkas, 2 combinatorial, 3 phase one |
+| `int_BDSlv_FeasCut` | 1 | 0 always feasible, 1 Farkas, 2 combinatorial (in the convex regime since SMS++ 0.9.0), 3 phase one |
 | `int_BDSlv_MaxRounds` | $+\infty$ | rounds of the cut loop of the MILP regime (refused by the convex one) |
 | `int_BDSlv_Pareto` | 0 | 0 none, 1 core point, 2 perturbed incumbent (MILP regime) |
 | `int_BDSlv_CutNorm` | 0 | scaling of the feasibility cuts (MILP regime) |
@@ -1123,7 +1210,7 @@ examples, used by `batch-planning` of the suite
 | `intMaxThread` | 1 | threads for the subproblems of a round (0 one per core), for the attachment of their `:Solver`s and for the recovery |
 | `dblTRRadius` | 0 | initial radius of the trust region of the MILP regime, 0 for none |
 | `dblCutTol` | $10^{-9}$ | relative violation for a cut to be added |
-| `dblSubLB` | $-\infty$ | global lower bound of each $v^k$ (convex regime; since SMS++ 0.9.0) |
+| `dblSubLB` | $-\infty$ | global lower bound of each $v^k$, needed by the cut of the integer L-shaped method (since SMS++ 0.9.0) |
 | `dbl_BDSlv_CoreMove` | 0.5 | step of the core point towards the incumbent |
 | `dbl_BDSlv_ParetoMu` | 0.1 | step of the perturbed incumbent |
 | `dbl_BDSlv_EpiWeight` | 1 | cost of the slack of the epigraph row |
@@ -1142,7 +1229,12 @@ design of the master, with the `Solver` that the file attaches (e.g., a
 also when the subproblems have been solved by a `:Solver` whose values are
 only bounds. Two limitations are stated in the header: the coupling of each
 subproblem with $x$ must be affine, and the subproblems must be convex
-(typically LPs), integer subproblems not being supported. Finally, the
+(typically LPs), unless the $x$ are binary. In that case (since SMS++ 0.9.0),
+in both regimes, a subproblem whose `:Solver` gives no dual solution, e.g., a
+mixed-integer one solved by a `:MILPSolver`, gives the cuts of [Lemma
+14.5](14-lag-benders-bfunction.md#lem-14-5), the optimality one needing
+`dblSubLB` finite, and in the convex regime the master `:Solver` has to keep
+the $x$ binary. Finally, the
 arrangement of [Recipe R5](R5-cfl-benders.md#rec-R5), in which the cuts are
 emitted on the request of the master `:MILPSolver` (by its separation loop or
 by its lazy-constraint callback) through `generate_dynamic_constraints()`,
@@ -1178,7 +1270,10 @@ those of [Frangioni 2020](Z-bibliography.md#ref-frangioni2020) ([Chapter
 form of [Papadakos 2008](Z-bibliography.md#ref-papadakos2008), and the
 nondominated cut obtained at a perturbed point is that of [Sherali and Lunday
 2013](Z-bibliography.md#ref-sherali2013). The combinatorial cuts are those of
-[Codato and Fischetti 2006](Z-bibliography.md#ref-codato2006), while the role
+[Codato and Fischetti 2006](Z-bibliography.md#ref-codato2006), the optimality
+cut of a subproblem without dual solutions is that of the integer L-shaped
+method of [Laporte and Louveaux 1993](Z-bibliography.md#ref-laporte1993),
+while the role
 of the normalization in the selection of a feasibility cut, and the separation
 of feasibility and optimality cuts by one problem, are discussed in [Fischetti
 et al. 2010](Z-bibliography.md#ref-fischetti2010).

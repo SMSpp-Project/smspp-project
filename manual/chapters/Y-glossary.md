@@ -308,6 +308,14 @@ whose `concerns_Block()` is `false`, issued only if someone listens) and
 serialization; nested `Block`s map to nested netCDF groups, inspectable
 with `ncdump` / `ncview` / Panoply ([Chapter 18](18-factories-netcdf.md#ch-18)).
 
+**No-good cut.** A cut, valid where the outer `Variable`s of a
+`BendersBFunction` are binary, that forbids the current point alone (a
+feasibility cut), or bounds the value function below by its value there and
+by a global lower bound elsewhere (the optimality cut of the integer L-shaped
+method); it is given when the inner `:Solver` provides no dual information,
+e.g., for a mixed-integer inner `Block` (since SMS++ 0.9.0,
+[§14.3](14-lag-benders-bfunction.md#sec-14-3)).
+
 **Objective.** The primitive expressing what a `Block` optimizes;
 sub-`Block` objectives are summed into the father's ([Chapter 5](05-variable-constraint-objective.md#ch-5)).
 
