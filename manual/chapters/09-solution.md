@@ -404,7 +404,7 @@ bounds would have.
 
 The rows are the `RowConstraint`s among the active stuff of $x_j$ that are not
 relaxed, and the coefficient of $x_j$ in a row of another `Block` is scaled by
-the weight of the `Variable`s (cf. [§12.2](12-sub-block.md#sec-12-2)). The
+the constraints weight (cf. [§12.2](12-sub-block.md#sec-12-2)). The
 explicit bounds, i.e., the `OneVarConstraint`s, are counted only if `bounds`
 is `true`. In this case $d_j$ is the part of the reduced cost left to the
 bounds of the type, which is 0 when the tight bound is a `OneVarConstraint`

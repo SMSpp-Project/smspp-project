@@ -302,7 +302,7 @@ At this level is also fixed the rule by which the `Objective`s of the
 sub-`Block`s compose: the `Objective` of a sub-`Block` is added to that
 of its father, which gives a tree of `Block`s a single, well-defined
 `Objective`. This sum may be weighted, since a `Block` has a weight
-of its `Objective` and one of its `Variable`s, applied by the
+of its `Objective` and a constraints weight, applied by the
 `:Solver`s that assemble a problem out of nested `Block`s
 ([§12.2](12-sub-block.md#sec-12-2)).
 

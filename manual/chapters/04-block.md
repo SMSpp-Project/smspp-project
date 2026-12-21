@@ -177,7 +177,7 @@ The main public methods, grouped by purpose, are the following:
 - *bounds and weights*: `get_objective_sense()`,
   `get_valid_upper_bound( bool conditional )`,
   `get_valid_lower_bound( bool conditional )`,
-  `set_objective_weight( double )`, `set_variable_weight( double )`
+  `set_objective_weight( double )`, `set_constraints_weight( double )`
   (cf. [§5.4](05-variable-constraint-objective.md#sec-5-4));
 - *input and output*: `load( std::istream & , char )`,
   `load( const std::string & , char )` (which opens the named file,

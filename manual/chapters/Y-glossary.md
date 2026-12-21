@@ -55,7 +55,7 @@ attached to a `Block` and with which parameters (Chapters
 [6](06-solver.md#ch-6), [11](11-configuration.md#ch-11)).
 
 **BlockWeightMod.** The `Modification` issued when the weight of the
-`Objective` or of the `Variable`s of a `Block` changes; see *Weight*
+`Objective` or the constraints weight of a `Block` changes; see *Weight*
 ([§12.2](12-sub-block.md#sec-12-2)).
 
 **Branch-and-X.** The generic enumeration of `BranchAndXSolver`, whose
@@ -131,6 +131,14 @@ that an affine map $F x + g$ of its `ColVariable`s lies in a closed convex
 cone, and the dual of the four cones of the core (second-order, rotated
 second-order, exponential and power) is a vector of `VectorConeConstraint`
 ([§5.3](05-variable-constraint-objective.md#sec-5-3)).
+
+**Constraints weight.** The single weight of a `Block`
+(`set_constraints_weight()`, since SMS++ 0.9.0) by which its term is
+multiplied in every `Constraint` outside of it that is separable by
+`Block`, i.e., of the form $\sum_b g_b( x_b )$; it has no meaning in a
+`Constraint` that is not, where a `:Solver` refuses it. See *Weight (of
+a `Block`)*
+([§12.2](12-sub-block.md#sec-12-2)).
 
 **Core (of MaxSAT).** A set of soft clauses (or of the assumptions that
 satisfy them) that cannot be satisfied together with the hard clauses;
@@ -432,9 +440,9 @@ Block in sync with its original as far as the mapping methods allow
 references a `Variable` by its address, without copying it ([Chapter 5](05-variable-constraint-objective.md#ch-5)).
 
 **Weight (of a `Block`).** The factor by which the `Objective` of a
-`Block` (`set_objective_weight()`), or the coefficients of its
-`Variable`s in the `Constraint`s outside of it
-(`set_variable_weight()`), count in the problems of its ancestors
+`Block` (`set_objective_weight()`), or its term in the `Constraint`s
+outside of it that are separable by `Block` (the constraints weight,
+`set_constraints_weight()`), count in the problems of its ancestors
 (1 by default); the weight does not apply to a `:Solver` attached to
 the `Block` itself. A change issues a `BlockWeightMod`, refused if a `:Solver`
 of an ancestor does not handle it ([§12.2](12-sub-block.md#sec-12-2)).

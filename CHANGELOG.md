@@ -113,6 +113,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the recipes of `packaging/`, the vcpkg registry and `install_ablemon.sh` of
+  `MCFLemonSolver` take abLEMON 1.10.0, its new release, which `MCFLemonSolver`
+  still needs at least at 1.9.0; `third_party.py bump` keeps the table of the
+  README of the registry aligned
+
+- breaking: the weight of the Variable of a `Block` is renamed its
+  constraints weight, `Block::set_constraints_weight()` and the netCDF
+  attribute `ConstraintsWeight`, with no alias for the old names: one
+  weight that multiplies the term of the `Block` in every Constraint
+  outside of it that is separable by `Block`; the manual says so in
+  chapters 4, 5, 9, 10, 12 and 18 and in the glossary, and the SMS++ File
+  Format Manual describes `ConstraintsWeight`
+
 - `INSTALL.ps1` uses Visual Studio 2022 or later, or its Build Tools, with
   the C++ tools, the latest if there are more (the Build Tools were not
   looked for, and any older Visual Studio was taken), and, with none,

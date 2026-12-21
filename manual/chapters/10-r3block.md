@@ -477,7 +477,7 @@ abstract representation of any `Block` is obtained from its mirror. We
 dualize the problem of the full subtree as a `Solver` attached to the
 `AbstractBlock` sees it: the `Objective` of each sub-`Block` is multiplied by
 its weight, the coefficients of a `Variable` in the `Constraint`s of another
-`Block` by the weight of the `Variable`, and the relaxed `Constraint`s are
+`Block` by the constraints weight, and the relaxed `Constraint`s are
 left out. We write this problem as
 
 $$

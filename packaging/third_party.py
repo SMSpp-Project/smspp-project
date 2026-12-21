@@ -64,11 +64,14 @@ class Place:
     groups, joined, are the value of the field (a SHA-256 split over two
     string literals is two groups), the regexes taken only in the span of
     scope if it is given. The kinds are "ref" (the commit or the version),
-    "sha256" and "sha512" of the archive, "sha256:<file>" of one file."""
+    "sha256" and "sha512" of the archive, "sha256:<file>" of one file.
+    With pad, the one group of a regex takes the padding of a column of a
+    table too, which the value read leaves out and the value written keeps,
+    so that the column stays aligned."""
 
-    def __init__(self, path, fields, scope=None, optional=False):
+    def __init__(self, path, fields, scope=None, optional=False, pad=False):
         self.path, self.fields, self.scope = path, fields, scope
-        self.optional = optional
+        self.optional, self.pad = optional, pad
 
     def text(self):
         p = os.path.join(ROOT, self.path)
@@ -100,6 +103,8 @@ class Place:
                     raise LookupError("%s: no match of %s" % (self.path, rx))
                 for m in ms:
                     v = "".join(m.groups())
+                    if self.pad:
+                        v = v.rstrip()
                     line = text.count("\n", 0, m.start(1)) + 1
                     if kind in out and out[kind][0] != v:
                         raise LookupError("%s:%d: %s %s, not %s" % (
@@ -119,12 +124,16 @@ class Place:
             for rx in regexes:
                 def put(m):
                     s, pos, out, v = m.string, m.start(), "", new[kind]
+                    if self.pad:
+                        v = (v + " ").ljust(len(m.group(1)))
                     for g in range(1, len(m.groups()) + 1):
                         n = len(m.group(g)) if g < len(m.groups()) else None
                         out += s[pos:m.start(g)] + v[:n]
                         v, pos = v[n:] if n else "", m.end(g)
+                    old = "".join(m.groups())
                     changes.append((text.count("\n", 0, a + m.start(1)) + 1,
-                                    kind, "".join(m.groups()), new[kind]))
+                                    kind, old.rstrip() if self.pad else old,
+                                    new[kind]))
                     return out + s[pos:m.end()]
                 mid = re.sub(rx, put, text[a:b], flags=re.S | re.M)
                 text, b = text[:a] + mid + text[b:], a + len(mid)
@@ -290,7 +299,8 @@ def port(name, ref=None, readme=True):
                  scope=r"vcpkg_from_git(?:hub|lab)\(.*?\)"), Port(name)]
     if readme:
         out.append(Place(REG + "/README.md",
-                         {"ref": [r"^\| %s +\| (\S+) " % re.escape(name)]}))
+                         {"ref": [r"^\| %s +\| (\S+ +)\|" % re.escape(name)]},
+                         pad=True))
     return out
 
 

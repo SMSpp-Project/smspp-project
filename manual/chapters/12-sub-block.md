@@ -68,17 +68,27 @@ Both rules can be qualified by a *weight*. A `Block` has a weight
 of its `Objective` (`set_objective_weight()`, 1 by default), by
 which its `Objective` counts in any problem it is part of (e.g.,
 the probability of the scenario it describes times the discount
-factor of its period). It also has a weight of its `Variable`s
-(`set_variable_weight()`), by which the coefficients of its
-`Variable`s, and of those of its sub-`Block`s, are multiplied in
-the `Constraint`s outside of it (e.g., the number of identical
-copies of a unit), and `set_weight()` sets both, i.e., it scales the
-`Block`. Weights leave the data of the `Block` unchanged: a `:Solver`
-attached to an ancestor multiplies the `Objective` of the `Block` by the
-product of the `Objective` weights along the path up to the ancestor, the
-latter excluded (`get_objective_weight( ancestor )`), and similarly for the
-`Variable` weights (`get_variable_weight( cblock )`). A `:Solver` attached
-to the `Block`, instead, does not see its weight. Weights are finite and
+factor of its period). It also has a *constraints weight*
+(`set_constraints_weight()`, since SMS++ 0.9.0): a single weight by
+which the term of the `Block` is multiplied in every `Constraint`
+outside of it that is separable by `Block`, i.e., of the form
+$\sum_b g_b( x_b )$ with each $g_b$ depending only on the `Variable`s
+$x_b$ of the sub-`Block` $b$ (and of its own sub-`Block`s). The term of
+the `Block` is then its $g_b( x_b )$, and $k$ identical copies of the
+`Block` taking the same values contribute $k \, g_b( x_b )$ (e.g., $k$
+copies of a unit in the balance of the nodes it feeds); for a linear
+`Constraint` this is the same as multiplying the coefficients of the
+`Variable`s of the `Block`. In a `Constraint` that is not separable by
+`Block` (e.g., a quadratic one with the product of a `Variable` of the
+`Block` and one of another `Block`) the constraints weight has no meaning,
+and a `:Solver` refuses a constraints weight other than 1 there.
+`set_weight()` sets both weights, i.e., it scales the `Block`. Weights
+leave the data of the `Block` unchanged: a `:Solver` attached to an
+ancestor multiplies the `Objective` of the `Block` by the product of the
+`Objective` weights along the path up to the ancestor, the latter excluded
+(`get_objective_weight( ancestor )`), and similarly for the constraints
+weights (`get_constraints_weight( cblock )`). A `:Solver` attached to the
+`Block`, instead, does not see its weight. Weights are finite and
 nonnegative (with 0 the `Block` does not count at all), and
 `std::invalid_argument` is thrown otherwise. A change of a weight issues a
 `BlockWeightMod`, and when this is issued (always, with the default
@@ -93,24 +103,28 @@ are
 ```cpp
 // Block
 void set_objective_weight( double w , c_ModParam issueMod = eModBlck );
-void set_variable_weight( double s , c_ModParam issueMod = eModBlck );
+void set_constraints_weight( double s , c_ModParam issueMod = eModBlck );
 virtual void set_weight( double k , c_ModParam issueMod = eModBlck );
 double get_objective_weight( void ) const;
 double get_objective_weight( const Block * ancestor ) const;
-double get_variable_weight( void ) const;
-double get_variable_weight( const Block * cblock ) const;
+double get_constraints_weight( void ) const;
+double get_constraints_weight( const Block * cblock ) const;
 
 // Solver
 virtual bool handles_weight_change( void ) const;
+virtual bool handles_constraints_weight( void ) const;
 ```
 
 where `get_objective_weight( nullptr )` and
-`get_variable_weight( nullptr )` multiply up to the root, included, and
-`get_variable_weight( cblock )` stops at the closest ancestor that is
+`get_constraints_weight( nullptr )` multiply up to the root, included, and
+`get_constraints_weight( cblock )` stops at the closest ancestor that is
 also `cblock` or an ancestor of it (it is 1 if the `Block` is `cblock`
 or one of its ancestors, since a `Constraint` of `cblock` is then inside
 the `Block`). Both throw `std::invalid_argument` if the two `Block`s
-are not in the relation required.
+are not in the relation required. A `:Solver` that applies the constraints
+weights says so by `handles_constraints_weight()` (`false` by default),
+and one that does not refuses, in `set_Block()`, a `Block` below which a
+constraints weight is not 1.
 
 The most common pattern places a `Constraint` in the parent, where it links
 the `Variable`s of the children; however, the framework does not impose it,

@@ -1026,7 +1026,26 @@ start-up and shut-down variables continuous in $[0,1]$, which does not
 change the optimum but may change the behavior of a `:Solver`. Finally,
 the bit 262144 (`TRes`), with the T formulation only, puts the
 spinning reserves in the rows that bound the active power, and therefore
-tightens the continuous relaxation. Among the networks, `DCNetworkBlock`
+tightens the continuous relaxation. A unit whose data have start-up tiers
+(since SMS++ 0.9.0) pays more for a start-up the longer it has been off: a
+start-up at $t$ after $d$ instants off costs $c^{su}_t + \kappa_{s(d)}$,
+$s(d)$ being the last tier whose delay $L_s$ is at most $d$, the tiers
+having increasing delays and nondecreasing costs. The pt, DP, SU, SD and
+SUSD formulations pay the tier on the arc of the off run, which knows its
+duration, while 3bin and T pay it by the matching variables of [Knueven et
+al. 2020b](Z-bibliography.md#ref-knueven2020b), one for each shut-down and
+each start-up less than $L_S$ instants after it, or, with the bit 8388608
+(`SUTypes`), by the start-up type indicators of [Morales-España et al.
+2013](Z-bibliography.md#ref-moralesespana2013), one for each tier and
+start-up, fewer variables and a weaker continuous relaxation; both are
+exact because the costs are nondecreasing, which the data and the setter
+`set_startup_tier_costs()` check. In 3bin and T the cost of the last tier is
+on the start-up variables, hence it changes only by the setter, and not
+through the `Objective`. Of course, the strength of the relaxation does not
+tell the time of a `:MILPSolver`: on a `NuclearUnitBlock` of 48 instants
+with the default rows of its rules, T with the matching variables and no
+Perspective Cuts took Gurobi over 100 seconds, against a few with
+`SUTypes` or with `PCuts`. Among the networks, `DCNetworkBlock`
 writes the DC flows in the KIRCHHOFF formulation (the default), or in the
 PTDF and CYCLE ones of [Hörsch et al.
 2018](Z-bibliography.md#ref-horsch2018), all with the same optimal value.
@@ -1129,19 +1148,24 @@ the same meaning nor the same default. In `ThermalUnitDPSolver` it
 chooses the order of the search (0 meaning no search by bounds), in
 `ThermalUnitExtDPSolver` whether the states are removed by bounds at
 all. Hence, a `BlockSolverConfig` that attaches both has to set it for
-each of them. `NuclearUnitDPSolver` and `NuclearUnitExtDPSolver` are the
-two `:Solver`s on a `NuclearUnitBlock`, with the same parameters. Their
+each of them. With start-up tiers (since SMS++ 0.9.0),
+`ThermalUnitDPSolver` prices each start-up by the duration of the off run
+of its arc, while `ThermalUnitExtDPSolver` keeps the off states by their
+duration from the minimum down time $\tau^-$ to the cold delay $L_S$,
+$\max\{ 1 , L_S - \tau^- + 1 \}$ layers instead of one, the longer runs
+being all cold; the bounds of both take the least cost of a tier, hence
+they remain lower bounds. `NuclearUnitDPSolver` and
+`NuclearUnitExtDPSolver` are the two `:Solver`s on a `NuclearUnitBlock`,
+with the same parameters. Their
 nodes or states also carry the label of the operating rules (the state of
 the modulations and the counters of the day), and the moves between the
 labels are those of the rules. They solve all the formulations of the
 rules alike, since these describe the same schedules. The costs of the
 rules that a decomposition writes in the `Objective` may be negative: the
 two `:Solver`s are exact for any sign, and so are the rows of every
-formulation, save the rows (31) of F1, F0, JZ and of the bit
-`DeepByF1Rows` where the deep decreases are counted at every instant
-(`DeepDecreaseCount` 0, or modulations of a single step), which bound
-them only from below, so that their optimum is then lower (since SMS++
-0.9.0). Of course, with the labels the search by bounds of
+formulation, whether the deep decreases are counted at every instant or
+once per downward modulation, the rows (70) bounding them from above too
+(since SMS++ 0.9.0). Of course, with the labels the search by bounds of
 `NuclearUnitDPSolver` still gives the value of `intBoundPrune` 0, but its
 schedule may be another one of the same value, since the on nodes
 dominated by another one of the same instant make the ties go otherwise.
