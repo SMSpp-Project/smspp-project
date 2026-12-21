@@ -69,10 +69,9 @@ of its `Objective` (`set_objective_weight()`, 1 by default), by
 which its `Objective` counts in any problem it is part of (e.g.,
 the probability of the scenario it describes times the discount
 factor of its period). It also has a *constraints weight*
-(`set_constraints_weight()`, since SMS++ 0.9.0 the name of what was
-called the weight of its `Variable`s, `set_variable_weight()`): a single
-weight by which the term of the `Block` is multiplied in every
-`Constraint` outside of it that is separable by `Block`, i.e., of the form
+(`set_constraints_weight()`, since SMS++ 0.9.0): a single weight by
+which the term of the `Block` is multiplied in every `Constraint`
+outside of it that is separable by `Block`, i.e., of the form
 $\sum_b g_b( x_b )$ with each $g_b$ depending only on the `Variable`s
 $x_b$ of the sub-`Block` $b$ (and of its own sub-`Block`s). The term of
 the `Block` is then its $g_b( x_b )$, and $k$ identical copies of the
@@ -125,9 +124,7 @@ the `Block`). Both throw `std::invalid_argument` if the two `Block`s
 are not in the relation required. A `:Solver` that applies the constraints
 weights says so by `handles_constraints_weight()` (`false` by default),
 and one that does not refuses, in `set_Block()`, a `Block` below which a
-constraints weight is not 1. The former names `set_variable_weight()`,
-`get_variable_weight()` and `handles_variable_weight()` are deprecated
-(since SMS++ 0.9.0) and forward to the new ones for one release.
+constraints weight is not 1.
 
 The most common pattern places a `Constraint` in the parent, where it links
 the `Variable`s of the children; however, the framework does not impose it,

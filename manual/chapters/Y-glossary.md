@@ -133,11 +133,11 @@ second-order, exponential and power) is a vector of `VectorConeConstraint`
 ([§5.3](05-variable-constraint-objective.md#sec-5-3)).
 
 **Constraints weight.** The single weight of a `Block`
-(`set_constraints_weight()`, since SMS++ 0.9.0 the name of the former
-weight of its `Variable`s) by which its term is multiplied in every
-`Constraint` outside of it that is separable by `Block`, i.e., of the form
-$\sum_b g_b( x_b )$; it has no meaning in a `Constraint` that is not, where
-a `:Solver` refuses it. See *Weight (of a `Block`)*
+(`set_constraints_weight()`, since SMS++ 0.9.0) by which its term is
+multiplied in every `Constraint` outside of it that is separable by
+`Block`, i.e., of the form $\sum_b g_b( x_b )$; it has no meaning in a
+`Constraint` that is not, where a `:Solver` refuses it. See *Weight (of
+a `Block`)*
 ([§12.2](12-sub-block.md#sec-12-2)).
 
 **Core (of MaxSAT).** A set of soft clauses (or of the assumptions that
