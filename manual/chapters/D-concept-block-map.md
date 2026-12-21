@@ -1135,11 +1135,9 @@ labels are those of the rules. They solve all the formulations of the
 rules alike, since these describe the same schedules. The costs of the
 rules that a decomposition writes in the `Objective` may be negative: the
 two `:Solver`s are exact for any sign, and so are the rows of every
-formulation, save the rows (31) of F1, F0, JZ and of the bit
-`DeepByF1Rows` where the deep decreases are counted at every instant
-(`DeepDecreaseCount` 0, or modulations of a single step), which bound
-them only from below, so that their optimum is then lower (since SMS++
-0.9.0). Of course, with the labels the search by bounds of
+formulation, whether the deep decreases are counted at every instant or
+once per downward modulation, the rows (70) bounding them from above too
+(since SMS++ 0.9.0). Of course, with the labels the search by bounds of
 `NuclearUnitDPSolver` still gives the value of `intBoundPrune` 0, but its
 schedule may be another one of the same value, since the on nodes
 dominated by another one of the same instant make the ties go otherwise.
