@@ -866,19 +866,31 @@ project that the text names in words (the last three sections).
      Computing **32**(4) (2020), 857–876,
      <https://doi.org/10.1287/ijoc.2019.0944>.
 
+<span id="ref-knueven2020b"></span>
+148. B. Knueven, J. Ostrowski, J.-P. Watson. *A novel matching formulation
+     for startup costs in unit commitment.* Mathematical Programming
+     Computation **12**(2) (2020), 225–248,
+     <https://doi.org/10.1007/s12532-020-00176-5>.
+
+<span id="ref-moralesespana2013"></span>
+149. G. Morales-España, J. M. Latorre, A. Ramos. *Tight and compact MILP
+     formulation for the thermal unit commitment problem.* IEEE
+     Transactions on Power Systems **28**(4) (2013), 4897–4908,
+     <https://doi.org/10.1109/TPWRS.2013.2251373>.
+
 <span id="ref-queyranne2017"></span>
-148. M. Queyranne, L. A. Wolsey. *Tight MIP formulations for bounded up/down
+150. M. Queyranne, L. A. Wolsey. *Tight MIP formulations for bounded up/down
      times and interval-dependent start-ups.* Mathematical Programming
      **164**(1–2) (2017), 129–155,
      <https://doi.org/10.1007/s10107-016-1079-2>.
 
 <span id="ref-rajan2005"></span>
-149. D. Rajan, S. Takriti. *Minimum up/down polytopes of the unit commitment
+151. D. Rajan, S. Takriti. *Minimum up/down polytopes of the unit commitment
      problem with start-up costs.* IBM Research Report RC23628 (W0506-050),
      IBM T. J. Watson Research Center (2005).
 
 <span id="ref-wuijts2021"></span>
-150. R. H. Wuijts, M. van den Akker, M. van den Broek. *An improved
+152. R. H. Wuijts, M. van den Akker, M. van den Broek. *An improved
      algorithm for single-unit commitment with ramping limits.* Electric
      Power Systems Research **190** (2021), 106720,
      <https://doi.org/10.1016/j.epsr.2020.106720>.
@@ -886,39 +898,39 @@ project that the text names in words (the last three sections).
 ## Stochastic programming
 
 <span id="ref-birge1985"></span>
-151. J. R. Birge. *Decomposition and partitioning methods for multistage
+153. J. R. Birge. *Decomposition and partitioning methods for multistage
      stochastic linear programs.* Operations Research **33**(5) (1985),
      989–1007, <https://doi.org/10.1287/opre.33.5.989>.
 
 <span id="ref-birge2011"></span>
-152. J. R. Birge, F. Louveaux. *Introduction to Stochastic Programming.* 2nd
+154. J. R. Birge, F. Louveaux. *Introduction to Stochastic Programming.* 2nd
      ed., Springer Series in Operations Research and Financial Engineering,
      Springer (2011), <https://doi.org/10.1007/978-1-4614-0237-4>.
 
 <span id="ref-dupacova2003"></span>
-153. J. Dupačová, N. Gröwe-Kuska, W. Römisch. *Scenario reduction in
+155. J. Dupačová, N. Gröwe-Kuska, W. Römisch. *Scenario reduction in
      stochastic programming: an approach using probability metrics.*
      Mathematical Programming **95**(3) (2003), 493–511,
      <https://doi.org/10.1007/s10107-002-0331-0>.
 
 <span id="ref-efraimidis2006"></span>
-154. P. S. Efraimidis, P. G. Spirakis. *Weighted random sampling with a
+156. P. S. Efraimidis, P. G. Spirakis. *Weighted random sampling with a
      reservoir.* Information Processing Letters **97**(5) (2006), 181–185,
      <https://doi.org/10.1016/j.ipl.2005.11.003>.
 
 <span id="ref-gevret-stopt"></span>
-155. H. Gevret, N. Langrené, J. Lelong, R. D. Lobato, T. Ouillon, X. Warin,
+157. H. Gevret, N. Langrené, J. Lelong, R. D. Lobato, T. Ouillon, X. Warin,
      A. Maheshwari, P. Gruet. *STochastic OPTimization library in C++.*
      Technical report, EDF Lab, HAL hal-01361291 (version 12),
      <https://hal.science/hal-01361291>.
 
 <span id="ref-heitsch2003"></span>
-156. H. Heitsch, W. Römisch. *Scenario reduction algorithms in stochastic
+158. H. Heitsch, W. Römisch. *Scenario reduction algorithms in stochastic
      programming.* Computational Optimization and Applications **24**(2–3)
      (2003), 187–206, <https://doi.org/10.1023/A:1021805924152>.
 
 <span id="ref-infanger1996"></span>
-157. G. Infanger, D. P. Morton. *Cut sharing for multistage stochastic
+159. G. Infanger, D. P. Morton. *Cut sharing for multistage stochastic
      linear programs with interstage dependency.* Mathematical Programming
      **75**(2) (1996), 241–256, <https://doi.org/10.1007/BF02592154>. The
      cuts of a stage shared among the scenarios, corrected by their dual
@@ -928,12 +940,12 @@ project that the text names in words (the last three sections).
      D](D-concept-block-map.md).
 
 <span id="ref-keutchayan2023"></span>
-158. J. Keutchayan, J. Ortmann, W. Rei. *Problem-driven scenario clustering
+160. J. Keutchayan, J. Ortmann, W. Rei. *Problem-driven scenario clustering
      in stochastic optimization.* Computational Management Science **20**(1)
      (2023), article 13, <https://doi.org/10.1007/s10287-023-00446-2>.
 
 <span id="ref-pereira1991"></span>
-159. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
+161. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
      optimization applied to energy planning.* Mathematical Programming
      **52** (1991), 359–375, <https://doi.org/10.1007/BF01582895>.
      Stochastic Dual Dynamic Programming, the archetype application of the
@@ -942,30 +954,30 @@ project that the text names in words (the last three sections).
      D](D-concept-block-map.md).
 
 <span id="ref-philpott2008"></span>
-160. A. B. Philpott, Z. Guan. *On the convergence of stochastic dual dynamic
+162. A. B. Philpott, Z. Guan. *On the convergence of stochastic dual dynamic
      programming and related methods.* Operations Research Letters **36**(4)
      (2008), 450–455, <https://doi.org/10.1016/j.orl.2008.01.013>.
 
 <span id="ref-shapiro2011"></span>
-161. A. Shapiro. *Analysis of stochastic dual dynamic programming method.*
+163. A. Shapiro. *Analysis of stochastic dual dynamic programming method.*
      European Journal of Operational Research **209**(1) (2011), 63–72,
      <https://doi.org/10.1016/j.ejor.2010.08.007>.
 
 <span id="ref-vanslyke1969"></span>
-162. R. M. Van Slyke, R. J.-B. Wets. *L-shaped linear programs with
+164. R. M. Van Slyke, R. J.-B. Wets. *L-shaped linear programs with
      applications to optimal control and stochastic programming.* SIAM
      Journal on Applied Mathematics **17**(4) (1969), 638–663,
      <https://doi.org/10.1137/0117061>.
 
 <span id="ref-zou2019"></span>
-163. J. Zou, S. Ahmed, X. A. Sun. *Stochastic dual dynamic integer
+165. J. Zou, S. Ahmed, X. A. Sun. *Stochastic dual dynamic integer
      programming.* Mathematical Programming **175**(1–2) (2019), 461–502,
      <https://doi.org/10.1007/s10107-018-1249-5>.
 
 ## The programming language
 
 <span id="ref-iso2020"></span>
-164. ISO/IEC 14882:2020. *Programming languages: C++.* International
+166. ISO/IEC 14882:2020. *Programming languages: C++.* International
      Organization for Standardization, Geneva, 2020,
      <https://www.iso.org/standard/79358.html>. The rules of invalidation of
      the iterators of `std::vector` and `std::list` ([vector.modifiers],
@@ -974,7 +986,7 @@ project that the text names in words (the last three sections).
 ## Serialization
 
 <span id="ref-rew1990"></span>
-165. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
+167. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
      IEEE Computer Graphics and Applications **10**(4) (1990), 76–82,
      <https://doi.org/10.1109/38.56302>. The serialization format used
      throughout SMS++ ([Chapter 18](18-factories-netcdf.md#ch-18)).
@@ -982,7 +994,7 @@ project that the text names in words (the last three sections).
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-166. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+168. RESILIENT, *Resilient Energy System Infrastructure Layouts for
      Industry, E-Fuels and Network Transition*, a project of the Clean
      Energy Transition Partnership (CETPartnership), which is co-funded by
      the European Union under the Horizon Europe research and innovation
