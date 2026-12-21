@@ -610,6 +610,22 @@ its two first entries have the same scale (otherwise the interior point of
 MOSEK may stall when $\tau$ is large); $r$ is changed only when the estimate
 moves by more than a factor 4.
 
+HiGHS solves a continuous QP adding to every diagonal entry of the Hessian
+its parameter `qp_regularization_value` (by default $10^{-7}$), so that the
+Cholesky factor of the reduced Hessian exists also when the Hessian is
+singular; the value is absolute, hence on a QP whose Hessian is not much
+larger than $10^{-7}$ (e.g., the dual master problem of a bundle method with
+a proximal parameter $t = 10^{-6}$, whose Hessian is $-t I$ on the
+aggregated subgradient) the problem that HiGHS solves is a different one,
+and its "optimal" solution is not that of the given QP. Such a QP needs
+`qp_regularization_value` 0 in the configuration of `HiGHSMILPSolver`. When
+HiGHS does not solve a QP, `HiGHSMILPSolver` solves it again (while its
+compile-time constant `QPWorkaround` is `true`) with the regularizations
+`QPRegularization` and `QPRetryRegularization` multiplied by the smallest nonzero diagonal entry
+of the Hessian in absolute value when this is below 1, preceded by the
+default of HiGHS scaled in the same way when the configuration sets a
+smaller value (since SMS++ 0.9.0).
+
 All of them give dual solutions of a continuous problem, and
 `FASTQPAMILPSolver` those of the continuous relaxation at the node of its
 best solution. `SCIPMILPSolver` gives them only with its parameter
