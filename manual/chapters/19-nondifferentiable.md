@@ -356,6 +356,11 @@ both a SS and a NS may be possible when the target of $m_1$ is below that of
 $m_2$ (e.g., when $|m_1| < m_2$ with $m_1 \le 0$), and then the SS is
 preferred. Line 7 is a noise reduction, meant for oracles that do not deliver
 the accuracy they promise, which shows in a "too negative" aggregate error.
+A NS is taken before all the components are evaluated only if the target of
+$m_1$ is above the model at the trial point (since SMS++ 0.9.0), which
+$v^* < 0$ ensures: with an inexact oracle a negative $\sigma^*$ within the
+accuracy may give $v^* \geq 0$, and then all the components are evaluated
+and, if the MP does not change, the noise reduction increases $t$.
 
 *Management of t.* The rules for $t$ come in three layers, set by
 `inttSPar1` and `dbltSPar3`. These are (i) a long-term strategy, chosen by bits 2
