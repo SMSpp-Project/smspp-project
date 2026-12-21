@@ -117,6 +117,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MCFLemonSolver` take abLEMON 1.10.0, its new release, which `MCFLemonSolver`
   still needs at least at 1.9.0; `third_party.py bump` keeps the table of the
   README of the registry aligned
+- the weight of the Variable of a `Block` is its constraints weight,
+  `Block::set_constraints_weight()` and the netCDF attribute
+  `ConstraintsWeight`, one weight that multiplies the term of the `Block`
+  in every Constraint outside of it that is separable by `Block`: the
+  manual says so in chapters 4, 5, 9, 10, 12 and 18 and in the glossary,
+  with the deprecated former names, and the SMS++ File Format Manual
+  describes `ConstraintsWeight` and the old `VariableWeight` it replaces
 
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
