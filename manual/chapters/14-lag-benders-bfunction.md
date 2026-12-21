@@ -379,6 +379,13 @@ finitely many values, for each of which the continuous ones range over a
 polytope, and the convex hull of a finite union of polytopes is a
 polytope.
 
+Writing the convexified solution into a component changes only the values
+of its `Variable`s: the dual values of its `Constraint`s, which the
+`LagBFunction` does not compute, are kept as `get_dual_solution()` has
+written them, and these are the duals of the component at the returned
+multipliers, where it is solved again if the inner `:Solver` has not
+evaluated it there last (since SMS++ 0.9.0).
+
 <span id="thm-14-1"></span>**Theorem 14.1.** *Let $(O)$ be $\max \{ c x : G
 x = d ,\; x \in X \}$ with $X \subseteq \mathbb{R}^n$ nonempty and such that
 $\mathrm{conv}(X)$ is a polytope, $c$ and $G$ linear, and let $\varphi(y) =
