@@ -101,6 +101,7 @@ functionality is not needed:
   [PBeFS](https://github.com/dmeoli/PBeFS),
   the `PlanningSearchSolver` of `PlanningBlock` searches the states of a
   task by its A* and HDA*, and the `ThermalUnitDPSolver` of `UCBlock`
+  searches its graph by its A* and its parallel best-first searches and
   solves its economic dispatches in parallel on a pool of threads of
   [ADS](https://github.com/dmeoli/ADS), on which the parallel searches of
   PBeFS run. The three modules take the headers of both, PBeFS at the
