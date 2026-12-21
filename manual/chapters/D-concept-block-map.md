@@ -1042,17 +1042,18 @@ start-up, fewer variables and a weaker continuous relaxation; both are
 exact because the costs are nondecreasing, which the data and the setter
 `set_startup_tier_costs()` check. In 3bin and T the cost of the last tier is
 on the start-up variables, hence it changes only by the setter, and not
-through the `Objective`. Of course, the strength of the relaxation does not
-tell the time of a `:MILPSolver`: on a `NuclearUnitBlock` of 48 instants
-with the default rows of its rules, T with the matching variables and no
-Perspective Cuts took Gurobi over 100 seconds, against a few with
-`SUTypes` or with `PCuts`. Among the networks, `DCNetworkBlock`
-writes the DC flows in the KIRCHHOFF formulation (the default), or in the
-PTDF and CYCLE ones of [Hörsch et al.
+through the `Objective`, nor through the coefficient of a matching variable
+before the horizon in the last tier, which is refused. Of course, the
+strength of the relaxation does not tell the time of a `:MILPSolver`: on a
+`NuclearUnitBlock` of 48 instants with the default rows of its rules, T
+with the matching variables and no Perspective Cuts took Gurobi over 100
+seconds, against a few with `SUTypes` or with `PCuts`. Among the networks,
+`DCNetworkBlock` writes the DC flows in the KIRCHHOFF formulation (the
+default), or in the PTDF and CYCLE ones of [Hörsch et al.
 2018](Z-bibliography.md#ref-horsch2018), all with the same optimal value.
 `ACNetworkBlock` adds by default the strengthened second-order cone
-relaxation of [Coffrin et al. 2016](Z-bibliography.md#ref-coffrin2016).
-In turn, `OTSNetworkBlock` is the Optimal Transmission Switching of [Fisher
+relaxation of [Coffrin et al. 2016](Z-bibliography.md#ref-coffrin2016). In
+turn, `OTSNetworkBlock` is the Optimal Transmission Switching of [Fisher
 et al. 2008](Z-bibliography.md#ref-fisher2008), with four big-M forms of
 the voltage law of an open line.
 
@@ -1152,10 +1153,12 @@ all. Hence, a `BlockSolverConfig` that attaches both has to set it for
 each of them. With start-up tiers (since SMS++ 0.9.0),
 `ThermalUnitDPSolver` prices each start-up by the duration of the off run
 of its arc, while `ThermalUnitExtDPSolver` keeps the off states by their
-duration from the minimum down time $\tau^-$ to the cold delay $L_S$,
-$\max\{ 1 , L_S - \tau^- + 1 \}$ layers instead of one, the longer runs
-being all cold; the bounds of both take the least cost of a tier, hence
-they remain lower bounds. `NuclearUnitDPSolver` and
+duration from the minimum down time $\tau^-$ to $\min\{ L_S , T - 1 +
+\max\{ -\tau_0 , 0 \} \}$, the cold delay $L_S$ if the horizon reaches
+it, the longer runs being all cold, and drops a layer that is not cheaper
+than a younger one; the bounds of `ThermalUnitDPSolver` take the least cost
+of a tier, the completion bound of `ThermalUnitExtDPSolver` the tier of
+each layer, hence both remain lower bounds. `NuclearUnitDPSolver` and
 `NuclearUnitExtDPSolver` are the two `:Solver`s on a `NuclearUnitBlock`,
 with the same parameters. Their
 nodes or states also carry the label of the operating rules (the state of
