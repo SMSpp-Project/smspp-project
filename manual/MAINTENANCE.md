@@ -167,13 +167,14 @@ manual/
     A-writing-block.md  B-writing-solver.md  C-writing-modification.md
     D-concept-block-map.md            # Appendix D (concept→Block table)
     Y-glossary.md  Z-bibliography.md   # back matter
-  figures/              # .svg (web) + .pdf (LaTeX) for each figure
+  figures/              # .svg (web) + .pdf (LaTeX) for each figure,
+                        # -dark.svg its dark variant (generated)
     SMSglobal0a, SMSglobal1a, SMSglobal4a, Function-doxy   # from slides
     block-lifecycle.{tex,pdf,svg}      # authored TikZ figure
   build/
     Makefile  pandoc.yaml  preamble.tex  mkdocs.yml
     figure-ext.lua  source-links.lua  break-code.lua  katex-init.js
-    hooks.py  extra.css  code-break.js  text-size.js  fonts/
+    hooks.py  extra.css  code-break.js  text-size.js  svg-dark.py  fonts/
 ```
 
 The three running Blocks: `MCFBlock` (leaf, wrapper solver),
@@ -193,7 +194,8 @@ From `manual/build/`:
 make pdf      # -> ../SMS++-manual.pdf   (Pandoc + pdflatex)
 make html     # -> ../../manual-site/    (MkDocs Material; sibling of manual/)
 make serve    # live preview at 127.0.0.1:8000
-make figures  # regenerate any missing .svg from .pdf in ../figures
+make figures  # regenerate any missing .svg from .pdf in ../figures,
+              # and each -dark.svg older than its .svg
 ```
 
 PDF acceptance check: rebuild and confirm **zero** `Overfull \hbox`
@@ -264,13 +266,13 @@ cause):
 3. Reference it from a chapter as `![caption](../figures/foo.svg)` (the
    `.svg`; the Lua filter swaps to `.pdf` for the PDF). Path is relative
    to the chapter file.
-4. Commit **both** `.svg` and `.pdf` (and the `.tex` source if authored).
+4. Run `make figures` and commit the `.svg`, its `-dark.svg` and the
+   `.pdf` (and the `.tex` source if authored).
    Do **not** commit `*.aux` / `*.log`.
-5. Draw it in black (or dark colors) on a transparent page, as for paper,
-   and leave the page of the `.svg` transparent: on the dark theme of the
-   site `extra.css` puts every `figure img` on a white rounded card, so
-   the same `.svg` reads on both themes and the `.pdf` is untouched. Do
-   not recolor a figure for the dark theme, nor add `currentColor`.
+5. Figures are drawn dark on a transparent page; the build derives the
+   dark-theme variant with `build/svg-dark.py` (never recolour by hand,
+   no currentColor), and the site shows the variant of the theme; a
+   click opens the figure enlarged (glightbox).
 
 ---
 
@@ -287,6 +289,7 @@ after `mv doc/html/ public/`:
 ```yaml
     - apk add --no-cache python3 py3-pip
     - pip install --no-cache-dir --break-system-packages mkdocs-material
+                  mkdocs-glightbox
     - mkdocs build -f manual/build/mkdocs.yml -d "$CI_PROJECT_DIR/public/manual"
 ```
 

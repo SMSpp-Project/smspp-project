@@ -4,12 +4,14 @@
 #   make pdf     # arXiv-ready PDF via Pandoc + pdflatex  -> ../SMS++-manual.pdf
 #   make html    # static MkDocs site                     -> ../../manual-site/
 #   make serve   # live MkDocs preview at 127.0.0.1:8000
-#   make figures # (re)generate any missing .svg from .pdf in ../figures
+#   make figures # (re)generate any missing .svg from .pdf in ../figures,
+#                # and the dark variant -dark.svg of each .svg
 #   make clean   # remove build artefacts
 #
 # Prerequisites:
 #   pandoc, a LaTeX distribution (pdflatex + the usual packages),
-#   python3 with mkdocs + mkdocs-material + pymdown-extensions,
+#   python3 with mkdocs + mkdocs-material + mkdocs-glightbox +
+#   pymdown-extensions,
 #   poppler-utils (pdftocairo) for figure conversion.
 
 MANUAL  := ..
@@ -37,6 +39,15 @@ figures:
 	  if [ ! -f "$$svg" ]; then \
 	    echo "pdftocairo -svg $$pdf -> $$svg"; \
 	    pdftocairo -svg "$$pdf" "$$svg"; \
+	  fi; \
+	done
+	@# the variant of each figure for the dark theme of the site
+	@for svg in $(FIGDIR)/*.svg; do \
+	  case "$$svg" in *-dark.svg) continue ;; esac; \
+	  dark="$${svg%.svg}-dark.svg"; \
+	  if [ ! -f "$$dark" ] || [ "$$svg" -nt "$$dark" ]; then \
+	    echo "svg-dark.py $$svg -> $$dark"; \
+	    python3 svg-dark.py "$$svg" "$$dark"; \
 	  fi; \
 	done
 

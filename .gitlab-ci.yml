@@ -929,6 +929,7 @@ pages:
     - mv doc/html/ public/
     # --- User Manual (MkDocs) served at /smspp-project/manual/ ---
     - pip install --no-cache-dir --break-system-packages mkdocs-material
+                  mkdocs-glightbox
     - mkdocs build -f manual/build/mkdocs.yml -d "$CI_PROJECT_DIR/public/manual"
     # --- Sphinx site served at /smspp-project/sphinx/ ---
     # the same reference, read by Breathe from the XML that the Doxyfile
