@@ -482,7 +482,16 @@ one component, solved by its `:Solver`. If the latter is exact (e.g., a
 which is at least as strong as the one obtained with 1. If it is a
 `LagrangianDualSolver`, instead, the two settings give the same bound (that
 of the convexified relaxation with respect to the leaves), with many masters
-or with one, and which of the two is faster depends on the instance.
+or with one, and which of the two is faster depends on the instance. The
+weights of the `Objective`s of the `Block`s relaxed between $(B)$ and a
+component (e.g., the probability of a scenario, for each unit in it) are put
+on the component itself while its `LagBFunction` holds it, times its own
+weight, which it gets back when it is given back to its father: thus they
+multiply its `Objective` and not the Lagrangian term, and the master problem
+of a bundle method, where a linear component may be easy (cf.
+[the easy components](19-nondifferentiable.md)), applies them as any weight
+of a `Block` (since SMS++ 0.9.0; before, they were the weight of the
+`LagBFunction`, and such a component could not be easy).
 
 Other parameters determine how the sub-`Block`s and the hidden $(LB)$ are
 configured. These are a `BlockConfig` and a `BlockSolverConfig` for all the
