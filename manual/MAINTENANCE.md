@@ -274,7 +274,9 @@ cause):
    dark-theme variant with `build/svg-dark.py` (never recolour by hand,
    no currentColor), and the site shows the variant of the theme; a
    click opens the figure enlarged (glightbox), with a zoom menu
-   (`build/figure-zoom.js`).
+   (`build/figure-zoom.js`). A figure and its caption name an element by
+   its hue, its pattern or its legend entry, never by its lightness,
+   which the dark variant reverses.
 
 ---
 
