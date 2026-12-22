@@ -611,8 +611,14 @@ theorem gives no guarantee.
 *Easy components, restarts and states.* With `intDoEasy` nonzero, the
 components that allow it (a `LagBFunction` whose inner `Block` is a
 Linear Program) enter the MP with their whole inner `Block`, as in
-[Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). Its
-bits choose what is kept of them. Bit 1 (+2) keeps the reduced costs of
+[Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). A
+component with a weight is never easy, be it that of its `Block` or that of
+its `LagBFunction`, which a recursive `LagrangianDualSolver` gives each unit
+of a scenario (the probability of the scenario), since the MP reads the
+Objective of the inner `Block` without it (since SMS++ 0.9.0; before, the
+weight of the `LagBFunction` was ignored, and the value of such a dual with
+`intDoEasy` 1 was wrong). The bits of `intDoEasy` choose what is kept of
+them. Bit 1 (+2) keeps the reduced costs of
 their `ColVariable`s at each MP, and bits 1 and 2 together (+6) also the dual
 values of their `RowConstraint`s, which are needed to read the dual
 solution of the easy components (`get_var_solution()` throws
