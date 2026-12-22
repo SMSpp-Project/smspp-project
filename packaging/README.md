@@ -186,7 +186,7 @@ not tried an upload, which needs an account; the steps are
     U="--user smspp --channel stable"
     conan create packaging/conan/netcdf-cxx4 --version 4.3.1 $U --build=missing
     conan create packaging/conan/stopt --version 7.1 $U --build=missing
-    conan create packaging/conan/ablemon --version 1.9.0 $U --build=missing
+    conan create packaging/conan/ablemon --version 1.10.0 $U --build=missing
     conan create packaging/conan/smspp --version X.Y.Z $U --build=missing \
         -s compiler.cppstd=20
     conan upload "netcdf-cxx4/*@smspp/stable" "stopt/*@smspp/stable" \
@@ -293,22 +293,23 @@ of `conan/smspp/conanfile.py`, `spack/.../smspp/package.py`,
 `CMAKE_NAME` and `ROOT_VAR` of `modules.py` when a Find module of SMS++ looks
 for it).
 
-## The pins of the third parties
+## The third parties and their pins
 
-A source that the build or a recipe fetches is pinned at the latest release
-that works, or, if it has none, at a commit (the head of its default branch
-when the pin was last moved), and the same pin is written in all its
-places: `modules.py`, the `cmake/` of the modules that fetch it, the ports of
-the vcpkg registry and the default of `--version` of the installers in the
-`tools/` of the modules. `third_party.py` lists them, with the reason of each
-pin, and
+Every source that the build, a recipe or an installer fetches has a record
+in `deps.tsv` of the umbrella, whose fallback is the release (or, for a
+source with no release, the commit) at which the other places pin it:
+`modules.py`, the `cmake/` of the modules that fetch it, the ports of the
+vcpkg registry and `vcpkg.json`. `third_party.py` reads the sources from
+`deps.tsv` and knows their places, and
 
     third_party.py check
     third_party.py bump <source> [<ref>] [--dry-run]
+    third_party.py places
 
-the first compares them, with no network, and exits with 1 if two places
-of a source differ (the job `third_party` runs it); the second moves all
-the places of one source to `<ref>`, by default to the head of its branch
+the first checks, with no network, that the places of each source agree
+with its record of `deps.tsv`, and exits with 1 if they do not (the job
+`third_party` runs it); the second moves the record and all the places of
+one source to `<ref>`, by default to the head of its branch
 or to its latest release (an archive with no repository, as those of SCIP,
 MOSEK and Gurobi, only to the `<ref>` given), with the hashes of the new
 archives, the new version of a vcpkg port in the versions of the registry,
@@ -317,6 +318,8 @@ repositories (the umbrella, the submodules) have to; `--dry-run` reads
 only the refs and says what it would write. The commit of ADS is the one
 that PBeFS pins, which `check` reads from a clone of PBeFS (`--pbefs`, by
 default `../PBeFS` next to the umbrella) and which `bump pbefs` follows.
+`places` lists the places of each source, for the weekly `deps bump`,
+which moves by `bump` the sources whose places are all in the umbrella.
 
 ## How the recipes are tested
 

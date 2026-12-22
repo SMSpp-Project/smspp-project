@@ -4,6 +4,7 @@
 Usage: third_party.py DIR
        third_party.py check [--pbefs DIR]
        third_party.py bump DEP [REF] [--dry-run] [--pbefs DIR]
+       third_party.py places
 
 With a directory, it writes DIR/fastflow, the tree of FastFlow with its
 LICENSE.MIT, DIR/record, the source file of RECORD and its LICENSE, and
@@ -12,28 +13,31 @@ not use, each at the commit of modules.py and checked against its SHA-256.
 The release tarball carries them in third-party/, where the CMakeLists.txt
 of the umbrella finds them, so that a build of the tarball fetches nothing.
 
-Every such source is pinned in one or more places (modules.py, the cmake/ of
-the modules that fetch it, the vcpkg registry, the default of --version of
-the installers in the tools/ of the modules), always at the same ref: the
-latest release that works if there is one, otherwise a fixed commit, the
-head of the default branch when the pin was last moved; deps() below lists
-the places and says why each pin is what it is. `check` reads every place,
-from the working trees of the umbrella and of its submodules, prints them
-and exits with 1 if two places of one source disagree; it needs no network,
-and the commit of ADS, which PBeFS pins, is read from a clone of PBeFS
-(--pbefs, by default ../PBeFS next to the umbrella), or not at all. `bump`
-moves every place of DEP to REF (a commit, branch or tag for a commit, a
-version for a release), by default to the head of the default branch or to
-the latest release (an archive with no repository, as those of SCIP, MOSEK
-and Gurobi, only to the version given), recomputes the hashes (downloading
-the archives), adds the new version of a vcpkg port to the versions of the
-registry and rewrites the recipes [see gen_recipes.py]; moving PBeFS moves
-ADS to the commit the new PBeFS pins. It commits nothing, and says which
-repositories have to commit what it changed; --dry-run only says what it
-would write, reading the refs (git ls-remote) and nothing else.
+Every such source, as every other that SMS++ downloads, has a record in
+deps.tsv of the umbrella, whose fallback is the ref (the latest release
+when last moved, or a commit for a source with no release) at which its
+other places pin it (modules.py, the cmake/ of the modules that fetch it,
+the vcpkg registry, vcpkg.json); places() below lists them. `check` reads
+every place, from the working trees of the umbrella and of its
+submodules, prints them and exits with 1 if one disagrees with deps.tsv;
+it needs no network, and the commit of ADS, which PBeFS pins, is read
+from a clone of PBeFS (--pbefs, by default ../PBeFS next to the
+umbrella), or not at all. `bump` moves the record of DEP in deps.tsv and
+every place of it to REF (a commit, branch or tag for a commit, a version
+for a release), by default to the head of the default branch or to the
+latest release (an archive with no repository, as those of SCIP, MOSEK
+and Gurobi, only to the version given), recomputes the hashes
+(downloading the archives), adds the new version of a vcpkg port to the
+versions of the registry and rewrites the recipes [see gen_recipes.py];
+moving PBeFS moves ADS to the commit the new PBeFS pins. It commits
+nothing, and says which repositories have to commit what it changed;
+--dry-run only says what it would write, reading the refs (git
+ls-remote) and nothing else. `places` prints, one source per line, its
+name and the files of its places.
 """
 import argparse
 import hashlib
+import importlib.machinery
 import io
 import json
 import os
@@ -43,6 +47,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import types
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,11 +69,14 @@ class Place:
     groups, joined, are the value of the field (a SHA-256 split over two
     string literals is two groups), the regexes taken only in the span of
     scope if it is given. The kinds are "ref" (the commit or the version),
-    "sha256" and "sha512" of the archive, "sha256:<file>" of one file."""
+    "sha256" and "sha512" of the archive, "sha256:<file>" of one file.
+    With pad, the one group of a regex takes the padding of a column of a
+    table too, which the value read leaves out and the value written keeps,
+    so that the column stays aligned."""
 
-    def __init__(self, path, fields, scope=None, optional=False):
+    def __init__(self, path, fields, scope=None, optional=False, pad=False):
         self.path, self.fields, self.scope = path, fields, scope
-        self.optional = optional
+        self.optional, self.pad = optional, pad
 
     def text(self):
         p = os.path.join(ROOT, self.path)
@@ -100,6 +108,8 @@ class Place:
                     raise LookupError("%s: no match of %s" % (self.path, rx))
                 for m in ms:
                     v = "".join(m.groups())
+                    if self.pad:
+                        v = v.rstrip()
                     line = text.count("\n", 0, m.start(1)) + 1
                     if kind in out and out[kind][0] != v:
                         raise LookupError("%s:%d: %s %s, not %s" % (
@@ -119,12 +129,16 @@ class Place:
             for rx in regexes:
                 def put(m):
                     s, pos, out, v = m.string, m.start(), "", new[kind]
+                    if self.pad:
+                        v = (v + " ").ljust(len(m.group(1)))
                     for g in range(1, len(m.groups()) + 1):
                         n = len(m.group(g)) if g < len(m.groups()) else None
                         out += s[pos:m.start(g)] + v[:n]
                         v, pos = v[n:] if n else "", m.end(g)
+                    old = "".join(m.groups())
                     changes.append((text.count("\n", 0, a + m.start(1)) + 1,
-                                    kind, "".join(m.groups()), new[kind]))
+                                    kind, old.rstrip() if self.pad else old,
+                                    new[kind]))
                     return out + s[pos:m.end()]
                 mid = re.sub(rx, put, text[a:b], flags=re.S | re.M)
                 text, b = text[:a] + mid + text[b:], a + len(mid)
@@ -290,176 +304,132 @@ def port(name, ref=None, readme=True):
                  scope=r"vcpkg_from_git(?:hub|lab)\(.*?\)"), Port(name)]
     if readme:
         out.append(Place(REG + "/README.md",
-                         {"ref": [r"^\| %s +\| (\S+) " % re.escape(name)]}))
+                         {"ref": [r"^\| %s +\| (\S+ +)\|" % re.escape(name)]},
+                         pad=True))
     return out
 
 
-def installer(module, script):
-    return [sh(module, script),
-            Place("%s/tools/%s.ps1" % (module, script),
-                  {"ref": [r'\[string\]\$Version = "([^"]+)"']})]
+def tsv(name):
+    """The fallback of the record name of deps.tsv: the version (or the
+    commit) that every other place of the source has to give."""
+    sep = r"(?:[ \t]+|[ \t]*\\\n[ \t]*)+"
+    field = r"[^\s\\]\S*"
+    return Place("deps.tsv", {"ref": [r"^%s%s(?:%s%s){4}(%s)" % (
+        re.escape(name), sep, field, sep, field)]})
 
 
-def sh(module, script, fn=None, var=None):
-    """The pin of the installer tools/<script>.sh of module: the default of
-    its --version, in the function fn of a backend if given, or the variable
-    var of fn, for a dependency that --version does not move."""
-    rx = (r"\b%s=([^ \n]+)" % var if var else
-          r"\$\{version:-([^}]+)\}" if fn else
-          r"^version=\$\{version:-([^}]+)\}")
-    return Place("%s/tools/%s.sh" % (module, script), {"ref": [rx]},
-                 scope=r"^%s\(\) \{.*?^\}" % fn if fn else None)
+def records():
+    """The records of deps.tsv [see deps in the umbrella]."""
+    loader = importlib.machinery.SourceFileLoader(
+        "smspp_deps", os.path.join(ROOT, "deps"))
+    mod = types.ModuleType(loader.name)
+    loader.exec_module(mod)
+    with open(os.path.join(ROOT, "deps.tsv")) as f:
+        return mod, mod.records(f.read())
 
 
-def ps1(module, script, fn):
-    """The pin of the function fn of the installer tools/<script>.ps1 of
-    module: the default of its -Version."""
-    return Place("%s/tools/%s.ps1" % (module, script),
-                 {"ref": [r'\$Version \} else \{ "([^"]+)" \}']},
-                 scope=r"^function %s\b.*?^\}" % fn)
-
-
-def milp(fn, var=None):
-    return sh("MILPSolver", "install_milp_backends", fn, var)
+def source(mod, recs, name):
+    """host, repo of the repository of the record name, (None, None) if
+    it has none (an archive of a fixed version, as SCIP, MOSEK, Gurobi)."""
+    rec = recs[name]
+    src = mod.expand(recs, name, rec["source"])
+    if rec["kind"] == "release":
+        return "github.com", src
+    m = re.fullmatch(r"https://([^/]+)/(.+?)(?:\.git)?", src)
+    return (m.group(1), m.group(2)) if m else (None, None)
 
 
 # --------------------------------------------------------------------------
-# the sources: where they come from, why their pin is what it is, where it is
+# the sources: deps.tsv says where each comes from and at which version
+# (its fallback); here are the other places that pin it
+
+def places(pbefs_tree):
+    """name -> the places of the source besides its record of deps.tsv."""
+    P = {}
+    P["fastflow"] = [
+        Place("SMS++/cmake/FastFlow.cmake",
+              {"ref": [r"fastflow\.git.*?GIT_TAG " + H40]}),
+        mod("FASTFLOW", {"ref": [r'"commit": "%s"' % H40,
+                                 r'/archive/"\s*"%s\.tar\.gz"' % H40],
+                         "sha256": [SHA256]}),
+        Place(REG + "/ports/smspp/portfile.cmake",
+              {"ref": [r"REF " + H40],
+               "sha512": [r"SHA512 ([0-9a-f]{128})"]},
+              scope=r"vcpkg_from_github\(\s*OUT_SOURCE_PATH "
+                    r"FASTFLOW_SOURCE_PATH.*?\)"),
+        Port("smspp", ref=False)]
+    P["record"] = [mod("RECORD", {
+        "ref": [r'"commit": "%s"' % H40, r'/raw/"\s*"%s/"' % H40],
+        "sha256:source/RECORD.cpp":
+            [r'"source/RECORD\.cpp":\s*"([0-9a-f]{64})"'],
+        "sha256:LICENSE": [r'"LICENSE":\s*"([0-9a-f]{64})"']})]
+    P["pbefs"] = [Place("%s/cmake/PBeFS.cmake" % m,
+                        {"ref": [r"^set\(%s_PBEFS_COMMIT %s" % (p, H40)]})
+                  for m, p in (("BranchAndXSolver", "BXS"),
+                               ("PlanningBlock", "PB"), ("UCBlock", "UCB"))]
+    P["pbefs"].append(mod("PBEFS", {"ref": [r'"commit": "%s"' % H40,
+                                           r'/archive/"\s*"%s\.tar\.gz"' %
+                                           H40],
+                                    "sha256": [SHA256]}))
+    P["ads"] = [PBeFSPin(pbefs_tree),
+                mod("ADS", {"ref": [r'"commit": "%s"' % H40,
+                                    r'/archive/"\s*"%s\.tar\.gz"' % H40],
+                            "sha256": [SHA256]})]
+    P["stopt"] = [mod("STOPT", {"ref": [VERSION, r'/archive/v([^/"]+)/"',
+                                        r'"StOpt-v([^"]+)\.tar\.gz"'],
+                                "sha256": [SHA256]})] + port(
+        "stopt", ref=r"REF\s+v(\S+)")
+    P["ablemon"] = [mod("ABLEMON", {
+        "ref": [VERSION, r'refs/tags/"\s*"([^"]+)\.tar\.gz"'],
+        "sha256": [SHA256]})] + port("ablemon")
+    P["netcdf-cxx4"] = [mod("NETCDF_CXX4", {
+        "ref": [VERSION, r'refs/tags/"\s*"v([^"]+)\.tar\.gz"'],
+        "sha256": [SHA256]})]
+    for name in ("cadical", "daqp", "piqp", "qpmad", "quadprog"):
+        P[name] = port(name)
+    P["lemon-ng"] = port("lemon-ng", readme=False)
+    P["highs"] = [Place("vcpkg.json", {"ref": [r'"name": "highs",\s*'
+                                               r'"version": "([^"]+)"']})]
+    return P
+
+
+WHY = {"release": "the latest release, the fallback at the latest release "
+                  "when last moved",
+       "tag": "the latest release, the fallback at the latest release when "
+              "last moved",
+       "probe": "the latest patch release of the cap, the fallback at the "
+                "one when last moved",
+       "text": "the latest patch release of the cap, the fallback at the "
+               "one when last moved",
+       "head": "a commit of the branch, followed by the build",
+       "commit": "a fixed commit: there is no release"}
+
 
 def deps(pbefs_tree=None):
     """name -> {host, repo, commit (the branch) or tag (the format of the tag
-    of a version), why, places}."""
+    of a version) and version (its regex), why, places}, one for each record
+    of deps.tsv but the addresses."""
+    m, recs = records()
+    P = places(pbefs_tree)
     D = {}
-    D["fastflow"] = dict(
-        host="github.com", repo="fastflow/fastflow", commit="master",
-        why="a commit: the only release, 3.0.0, is of 2020",
-        places=[
-            Place("SMS++/cmake/FastFlow.cmake",
-                  {"ref": [r"fastflow\.git.*?GIT_TAG " + H40]}),
-            mod("FASTFLOW", {"ref": [r'"commit": "%s"' % H40,
-                                     r'/archive/"\s*"%s\.tar\.gz"' % H40],
-                             "sha256": [SHA256]}),
-            Place(REG + "/ports/smspp/portfile.cmake",
-                  {"ref": [r"REF " + H40],
-                   "sha512": [r"SHA512 ([0-9a-f]{128})"]},
-                  scope=r"vcpkg_from_github\(\s*OUT_SOURCE_PATH "
-                        r"FASTFLOW_SOURCE_PATH.*?\)"),
-            Port("smspp", ref=False)])
-    D["record"] = dict(
-        host="gitlab.com", repo="renanfernandofranco/record", commit="main",
-        why="a commit: there is no tag",
-        places=[sh("BinaryKnapsackBlock", "install_record"), mod("RECORD", {
-            "ref": [r'"commit": "%s"' % H40, r'/raw/"\s*"%s/"' % H40],
-            "sha256:source/RECORD.cpp":
-                [r'"source/RECORD\.cpp":\s*"([0-9a-f]{64})"'],
-            "sha256:LICENSE": [r'"LICENSE":\s*"([0-9a-f]{64})"']})])
-    D["pbefs"] = dict(
-        host="github.com", repo="dmeoli/PBeFS", commit="main",
-        why="a commit: there is no release",
-        places=[Place("%s/cmake/PBeFS.cmake" % m,
-                      {"ref": [r"^set\(%s_PBEFS_COMMIT %s" % (p, H40)]})
-                for m, p in (("BranchAndXSolver", "BXS"),
-                             ("PlanningBlock", "PB"), ("UCBlock", "UCB"))]
-        + [mod("PBEFS", {"ref": [r'"commit": "%s"' % H40,
-                                 r'/archive/"\s*"%s\.tar\.gz"' % H40],
-                         "sha256": [SHA256]})])
-    D["ads"] = dict(
-        host="github.com", repo="dmeoli/ADS", commit="main",
-        why="the commit that PBeFS pins",
-        places=[PBeFSPin(pbefs_tree),
-                mod("ADS", {"ref": [r'"commit": "%s"' % H40,
-                                    r'/archive/"\s*"%s\.tar\.gz"' % H40],
-                            "sha256": [SHA256]})])
-    D["stopt"] = dict(
-        host="gitlab.com", repo="stochastic-control/StOpt", tag="v{}",
-        why="the latest release",
-        places=[mod("STOPT", {"ref": [VERSION, r'/archive/v([^/"]+)/"',
-                                      r'"StOpt-v([^"]+)\.tar\.gz"'],
-                              "sha256": [SHA256]}),
-                sh("SDDPBlock", "install_stopt")]
-        + port("stopt", ref=r"REF\s+v(\S+)"))
-    D["ablemon"] = dict(
-        host="github.com", repo="dmeoli/abLEMON", tag="{}",
-        why="the latest release",
-        places=[mod("ABLEMON", {"ref": [VERSION,
-                                        r'refs/tags/"\s*"([^"]+)\.tar\.gz"'],
-                                "sha256": [SHA256]}),
-                sh("MCFLemonSolver", "install_ablemon")] + port("ablemon"))
-    D["netcdf-cxx4"] = dict(
-        host="github.com", repo="Unidata/netcdf-cxx4", tag="v{}",
-        why="the latest release",
-        places=[mod("NETCDF_CXX4", {
-            "ref": [VERSION, r'refs/tags/"\s*"v([^"]+)\.tar\.gz"'],
-            "sha256": [SHA256]})])
-    for name, repo, tag, inst in (
-            ("cadical", "arminbiere/cadical", "rel-{}",
-             sh("SATBlock", "install_sat_solvers", "install_cadical")),
-            ("daqp", "darnstrom/daqp", "v{}", milp("install_daqp")),
-            ("piqp", "PREDICT-EPFL/piqp", "v{}", milp("install_piqp")),
-            ("qpmad", "asherikov/qpmad", "{}", milp("install_qpmad")),
-            ("quadprog", "quadprog/quadprog", "v{}",
-             milp("install_quadprog")),
-            ("lemon-ng", "dmeoli/abLEMON", "{}", None)):
-        D[name] = dict(host="github.com", repo=repo, tag=tag,
-                       why="the latest release when last moved (vcpkg%s)" %
-                           (", installer" if inst else " only"),
-                       places=port(name, readme=name != "lemon-ng")
-                       + ([inst] if inst else []))
-    # the sources that only the installers of the modules fetch
-    for name, host, repo, tag, places in (
-            ("minisat", "github.com", "stp/minisat", "releases/{}",
-             [sh("SATBlock", "install_sat_solvers", "install_minisat")]),
-            ("highs", "github.com", "ERGO-Code/HiGHS", "v{}",
-             [milp("install_highs"),
-              Place("vcpkg.json", {"ref": [r'"name": "highs",\s*'
-                                           r'"version": "([^"]+)"']})]),
-            ("pips-ipmpp", "gitlab.com", "pips-ipmpp/pips-ipmpp", "v{}",
-             [milp("install_pips")]),
-            ("papilo", "github.com", "scipopt/papilo", "v{}",
-             [milp("install_scip", "papilo")]),
-            ("qpoases", "github.com", "coin-or/qpOASES", "releases/{}",
-             [milp("install_qpoases")]),
-            ("proxsuite", "github.com", "Simple-Robotics/proxsuite", "v{}",
-             [milp("install_proxsuite")]),
-            ("osqp", "github.com", "osqp/osqp", "v{}",
-             [milp("install_osqp")]),
-            ("blasfeo", "github.com", "giaf/blasfeo", "{}",
-             [milp("install_hpipm", "blasfeo")]),
-            ("hpipm", "github.com", "giaf/hpipm", "{}",
-             [milp("install_hpipm")]),
-            ("permon", "github.com", "permon/permon", "v{}",
-             [milp("install_permon")]),
-            ("clarabel", "github.com", "oxfordcontrol/Clarabel.cpp", "v{}",
-             [milp("install_clarabel"), ps1("MILPSolver",
-                                            "install_milp_backends",
-                                            "Install-Clarabel")])):
-        D[name] = dict(host=host, repo=repo, tag=tag, places=places,
-                       why="the latest release when last moved (installer)")
-    for name in ("daqp", "piqp"):
-        D[name]["why"] = "the latest release (vcpkg, installer)"
-    D["highs"]["why"] = ("the release of the override of vcpkg.json, on which "
-                         "the tests of MILPSolver run on Windows")
-    D["petsc"] = dict(
-        host="gitlab.com", repo="petsc/petsc", tag="v{}",
-        why="the latest release of the minor version of PERMON (installer)",
-        places=[milp("install_permon", "petsc")])
-    # archives of a fixed version, with no repository to read the latest
-    # from: bump moves them only to the version it is given
-    for name, ps in (("scip", "Install-SCIP"), ("mosek", "Install-MOSEK"),
-                     ("gurobi", "Install-Gurobi")):
-        D[name] = dict(
-            host=None, why="a fixed version (installer)",
-            places=[milp("install_" + name),
-                    ps1("MILPSolver", "install_milp_backends", ps)])
-    D["minizinc"] = dict(
-        host="github.com", repo="MiniZinc/MiniZincIDE", tag="{}",
-        why="the latest release (installer of CSPBlock)",
-        places=installer("CSPBlock", "install_flatzinc_backends"))
-    D["fast-downward"] = dict(
-        host="github.com", repo="aibasel/downward", tag="{}",
-        version=r"release-\d+(?:\.\d+)+",
-        why="the latest release (installer of PlanningBlock)",
-        places=installer("PlanningBlock", "install_fast_downward"))
+    for name, rec in recs.items():
+        if rec["kind"] == "url":
+            continue
+        host, repo = source(m, recs, name)
+        dep = dict(host=host, repo=repo, why=WHY[rec["kind"]],
+                   places=[tsv(name)] + P.get(name, []))
+        if rec["kind"] in ("head", "commit"):
+            dep["commit"] = rec["tag"]
+        elif rec["tag"] and host:
+            t = rec["tag"].lstrip("^").rstrip("$").replace("\\", "")
+            i, j = t.index("("), t.index(")")
+            dep["tag"] = t[:i] + "{}" + t[j + 1:]
+            dep["version"] = t[i + 1:j].replace("[0-9.]+", r"\d+(?:\.\d+)*")
+        else:
+            dep["host"] = None
+        if name == "ads":
+            dep["why"] = "the commit that PBeFS pins"
+        D[name] = dep
     return D
 
 
@@ -771,8 +741,8 @@ def third_party(out):
 
 
 def main():
-    if len(sys.argv) == 2 and sys.argv[1] not in ("check", "bump", "-h",
-                                                  "--help"):
+    if len(sys.argv) == 2 and sys.argv[1] not in ("check", "bump", "places",
+                                                  "-h", "--help"):
         return third_party(sys.argv[1])
     ap = argparse.ArgumentParser(
         description=__doc__.split("\n")[0],
@@ -786,7 +756,12 @@ def main():
     b.add_argument("ref", nargs="?")
     b.add_argument("--dry-run", action="store_true")
     b.add_argument("--pbefs", help="a clone of PBeFS")
+    sub.add_parser("places")
     a = ap.parse_args()
+    if a.cmd == "places":
+        for name, dep in deps().items():
+            print(name, " ".join(pl.path for pl in dep["places"]))
+        return None
     try:
         (check if a.cmd == "check" else bump)(a)
     except LookupError as e:

@@ -167,13 +167,15 @@ manual/
     A-writing-block.md  B-writing-solver.md  C-writing-modification.md
     D-concept-block-map.md            # Appendix D (concept→Block table)
     Y-glossary.md  Z-bibliography.md   # back matter
-  figures/              # .svg (web) + .pdf (LaTeX) for each figure
-    SMSglobal0a, SMSglobal1a, SMSglobal4a, Function-doxy   # from slides
-    block-lifecycle.{tex,pdf,svg}      # authored TikZ figure
+  figures/              # .svg (web) + .pdf (LaTeX) for each figure,
+                        # -dark.svg its dark variant (make dark,
+                        # not committed)
+    SMSglobal0a, SMSglobal1a, SMSglobal4a  # TikZ, .tex + SMSglobal-style.tex
+    Function-doxy, block-lifecycle         # TikZ, .tex
   build/
     Makefile  pandoc.yaml  preamble.tex  mkdocs.yml
     figure-ext.lua  source-links.lua  break-code.lua  katex-init.js
-    hooks.py  extra.css  code-break.js  text-size.js  fonts/
+    hooks.py  extra.css  code-break.js  text-size.js  svg-dark.py  fonts/
 ```
 
 The three running Blocks: `MCFBlock` (leaf, wrapper solver),
@@ -194,6 +196,7 @@ make pdf      # -> ../SMS++-manual.pdf   (Pandoc + pdflatex)
 make html     # -> ../../manual-site/    (MkDocs Material; sibling of manual/)
 make serve    # live preview at 127.0.0.1:8000
 make figures  # regenerate any missing .svg from .pdf in ../figures
+make dark     # the -dark.svg of each .svg (make html and serve run it)
 ```
 
 PDF acceptance check: rebuild and confirm **zero** `Overfull \hbox`
@@ -264,8 +267,14 @@ cause):
 3. Reference it from a chapter as `![caption](../figures/foo.svg)` (the
    `.svg`; the Lua filter swaps to `.pdf` for the PDF). Path is relative
    to the chapter file.
-4. Commit **both** `.svg` and `.pdf` (and the `.tex` source if authored).
+4. Commit **both** `.svg` and `.pdf` (and the `.tex` source if authored),
+   not the `-dark.svg`, which `.gitignore` keeps out.
    Do **not** commit `*.aux` / `*.log`.
+5. Figures are drawn dark on a transparent page; the build derives the
+   dark-theme variant with `build/svg-dark.py` (never recolour by hand,
+   no currentColor), and the site shows the variant of the theme; a
+   click opens the figure enlarged (glightbox), with a zoom menu
+   (`build/figure-zoom.js`).
 
 ---
 
@@ -282,6 +291,10 @@ after `mv doc/html/ public/`:
 ```yaml
     - apk add --no-cache python3 py3-pip
     - pip install --no-cache-dir --break-system-packages mkdocs-material
+                  mkdocs-glightbox
+    - for f in manual/figures/*.svg; do case "$f" in *-dark.svg) ;;
+        *) python3 manual/build/svg-dark.py "$f" "${f%.svg}-dark.svg";;
+      esac; done
     - mkdocs build -f manual/build/mkdocs.yml -d "$CI_PROJECT_DIR/public/manual"
 ```
 

@@ -70,6 +70,8 @@ org-profile/
 build/
 # but admit the config of the manual
 !manual/build/
+# the dark variants of the figures of the manual, made by its build
+manual/figures/*-dark.svg
 cmake-build-*/
 CMakeCache.txt
 CMakeFiles/

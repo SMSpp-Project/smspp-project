@@ -1,19 +1,22 @@
 ###############################################################################
 #                               platforms.yml                                 #
 #                                                                             #
-# Builds SMS++ on the platforms it is distributed on besides the image of     #
-# the nightly pipeline of GitLab [see .gitlab-ci.yml]: by CMake and by the    #
+# Builds SMS++ on the platforms it is distributed on besides the image of the #
+# nightly pipeline of GitLab [see .gitlab-ci.yml]: by CMake and by the        #
 # makefiles [see ci/makefile], with the dependencies installed as a user      #
 # installs them. On macOS INSTALL.sh installs the dependencies and builds and #
 # installs SMS++, after which the tests are built and the unit tests run, and #
 # the makefiles of every module build it again with the clang++ of Xcode; on  #
 # the Ubuntu LTS of the runner INSTALL.sh does the same with the packages of  #
 # the distribution (e.g., Boost 1.83, older than the image's) and g++; on     #
-# Windows INSTALL.ps1 does the same with MSVC and vcpkg, and the compilers of #
-# MSYS2 (the g++ of UCRT64 and the clang++ of CLANG64) build it by CMake on   #
-# the packages of MSYS2 and by the makefiles. The commercial solvers and SCIP #
-# are left out, as are the modules whose dependencies a platform does not     #
-# have. It runs every night, by hand, and on the branches ci/*.               #
+# Windows INSTALL.ps1 does the same with MSVC and vcpkg (with the Visual      #
+# Studio of the runner, with the Visual Studio 2022 of Windows Server 2022,   #
+# and with the Build Tools of the latest Visual Studio, which it installs),   #
+# and the compilers of MSYS2 (the g++ of UCRT64 and the clang++ of CLANG64)   #
+# build it by CMake on the packages of MSYS2 and by the makefiles. The        #
+# commercial solvers and SCIP are left out, as are the modules whose          #
+# dependencies a platform does not have. It runs every night, by hand, and on #
+# the branches ci/*.                                                          #
 ###############################################################################
 
 name: Platforms
@@ -147,10 +150,78 @@ jobs:
             ( cd "$dir" && eval gdb -batch -ex run -ex bt --args $cmd )
             echo "::endgroup::"
           done
+      # the tests of MILPSolver; those that need the commercial solvers this
+      # job leaves out are skipped
+      - name: the tests of MILPSolver
+        if: success() || steps.unit.outcome == 'failure'
+        working-directory: smspp-project
+        run: |
+          ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
+                --output-on-failure
+      # the unit test and the battery of CSPBlock with the MiniZinc that
+      # INSTALL.sh installed on the PATH, so that FlatZincCSPSolver solves
+      - name: CSPBlock with MiniZinc
+        if: success() || steps.unit.outcome == 'failure'
+        working-directory: smspp-project
+        run: |
+          mzn=$(find "$ROOT" -path '*/bin/minizinc' -type f | head -1)
+          [ -n "$mzn" ] || { echo "no minizinc under $ROOT"; exit 1; }
+          export PATH="$(dirname "$mzn"):$PATH"
+          minizinc --version
+          minizinc --solvers
+          ctest --test-dir build -L '^CSPBlock$' --output-on-failure
       - name: the makefiles of every module
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
         run: bash ci/makefiles CC=g++
+
+  # the tests of CSPBlock in the image of the nightly, whose MiniZinc (2.8.5)
+  # names CP-SAT com.google.ortools.sat, while the configurations name it
+  # cp-sat, as the MiniZinc of INSTALL.sh and INSTALL.ps1 does
+  cspblock-old-minizinc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    container: ghcr.io/smspp-project/smspp-project:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: the submodules, the private experiments left out
+        run: |
+          git config --global --add safe.directory '*'
+          git -c submodule.experiments.update=none \
+              submodule update --init --recursive
+      # batch-structure solves with Gurobi, which needs its licence
+      - name: the Gurobi WLS licence, if the secrets are there
+        env:
+          GRB_LICENSEID: ${{ secrets.GRB_LICENSEID }}
+          GRB_WLSACCESSID: ${{ secrets.GRB_WLSACCESSID }}
+          GRB_WLSSECRET: ${{ secrets.GRB_WLSSECRET }}
+        run: |
+          if [ -n "$GRB_WLSSECRET" ]; then
+            printf 'LICENSEID=%s\nWLSACCESSID=%s\nWLSSECRET=%s\n' \
+              "$GRB_LICENSEID" "$GRB_WLSACCESSID" "$GRB_WLSSECRET" \
+              > "$RUNNER_TEMP/gurobi.lic"
+            echo "GRB_LICENSE_FILE=$RUNNER_TEMP/gurobi.lic" >> "$GITHUB_ENV"
+          fi
+      - name: the tests of CSPBlock
+        run: |
+          minizinc --version
+          minizinc --solvers
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_tests=ON \
+                -DCMAKE_DISABLE_FIND_PACKAGE_MOSEK=ON > /dev/null
+          cmake --build build --parallel 4
+          ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+
+  # the versions of deps.tsv that the weekly deps-bump.yml would propose,
+  # without writing them
+  deps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: deps bump, and with --caps, in a dry run
+        run: |
+          ./deps bump --dry-run
+          ./deps bump --caps --dry-run
 
   # INSTALL.ps1, with MSVC and the packages of vcpkg
   windows-msvc:
@@ -182,6 +253,21 @@ jobs:
           ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
           -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
           -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+      # the Visual Studio of the runner, found and used, none installed
+      - name: SMS++ configured with the Visual Studio of the runner
+        working-directory: smspp-project
+        run: |
+          $vsw = Join-Path "${env:ProgramFiles(x86)}" `
+                 "Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vsw -latest -products * -property installationPath
+          $cache = Get-Content build/CMakeCache.txt
+          $cache | Select-String '^CMAKE_(GENERATOR|GENERATOR_INSTANCE):'
+          $inst = $cache |
+                  Select-String '^CMAKE_GENERATOR_INSTANCE:[A-Z]*=(.*)$'
+          $inst = $inst.Matches[ 0 ].Groups[ 1 ].Value -replace '/' , '\'
+          if( -not $inst.StartsWith( $vs , 'OrdinalIgnoreCase' ) ) {
+           throw "configured with $inst, not with the Visual Studio in $vs"
+           }
       # the CMake that INSTALL.ps1 has configured build with, which may be
       # the one of Visual Studio, and its ctest
       - name: the tests by CMake, and the unit tests
@@ -195,6 +281,368 @@ jobs:
           & $cmake --build build --config Release --parallel 4
           & $ctest --test-dir build -C Release -R "$env:CTEST_UNIT" `
                    --output-on-failure
+      # the tests of MILPSolver, among them those of DAQPMILPSolver and
+      # PIQPMILPSolver on the DAQP and the PIQP of the vcpkg registry; those
+      # that need the commercial solvers this job leaves out are skipped
+      - name: the tests of MILPSolver
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $ctest = Join-Path (Split-Path $m.Matches[0].Groups[1].Value) `
+                             'ctest.exe'
+          & $ctest --test-dir build -C Release -L '^MILPSolver$' `
+                   -R '^test_' --output-on-failure
+      # the unit test and the battery of CSPBlock with the MiniZinc that
+      # INSTALL.ps1 installed on the PATH, so that FlatZincCSPSolver solves
+      - name: CSPBlock with MiniZinc
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $ctest = Join-Path (Split-Path $m.Matches[0].Groups[1].Value) `
+                             'ctest.exe'
+          $env:PATH = "C:\minizinc;$env:PATH"
+          minizinc --version
+          minizinc --solvers
+          & $ctest --test-dir build -C Release -L '^CSPBlock$' `
+                   --output-on-failure
+
+  # INSTALL.ps1 with the compiler that it installs: with -latestBuildTools
+  # it installs the Build Tools of the latest Visual Studio next to the one
+  # of the runner, and builds SMS++ with them; run again, it brings them up
+  # to date in place
+  windows-buildtools:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # the Build Tools installed next to the Visual Studio of the runner
+      # leave too little room on C: for the ports of vcpkg
+      - name: room on the disk
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
+            C:\Android, C:\hostedtoolcache\windows\CodeQL
+          Get-PSDrive C | Format-Table Used, Free
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      - name: INSTALL.ps1 with the latest Build Tools of Visual Studio
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -latestBuildTools -withoutCplex -withoutGurobi -withoutMosek
+          -withoutSCIP -withoutTorch -withoutDefenderExclusions
+      - name: SMS++ configured with the Build Tools
+        working-directory: smspp-project
+        run: |
+          $vsw = Join-Path "${env:ProgramFiles(x86)}" `
+                 "Microsoft Visual Studio\Installer\vswhere.exe"
+          $bt = & $vsw -latest -property installationPath `
+                       -products Microsoft.VisualStudio.Product.BuildTools
+          if( -not $bt ) { throw "no Build Tools installed" }
+          & $vsw -products * -format text -property installationPath
+          $cache = Get-Content build/CMakeCache.txt
+          $cache | Select-String '^CMAKE_(GENERATOR|GENERATOR_INSTANCE):'
+          $inst = $cache |
+                  Select-String '^CMAKE_GENERATOR_INSTANCE:[A-Z]*=(.*)$'
+          $inst = $inst.Matches[ 0 ].Groups[ 1 ].Value
+          $inst = $inst -replace '/' , '\'
+          if( -not $inst.StartsWith( $bt , 'OrdinalIgnoreCase' ) ) {
+           throw "configured with $inst, not with the Build Tools in $bt"
+           }
+      - name: INSTALL.ps1 again, the Build Tools brought up to date
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -latestBuildTools -withoutCplex -withoutGurobi -withoutMosek
+          -withoutSCIP -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+
+  # INSTALL.ps1 on the runner of Windows Server 2022, whose Visual Studio
+  # 2022 it finds and builds with, by the generator of CMake for it
+  windows-vs2022:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      - name: INSTALL.ps1, with the Visual Studio 2022 of the runner
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
+          -withoutTorch -withoutDefenderExclusions
+      - name: SMS++ configured with Visual Studio 2022
+        working-directory: smspp-project
+        run: |
+          $cache = Get-Content build/CMakeCache.txt
+          $cache | Select-String '^CMAKE_(GENERATOR|GENERATOR_INSTANCE):'
+          $gen = '^CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022$'
+          if( -not ( $cache -match $gen ) ) {
+           throw "not configured by the generator of Visual Studio 2022"
+           }
+
+  # INSTALL.sh with Gurobi, then the tools run with Gurobi out of reach, as
+  # windows-plugins does on Windows: each back-end of MILPSolver is a plugin
+  # that no tool links, loaded only when a configuration asks for it [see
+  # SMSpp_load_plugin()], hence a tool starts, and solves with HiGHS, where
+  # the library of Gurobi cannot be found, and with it back the plugin loads
+  # it when GRBMILPSolver is asked for
+  linux-plugins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      ROOT: ${{ github.workspace }}
+    steps:
+      # the runner has some 14 GB free, fewer than the build of everything
+      - name: room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: |
+          git -c submodule.experiments.update=none \
+              submodule update --init --recursive
+      - name: INSTALL.sh with Gurobi, the other commercial solvers left out
+        working-directory: smspp-project
+        run: |
+          sudo -E bash INSTALL.sh --install-root="$ROOT" --without-cplex \
+                       --without-mosek --without-scip --without-pips \
+                       --without-torch
+          sudo chown -R "$(id -u):$(id -g)" "$ROOT"
+      - name: the tool, the plugin of Gurobi and the configurations
+        id: find
+        run: |
+          tool=$(find "$ROOT" -type f -name smspp_block_solver -perm -u+x |
+                 head -1)
+          grb=$(find "$ROOT" -type f -name 'GRBMILPSolver.smspp' | head -1)
+          lib=$(find "$ROOT" -name 'libgurobi[0-9]*.so' | head -1)
+          [ -n "$tool" ] || { echo "smspp_block_solver not built"; exit 1; }
+          [ -n "$grb" ] || { echo "no plugin table of GRBMILPSolver"; exit 1; }
+          [ -n "$lib" ] || { echo "no library of Gurobi"; exit 1; }
+          echo "tool: $tool"
+          echo "GRBMILPSolver: $grb"
+          echo "Gurobi: $lib"
+          echo "tool=$tool" >> "$GITHUB_OUTPUT"
+          # the directory of Gurobi, the one that holds linux64
+          echo "gurobi=$(dirname "$(dirname "$(dirname "$lib")")")" \
+               >> "$GITHUB_OUTPUT"
+          for s in HiGHSMILPSolver GRBMILPSolver; do
+            printf '%s\n' BlockSolverConfig 0 1 "$s" 1 ComputeConfig 0 1 \
+                   'intLogVerb 0' 1 'dblRelAcc 1e-6' 0 0 0 0 '*' \
+                   > "$ROOT/${s%MILPSolver}Cfg.txt"
+          done
+      # the directory of Gurobi renamed, and the cache of the dynamic linker
+      # made again, so that its library cannot be found by any means
+      - name: Gurobi out of reach
+        run: |
+          g="${{ steps.find.outputs.gurobi }}"
+          sudo mv "$g" "$g-away"
+          sudo ldconfig
+          echo "LD_LIBRARY_PATH=$(echo "${LD_LIBRARY_PATH:-}" | tr ':' '\n' |
+                grep -v gurobi | paste -sd:)" >> "$GITHUB_ENV"
+      - name: the libraries the tool needs, and none of Gurobi
+        run: |
+          tool="${{ steps.find.outputs.tool }}"
+          ldd "$tool"
+          if ldd "$tool" | grep -qi gurobi; then
+            echo "the tool needs the library of Gurobi"
+            exit 1
+          fi
+          if ldd "$tool" | grep -q 'not found'; then
+            echo "the tool misses a library"
+            exit 1
+          fi
+      - name: the tool starts, and solves with HiGHS, without Gurobi
+        working-directory: smspp-project
+        run: |
+          tool="${{ steps.find.outputs.tool }}"
+          inst=MCFClassSolver/test/data/N3-0-0-0-0.nc4
+          "$tool" --help | head -3
+          out=$("$tool" -S "$ROOT/HiGHSCfg.txt" "$inst" 2>&1)
+          echo "$out"
+          echo "$out" | grep -q 'Status = 10' ||
+            { echo "HiGHS: no optimum"; exit 1; }
+      # Gurobi back, with no licence: asked for, the plugin loads Gurobi,
+      # which then refuses for the licence, as opposed to a class that the
+      # factory does not have
+      - name: Gurobi back, its plugin loaded when asked for
+        working-directory: smspp-project
+        run: |
+          g="${{ steps.find.outputs.gurobi }}"
+          sudo mv "$g-away" "$g"
+          sudo ldconfig
+          tool="${{ steps.find.outputs.tool }}"
+          inst=MCFClassSolver/test/data/N3-0-0-0-0.nc4
+          out=$("$tool" -S "$ROOT/GRBCfg.txt" "$inst" 2>&1 || true)
+          echo "$out"
+          if echo "$out" | grep -q 'not present in'; then
+            echo "GRBMILPSolver is not in the factory: the plugin did not load"
+            exit 1
+          fi
+          # with no licence, Gurobi refuses to start its environment
+          echo "$out" |
+            grep -qiE 'Status = 10|starting the environment|licen' || {
+            echo "GRBMILPSolver: neither a solution nor an error of Gurobi"
+            exit 1
+          }
+
+  # INSTALL.ps1 with Gurobi, then the tools run with Gurobi out of reach:
+  # each back-end of MILPSolver is a plugin that no tool links, loaded only
+  # when a configuration asks for it [see SMSpp_load_plugin()], hence a tool
+  # starts, and solves with HiGHS, where the DLL of Gurobi cannot be found,
+  # and with it back the plugin loads it when GRBMILPSolver is asked for
+  windows-plugins:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the submodules, the private experiments left out
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      # with Torch too, so that BundleSolverML is built with MSVC on the
+      # LibTorch that INSTALL.ps1 installs
+      - name: INSTALL.ps1 with Gurobi and Torch, CPLEX, MOSEK and SCIP left out
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          -withoutCplex -withoutMosek -withoutSCIP
+          -withoutDefenderExclusions
+      - name: the tool, the plugin of Gurobi and the configurations
+        id: find
+        working-directory: smspp-project
+        run: |
+          $root = "${{ github.workspace }}"
+          $tool = Get-ChildItem -Path $root -Recurse -File `
+                    -Filter smspp_block_solver.exe | Select-Object -First 1
+          $grb = Get-ChildItem -Path $root -Recurse -File `
+                   -Filter GRBMILPSolver.smspp | Select-Object -First 1
+          if( -not $tool ) { throw "smspp_block_solver.exe not built" }
+          if( -not $grb ) { throw "no plugin table of GRBMILPSolver" }
+          Write-Host "tool: $($tool.FullName)"
+          Write-Host "GRBMILPSolver: $($grb.FullName)"
+          "tool=$($tool.FullName)" >> $env:GITHUB_OUTPUT
+          $cfg = @"
+          BlockSolverConfig
+          0
+          1
+          {0}
+          1
+          ComputeConfig
+          0
+          1
+          intLogVerb 0
+          1
+          dblRelAcc 1e-6
+          0
+          0
+          0
+          0
+          *
+          "@
+          ( $cfg -f 'HiGHSMILPSolver' ) | Set-Content "$root/HiGHSCfg.txt"
+          ( $cfg -f 'GRBMILPSolver' ) | Set-Content "$root/GRBCfg.txt"
+      # the directory of Gurobi renamed and taken off the PATH, so that its
+      # DLL cannot be found by any means
+      - name: Gurobi out of reach
+        run: |
+          Rename-Item C:\gurobi C:\gurobi-away
+          # the PATH that INSTALL.ps1 wrote (the DLLs of the libraries), which
+          # the steps do not inherit, less Gurobi
+          $m = [Environment]::GetEnvironmentVariable( 'PATH' , 'Machine' ) +
+               ';' + [Environment]::GetEnvironmentVariable( 'PATH' , 'User' )
+          $p = ( $m -split ';' ) |
+               Where-Object { $_ -and ( $_ -notmatch 'gurobi' ) }
+          "PATH=$( $p -join ';' )" >> $env:GITHUB_ENV
+      - name: the DLLs the tool needs, and those that are not found
+        working-directory: smspp-project
+        run: |
+          $tool = "${{ steps.find.outputs.tool }}"
+          $vsw = Join-Path "${env:ProgramFiles(x86)}" `
+                 "Microsoft Visual Studio\Installer\vswhere.exe"
+          $dump = & $vsw -latest -find "**\Hostx64\x64\dumpbin.exe" |
+                  Select-Object -First 1
+          $dlls = & $dump /nologo /dependents $tool |
+                  Select-String '^\s+(\S+\.dll)\s*$' |
+                  ForEach-Object { $_.Matches[ 0 ].Groups[ 1 ].Value }
+          $dirs = @( Split-Path $tool ) + ( $env:PATH -split ';' )
+          foreach( $d in $dlls ) {
+           $hit = $dirs | Where-Object { $_ -and
+                                         ( Test-Path ( Join-Path $_ $d ) ) } |
+                  Select-Object -First 1
+           if( $hit ) { Write-Host "$d : $hit" }
+           else { Write-Host "$d : NOT FOUND" }
+           }
+      - name: the tool starts, and solves with HiGHS, without Gurobi
+        working-directory: smspp-project
+        run: |
+          $tool = "${{ steps.find.outputs.tool }}"
+          $inst = "MCFClassSolver/test/data/N3-0-0-0-0.nc4"
+          # the code is read before the output is cut, since cutting it
+          # stops the pipeline and leaves no exit code
+          $help = & $tool --help
+          $code = $LASTEXITCODE
+          $help | Select-Object -First 3
+          if( $code -ne 0 ) { throw "--help failed: $code" }
+          $out = & $tool -S "${{ github.workspace }}/HiGHSCfg.txt" $inst 2>&1
+          $out
+          if( $LASTEXITCODE -ne 0 ) { throw "HiGHS failed: $LASTEXITCODE" }
+          if( -not ( $out -match 'Status = 10' ) ) {
+           throw "HiGHS: no optimum"
+           }
+      # Gurobi back, with no license: asked for, the plugin loads Gurobi,
+      # which then refuses for the license, as opposed to a class that the
+      # factory does not have
+      - name: Gurobi back, its plugin loaded when asked for
+        working-directory: smspp-project
+        run: |
+          Rename-Item C:\gurobi-away C:\gurobi
+          $env:PATH = [Environment]::GetEnvironmentVariable( 'PATH' ,
+                                                             'Machine' )
+          $tool = "${{ steps.find.outputs.tool }}"
+          $inst = "MCFClassSolver/test/data/N3-0-0-0-0.nc4"
+          $out = & $tool -S "${{ github.workspace }}/GRBCfg.txt" $inst 2>&1
+          $out
+          if( $out -match 'not present in' ) {
+           throw "GRBMILPSolver is not in the factory: the plugin did not load"
+           }
+          # with no license, Gurobi refuses to start its environment
+          if( -not ( ( $out -match 'Status = 10' ) -or
+                     ( $out -match 'GRBMILPSolver: starting the env' ) -or
+                     ( $out -match '(?i)gurobi|licen' ) ) ) {
+           throw "GRBMILPSolver: neither a solution nor an error of Gurobi"
+           }
+          # the error of Gurobi is the expected outcome, not a failed step
+          $global:LASTEXITCODE = 0
 
   # the compilers of MSYS2 on its packages, by CMake and by the makefiles;
   # SDDPBlock (StOpt) and MCFLemonSolver (LEMON) have no package there

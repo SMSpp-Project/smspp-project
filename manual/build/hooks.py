@@ -11,7 +11,10 @@
 # becomes a link to it in the GitLab repository of its submodule, as          #
 # build/source-links.lua does in the PDF. The files are those that git        #
 # tracks under SMSPP_ROOT (by default the umbrella of this file), with the    #
-# submodules checked out.                                                     #
+# submodules checked out, and (iii) each figure ![caption](x.svg) is written  #
+# twice, as x.svg#only-light and as its dark variant x-dark.svg#only-dark     #
+# [see svg-dark.py], of which Material shows the one of the theme (the id and #
+# the other attributes stay with the first one).                              #
 # --------------------------------------------------------------------------- #
 
 import os
@@ -24,6 +27,8 @@ ROOT = os.environ.get('SMSPP_ROOT') or os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__))))
 SPAN = re.compile(r'(?<!`)`([A-Za-z0-9_.+][A-Za-z0-9_.+/-]*)`(?!`)')
 LINK = re.compile(r'\[(?:[^\[\]]|\[[^\]]*\])*\]\([^)]*\)')
+FIGURE = re.compile(r'!\[((?:[^\[\]]|\[[^\]]*\])*)\]\(((?!https?:)[^()\s]+)'
+                    r'\.svg\)(\{[^{}]*\})?')
 _tracked, _repos = None, None
 
 
@@ -92,7 +97,16 @@ def link_sources(line):
     return ''.join(out) + SPAN.sub(repl, line[last:])
 
 
+def double_figure(m):
+    alt, path, attrs = m.group(1), m.group(2), m.group(3) or ''
+    rest = ' '.join(a for a in attrs[1:-1].split() if not a.startswith('#'))
+    return (f'![{alt}]({path}.svg#only-light){attrs}'
+            f'![{alt}]({path}-dark.svg#only-dark)'
+            + (f'{{{rest}}}' if rest else ''))
+
+
 def on_page_markdown(markdown, **kwargs):
+    markdown = FIGURE.sub(double_figure, markdown)
     out, fence, disp = [], None, False
     for line in markdown.split('\n'):
         s = line.strip()

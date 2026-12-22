@@ -35,11 +35,13 @@ copy is given by `FETCHCONTENT_SOURCE_DIR_FASTFLOW`. A release
 tarball, instead, carries FastFlow in its `third-party/` directory,
 together with the RECORD code of `BinaryKnapsackBlock` and with the
 PBeFS and ADS described below, and hence its build fetches nothing.
-Each of these sources is pinned at the same commit, or release, in all
-the places that name it (the `cmake/` of the modules, the recipes of
-`packaging/`, the vcpkg registry, the installers of the modules), which
-`packaging/third_party.py check` compares and
-`packaging/third_party.py bump` moves together (since SMS++ 0.9.0; see
+Each of these sources, as every other that SMS++ downloads, has a record
+in [`deps.tsv`](https://gitlab.com/smspp/smspp-project/-/blob/develop/deps.tsv)
+of the umbrella (since SMS++ 0.9.0), whose fallback is the commit, or the
+release, at which all the places that name it (the `cmake/` of the
+modules, the recipes of `packaging/`, the vcpkg registry) pin it:
+`packaging/third_party.py check` checks that they agree with `deps.tsv`,
+and `packaging/third_party.py bump` moves them together with it (see
 `packaging/README.md`).
 
 Beyond the core, the individual modules require optional
@@ -101,6 +103,7 @@ functionality is not needed:
   [PBeFS](https://github.com/dmeoli/PBeFS),
   the `PlanningSearchSolver` of `PlanningBlock` searches the states of a
   task by its A* and HDA*, and the `ThermalUnitDPSolver` of `UCBlock`
+  searches its graph by its A* and its parallel best-first searches and
   solves its economic dispatches in parallel on a pool of threads of
   [ADS](https://github.com/dmeoli/ADS), on which the parallel searches of
   PBeFS run. The three modules take the headers of both, PBeFS at the
@@ -123,9 +126,35 @@ corresponding `-without<Dependency>` switches (`-withoutCplex`,
 On Windows, most of the open-source dependencies come from vcpkg and
 have no switch, HiGHS among them, which vcpkg builds with its HiPO
 interior point solver (and hence with OpenBLAS), as the installer of
-`MILPSolver` does on Linux and macOS. When run again, the scripts
-install anew a dependency whose installed version differs from the one
-they require, and leave the others as they are.
+`MILPSolver` does on Linux and macOS. The compiler on Windows is that
+of Visual Studio 2022 or later, or of its Build Tools, with the C++
+tools: `INSTALL.ps1` uses the installation it finds (the latest, if
+there are more) and, when there is none, installs (since SMS++ 0.9.0)
+the Build Tools of the latest Visual Studio from the bootstrapper of its
+Stable channel, which always installs the latest release; with
+`-latestBuildTools` it installs them, or brings them up to date, and
+builds with them even when another Visual Studio is there. SMS++ is then
+configured by the generator of CMake for that Visual Studio, whatever
+its version, and vcpkg builds its ports with the same one.
+When run again, the scripts install anew a dependency whose installed
+version differs from the one they require, and leave the others as they
+are. No version is written in a script (since SMS++ 0.9.0): what the
+scripts and the installers of the modules download, its repository, its
+files and how its version is found are the records of `deps.tsv`, and
+each dependency is taken at its latest release at run time, within the
+cap of its record where a newer major version would break SMS++ (an API,
+or a license that holds for one major version), at the fallback of its
+record when the latest cannot be read, and at the commit of its record
+when it has no release (RECORD, Scorpion); `--version` (`-Version`) of an
+installer asks for another one. The minimum versions that SMS++ needs
+are those given below for each dependency (e.g., Gurobi 11.0.0). On
+Windows, the ports of vcpkg are those of the latest vcpkg, whose commit
+`INSTALL.ps1` writes as the builtin-baseline of `vcpkg.json`
+(`-vcpkgBaseline` names another one). A weekly job of the CI proposes
+the new fallbacks, the new caps and the new baseline, each by a merge
+request that the CI tries, so that no version is edited by hand (a
+source that is pinned also in a submodule, as a port of the vcpkg
+registry, is listed there with the command that moves it).
 
 A dependency that only one module needs may be installed (since SMS++
 0.9.0) by an installer in the `tools/` of that module
@@ -144,9 +173,8 @@ commit that the umbrella pins, or, with no checkout, from the `develop`
 of the repository of the module. Every installer takes the same
 arguments (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`,
 and `--backend`, which chooses one of the back-ends of `MILPSolver` or
-of `SATBlock`), installs the release that it pins (or a fixed commit,
-for RECORD, which has none), the same as in the other places of that
-source, unless `--version` asks for another one, keeps the version it has
+of `SATBlock`), installs the version of `deps.tsv` said above, unless
+`--version` asks for another one, keeps the version it has
 installed, and sets the old installation aside until the new one is in
 place. Installing the
 licenses of Gurobi and of MOSEK is left to the user, to whom the
@@ -164,9 +192,10 @@ plus the metapackage `smspp-project`), on conda-forge
 vcpkg port (with one feature per module) in the [SMS++ vcpkg
 registry](https://gitlab.com/smspp/vcpkg-registry). For Conan, Spack,
 Nix, the AUR, MSYS2 and xmake, the recipes are in the `packaging/`
-directory of the umbrella. The PPA, conda-forge, Homebrew and vcpkg
-packages carry the HiGHS, DAQP and qpOASES back-ends of `MILPSolver`
-(vcpkg also ProxQP, PIQP, OSQP and qpmad). Each of the other channels
+directory of the umbrella. The PPA, Homebrew and vcpkg packages carry the
+HiGHS, DAQP and qpOASES back-ends of `MILPSolver` (vcpkg also ProxQP, PIQP,
+OSQP and qpmad), and the conda-forge one HiGHS, qpOASES, ProxQP and OSQP
+(DAQP is not yet a conda-forge package). Each of the other channels
 carries those that it has, i.e., HiGHS always, SCIP in Nix, in the AUR and as
 an option in Conan, qpOASES in Conan, Nix and xmake, and ProxQP and OSQP
 in Nix (cf. the

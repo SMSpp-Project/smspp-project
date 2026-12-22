@@ -228,8 +228,9 @@ def gen_aur(rel, base):
     for d in makedeps:
         w(f"  {d}")
     w(")")
-    w("# link-time optimization of a code base this large is a memory sink")
-    w("options=('!lto')")
+    w("# link-time optimization of a code base this large is a memory sink, and")
+    w("# so is the -g of the debug package, which no package of the AUR needs")
+    w("options=('!lto' '!debug')")
     w("source=(")
     w("  \"$_tarball::$_registry/$pkgver/$_tarball\"")
     w("  \"fastflow-$_ff.tar.gz::$_ffurl/$_ff.tar.gz\"")
@@ -329,7 +330,7 @@ def gen_aur(rel, base):
     write("aur/smspp-project/.SRCINFO",
           srcinfo("smspp-project", pkgnames, v, "1", M.SUMMARY,
                   ["x86_64", "aarch64"], M.HOMEPAGE, ["LGPL-3.0-only"],
-                  makedeps, ["!lto"],
+                  makedeps, ["!lto", "!debug"],
                   [f"smspp-project-{v}.tar.gz::{base}/{v}/"
                    f"smspp-project-{v}.tar.gz",
                    f"fastflow-{ff['commit']}.tar.gz::{ff['url']}"],

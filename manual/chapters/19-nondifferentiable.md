@@ -323,7 +323,7 @@ returns, i.e., the targets less what the other components contribute. Bits 2
 and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
 or (almost) the accuracy that the method has currently achieved (bit 3), the
 larger one if both are set
-([`BundleSolver.cpp:6198-6344`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6203-6349)).
+([`BundleSolver.cpp:6211-6357`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6211-6357)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
@@ -356,6 +356,11 @@ both a SS and a NS may be possible when the target of $m_1$ is below that of
 $m_2$ (e.g., when $|m_1| < m_2$ with $m_1 \le 0$), and then the SS is
 preferred. Line 7 is a noise reduction, meant for oracles that do not deliver
 the accuracy they promise, which shows in a "too negative" aggregate error.
+A NS is taken before all the components are evaluated only if the target of
+$m_1$ is above the model at the trial point (since SMS++ 0.9.0), which
+$v^* < 0$ ensures: with an inexact oracle a negative $\sigma^*$ within the
+accuracy may give $v^* \geq 0$, and then all the components are evaluated
+and, if the MP does not change, the noise reduction increases $t$.
 
 *Management of t.* The rules for $t$ come in three layers, set by
 `inttSPar1` and `dbltSPar3`. These are (i) a long-term strategy, chosen by bits 2
@@ -606,8 +611,14 @@ theorem gives no guarantee.
 *Easy components, restarts and states.* With `intDoEasy` nonzero, the
 components that allow it (a `LagBFunction` whose inner `Block` is a
 Linear Program) enter the MP with their whole inner `Block`, as in
-[Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). Its
-bits choose what is kept of them. Bit 1 (+2) keeps the reduced costs of
+[Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). A
+component with a weight is never easy, be it that of its `Block` or that of
+its `LagBFunction`, which a recursive `LagrangianDualSolver` gives each unit
+of a scenario (the probability of the scenario), since the MP reads the
+Objective of the inner `Block` without it (since SMS++ 0.9.0; before, the
+weight of the `LagBFunction` was ignored, and the value of such a dual with
+`intDoEasy` 1 was wrong). The bits of `intDoEasy` choose what is kept of
+them. Bit 1 (+2) keeps the reduced costs of
 their `ColVariable`s at each MP, and bits 1 and 2 together (+6) also the dual
 values of their `RowConstraint`s, which are needed to read the dual
 solution of the easy components (`get_var_solution()` throws
@@ -636,11 +647,25 @@ new `Block` resets. With bit 0 the algorithmic parameters are kept, with bit 1
 the starting point is read from the `Variable`s (otherwise it is 0), and with
 bit 2 each call of `compute()` after the first empties the bundle and
 starts as the first one, which is mostly useful for measuring the gain of
-the re-optimization. Bit 0 of `intFrcLstSS` ensures that
+the re-optimization. With bit 3 (since SMS++ 0.9.0), a component whose change
+is only known to lie in an interval $[ lo , hi ]$
+([§13.3](13-function-family.md#sec-13-3)), as that of a `LagBFunction` whose
+linear costs change, keeps its lower estimates and the global lower bound
+moved by $lo$ instead of losing them, while its values at the points are
+dropped as with a NaN `shift()` and the level target is set anew; in the next
+call, a value at the stability centre within the accuracy of the bound so
+kept stops it at once. Without bit 3 only `shift()` is read, as by the
+default 2. Bit 0 of `intFrcLstSS` ensures that
 all the hard components have been evaluated last at the point returned
 by `get_var_solution()`, as needed to read other results of the
 components (e.g., the primal solution of a `LagBFunction`), possibly at
-the cost of a further evaluation of all of them. Bit 1 makes the
+the cost of a further evaluation of all of them. This happens after
+`kStopTime` as well, and with no time limit on that evaluation, which may
+therefore go beyond `dblMaxTime` by one evaluation of all the hard
+components (since SMS++ 0.9.0; before, the time limit stopped it), so that
+a dual solution taken from the components is at the point of the bound
+([§6.3](06-solver.md#sec-6-3)) with no further solve of them by
+`LagrangianDualSolver`. Bit 1 makes the
 function values of a `BundleSolverState` untrusted when it is put back,
 for a `Block` that may have changed while the `Solver` was not
 receiving its `Modification`s.
@@ -680,7 +705,7 @@ relative gap tighter than `dblRelAcc`. We are then in the stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3199-3305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3225-3331)).
+([`BundleSolver.h:3237-3343`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3237-3343)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -855,7 +880,17 @@ built (they are measured at configure time into `bdmq_costs.h` of the
 build tree, or the shipped ones are used when the CMake option
 `BDMQ_CALIBRATE` is off), and no parameter of the `Solver` selects them.
 Since both ways compute the same reduced costs, the pricing mode only
-affects the cost of a pass. Since SMS++ 0.9.0, `dblLwCutOff` and
+affects the cost of a pass. Also since SMS++ 0.9.0, `intBDMQParanoia` activates additional safeguards of
+the method, coded bit-wise: +1 fully verifies the solution of every KKT
+system, rather than only of those that a cheap estimate of the conditioning
+does not predict to be safe, and +2 makes the line searches of the box layer
+finite by construction, by refusing to land twice on the same set of fixed
+variables between two consecutive changes of the bundle base. The default is
+0, i.e., none of them, and values outside of $[0, 3]$ throw
+`std::invalid_argument`. Both have a cost and neither is needed in ordinary
+use: the final answer is checked in any case, and the method switches to the
+full verification by itself when it detects numerical trouble. They are meant
+for instances on which the default settings fail. Since SMS++ 0.9.0, `dblLwCutOff` and
 `dblUpCutOff`, in the frame of the `Objective` of the MP, stop the solve
 with `kCutOff` at the first restricted optimum at which a point (whose
 value `get_ub()` then returns) or a bound (which `get_lb()` returns, and
@@ -955,7 +990,12 @@ ones with 0, and the factor of its stepsize is `dblLipFactor`.
 Finally, `intResetAlg` (0 by default) chooses what is reset at each call
 of `compute()` after the first: bit 0 the rules, as after
 a change of the function, and bit 1 the stability center, which is then
-read from the `ColVariable`s. We can now state the method.
+read from the `ColVariable`s. With bit 2 (since SMS++ 0.9.0), a change of
+the components that is only known to lie in an interval $[ lo , hi ]$
+([§13.3](13-function-family.md#sec-13-3)) moves the certified lower bound
+by the sum of the lower ends, each times the weight of its component,
+instead of dropping it, so that a value within the accuracy of the bound so
+kept stops the next call. We can now state the method.
 
 <span id="alg-19-3"></span>**Algorithm 19.3** (deflected projected
 subgradient method).
@@ -1295,7 +1335,12 @@ default) of the master of the directions 1 to 3 sets it to the modulus
 of strong convexity of a quadratic $f$, bounded below by Gershgorin's
 theorem. This is the choice $t \approx \delta$ that the draft of
 Frangioni and Rinaldi suggests, without a proof. The step of `LSFixed` is
-`dblFWStep` (0.75 by default), and
+`dblFWStep` (0.75 by default). After a change of the `Function` of an
+`FRowConstraint` of a sub-`Block`, the atoms of the active set are checked
+again for feasibility only if the change may tighten the constraint, which
+the two ends of the interval of the change tell
+([§13.3](13-function-family.md#sec-13-3); since SMS++ 0.9.0, before only
+`shift()` was read, and a change by 0 checked them again), and
 [Table 19.3](19-nondifferentiable.md#tab-19-3) lists all the parameters.
 
 *`IntegralityBarrierSolver`.* The class
