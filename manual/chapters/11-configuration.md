@@ -109,7 +109,7 @@ as the way to configure a *tree of `Block`s* at once:
 This map is also the one format of a `Configuration` that every
 `:Solver` understands in `get_var_solution()` and `get_dual_solution()`,
 which write the solution in the `Block` and accept a `Configuration` that
-selects a part of it ([`Solver.h:1528-1546`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1528-1546)). Since this map does not depend on how
+selects a part of it ([`Solver.h:1537-1555`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1537-1555)). Since this map does not depend on how
 the sub-`Block`s of an instance are numbered, a `:Solver` can read it
 without knowing the `:Block`s of the tree. Those `Block`s whose
 `classname()` is a key, or that the key `"*"` covers, are *chosen*, and

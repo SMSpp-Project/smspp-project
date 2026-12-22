@@ -549,7 +549,7 @@ solution, together with the data of the problem it belongs to, out of
 `Solver::get_solution_Block()`, i.e., out of the `Block` of the `:Solver`, or
 out of the copy of it on which the `compute()` solves each problem, if it does
 so
-([`Solver.h:1929-1948`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1929-1948)).
+([`Solver.h:1938-1957`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1938-1957)).
 
 Until that step is taken, code that uses SMS++ should follow the
 convention of [§7.7](07-physical-abstract.md#sec-7-7): although the

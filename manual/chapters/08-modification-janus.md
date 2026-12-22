@@ -305,7 +305,7 @@ is not used.
 In the core it is used almost everywhere a type is recognized in this way,
 starting from `Solver::add_Modification()`, which tests for an `NBModification` by
 `memo_pointer_cast()` to empty the pending list
-([`Solver.h:2285-2298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2285-2298)).
+([`Solver.h:2294-2307`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2294-2307)).
 A new `:Solver`, `:Block` or `:Solution` can do the same wherever it would
 write `dynamic_cast` or `std::dynamic_pointer_cast` on a `Modification`
 ([Appendix C](C-writing-modification.md#app-C)).

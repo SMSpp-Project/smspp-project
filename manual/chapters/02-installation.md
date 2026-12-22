@@ -58,7 +58,21 @@ functionality is not needed:
   `MILPSolver_USE_<X>` (e.g., `MILPSolver_USE_OSQP`) is on, as it is by
   default, while `FASTQPAMILPSolver` (since SMS++ 0.9.0), a
   native branch-and-bound for convex MIQPs, needs no library and is
-  always built;
+  always built. With `MILPSolver_GUROBI_RUNTIME` (off by default, since
+  SMS++ 0.9.0) `GRBMILPSolver` is built also where Gurobi is not there,
+  since it does not link Gurobi but opens the library of Gurobi 11 to 14
+  when the first one is constructed (as the packages that cannot depend
+  on Gurobi do), looking for it in the file of `SMSpp_GUROBI_LIBRARY`, in
+  `GUROBI_HOME`, in `CONDA_PREFIX` (where the package `gurobi` of the
+  channel of Gurobi puts it), in the directories of the installers of
+  Gurobi and in those of the system; where it is not found,
+  `Solver::has_Solver()` answers false for `GRBMILPSolver`, and
+  constructing one throws `std::runtime_error` with the files tried.
+  `MILPSolver_CPLEX_RUNTIME` does the same for `CPXMILPSolver` and CPLEX
+  12.10 to 22.2, whose library is also looked for in
+  `CPLEX_STUDIO_DIR<version>` and `CPLEX_ROOT` (and in `SMSpp_CPLEX_LIBRARY`
+  and `CONDA_PREFIX`, where the package `cplex` of the channel of IBM puts
+  it);
 - `MCFSolver` wraps the algorithms of the
   [MCFClass](https://github.com/frangio68/Min-Cost-Flow-Class)
   library, and `MCFLemonSolver` those of
