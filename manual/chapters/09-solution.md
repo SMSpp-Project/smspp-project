@@ -350,7 +350,8 @@ otherwise. The reduced cost of a column with no `OneVarConstraint` at all is
 lost, as the bounds of its type hold no dual value (see below), and so is
 that of a fixed column with no `OneVarConstraint` whose two sides equal its
 value; however, if the parameter `intThrowReducedCostException` is nonzero
-(as it is by default), `write_dual_solution()` throws instead, in the first
+(it is 0 by default since SMS++ 0.9.0), `write_dual_solution()` throws instead,
+in the first
 case when the column has a finite nonzero bound and in the second when its
 value is nonzero. For a dual direction (a certificate
 of infeasibility), the values written for the columns are rather those of
@@ -403,7 +404,7 @@ bounds would have.
 
 The rows are the `RowConstraint`s among the active stuff of $x_j$ that are not
 relaxed, and the coefficient of $x_j$ in a row of another `Block` is scaled by
-the weight of the `Variable`s (cf. [§12.2](12-sub-block.md#sec-12-2)). The
+the constraints weight (cf. [§12.2](12-sub-block.md#sec-12-2)). The
 explicit bounds, i.e., the `OneVarConstraint`s, are counted only if `bounds`
 is `true`. In this case $d_j$ is the part of the reduced cost left to the
 bounds of the type, which is 0 when the tight bound is a `OneVarConstraint`

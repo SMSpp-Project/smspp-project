@@ -9,8 +9,8 @@
 
 let
   # BEGIN of the table written by gen_recipes.py
-  version = "1.9.0";
-  hash = "sha256-GP96kfT6bjbdq1hPkBIYHxoj6Re+d+qfhRLsTq4GSNY=";
+  version = "1.10.0";
+  hash = "sha256-PNhxbmn9PWUqYldiF2Yz9D4O3ZSchJvLYwAsLAJVzes=";
   # END of the table written by gen_recipes.py
 in
 stdenv.mkDerivation {

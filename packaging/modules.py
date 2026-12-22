@@ -170,7 +170,11 @@ HELPERS = [
 ]
 
 # FastFlow, which the core fetches at configure time and every recipe gives
-# it instead, at the commit the vcpkg port, the PPA and the formula pin
+# it instead, at the commit the vcpkg port, the PPA and the formula pin: a
+# commit, the head of master when the pin was last moved, since the only
+# release, 3.0.0, is of 2020. Every pin of this file is in the other places
+# of its source too, which `third_party.py check` compares and
+# `third_party.py bump` moves all together
 FASTFLOW = {
     "commit": "d476f66ab924d8d122f54b4b90aee00ef979aea8",
     "url": "https://github.com/fastflow/fastflow/archive/"
@@ -199,8 +203,9 @@ RECORD = {
 # ThermalUnitDPSolver of UCBlock runs: the three modules take only their
 # headers and download their sources when they are not installed, at the
 # commit of PBeFS that all three pin in their cmake/PBeFS.cmake and at the
-# commit of ADS that PBeFS pins, which are these two; the release tarball
-# carries them, without what a build does not use [see third_party.py]
+# commit of ADS that PBeFS pins, which are these two (PBeFS has no release);
+# the release tarball carries them, without what a build does not use [see
+# third_party.py]
 PBEFS = {
     "commit": "233d76b8fe0f6a126ad0c77ba8ed2273b72fd2bf",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
@@ -233,12 +238,12 @@ STOPT = {
 # version that has what MCFLemonSolver asks of it, which the recipes of
 # this directory carry as the Homebrew tap of abLEMON does
 ABLEMON = {
-    "version": "1.9.0",
+    "version": "1.10.0",
     "min": "1.9.0",
     "url": "https://github.com/dmeoli/abLEMON/archive/refs/tags/"
-           "1.9.0.tar.gz",
-    "sha256": "18ff7a91f4fa6e36ddab584f9012181f"
-              "1a23e917be77ea9f8512ec4eae0648d6",
+           "1.10.0.tar.gz",
+    "sha256": "3cd8716e69fd3d652a625762176633f4"
+              "3e0edd949c849bcb63002c2c0255cdeb",
 }
 
 # netCDF-C++, which the core needs and which Conan Center and xmake-repo do

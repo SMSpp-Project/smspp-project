@@ -1,0 +1,79 @@
+###############################################################################
+#                               deps-bump.yml                                 #
+#                                                                             #
+# Every week, the versions written by hand brought up to date [see deps]: the #
+# fallbacks of deps.tsv and the builtin-baseline of vcpkg.json in one merge   #
+# request, a newer cap of deps.tsv (a new major.minor version, which may      #
+# break SMS++) in another, each opened on GitLab from a branch ci/deps-* of   #
+# develop, so that Platforms of this mirror tries it and nobody edits the     #
+# versions by hand. It needs the secret GITLAB_TOKEN (scope api), which       #
+# mirror-reconcile.yml uses too.                                              #
+###############################################################################
+
+name: Deps bump
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays, before the nightly
+  workflow_dispatch:
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: fallbacks , args: '' }
+          - { what: caps , args: '--caps' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+      - name: the versions brought up to date
+        id: bump
+        run: |
+          ./deps bump ${{ matrix.args }} | tee "$RUNNER_TEMP/changes.txt"
+          if git diff --quiet; then
+            echo "changed=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=1" >> "$GITHUB_OUTPUT"
+          fi
+      # a commit of the files changed on a new branch of develop, by the API
+      # of GitLab, and the merge request from it
+      - name: the merge request on GitLab
+        if: steps.bump.outputs.changed == '1'
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          WHAT: ${{ matrix.what }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, subprocess, urllib.request
+          api = "https://gitlab.com/api/v4/projects/smspp%2Fsmspp-project"
+          head = {"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"],
+                  "Content-Type": "application/json"}
+          what = os.environ["WHAT"]
+          branch = (f"ci/deps-{what}-"
+                    f"{os.environ['GITHUB_RUN_ID']}")
+          changes = open(os.environ["RUNNER_TEMP"] + "/changes.txt").read()
+          files = subprocess.run(["git", "diff", "--name-only"],
+                                 capture_output=True, text=True).stdout
+          actions = [{"action": "update", "file_path": f,
+                      "content": open(f).read()}
+                     for f in files.split()]
+          def post(url, data):
+              req = urllib.request.Request(
+                  api + url, data=json.dumps(data).encode(), headers=head)
+              with urllib.request.urlopen(req) as r:
+                  return json.load(r)
+          title = f"deps.tsv: the {what} brought up to date [skip changelog]"
+          post("/repository/commits",
+               {"branch": branch, "start_branch": "develop",
+                "commit_message": title + "\n\n" + changes,
+                "actions": actions})
+          mr = post("/merge_requests",
+                    {"source_branch": branch, "target_branch": "develop",
+                     "title": title, "remove_source_branch": True,
+                     "description": changes})
+          print(mr["web_url"])
+          EOF

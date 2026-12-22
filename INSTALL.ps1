@@ -8,7 +8,16 @@
 
     You can use the `-installRoot <your-custom-path>` option to specify your SMS++ custom installation root.
     You can use the `-cplexInstaller <path-to-installer>` option to point to your own CPLEX installer.
-    You can use the `-updatevcpkg` option to update the builtin-baseline in vcpkg.json.
+    The ports of vcpkg are those of the latest vcpkg, whose commit is written
+    as the builtin-baseline of vcpkg.json at each run; you can use the
+    `-vcpkgBaseline <commit>` option to take another one (`-updatevcpkg`,
+    which did it on demand, is now the default).
+    The compiler is that of Visual Studio 2022 or later, or of its Build Tools, with the
+    C++ tools: an installation that is there is used (the latest, if there are more), and
+    if there is none the script installs the Build Tools of the latest Visual Studio, from
+    the bootstrapper of its Stable channel (https://aka.ms/vs/stable/vs_buildtools.exe).
+    You can use the `-latestBuildTools` option to install those Build Tools (or bring them
+    up to date) and build with them even when another Visual Studio is there.
     You can use the `-withoutCplex` option to skip the installation of CPLEX.
     You can use the `-withoutGurobi` option to skip the installation of Gurobi.
     You can use the `-withoutMosek` option to skip the installation of MOSEK.
@@ -93,6 +102,8 @@ param(
     [switch]$withoutSMSpp,
     [switch]$withExperiments,
     [switch]$updatevcpkg,
+    [string]$vcpkgBaseline = "",
+    [switch]$latestBuildTools,
     [switch]$withoutDefenderExclusions,
     [string]$installRoot = "C:\", # Default if not provided
     [string]$cplexInstaller = "" # Path to a user-provided CPLEX installer
@@ -107,8 +118,12 @@ if (-not $MAX_JOBS) {
     $MAX_JOBS = (Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
 }
 
-# Set the VCPKG_ROOT environment variable
-$env:VCPKG_ROOT = "C:\vcpkg"
+# Set the VCPKG_ROOT environment variable: the clone of vcpkg of SMS++,
+# which is set again before SMS++ is built, as the environment of the
+# compiler of Visual Studio, which an installer of a module may enter, sets
+# it to the vcpkg that comes with Visual Studio
+$VcpkgHome = "C:\vcpkg"
+$env:VCPKG_ROOT = $VcpkgHome
 
 function Add-ToSystemPath
 {
@@ -353,6 +368,202 @@ function Set-InstalledVersion
     Remove-Item "$Root.old" -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# ----- BEGIN smspp deps helpers -------------------------------------------- #
+# The same in INSTALL.ps1 and in every tools/install_*.ps1 of the modules of  #
+# SMS++, as the CI of the umbrella checks: the version and the file of a      #
+# dependency, read from deps.tsv of the umbrella [see its head].              #
+# --------------------------------------------------------------------------- #
+
+# deps.tsv: $env:SMSPP_DEPS, the one of the checkout that this script is in,
+# or the one of the develop of the umbrella, downloaded
+$script:SmsppDeps = $env:SMSPP_DEPS
+if (-not $script:SmsppDeps -or -not (Test-Path $script:SmsppDeps)) {
+    $script:SmsppDeps = $null
+    if ($PSScriptRoot) {
+        foreach ($f in (Join-Path $PSScriptRoot "deps.tsv"),
+                       (Join-Path $PSScriptRoot "..\..\deps.tsv")) {
+            if (Test-Path $f) {
+                $script:SmsppDeps = (Resolve-Path $f).Path
+                break
+            }
+        }
+    }
+    if (-not $script:SmsppDeps) {
+        $f = Join-Path ([System.IO.Path]::GetTempPath()) "smspp-deps.tsv"
+        try {
+            Invoke-WebRequest -UseBasicParsing -OutFile $f -Uri `
+                "https://gitlab.com/smspp/smspp-project/-/raw/develop/deps.tsv"
+            $script:SmsppDeps = $f
+        } catch {
+        }
+    }
+    if ($script:SmsppDeps) { $env:SMSPP_DEPS = $script:SmsppDeps }
+}
+
+# The field $Field (name, kind, source, tag, cap, fallback, linux, macos or
+# windows) of the record $Name of deps.tsv, "" if it is "-"
+function Get-DepField
+{
+    param([string]$Name, [string]$Field)
+
+    $cols = @{ name = 0; kind = 1; source = 2; tag = 3; cap = 4;
+               fallback = 5; linux = 6; macos = 7; windows = 8 }
+    if (-not $script:SmsppDeps) { return "" }
+    $text = (Get-Content -Raw $script:SmsppDeps) -replace '\\\r?\n\s*', ' '
+    foreach ($line in $text -split '\r?\n') {
+        $f = $line.Trim() -split '\s+'
+        if ($f[0] -eq $Name) {
+            $i = $cols[$Field]
+            if (($i -lt $f.Count) -and ($f[$i] -ne '-')) { return $f[$i] }
+            return ""
+        }
+    }
+    return ""
+}
+
+# The template $Template of the record $Name for the version $Version, with
+# the other {<key>} given by $Extra [see deps.tsv]
+function Expand-DepTemplate
+{
+    param([string]$Name, [string]$Template, [string]$Version = "",
+          [hashtable]$Extra = @{})
+
+    $re = Get-DepField $Name tag
+    $tag = $Version
+    if ($re -and $Version) {
+        $t = $re.TrimStart('^').TrimEnd('$')
+        $tag = $t.Substring(0, $t.IndexOf('(')) + $Version +
+               $t.Substring($t.IndexOf(')') + 1)
+        $tag = $tag.Replace('\', '')
+    }
+    $s = $Template.Replace('{v}', $Version).Replace('{tag}', $tag)
+    $s = $s.Replace('{cap}', (Get-DepField $Name cap))
+    $s = $s.Replace('{vnodot}', $Version.Replace('.', ''))
+    foreach ($k in $Extra.Keys) { $s = $s.Replace("{$k}", "$($Extra[$k])") }
+    while ($s -match '\{([a-z0-9-]+)\}') {
+        $key = $Matches[1]
+        $s = $s.Replace("{$key}", (Get-DepField $key source))
+    }
+    return $s
+}
+
+# The repository or the address of the record $Name
+function Get-DepSource
+{
+    param([string]$Name)
+
+    return (Expand-DepTemplate $Name (Get-DepField $Name source))
+}
+
+# The address of the file of the record $Name at the version $Version for
+# Windows, with the {<key>} given by $Extra
+function Get-DepUrl
+{
+    param([string]$Name, [string]$Version, [hashtable]$Extra = @{})
+
+    $t = Get-DepField $Name windows
+    if (-not $t) { return "" }
+    return (Expand-DepTemplate $Name $t $Version $Extra)
+}
+
+# Whether the address $Url answers
+function Test-DepAnswers
+{
+    param([string]$Url)
+
+    try {
+        Invoke-WebRequest -UseBasicParsing -Method Head -TimeoutSec 60 `
+            -Uri $Url | Out-Null
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+# The version of the record $Name to install: the latest [see deps.tsv], or
+# its fallback if the latest cannot be read or has no file for Windows; $Extra
+# are the {<key>} of its file, and $Cap, if given, the cap in place of that
+# of the record
+function Get-DepVersion
+{
+    param([string]$Name, [hashtable]$Extra = @{}, [string]$Cap = "")
+
+    $kind = Get-DepField $Name kind
+    $src = Get-DepSource $Name
+    $re = Get-DepField $Name tag
+    $cap = if ($Cap) { $Cap } else { Get-DepField $Name cap }
+    $fb = Get-DepField $Name fallback
+    $v = ""
+    $t = ""
+    switch ($kind) {
+        "release" {
+            try {
+                $r = Invoke-WebRequest -UseBasicParsing -Method Head `
+                    -TimeoutSec 60 `
+                    -Uri "https://github.com/$src/releases/latest"
+                $uri = $r.BaseResponse.ResponseUri
+                if (-not $uri) {
+                    $uri = $r.BaseResponse.RequestMessage.RequestUri
+                }
+                $t = ("$uri" -split '/tag/')[-1]
+            } catch {
+            }
+        }
+        "tag" {
+            try {
+                $tags = git ls-remote --tags --refs --sort=-v:refname $src `
+                            2> $null |
+                        ForEach-Object { ($_ -split 'refs/tags/')[-1] }
+            } catch {
+                $tags = @()
+            }
+            foreach ($g in $tags) {
+                if ("$g" -notmatch $re) { continue }
+                $w = if ($Matches[1]) { $Matches[1] } else { "$g" }
+                if ((-not $cap) -or $w.StartsWith("$cap.")) {
+                    $v = $w
+                    break
+                }
+            }
+        }
+        "probe" {
+            $v = $fb
+            $n = 0
+            if ($fb.Substring(0, $fb.LastIndexOf('.')) -eq $cap) {
+                $n = [int]$fb.Substring($fb.LastIndexOf('.') + 1)
+            }
+            while (Test-DepAnswers `
+                       (Get-DepUrl $Name "$cap.$($n + 1)" $Extra)) {
+                $n++
+                $v = "$cap.$n"
+            }
+        }
+        "text" {
+            try {
+                $t = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 `
+                          -Uri $src).Content.ToString().Trim()
+                if ($t.Substring(0, $t.LastIndexOf('.')) -eq $cap) {
+                    $v = $t
+                }
+            } catch {
+            }
+            $t = ""
+        }
+        "commit" { $v = $fb }
+    }
+    if ($t -and ("$t" -match $re)) {
+        $v = if ($Matches[1]) { $Matches[1] } else { "$t" }
+    }
+    # a version whose file for Windows is not there is not taken
+    if ($v -and ($v -ne $fb) -and ($kind -ne "probe")) {
+        $u = Get-DepUrl $Name $v $Extra
+        if ($u -and -not (Test-DepAnswers $u)) { $v = "" }
+    }
+    if ($v) { return $v }
+    return $fb
+}
+# ----- END smspp deps helpers ---------------------------------------------- #
+
 # Detect operating system and execute the appropriate installation function
 $OS = [System.Environment]::OSVersion.Platform
 if ($OS -eq "Win32NT")
@@ -366,67 +577,65 @@ if ($OS -eq "Win32NT")
         Add-DefenderExclusions -Paths @($env:VCPKG_ROOT, "$installRoot\smspp-project")
     }
 
-    # Attempt to locate an existing Visual Studio installation (must have C++ tools).
-    # If not found (or vswhere not available), download & install VS Community, then re-check.
+    # Visual Studio, or its Build Tools, of version 2022 or later with the
+    # C++ tools: an installation that is there is used, and with none, or
+    # with -latestBuildTools, the Build Tools of the latest Visual Studio are
+    # installed (or brought up to date) by the bootstrapper of its Stable
+    # channel, which always installs the latest release, with the workload
+    # of the C++ tools and its recommended components (the MSVC compiler,
+    # the Windows SDK and the CMake of Visual Studio), unattended
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} `
+                         "Microsoft Visual Studio\Installer\vswhere.exe"
+    $vsTools = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
+    function Find-VisualStudio
+    {
+        param([string]$Product = "*", [string]$Range = "[17.0,")
 
-    # Try to find vswhere (either in PATH or in the default installer folder)
-    $vswhereCmd = Get-Command vswhere -ErrorAction SilentlyContinue
-    if (-not $vswhereCmd) {
-        $defaultVswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-        if (Test-Path $defaultVswhere) {
-            $vswhereCmd = $defaultVswhere
-        }
+        if (-not (Test-Path $vswhere)) { return $null }
+        return (& $vswhere -latest -products $Product -version $Range `
+                           -requires $vsTools -property installationPath)
     }
 
-    # If we have vswhere, query for an installation with C++ tools
+    $buildToolsId = "Microsoft.VisualStudio.Product.BuildTools"
     $vsInstallPath = $null
-    if ($vswhereCmd) {
-        $vsInstallPath = & $vswhereCmd -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    }
-
-    # If not found, install VS Community with your existing bootstrapper flow
-    if (-not $vsInstallPath -or -not (Test-Path "$vsInstallPath\Common7\Tools\VsDevCmd.bat")) {
-        Write-Host "No suitable Visual Studio installation found. Installing Community Edition with C++ tools..."
-
-        $VISUAL_STUDIO_INSTALLER = "C:\VisualStudioSetup.exe"
-        Invoke-WebRequest -Uri "https://c2rsetup.officeapps.live.com/c2r/downloadVS.aspx?sku=community&channel=Release&version=VS2022&source=VSLandingPage&cid=2030:108d217f1e244b9aa0326ce9a131978a" -OutFile $VISUAL_STUDIO_INSTALLER
-        Start-Process -FilePath $VISUAL_STUDIO_INSTALLER -Wait
-        Remove-Item $VISUAL_STUDIO_INSTALLER
-
-        # After install, try again to find vswhere and query the installation path
-        $vswhereCmd = Get-Command vswhere -ErrorAction SilentlyContinue
-        if (-not $vswhereCmd) {
-            $defaultVswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-            if (Test-Path $defaultVswhere) {
-                $vswhereCmd = $defaultVswhere
-            }
-        }
-
-        if ($vswhereCmd) {
-            $vsInstallPath = & $vswhereCmd -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        }
-    }
-
-    # Final check and activation of the developer environment
-    if ($vsInstallPath -and (Test-Path "$vsInstallPath\Common7\Tools\VsDevCmd.bat")) {
-        Write-Host "Using Visual Studio installation at $vsInstallPath"
-        & "$vsInstallPath\Common7\Tools\VsDevCmd.bat"
-        # the generator of CMake for this Visual Studio, e.g. "Visual Studio
-        # 17 2022", out of its major version and of its year (which vswhere
-        # does not give for Visual Studio 18), so that CMake neither takes
-        # another compiler in the PATH nor a pinned version
-        $vsMajor = (& $vswhereCmd -path $vsInstallPath -property installationVersion).Split('.')[0]
-        $vsYears = @{ '15' = '2017'; '16' = '2019'; '17' = '2022'; '18' = '2026' }
-        if ($vsYears.ContainsKey($vsMajor)) {
-            $vsYear = $vsYears[$vsMajor]
+    if (-not $latestBuildTools) { $vsInstallPath = Find-VisualStudio }
+    if (-not $vsInstallPath) {
+        $bootstrapper = Join-Path $env:TEMP "vs_buildtools.exe"
+        Invoke-WebRequest -UseBasicParsing -OutFile $bootstrapper `
+            -Uri "https://aka.ms/vs/stable/vs_buildtools.exe"
+        # the Build Tools of the Stable channel (Visual Studio 2026, i.e.,
+        # 18, or later) are updated in place, and installed otherwise, also
+        # next to an older Visual Studio
+        $current = Find-VisualStudio -Product $buildToolsId -Range "[18.0,"
+        if ($current) {
+            Write-Host "Updating the Build Tools of Visual Studio in $current"
+            $vsArgs = @("update", "--installPath", "`"$current`"")
         } else {
-            $vsYear = & $vswhereCmd -path $vsInstallPath -property catalog_productLineVersion
+            Write-Host "Installing the Build Tools of the latest Visual Studio"
+            $vsArgs = @("--add", "Microsoft.VisualStudio.Workload.VCTools",
+                        "--includeRecommended", "--nocache")
         }
-        $vsGenerator = "Visual Studio $vsMajor $vsYear"
-    } else {
-        Write-Error "Failed to detect Visual Studio with required C++ components after installation."
+        $vsArgs += @("--quiet", "--wait", "--norestart")
+        $p = Start-Process -FilePath $bootstrapper -ArgumentList $vsArgs `
+                           -Wait -PassThru
+        Remove-Item $bootstrapper
+        # 3010 and 1641: done, with a restart asked for or started
+        if ($p.ExitCode -notin 0, 3010, 1641) {
+            Write-Error ("The bootstrapper of the Build Tools exited with " +
+                         "$($p.ExitCode) [see the dd_*.log in $env:TEMP].")
+            exit 1
+        }
+        $vsInstallPath = Find-VisualStudio -Product $buildToolsId
+    }
+    if (-not $vsInstallPath) {
+        Write-Error "Found no Visual Studio 2022 or later with the C++ tools."
         exit 1
     }
+    $vsVersion = & $vswhere -path $vsInstallPath `
+                            -property installationVersion
+    Write-Host "Using Visual Studio $vsVersion at $vsInstallPath"
+    # vcpkg builds the ports with the same Visual Studio, not the latest one
+    $env:VCPKG_VISUAL_STUDIO_PATH = $vsInstallPath
 
     # Install basic requirements using Chocolatey
     Write-Host "Installing basic requirements..."
@@ -441,6 +650,18 @@ if ($OS -eq "Win32NT")
     choco feature disable -n=showDownloadProgress
     choco install git wget -y --limit-output
     choco install cmake --installargs 'ADD_CMAKE_TO_PATH=System' -y
+    # Python 3, which builds Fast Downward and runs its driver, if there is
+    # none (the alias of the Microsoft Store that Windows may have in the
+    # PATH is no Python)
+    if (-not $withoutFastdownward) {
+        $hasPython = $false
+        try {
+            & python -c "import sys; sys.exit(sys.version_info[0] != 3)" 2>$null
+            $hasPython = ($LASTEXITCODE -eq 0)
+        } catch {
+        }
+        if (-not $hasPython) { choco install python3 -y --limit-output }
+    }
     Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
     refreshenv
 
@@ -500,13 +721,14 @@ if ($OS -eq "Win32NT")
     if (-not $withoutTorch) {
         Write-Host "Installing or updating Torch..."
         $Torch_ROOT = "C:\torch"
-        $TORCH_VERSION = "2.12.0"
+        # the version of the record torch of deps.tsv
+        $TORCH_VERSION = Get-DepVersion torch
         if (Test-VersionDiffers -Root $Torch_ROOT -Version $TORCH_VERSION) {
             Set-Aside -Root $Torch_ROOT
             try {
                 Set-Location "C:\"
-                $TORCH_INSTALLER = "libtorch-win-shared-with-deps-$TORCH_VERSION%2Bcpu.zip"
-                Invoke-WebRequest -Uri "https://download.pytorch.org/libtorch/cpu/$TORCH_INSTALLER" -OutFile "C:\torch.zip"
+                Invoke-WebRequest -UseBasicParsing -OutFile "C:\torch.zip" `
+                    -Uri (Get-DepUrl torch $TORCH_VERSION)
                 Expand-Archive -Path "C:\torch.zip" -DestinationPath "C:\" -Force
                 Remove-Item "C:\torch.zip"
                 # The archive unpacks as libtorch, rename to the version-less torch
@@ -524,25 +746,33 @@ if ($OS -eq "Win32NT")
         }
     }
 
-    # Install / Upgrade Microsoft MPI
-    $expectedMsmpiVersion = "10.1.12498.52"
+    # Install / Upgrade Microsoft MPI, at the version of the port msmpi of
+    # the vcpkg at hand, from the installer that the port names
+    $msmpiPort = Get-Content -Raw (Join-Path $env:VCPKG_ROOT `
+                                   "ports\msmpi\portfile.cmake")
+    if ($msmpiPort -notmatch 'set\(MSMPI_VERSION "([^"]+)"\)') {
+        throw "no version in the port msmpi of vcpkg"
+    }
+    $expectedMsmpiVersion = $Matches[1]
+    if ($msmpiPort -notmatch '"(https://[^"]*/msmpisetup\.exe)"') {
+        throw "no installer in the port msmpi of vcpkg"
+    }
+    $msmpiUrl = $Matches[1]
     Write-Host "Checking Microsoft MPI installation..."
     $downloadsDir = Join-Path $env:VCPKG_ROOT 'downloads'
     if (-not (Test-Path $downloadsDir)) {
         New-Item -ItemType Directory -Force -Path $downloadsDir | Out-Null
     }
-    # Optional: ensure the correct installer exists (use vcpkg downloads if present, otherwise download it)
-    $msmpiInstaller = Get-ChildItem -Path $downloadsDir -Filter "msmpisetup-$expectedMsmpiVersion*.exe" -ErrorAction SilentlyContinue |
+    # the installer that vcpkg downloaded, if it did, else downloaded here
+    $msmpiInstaller = Get-ChildItem -Path $downloadsDir `
+                          -Filter "msmpisetup-$expectedMsmpiVersion*.exe" `
+                          -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $msmpiInstaller) {
-        Write-Host "Expected MS-MPI installer not found in vcpkg downloads. Downloading..."
-        $msmpiInstallerPath = Join-Path $downloadsDir "msmpisetup-$expectedMsmpiVersion.exe"
-        # This is the same CDN url vcpkg used in your log for .52 (runtime setup)
-        $msmpiUrl = "https://download.microsoft.com/download/7/2/7/72731ebb-b63c-4170-ade7-836966263a8f/msmpisetup.exe"
-        Invoke-WebRequest -Uri $msmpiUrl -OutFile $msmpiInstallerPath
-    }
-    else {
-        $msmpiInstallerPath = $msmpiInstaller.FullName
+        $msmpiInstallerPath = Join-Path $downloadsDir `
+                                  "msmpisetup-$expectedMsmpiVersion.exe"
+        Invoke-WebRequest -UseBasicParsing -Uri $msmpiUrl `
+                          -OutFile $msmpiInstallerPath
     }
     # This enforces the expected version:
     # - If not installed -> install
@@ -587,6 +817,9 @@ function Sync-SMSpp
         if ($LASTEXITCODE -eq 0) {
             Write-Host "SMSpp already exists. Pulling latest changes..."
             # the submodules are updated below, to the commits pinned
+            # the builtin-baseline that a run wrote [see vcpkgBaseline] is
+            # put back before the pull, which takes the one of the repository
+            git checkout -- vcpkg.json
             git @skipExperiments -c fetch.recurseSubmodules=false pull
         } else {
             Write-Host "SMSpp is on no branch with an upstream: left at its commit."
@@ -683,14 +916,22 @@ if (-not $withoutSMSpp)
     Set-Location $SMSPP_ROOT
     $experimentsFlag = if ($withExperiments) { '-DBUILD_experiments=ON' } else { '-DBUILD_experiments=OFF' }
 
-    # Update builtin-baseline in vcpkg.json to match the current vcpkg commit
-    if ($updatevcpkg) {
-        $ManifestPath = Join-Path $SMSPP_ROOT 'vcpkg.json'
-        $Baseline = (& git -C $env:VCPKG_ROOT rev-parse HEAD).Trim()
-        $manifestJson = Get-Content $ManifestPath -Raw | ConvertFrom-Json
-        $manifestJson.'builtin-baseline' = $Baseline
-        $manifestJson | ConvertTo-Json -Depth 10 | Set-Content $ManifestPath -Encoding UTF8
+    $env:VCPKG_ROOT = $VcpkgHome
+
+    # the ports of vcpkg are those of the vcpkg at hand, pulled above: its
+    # commit is written as the builtin-baseline of vcpkg.json, unless
+    # -vcpkgBaseline names another one (the baseline in the file is the one
+    # the weekly bump of the CI last tried [see deps-bump.yml])
+    $ManifestPath = Join-Path $SMSPP_ROOT 'vcpkg.json'
+    $Baseline = if ($vcpkgBaseline) { $vcpkgBaseline } else {
+        (& git -C $env:VCPKG_ROOT rev-parse HEAD).Trim()
     }
+    $manifest = [System.IO.File]::ReadAllText($ManifestPath)
+    $manifest = $manifest -replace '"builtin-baseline":\s*"[0-9a-f]+"',
+        ('"builtin-baseline": "' + $Baseline + '"')
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [System.IO.File]::WriteAllText($ManifestPath, $manifest, $utf8)
+    Write-Host "The ports of vcpkg at its commit $Baseline"
 
     Set-Location $SMSPP_ROOT
 
@@ -698,25 +939,46 @@ if (-not $withoutSMSpp)
     $env:VCPKG_BINARY_SOURCES = 'clear;default' # avoid stale cached binaries
     $env:CMAKE_TOOLCHAIN_FILE = "$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
     $env:VCPKG_TARGET_TRIPLET="x64-windows"
-    # the generator of the Visual Studio located above, whatever its version,
-    # with a CMake that has it: the one in the PATH, or else the one that
-    # comes with Visual Studio, as a CMake older than a Visual Studio does
-    # not know its generator
-    $cmakeExe = 'cmake'
-    if (-not ((& cmake --help) -match [regex]::Escape($vsGenerator))) {
-        $vsCmake = "$vsInstallPath\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
-        if (Test-Path $vsCmake) {
-            $cmakeExe = $vsCmake
-        } else {
-            Write-Error "The CMake in the PATH has no generator $vsGenerator, and Visual Studio has no CMake of its own: install a newer CMake."
-            exit 1
+    # the generator of CMake for the Visual Studio located above, e.g.
+    # "Visual Studio 18 2026", read from the generators that CMake lists, so
+    # that no version is written here: the CMake in the PATH, or else the
+    # one that comes with Visual Studio, as a CMake older than a Visual
+    # Studio does not know its generator. CMAKE_GENERATOR_INSTANCE makes it
+    # take that installation where there are more of the same version
+    $vsMajor = $vsVersion.Split('.')[0]
+    function Find-VsGenerator
+    {
+        param([string]$Cmake)
+
+        $line = (& $Cmake --help) -match "Visual Studio $vsMajor \d{4}" |
+                Select-Object -First 1
+        if ($line -match "(Visual Studio $vsMajor \d{4})") {
+            return $Matches[1]
         }
+        return $null
+    }
+    $cmakeExe = 'cmake'
+    $vsGenerator = Find-VsGenerator -Cmake $cmakeExe
+    if (-not $vsGenerator) {
+        $cmakeExe = Join-Path $vsInstallPath ("Common7\IDE\" +
+            "CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe")
+        if (Test-Path $cmakeExe) {
+            $vsGenerator = Find-VsGenerator -Cmake $cmakeExe
+        }
+    }
+    if (-not $vsGenerator) {
+        Write-Error ("No CMake here has the generator of Visual Studio " +
+                     "${vsMajor}: install a newer CMake.")
+        exit 1
     }
     Write-Host "Configuring with $cmakeExe and the generator $vsGenerator"
     # no C++20 modules: MSVC stops with an internal error (C1001) on the
     # interfaces of the modules, while the small one of the configuration
     # check builds [see SMS++/cmake/CheckModule.cmake]
-    & $cmakeExe -S . -B 'build' -G $vsGenerator "-DCMAKE_INSTALL_PREFIX=$SMSPP_ROOT" '-Wno-dev' '-DSMSpp_BUILD_MODULE=OFF' $experimentsFlag
+    & $cmakeExe -S . -B 'build' -G $vsGenerator `
+        "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
+        "-DCMAKE_INSTALL_PREFIX=$SMSPP_ROOT" '-Wno-dev' `
+        '-DSMSpp_BUILD_MODULE=OFF' $experimentsFlag
     # run cmake-gui
     if ($HAS_CMAKE_GUI) {
         # select submodules, then Configure and Generate the build files

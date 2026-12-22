@@ -50,7 +50,8 @@ develops, together with two results on their decompositions that follow from
 | `PrimalProximalHeur` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
 | The nondifferentiable `:Solver`s (bundle, subgradient, Frank-Wolfe) | CFL / KskForm, `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | [§19](19-nondifferentiable.md#ch-19), [R4](R4-cfl-lagrangian.md#rec-R4), [§D.2](D-concept-block-map.md#sec-D-2) |
 | Benders cuts generated on the request of the master `:MILPSolver` | CFL / BenForm | [R5](R5-cfl-benders.md#rec-R5) |
-| `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
+| `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock`; the Benders forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
+| The no-good cuts of a `BendersBFunction` on binary outer `Variable`s, in both regimes of `BendersDecompositionSolver`, also for mixed-integer subproblems (since SMS++ 0.9.0) | the two-stage `AbstractBlock` of `AbstractBlock_BDS_test` with binary design | [§14.3](14-lag-benders-bfunction.md#sec-14-3), [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
 | Writing a new `:Block`, `:Solver`, `:Modification` / `:Change` from scratch | `BinPackingBlock` (pedagogical) | Appendices [A](A-writing-block.md#app-A), [B](B-writing-solver.md#app-B), [C](C-writing-modification.md#app-C) |
 
 The table may be read in either direction, since a reader following a
@@ -99,7 +100,7 @@ named in the configuration of the `:Solver` that uses them.
 | `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver`, `PlanningSearchSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver`, `HQPDAQPSolver` (since SMS++ 0.9.0, built where DAQP is) |
-| `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver` (since SMS++ 0.9.0), `FASTQPARelaxationSolver` (a `:RelaxationSolver`, since SMS++ 0.9.0), `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver` |
+| `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver` (since SMS++ 0.9.0), `FASTQPARelaxationSolver` (a `:RelaxationSolver`, since SMS++ 0.9.0), `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver`, all of them `:RelaxationSolver`s of `BranchAndXSolver` through their base `MILPRelaxationSolver` (since SMS++ 0.9.0) |
 | `BundleSolver` | | `BundleSolver`, `ParallelBundleSolver`; `BundleSolverML` in the library `BundleSolverML`, built where Torch is |
 | `BDMinQuadSolver` (not distributed) | | `BDMinQuadSolver` (a `:Solver` of the primal `MasterProblemBlock`) |
 | `SubGradSolver` | | `SubGradSolver`, with the step-size rules `Polyak`, `ColorTV`, `FumeroTV`, `PrimalDual` and the deflection rules `Volume`, `PrimalDual` |
@@ -145,7 +146,9 @@ that learns its branching rule while the branch-and-bound proceeds
 `SATBlock` with that module below. All three need Torch:
 each is in a separate library (`BundleSolverML`,
 `LagrangianDualSolverML`, `SATBlockML`), built only where Torch is
-found, which a program has to link in order to use them.
+found, which a program has to link in order to use them (with the
+makefiles, since SMS++ 0.9.0, the first two are plugins of their modules,
+loaded when they are asked for).
 
 *`BDMinQuadSolver`.* A `:Solver` of the primal `MasterProblemBlock` of
 `BundleSolver`, in the proximal and in the doubly stabilized forms, by
@@ -378,9 +381,11 @@ or a path to it), which has no default in the code; hence, `compute()`
 throws if it is empty, and returns `kError` if it is not found. Its
 arguments are the entries of the vector-of-string parameter
 `vstrFlatZincArgs` (empty by default), e.g., `--solver` followed by
-`com.google.ortools.sat` for the CP-SAT of OR-Tools, by
-`org.gecode.gecode` for Gecode or by `org.chuffed.chuffed` for Chuffed
-(identifiers that do not change from a version of MiniZinc to another).
+`cp-sat` for the CP-SAT of OR-Tools, by `org.gecode.gecode` for Gecode or
+by `org.chuffed.chuffed` for Chuffed. The CP-SAT of the bundle of
+MiniZinc is `cp-sat` from MiniZinc 2.8.6 on and `com.google.ortools.sat`
+before, and either name is taken and passed to the driver as the one it
+lists with `--solvers`.
 `FlatZincCSPSolver` solves exactly the hard problems, minimizing the
 costs of the values through an objective that it adds to the model.
 Since the backends minimize integers, the costs are multiplied by a
@@ -744,11 +749,14 @@ active-set method of DAQP
 ([Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022)). The hard rows are
 the first level of DAQP, and the rows of each level of the `HQPBlock` are soft
 constraints whose violation $s$ costs $\tfrac{1}{2} \| s \|^2$. After each
-level the slack of an equality row is fixed on both sides, and therefore the
-results are those of an `HQPSolver` with `intProxCenter` 0. The value 1
+level the slack of an equality row is fixed on both sides, up to the
+primal tolerance of DAQP (at the value itself, rows of the levels solved
+that put $x$ on the boundary of a hard row may make DAQP find the next level
+infeasible by rounding), and therefore the results are those of an
+`HQPSolver` with `intProxCenter` 0. The value 1
 makes `compute()` throw, as do nonzero `dblSlackTol` or `dblSlackRelTol`
 (since the regularization of DAQP has the same center at all the levels
-and the slacks are fixed exactly). It reads the data of the `HQPBlock`,
+and the slacks are fixed). It reads the data of the `HQPBlock`,
 not its abstract representation, and keeps the workspace of DAQP between
 two calls to `compute()`. Whenever the data of its linear rows change (e.g.,
 by `set_A()` or `set_hard_C()`), the `HQPBlock` issues a physical
@@ -1019,15 +1027,38 @@ start-up and shut-down variables continuous in $[0,1]$, which does not
 change the optimum but may change the behavior of a `:Solver`. Finally,
 the bit 262144 (`TRes`), with the T formulation only, puts the
 spinning reserves in the rows that bound the active power, and therefore
-tightens the continuous relaxation. Among the networks, `DCNetworkBlock`
-writes the DC flows in the KIRCHHOFF formulation (the default), or in the
-PTDF and CYCLE ones of [Hörsch et al.
-2018](Z-bibliography.md#ref-horsch2018), all with the same optimal value.
-`ACNetworkBlock` adds by default the strengthened second-order cone
-relaxation of [Coffrin et al. 2016](Z-bibliography.md#ref-coffrin2016).
-In turn, `OTSNetworkBlock` is the Optimal Transmission Switching of [Fisher
-et al. 2008](Z-bibliography.md#ref-fisher2008), with four big-M forms of
-the voltage law of an open line.
+tightens the continuous relaxation. A unit whose data have start-up tiers
+(since SMS++ 0.9.0) pays more for a start-up the longer it has been off: a
+start-up at $t$ after $d$ instants off costs $c^{su}_t + \kappa_{s(d)}$,
+$s(d)$ being the last tier whose delay $L_s$ is at most $d$, the tiers
+having increasing delays and nondecreasing costs. The pt, DP, SU, SD and
+SUSD formulations pay the tier on the arc of the off run, which knows its
+duration, while 3bin and T pay it by the matching variables of [Knueven et
+al. 2020b](Z-bibliography.md#ref-knueven2020b), one for each shut-down and
+each start-up less than $L_S$ instants after it, or, with the bit 8388608
+(`SUTypes`), by the start-up type indicators of [Morales-España et al.
+2013](Z-bibliography.md#ref-moralesespana2013), one for each tier and
+start-up, fewer variables and a weaker continuous relaxation; both are
+exact because the costs are nondecreasing, which the data and the setter
+`set_startup_tier_costs()` check. In 3bin and T the cost of the last tier
+is on the start-up variables, hence it changes only by the setter, and not
+through the `Objective`, nor through the coefficient of a matching
+variable before the horizon in the last tier, which is refused. A change
+through the `Objective` that the setter would refuse is refused before
+anything changes, and the `Objective` gets its coefficients back. Of
+course, the strength of the relaxation does not tell the time of a
+`:MILPSolver`: on a `NuclearUnitBlock` of 48 instants with the default
+rows of its rules, T with the matching variables and no Perspective Cuts
+took Gurobi over 100 seconds, against a few with `SUTypes` or with
+`PCuts`. Among the networks, `DCNetworkBlock` writes the DC flows in the
+KIRCHHOFF formulation (the default), or in the PTDF and CYCLE ones of
+[Hörsch et al. 2018](Z-bibliography.md#ref-horsch2018), all with the same
+optimal value. `ACNetworkBlock` adds by default the strengthened
+second-order cone relaxation of [Coffrin et al.
+2016](Z-bibliography.md#ref-coffrin2016). In turn, `OTSNetworkBlock` is
+the Optimal Transmission Switching of [Fisher et al.
+2008](Z-bibliography.md#ref-fisher2008), with four big-M forms of the
+voltage law of an open line.
 
 *`NuclearUnitBlock`.* A `ThermalUnitBlock` whose
 output may change only by modulations, i.e., runs of bounded length of
@@ -1122,20 +1153,29 @@ the same meaning nor the same default. In `ThermalUnitDPSolver` it
 chooses the order of the search (0 meaning no search by bounds), in
 `ThermalUnitExtDPSolver` whether the states are removed by bounds at
 all. Hence, a `BlockSolverConfig` that attaches both has to set it for
-each of them. `NuclearUnitDPSolver` and `NuclearUnitExtDPSolver` are the
-two `:Solver`s on a `NuclearUnitBlock`, with the same parameters. Their
-nodes or states also carry the label of the operating rules (the state of
-the modulations and the counters of the day), and the moves between the
-labels are those of the rules. They solve all the formulations of the
-rules alike, since these describe the same schedules. The costs of the
-rules that a decomposition writes in the `Objective` may be negative, and
-the two `:Solver`s are exact for any sign (since SMS++ 0.9.0), while the
-rows of the formulations bound the starts of the downward modulations and
-the deep decreases only from below, so that their optimum is then lower.
-Of course, with the labels the search by bounds of `NuclearUnitDPSolver`
-still gives the value of `intBoundPrune` 0, but its schedule may be
-another one of the same value, since the on nodes dominated by another one
-of the same instant make the ties go otherwise.
+each of them. With start-up tiers (since SMS++ 0.9.0),
+`ThermalUnitDPSolver` prices each start-up by the duration of the off run
+of its arc, while `ThermalUnitExtDPSolver` keeps the off states by their
+duration from the minimum down time $\tau^-$ to $\min\{ L_S , T - 1 +
+\max\{ -\tau_0 , 0 \} \}$, the cold delay $L_S$ if the horizon reaches it,
+the longer runs being all cold, and drops a layer that is not cheaper than
+a younger one; the bounds of `ThermalUnitDPSolver` take the least cost of
+a tier, the completion bound and the cost-to-go of
+`ThermalUnitExtDPSolver` the tier of each layer, hence all remain lower
+bounds. `NuclearUnitDPSolver` and `NuclearUnitExtDPSolver` are the two
+`:Solver`s on a `NuclearUnitBlock`, with the same parameters. Their nodes
+or states also carry the label of the operating rules (the state of the
+modulations and the counters of the day), and the moves between the labels
+are those of the rules. They solve all the formulations of the rules
+alike, since these describe the same schedules. The costs of the rules
+that a decomposition writes in the `Objective` may be negative: the two
+`:Solver`s are exact for any sign, and so are the rows of every
+formulation, whether the deep decreases are counted at every instant or
+once per downward modulation, the rows (70) bounding them from above too
+(since SMS++ 0.9.0). Of course, with the labels the search by bounds of
+`NuclearUnitDPSolver` still gives the value of `intBoundPrune` 0, but its
+schedule may be another one of the same value, since the on nodes
+dominated by another one of the same instant make the ties go otherwise.
 
 *`InvestmentBlock`.* Its `InvestmentFunction` is the value
 $$
@@ -1194,8 +1234,10 @@ SMS++ 0.9.0) gives the nested Benders form ([Birge
 1985](Z-bibliography.md#ref-birge1985)) of the whole tree, at any depth
 and in both the baked and the shared-tree formats, which give the same tree
 of `Block`s. A `BendersDecompositionSolver` on the root solves it with its
-subproblems solved by another one, and so on
-([§14.6](14-lag-benders-bfunction.md#sec-14-6)), and the
+subproblems solved by another one, and so on, each in the convex regime and
+keeping its reformulation, the copy that is its master following the sides
+of the rows that the value function of the level above changes at each
+evaluation ([§14.6](14-lag-benders-bfunction.md#sec-14-6)), and the
 leaves go back to the `MultiStageStochasticBlock` with
 `give_back_Benders_form()`.
 
@@ -1308,7 +1350,18 @@ relaxation in the backward pass and the integer problem in the forward
 one. In this case the cuts are valid for the relaxation, and they are not
 the Lagrangian cuts of SDDiP ([Zou, Ahmed and Sun
 2019](Z-bibliography.md#ref-zou2019)), which `SDDPSolver` does not
-compute. `SDDPGreedySolver` solves in sequence the stages of one
+compute. A subproblem whose `Solver` does not end with `kOK` or
+`kLowPrecision` ends `compute()` with an exception, unless
+`intAcceptStop` is 1 (since SMS++ 0.9.0): then a backward pass takes the
+cut of a `Solver` stopped at its limit on the iterations or on the time,
+if the `BendersBFunction` has a linearization and the bound its constant
+is made of is finite, and `get_number_accepted_stops()` counts these
+cuts. The cut is valid, if weaker, since a `CDASolver` gives its bound
+and its dual solution at the same dual point after such a stop (e.g.,
+the Lagrangian dual function at any multipliers, with the duals of the
+components solved there, which `LagrangianDualSolver` ensures by solving
+again the components last solved at another point), while the forward
+passes still need `kOK` or `kLowPrecision`. `SDDPGreedySolver` solves in sequence the stages of one
 scenario (`intScenarioId`, 0 by default) on the cuts read from
 `strLoadCuts`, and writes the values, the subgradients and the states of
 the simulation to `strSimulationData`. Its first stage takes the data of

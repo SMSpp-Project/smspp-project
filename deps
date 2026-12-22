@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+###############################################################################
+#                                    deps                                     #
+#                                                                             #
+# The versions that are written by hand in the project, brought up to date:   #
+# the fallback of each record of deps.tsv to the latest version that the      #
+# installers would take within its cap, by packaging/third_party.py, which    #
+# moves with it the other places that pin the source (a source pinned also    #
+# in a submodule is only said, with the command that moves it), and the       #
+# builtin-baseline of vcpkg.json to the head of vcpkg; with --caps, instead,  #
+# the cap of each record to the newest major.minor version that is out, with  #
+# its fallback:                                                               #
+#                                                                             #
+#     ./deps bump [--caps] [--repo <umbrella>] [--dry-run]                    #
+#                                                                             #
+# It writes the files (not with --dry-run) and prints one line per version    #
+# that it changes. The weekly workflow deps-bump.yml of GitHub runs it both   #
+# ways and proposes each change by a merge request of its own, whose CI       #
+# tries it, so that a new cap, which may break SMS++, holds back no other.    #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+###############################################################################
+
+import argparse
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+FIELDS = ["name", "kind", "source", "tag", "cap", "fallback",
+          "linux", "macos", "windows"]
+
+
+def records(text):
+    """The records of deps.tsv, as dictionaries of their fields."""
+    out = {}
+    for line in re.sub(r"\\\n\s*", " ", text).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split()
+        rec = {k: "" for k in FIELDS}
+        for k, v in zip(FIELDS, fields):
+            rec[k] = "" if v == "-" else v
+        out[rec["name"]] = rec
+    return out
+
+
+def expand(recs, name, template, version="", cap=None):
+    """The template of the record name for the version and the cap (by
+    default, its own) [see deps.tsv]."""
+    rec = recs[name]
+    cap = rec["cap"] if cap is None else cap
+    tag = version
+    if rec["tag"] and version:
+        t = rec["tag"].lstrip("^").rstrip("$")
+        tag = (t[:t.index("(")] + version + t[t.index(")") + 1:]).replace(
+            "\\", "")
+    s = template.replace("{v}", version).replace("{tag}", tag)
+    s = s.replace("{cap}", cap).replace("{vnodot}",
+                                               version.replace(".", ""))
+    s = s.replace("{plat}", "linux64")
+    while True:
+        m = re.search(r"\{([a-z0-9-]+)\}", s)
+        if not m:
+            return s
+        key = m.group(1)
+        s = s.replace("{" + key + "}",
+                      recs[key]["source"] if key in recs else "")
+
+
+def answers(url):
+    """Whether the address answers."""
+    try:
+        req = urllib.request.Request(url, method="HEAD")
+        with urllib.request.urlopen(req, timeout=60):
+            return True
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+
+
+def get(url):
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r:
+            return r.read().decode().strip(), r.geturl()
+    except (urllib.error.URLError, OSError, ValueError):
+        return "", ""
+
+
+def vkey(v):
+    return [int(x) if x.isdigit() else x for x in re.split(r"[.-]", v)]
+
+
+def latest(recs, name, cap=None):
+    """The latest version of the record, within the cap cap (by default,
+    its own), or "" if it cannot be read."""
+    rec = recs[name]
+    src = expand(recs, name, rec["source"])
+    cap = rec["cap"] if cap is None else cap
+    if rec["kind"] == "release":
+        _, url = get(f"https://github.com/{src}/releases/latest")
+        m = re.search(rec["tag"], url.rsplit("/tag/", 1)[-1])
+        return m.group(1) if m else ""
+    if rec["kind"] == "tag":
+        out = subprocess.run(["git", "ls-remote", "--tags", "--refs", src],
+                             capture_output=True, text=True).stdout
+        vs = [m.group(1) for t in out.split()
+              for m in [re.search(rec["tag"], t.split("refs/tags/")[-1])]
+              if m and (not cap or m.group(1).startswith(cap + "."))]
+        return max(vs, key=vkey) if vs else ""
+    if rec["kind"] == "probe":
+        n, v = 0, ""
+        while answers(expand(recs, name, rec["linux"], f"{cap}.{n}", cap)):
+            v = f"{cap}.{n}"
+            n += 1
+        return v
+    if rec["kind"] == "text":
+        text, _ = get(expand(recs, name, rec["source"], "", cap))
+        return text if text.startswith(cap + ".") else ""
+    return ""
+
+
+def newer_cap(recs, name):
+    """The newest major.minor version above the cap of the record that has
+    a release, or ""."""
+    cap = recs[name]["cap"]
+    found = ""
+    while True:
+        major, minor = (int(x) for x in cap.split("."))
+        for c in (f"{major}.{minor + 1}", f"{major + 1}.0"):
+            if latest(recs, name, c):
+                cap = found = c
+                break
+        else:
+            return found
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["bump"])
+    parser.add_argument("--repo", default=".")
+    parser.add_argument("--caps", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    path = f"{args.repo}/deps.tsv"
+    with open(path) as f:
+        text = f.read()
+    recs = records(text)
+    bumps = []
+    for name, rec in recs.items():
+        if rec["kind"] not in ("release", "tag", "probe", "text"):
+            continue
+        if args.caps and not rec["cap"]:
+            continue
+        if args.caps:
+            cap = newer_cap(recs, name)
+            if cap:
+                print(f"{name}: cap {rec['cap']} -> {cap}")
+                text = re.sub(rf"^({re.escape(name)}\s+(?:\S+\s+){{3}})"
+                              rf"{re.escape(rec['cap'])}(?=\s)",
+                              rf"\g<1>{cap}", text, flags=re.M)
+                rec["cap"] = cap
+            else:
+                continue
+        if not rec["fallback"]:
+            continue
+        v = latest(recs, name)
+        if v and v != rec["fallback"]:
+            bumps.append((name, rec["fallback"], v))
+
+    # a cap is written here, a fallback by third_party.py, which moves the
+    # other places of the source with it, when all of them are files of the
+    # umbrella; one with places in a submodule is only said
+    if not args.dry_run:
+        with open(path, "w") as f:
+            f.write(text)
+    tp = f"{args.repo}/packaging/third_party.py"
+    subs = subprocess.run(["git", "-C", args.repo, "config", "-f",
+                           ".gitmodules", "--get-regexp", "path"],
+                          capture_output=True, text=True).stdout.split()[1::2]
+    where = subprocess.run([sys.executable, tp, "places"],
+                           capture_output=True, text=True).stdout
+    places = {}
+    for line in where.splitlines():
+        n, _, ps = line.partition(" ")
+        places[n] = ps.split()
+    for name, old, v in bumps:
+        inside = [p for p in places.get(name, [])
+                  if p.split("/")[0] in subs]
+        if inside:
+            print(f"{name}: fallback {old} -> {v}, not moved here: run "
+                  f"packaging/third_party.py bump {name} {v}, which moves "
+                  f"also {', '.join(inside)}")
+            continue
+        print(f"{name}: fallback {old} -> {v}")
+        subprocess.run([sys.executable, tp, "bump", name, v]
+                       + (["--dry-run"] if args.dry_run else []),
+                       check=True, stdout=subprocess.DEVNULL)
+
+    manifest = f"{args.repo}/vcpkg.json"
+    with open(manifest) as f:
+        mtext = f.read()
+    out = [] if args.caps else subprocess.run(
+        ["git", "ls-remote", "https://github.com/microsoft/vcpkg.git", "HEAD"],
+        capture_output=True, text=True).stdout.split()
+    if out:
+        new = re.sub(r'("builtin-baseline":\s*")[0-9a-f]+"',
+                     rf'\g<1>{out[0]}"', mtext)
+        if new != mtext:
+            print(f"vcpkg: builtin-baseline -> {out[0]}")
+            mtext = new
+
+    if not args.dry_run:
+        with open(manifest, "w") as f:
+            f.write(mtext)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

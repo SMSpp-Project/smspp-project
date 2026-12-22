@@ -2,15 +2,21 @@
 # Container Registry (ghcr.io/smspp-project/smspp-project), the GitHub-side
 # counterpart of the GitLab container registry used by the per-module CI.
 #
-# It runs only when the image recipe changes (Dockerfile or INSTALL.sh) or on
-# manual dispatch, never on ordinary code pushes, so the image just sits on the
-# registry with every dependency baked in. Authentication uses the built-in
-# GITHUB_TOKEN (packages: write); no extra secret is needed. Make the resulting
-# package public once so the per-module CI can pull it without credentials.
+# It runs when the image recipe changes (Dockerfile or INSTALL.sh), every
+# week and on manual dispatch, never on ordinary code pushes, so the image
+# sits on the registry with every dependency baked in. Authentication uses
+# the built-in GITHUB_TOKEN (packages: write); no extra secret is needed. Make
+# the resulting package public once so the per-module CI can pull it without
+# credentials.
 
 name: Docker image
 
 on:
+  # every week too, so that the nightly pipeline of GitLab meets the latest
+  # dependencies that INSTALL.sh takes [see deps.tsv] within a week of their
+  # release
+  schedule:
+    - cron: '17 23 * * 0'   # Sundays, before the nightly of Monday
   push:
     branches: [develop]
     paths:

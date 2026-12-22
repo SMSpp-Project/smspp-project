@@ -266,6 +266,11 @@ cause):
    to the chapter file.
 4. Commit **both** `.svg` and `.pdf` (and the `.tex` source if authored).
    Do **not** commit `*.aux` / `*.log`.
+5. Draw it in black (or dark colors) on a transparent page, as for paper,
+   and leave the page of the `.svg` transparent: on the dark theme of the
+   site `extra.css` puts every `figure img` on a white rounded card, so
+   the same `.svg` reads on both themes and the `.pdf` is untouched. Do
+   not recolor a figure for the dark theme, nor add `currentColor`.
 
 ---
 

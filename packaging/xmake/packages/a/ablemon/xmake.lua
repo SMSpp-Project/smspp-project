@@ -8,8 +8,8 @@ package("ablemon")
     add_urls("https://github.com/dmeoli/abLEMON/archive/refs/tags/"
              .. "$(version).tar.gz")
     -- BEGIN of the table written by gen_recipes.py
-    add_versions("1.9.0",
-        "18ff7a91f4fa6e36ddab584f9012181f1a23e917be77ea9f8512ec4eae0648d6")
+    add_versions("1.10.0",
+        "3cd8716e69fd3d652a625762176633f43e0edd949c849bcb63002c2c0255cdeb")
     -- END of the table written by gen_recipes.py
 
     add_deps("cmake")
