@@ -407,6 +407,8 @@ most $2 \sum_v e_v / s \le n / s$ below $\bar z$, and equal to it with
 integer costs. For a solution that it cannot prove optimal, e.g., with
 soft constraints (which the backend enforces as hard ones), the solver
 returns `kLowPrecision`, and `get_lb()` is then $-\infty$.
+After `kInfeasible`, `get_lb()` is $+\infty$, in this solver and in
+`TableCSPSolver` (since SMS++ 0.9.0).
 `TableCSPSolver` solves exactly, soft constraints included, a `CSPBlock`
 one of whose active hard positive tables covers all its variables, going
 through the tuples of that table (the one with fewest tuples, if there
