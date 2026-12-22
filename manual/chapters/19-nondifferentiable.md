@@ -866,7 +866,17 @@ built (they are measured at configure time into `bdmq_costs.h` of the
 build tree, or the shipped ones are used when the CMake option
 `BDMQ_CALIBRATE` is off), and no parameter of the `Solver` selects them.
 Since both ways compute the same reduced costs, the pricing mode only
-affects the cost of a pass. Since SMS++ 0.9.0, `dblLwCutOff` and
+affects the cost of a pass. Also since SMS++ 0.9.0, `intBDMQParanoia` activates additional safeguards of
+the method, coded bit-wise: +1 fully verifies the solution of every KKT
+system, rather than only of those that a cheap estimate of the conditioning
+does not predict to be safe, and +2 makes the line searches of the box layer
+finite by construction, by refusing to land twice on the same set of fixed
+variables between two consecutive changes of the bundle base. The default is
+0, i.e., none of them, and values outside of $[0, 3]$ throw
+`std::invalid_argument`. Both have a cost and neither is needed in ordinary
+use: the final answer is checked in any case, and the method switches to the
+full verification by itself when it detects numerical trouble. They are meant
+for instances on which the default settings fail. Since SMS++ 0.9.0, `dblLwCutOff` and
 `dblUpCutOff`, in the frame of the `Objective` of the MP, stop the solve
 with `kCutOff` at the first restricted optimum at which a point (whose
 value `get_ub()` then returns) or a bound (which `get_lb()` returns, and
