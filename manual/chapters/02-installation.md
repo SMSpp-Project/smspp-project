@@ -192,9 +192,10 @@ plus the metapackage `smspp-project`), on conda-forge
 vcpkg port (with one feature per module) in the [SMS++ vcpkg
 registry](https://gitlab.com/smspp/vcpkg-registry). For Conan, Spack,
 Nix, the AUR, MSYS2 and xmake, the recipes are in the `packaging/`
-directory of the umbrella. The PPA, conda-forge, Homebrew and vcpkg
-packages carry the HiGHS, DAQP and qpOASES back-ends of `MILPSolver`
-(vcpkg also ProxQP, PIQP, OSQP and qpmad). Each of the other channels
+directory of the umbrella. The PPA, Homebrew and vcpkg packages carry the
+HiGHS, DAQP and qpOASES back-ends of `MILPSolver` (vcpkg also ProxQP, PIQP,
+OSQP and qpmad), and the conda-forge one HiGHS, qpOASES, ProxQP and OSQP
+(DAQP is not yet a conda-forge package). Each of the other channels
 carries those that it has, i.e., HiGHS always, SCIP in Nix, in the AUR and as
 an option in Conan, qpOASES in Conan, Nix and xmake, and ProxQP and OSQP
 in Nix (cf. the
