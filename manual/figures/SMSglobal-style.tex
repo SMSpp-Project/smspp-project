@@ -1,0 +1,34 @@
+% Common style of the SMSglobal figures of chapter 3 (\input by
+% SMSglobal0a.tex, SMSglobal1a.tex and SMSglobal4a.tex).
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\tikzset{
+  >={Stealth[length=2.6mm]},
+  every picture/.style={font=\sffamily},
+  box/.style={draw,thick,inner sep=3pt,minimum height=7mm},
+  cell/.style={draw,thick,outer sep=0pt,minimum height=7mm,
+               minimum width=13mm,font=\ttfamily},
+  arr/.style={->,thick,dashed},
+  sep/.style={thick,dashed},
+}
+% the Block of min-cost flow, of width 88mm and top at y = 0: its name,
+% its formula and its data, down to y = -50mm (the frame is drawn by the
+% figure, which may add more below)
+\newcommand{\mcfblock}{%
+  \node[anchor=north west,font=\ttfamily\large] at (3mm,-3mm)
+       {MCFBlock : Block};
+  \node[anchor=north west] at (3mm,-12mm) {$\displaystyle
+    \begin{aligned}
+      \min\ & \textstyle\sum_{(i,j) \in A} c_{ij} x_{ij} \\
+      & \textstyle\sum_{(k,i) \in A} x_{ki} - \sum_{(i,k) \in A} x_{ik}
+        = b_i && \quad i \in N \\
+      & 0 \le x_{ij} \le u_{ij} && \quad (i,j) \in A
+    \end{aligned}$};
+  \draw[sep] (0,-34mm) -- (88mm,-34mm);
+  \node[anchor=north west,font=\ttfamily] at (2mm,-37mm)
+       {\begin{tabular}{lllll}
+          n & m \\[1mm]
+          SN[] & EN[] & C[] & U[] & B[]
+        \end{tabular}};
+}

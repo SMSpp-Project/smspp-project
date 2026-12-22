@@ -170,8 +170,8 @@ manual/
   figures/              # .svg (web) + .pdf (LaTeX) for each figure,
                         # -dark.svg its dark variant (make dark,
                         # not committed)
-    SMSglobal0a, SMSglobal1a, SMSglobal4a, Function-doxy   # from slides
-    block-lifecycle.{tex,pdf,svg}      # authored TikZ figure
+    SMSglobal0a, SMSglobal1a, SMSglobal4a  # TikZ, .tex + SMSglobal-style.tex
+    Function-doxy, block-lifecycle         # TikZ, .tex
   build/
     Makefile  pandoc.yaml  preamble.tex  mkdocs.yml
     figure-ext.lua  source-links.lua  break-code.lua  katex-init.js
