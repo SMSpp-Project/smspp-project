@@ -104,6 +104,15 @@ configuration file. Note that an override of `get_int_par( idx_type )` hides
 the overload of the base that takes the name, which `using
 Solver::get_int_par;` keeps visible (as `DPBinaryKnapsackSolver` does, since
 SMS++ 0.9.0, for its `dblReopt`, which before could not be read by name).
+In the same way, an override of some of the `set_par()` hides all the others,
+by index and by name, when the `:Solver` is the static type of the call: then
+`set_par( "intMaxIter" , 5 )` does not compile, and a double given by index to
+a `:Solver` that only overrides the int version is converted to int. Hence, a
+class that redefines some of the `set_par()` or of the `get_*_par()` writes
+`using Base::set_par;` (and the same for each `get_*_par()` it redefines),
+with `Base` its direct base, as the classes of the modules do since SMS++
+0.9.0; the nightly build with Clang fails on any class that hides an overloaded
+virtual method of its base (`-Werror=overloaded-virtual`).
 
 ## B.4 Reacting to `Modification`s {#sec-B-4}
 

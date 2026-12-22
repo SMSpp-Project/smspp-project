@@ -142,6 +142,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the job `nightly:modules` builds with `-Werror=overloaded-virtual`, so
+  that it fails on a class that redefines some of the overloads of a virtual
+  method of its base, and hides the others, as the `set_par()` and the
+  `get_*_par()` of many `:Solver` did; §B.3 of the manual says that such a
+  class keeps them in view with a `using` of its direct base
+
 - `INSTALL.ps1` has vcpkg remove the build tree and the package of each
   port once it is installed (`--clean-after-build`), so that the build of
   the ports takes on the disk little more than the ports installed; the job

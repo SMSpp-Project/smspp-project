@@ -216,8 +216,11 @@ nightly:modules:
             -DLEMON_BUILD_TOOLS=NO -DLEMON_BUILD_DOC=NO
     - cmake --build /tmp/ablemon-mod -j$(nproc)
     - cmake --install /tmp/ablemon-mod
+    # a class that redefines some of the overloads of a virtual method of
+    # its base (e.g., set_par()) hides the others, hence an error
     - cmake -S . -B build-modules -G Ninja -DCMAKE_BUILD_TYPE=Release
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+            -DCMAKE_CXX_FLAGS=-Werror=overloaded-virtual
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
             -DBUILD_tests=ON -DSMSpp_TESTS_IMPORT=ON 2>&1 | tee cmake.log
     - "! grep -q 'SMSpp_BUILD_MODULE is' cmake.log"
