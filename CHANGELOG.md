@@ -290,6 +290,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `INSTALL.sh` removes the `libgfortran.so.5` that libtorch ships, of an
+  old GCC and needed by none of its libraries, which from the paths of the
+  loader where `INSTALL.sh` puts Torch hid that of the system: on Ubuntu
+  26.04 PIPS-IPM++ did not link, since MUMPS 5.8 needs the newer one; the
+  `Dockerfile` installs curl before running `INSTALL.sh`, which needs it
+  to download `deps.tsv`
+
 - the image of the CI has the drivers of MiniZinc and Fast Downward on the
   `PATH`, so that the batteries of `tests/CSPBlock` and the tests of
   `FastDownwardSolver` run in the nightly and in the integration pipelines

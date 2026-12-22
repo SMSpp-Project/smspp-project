@@ -672,6 +672,15 @@ EOL
     else
       echo "Torch already at its version."
     fi
+    # the libgfortran.so.5 that libtorch ships, of an old GCC, is needed by
+    # none of its libraries, and on the paths of the loader above it hides
+    # that of the system from what needs a newer one (MUMPS, for PIPS-IPM++)
+    if [ -e "${Torch_ROOT}/lib/libgfortran.so.5" ]; then
+      rm -f "${Torch_ROOT}/lib/libgfortran.so.5" || true
+      if [ "$HAS_SUDO" -eq 1 ]; then
+        ldconfig
+      fi
+    fi
     CURRENT_INSTALL_FOLDER=""
   fi
 
