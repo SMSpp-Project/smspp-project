@@ -168,6 +168,11 @@ For this to be safe, the `compute()` of a `:Solver` must be
 locking of [§17.1](17-parallel.md#sec-17-1), including the lent identity,
 makes this achievable when a `:Solver` delegates to inner `:Solver`s on
 sub-`Block`s.
+A const method of a `Function` can be called by several threads at once,
+while no one changes the `Function`, only if it changes nothing inside, as
+is the case of `LagBFunction::is_active()` (since SMS++ 0.9.0), which with
+more than 16 multipliers reads their positions in an index that the
+methods changing them keep.
 
 ## 17.3 Solver `State` and checkpointing {#sec-17-3}
 
