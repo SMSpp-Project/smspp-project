@@ -1559,9 +1559,10 @@ Gill and Lewis), and `is_convex()` returns false for them (since SMS++
 0.9.0; before, it returned true for all the functions); the header lists
 them, with the optimal value of each function
 (but for MaxQR, whose data are random). The module has no `:Solver` and
-no external dependency; the suite `tests/LukFiBlock` loads one function and
-solves it with a `BundleSolver`, which is little more than a check of the
-compilation.
+no external dependency; the battery of the suite `tests/LukFiBlock` solves
+with a `BundleSolver` the 18 convex functions whose optimal value is known
+and checks the value found against it (since SMS++ 0.9.0), the nonconvex
+ones being refused by the `BundleSolver`.
 
 *`GeneralizedAssignmentBlock` and `MultiKnapsackAssignBlock`.* The first
 (since SMS++ 0.9.0) represents the Generalized Assignment Problem
