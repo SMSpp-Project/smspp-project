@@ -975,8 +975,12 @@ if (-not $withoutSMSpp)
     # no C++20 modules: MSVC stops with an internal error (C1001) on the
     # interfaces of the modules, while the small one of the configuration
     # check builds [see SMS++/cmake/CheckModule.cmake]
+    # vcpkg removes the build tree and the package of each port once it is
+    # installed, which keeps the disk taken by the build to the installed
+    # ports
     & $cmakeExe -S . -B 'build' -G $vsGenerator `
         "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
+        '-DVCPKG_INSTALL_OPTIONS=--clean-after-build' `
         "-DCMAKE_INSTALL_PREFIX=$SMSPP_ROOT" '-Wno-dev' `
         '-DSMSpp_BUILD_MODULE=OFF' $experimentsFlag
     # run cmake-gui

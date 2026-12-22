@@ -321,6 +321,13 @@ jobs:
       run:
         shell: pwsh
     steps:
+      # the Build Tools installed next to the Visual Studio of the runner
+      # leave too little room on C: for the ports of vcpkg
+      - name: room on the disk
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
+            C:\Android, C:\hostedtoolcache\windows\CodeQL
+          Get-PSDrive C | Format-Table Used, Free
       - uses: actions/checkout@v4
         with:
           path: smspp-project

@@ -142,6 +142,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `INSTALL.ps1` has vcpkg remove the build tree and the package of each
+  port once it is installed (`--clean-after-build`), so that the build of
+  the ports takes on the disk little more than the ports installed; the job
+  `windows-buildtools` of `platforms.yml`, whose runner has also the Build
+  Tools it installs, removes first the Android SDK and CodeQL of the runner
+
 - `packaging/third_party.py` holds no table of its own: it reads the
   sources and their versions from `deps.tsv`, its `check` verifies that
   every other place (the FetchContent of FastFlow and PBeFS, the commit of
