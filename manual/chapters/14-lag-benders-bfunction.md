@@ -165,7 +165,7 @@ When $X$ is unbounded, $\varphi(y)$ may be $+\infty$. The inner `:Solver`
 then proves it by a direction $\chi$ of $X$ along which the objective of
 (14.1) grows indefinitely, its `has_var_direction()` returns true, and
 `LagBFunction` turns $\chi$ into a vertical linearization
-([`LagBFunction.cpp:1954-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1960-1975)).
+([`LagBFunction.cpp:1966-1987`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1966-1987)).
 For a linear $c$ and $g(x) = b - A x$ (as in
 [§13.2](13-function-family.md#sec-13-2)), $\varphi(y) = +\infty$ wherever
 $c \chi > y (A \chi)$, hence $c \chi \le y (A \chi)$ holds on the domain of
@@ -274,6 +274,20 @@ them is checked, those that are no longer feasible are deleted, and the
 `C05FunctionMod` lists them. Since the value of $\varphi$ at the stability
 centre is no longer known either, `BundleSolver` then restarts that
 component from an empty model (since SMS++ 0.9.0).
+
+A change $\Delta c$ of the linear costs of the `Objective` of $(B)$ still has
+`shift()` NaN, but it also carries the interval of
+[§13.3](13-function-family.md#sec-13-3) (since SMS++ 0.9.0): at every $y$ the
+value of $\varphi$ changes by an amount between the minimum and the maximum
+of $w \sum_j \Delta c_j x_j$ over the box of the $x$ in $(B)$, $w$ being the
+weight of the `Objective`, and the box is read by `BoxSolver::get_box()` from
+the bounds of each `ColVariable` and from the `OneVarConstraint`s on it that
+are not relaxed. An end is infinite if some $x_j$ whose cost changes is
+unbounded on the side that matters, and both are if the quadratic
+coefficients change too; a `:Solver` of the outer problem that reads the
+interval may then keep its lower bound moved by the lower end, as
+`BundleSolver` and `SubGradSolver` do on request
+([§19](19-nondifferentiable.md#ch-19)).
 
 The addition and removal of Lagrangian pairs, instead, change the outer
 `Variable`s, and they are issued as `C05FunctionModVarsAddd`,

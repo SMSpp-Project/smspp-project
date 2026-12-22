@@ -45,7 +45,7 @@ information, and any specific algebraic form, are left to the derived classes.
 
 The base `Function` also *advertises* some mathematical properties on which a
 `:Solver` can rely to choose its algorithm, through a family of predicates
-([`Function.h:585-641`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L585-641)):
+([`Function.h:588-644`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L588-644)):
 `is_convex()` and `is_concave()`, `is_linear()`, defined as `is_convex() &&
 is_concave()`, and `is_lower_semicontinuous()`, `is_upper_semicontinuous()`
 and `is_continuous()`, which holds when both of the former do. A bundle method
@@ -107,7 +107,7 @@ with the `Variable`s falls on the `ThinVarDepInterface` that *uses* the
 `Variable` is added to or removed from the `Function`, the `Function` issues a
 `FunctionModVars`, which the containing object observes and reacts to by
 registering with that `Variable`, or unregistering from it
-([`Function.h:90-120`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L90-120)).
+([`Function.h:93-123`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L93-123)).
 Hence, a `Function` is normally handed to a carrier (`set_function()`,
 [§5.3](05-variable-constraint-objective.md#sec-5-3)) that takes care of this,
 and one does not hold a bare `Function` expecting it to maintain its
@@ -247,7 +247,7 @@ reuse the work it has already done instead of starting over.
 The base `FunctionMod` describes a change of the *values* of a function, and
 its payload, the extended real returned by `shift()`, encodes the
 predictability and the direction of the change
-([`Function.h:810-865`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L810-865)
+([`Function.h:813-893`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L813-893)
 and the comment of `shift()`). Writing $f$ and $f'$ for the function before
 and after the change, the four cases are the following.
 
@@ -291,6 +291,27 @@ and (iii) are exchanged. The same reasoning applies to the linearizations
 of a convex $f$, in that a linearization $L \le f$ stays below $f'$ in
 case (ii), and $L + s$ is a linearization of $f'$ in case (i).
 
+Between the finite shift and the three infinite cases lies the one in which
+the change is not the same at every point, but it is known to lie in an
+interval (since SMS++ 0.9.0): the issuer of a `FunctionMod` says with
+`set_shift_interval( lo , hi )` that $lo \le f'(x) - f(x) \le hi$ for all
+$x$, either end possibly infinite, and leaves `shift()` as it is, so that a
+`:Solver` that does not know the interval reacts as it always did. One that
+knows it reads `shift_lower()` and `shift_upper()`, which combine the
+interval with what `shift()` says (a finite $s$ gives $[ s , s ]$,
+`INFshift` a lower end not below 0, `-INFshift` an upper end not above 0, NaN
+nothing); with no interval set, the default is $[ -\infty , +\infty ]$, and
+the two ends say exactly what `shift()` says. The argument of
+[Lemma 13.2](13-function-family.md#lem-13-2) then gives $\ell + lo \le v'
+\le u + hi$, while the known values at the points survive only if $lo =
+hi$. This is the case, e.g., of a change $\Delta c$ of the linear costs of
+a function of $x$ ranging in a box $[ l , u ]$, whose value changes by
+$\sum_j \Delta c_j x_j$, whence $lo = \sum_j \min \{ \Delta c_j l_j ,
+\Delta c_j u_j \}$ and $hi = \sum_j \max \{ \Delta c_j l_j , \Delta c_j
+u_j \}$. `C05SumFunction` adds up the intervals of its components end by
+end, and `FRealObjective` and `FRowConstraint` read from the two ends the
+direction of the change that they pass on to their `Block`.
+
 ### Quasi-additivity: `FunctionModVars`
 
 When the change is the *addition or removal of active `Variable`s*, the
@@ -298,7 +319,7 @@ relevant `Modification` is a `FunctionModVars` (`FunctionModVarsAddd` for an
 addition, `FunctionModVarsRngd` and `FunctionModVarsSbst` for the removal of a
 range or of a subset), which carries the affected `Variable`s and encodes,
 again in the value of `shift()`, whether the change is *quasi-additive*
-([`Function.h:1020-1163`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1020-1163)).
+([`Function.h:1107-1250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1107-1250)).
 Adding `Variable`s $y$ to a function $f_{\text{old}}(x)$ is quasi-additive if
 
 $$
@@ -339,7 +360,7 @@ For a `C05Function`, reusing *values* is not enough: one would like to reuse
 `C05FunctionModVarsAddd` (respectively, `C05FunctionModVarsRngd` and
 `C05FunctionModVarsSbst` for a removal) declares that the change is *strongly*
 quasi-additive
-([`C05Function.h:2210-2247`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2210-2247)),
+([`C05Function.h:2213-2250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2213-2250)),
 which means that the linearizations in the global pool can be updated to
 linearizations of the new function: for an addition, by computing the $N$ new
 entries of their vector $g$ with `get_linearization_coefficients()`, for a

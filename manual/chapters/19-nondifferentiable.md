@@ -323,7 +323,7 @@ returns, i.e., the targets less what the other components contribute. Bits 2
 and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
 or (almost) the accuracy that the method has currently achieved (bit 3), the
 larger one if both are set
-([`BundleSolver.cpp:6198-6344`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6203-6349)).
+([`BundleSolver.cpp:6211-6357`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6211-6357)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
@@ -641,7 +641,15 @@ new `Block` resets. With bit 0 the algorithmic parameters are kept, with bit 1
 the starting point is read from the `Variable`s (otherwise it is 0), and with
 bit 2 each call of `compute()` after the first empties the bundle and
 starts as the first one, which is mostly useful for measuring the gain of
-the re-optimization. Bit 0 of `intFrcLstSS` ensures that
+the re-optimization. With bit 3 (since SMS++ 0.9.0), a component whose change
+is only known to lie in an interval $[ lo , hi ]$
+([§13.3](13-function-family.md#sec-13-3)), as that of a `LagBFunction` whose
+linear costs change, keeps its lower estimates and the global lower bound
+moved by $lo$ instead of losing them, while its values at the points are
+dropped as with a NaN `shift()` and the level target is set anew; in the next
+call, a value at the stability centre within the accuracy of the bound so
+kept stops it at once. Without bit 3 only `shift()` is read, as by the
+default 2. Bit 0 of `intFrcLstSS` ensures that
 all the hard components have been evaluated last at the point returned
 by `get_var_solution()`, as needed to read other results of the
 components (e.g., the primal solution of a `LagBFunction`), possibly at
@@ -691,7 +699,7 @@ relative gap tighter than `dblRelAcc`. We are then in the stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3199-3305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3225-3331)).
+([`BundleSolver.h:3237-3343`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3237-3343)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -976,7 +984,12 @@ ones with 0, and the factor of its stepsize is `dblLipFactor`.
 Finally, `intResetAlg` (0 by default) chooses what is reset at each call
 of `compute()` after the first: bit 0 the rules, as after
 a change of the function, and bit 1 the stability center, which is then
-read from the `ColVariable`s. We can now state the method.
+read from the `ColVariable`s. With bit 2 (since SMS++ 0.9.0), a change of
+the components that is only known to lie in an interval $[ lo , hi ]$
+([§13.3](13-function-family.md#sec-13-3)) moves the certified lower bound
+by the sum of the lower ends, each times the weight of its component,
+instead of dropping it, so that a value within the accuracy of the bound so
+kept stops the next call. We can now state the method.
 
 <span id="alg-19-3"></span>**Algorithm 19.3** (deflected projected
 subgradient method).
@@ -1316,7 +1329,12 @@ default) of the master of the directions 1 to 3 sets it to the modulus
 of strong convexity of a quadratic $f$, bounded below by Gershgorin's
 theorem. This is the choice $t \approx \delta$ that the draft of
 Frangioni and Rinaldi suggests, without a proof. The step of `LSFixed` is
-`dblFWStep` (0.75 by default), and
+`dblFWStep` (0.75 by default). After a change of the `Function` of an
+`FRowConstraint` of a sub-`Block`, the atoms of the active set are checked
+again for feasibility only if the change may tighten the constraint, which
+the two ends of the interval of the change tell
+([§13.3](13-function-family.md#sec-13-3); since SMS++ 0.9.0, before only
+`shift()` was read, and a change by 0 checked them again), and
 [Table 19.3](19-nondifferentiable.md#tab-19-3) lists all the parameters.
 
 *`IntegralityBarrierSolver`.* The class
