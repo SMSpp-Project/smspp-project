@@ -930,6 +930,10 @@ pages:
     # --- User Manual (MkDocs) served at /smspp-project/manual/ ---
     - pip install --no-cache-dir --break-system-packages mkdocs-material
                   mkdocs-glightbox
+    # the dark variant of each figure [see manual/build/svg-dark.py]
+    - for f in manual/figures/*.svg; do case "$f" in *-dark.svg) ;;
+        *) python3 manual/build/svg-dark.py "$f" "${f%.svg}-dark.svg";;
+      esac; done
     - mkdocs build -f manual/build/mkdocs.yml -d "$CI_PROJECT_DIR/public/manual"
     # --- Sphinx site served at /smspp-project/sphinx/ ---
     # the same reference, read by Breathe from the XML that the Doxyfile
