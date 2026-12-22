@@ -273,7 +273,8 @@ cause):
 5. Figures are drawn dark on a transparent page; the build derives the
    dark-theme variant with `build/svg-dark.py` (never recolour by hand,
    no currentColor), and the site shows the variant of the theme; a
-   click opens the figure enlarged (glightbox).
+   click opens the figure enlarged (glightbox), with a zoom menu
+   (`build/figure-zoom.js`).
 
 ---
 
