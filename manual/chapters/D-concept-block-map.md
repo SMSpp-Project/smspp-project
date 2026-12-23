@@ -633,7 +633,9 @@ $h_T( s ) = h_P( s ) + \sum_i \bar{d}_i( n_i( s ) )$, with
 $h_P \le h_T \le h_{LP}$ and the same look-up, a node at an infinite
 distance proving the state a dead end. Bit 0 does it for the dual solutions
 kept, bit 1 for the last one of `intPSSLastPot`; a dual solution whose
-tables exceed its own value in its state keeps its potentials. With 3 to 5 it
+tables exceed its own lower bound in its state keeps its potentials, and one
+with tables that disagrees with those kept, which an inexact lower bound can
+give, is not kept instead of being an error. With 3 to 5 it
 is the saturated cost partitioning over the projections of the task on
 its interesting patterns (3), over the Cartesian abstractions of its
 landmark subtasks refined by CEGAR (4), or over both (5); in these, the
