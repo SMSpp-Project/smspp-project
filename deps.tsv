@@ -58,9 +58,9 @@ fastflow      head     {gh}/fastflow/fastflow.git  master  - \
     d476f66ab924d8d122f54b4b90aee00ef979aea8  -  -  -
 # PBeFS and ADS have no release; ADS is at the commit that PBeFS pins
 pbefs         commit   {gh}/dmeoli/PBeFS.git  main  - \
-    233d76b8fe0f6a126ad0c77ba8ed2273b72fd2bf  -  -  -
+    f2c68a0cb7bf4b719e18bd7f00b789a12e68fa31  -  -  -
 ads           commit   {gh}/dmeoli/ADS.git    main  - \
-    1fa6224bbe5373a7ee10468bb50ab265c75c8414  -  -  -
+    832fea8bd57fd4559adc950a867afbe8b1e371b2  -  -  -
 netcdf-cxx4   tag      {gh}/Unidata/netcdf-cxx4.git  ^v([0-9.]+)$  -  4.3.1 \
     -  -  -
 # the port lemon-ng of the registry, from an older release of abLEMON
