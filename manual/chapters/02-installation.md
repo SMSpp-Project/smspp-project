@@ -292,11 +292,15 @@ of the Wiki, and we describe two of them here.
   Unless it is given, the option is on wherever the generator and the compiler
   build a small module and a unit that imports it, as tried at configuration
   time, and off elsewhere. This is typically the case of Ninja with Clang 16
-  or later and of MSVC 19.34 or later (on by default with MSVC since SMS++
-  0.9.0, only with Clang in version 0.8.0), but not of GCC, up to version 15
-  at least. Where the modules cannot be built, the build goes on with the
-  headers. With the modules on, the option `SMSpp_TESTS_IMPORT` of the tests
-  (since SMS++ 0.9.0, off by default) builds the testers whose sources
+  or later, but not of GCC, up to version 15 at least. MSVC 19.34 or later
+  passes the check too, hence the option is on by default with it since
+  SMS++ 0.9.0 (only with Clang in version 0.8.0), but MSVC then stops with
+  an internal error (C1001) on the interfaces of the modules of SMS++, so
+  that `INSTALL.ps1` configures with `-DSMSpp_BUILD_MODULE=OFF`, and so has
+  to whoever configures with MSVC by hand. Where the modules cannot be
+  built, the build goes on with the headers. With the modules on, the
+  option `SMSpp_TESTS_IMPORT` of the tests (since SMS++ 0.9.0, off by
+  default) builds the testers whose sources
   provide for it importing the modules in place of the headers, and the
   suite runs on them as on the others. These are most of the testers,
   but not those of `CSPBlock`, `GeneralizedAssignmentBlock`, `HQPBlock`,
