@@ -621,7 +621,18 @@ lower bound, which is still a bound. The parameter `intPSSHeur` selects
 the heuristic. With 0 it is the inner `:Solver` only; with 1 and 2 the
 dual solutions of the relaxation in some states give a bound in any other
 state by one look-up per `MCFBlock`, as potentials, which order the states
-before the inner `:Solver` is called (1) or replace it (2). With 3 to 5 it
+before the inner `:Solver` is called (1) or replace it (2). With kStatic and
+kGroups, `intPSSDualTables` (a bit mask, 0 by default) reweights these
+potentials into tables: `PlanningBlock::get_dual_distances()` gives the
+distances $\bar{d}_i$ of the nodes of the $i$-th `MCFBlock` to its sink under
+the reduced costs of the same dual solution, by Dijkstra on the lengths
+$\max\{ d_a , 0 \}$ of the open arcs, and the potentials
+$\pi_i - \bar{d}_i$ are dual feasible too, so that the bound
+$h_P( s ) = c_P - \sum_i \pi_i( n_i( s ) )$ of a state becomes
+$h_T( s ) = h_P( s ) + \sum_i \bar{d}_i( n_i( s ) )$, with
+$h_P \le h_T \le h_{LP}$ and the same look-up, a node at an infinite
+distance proving the state a dead end. Bit 0 does it for the dual solutions
+kept, bit 1 for the last one of `intPSSLastPot`. With 3 to 5 it
 is the saturated cost partitioning over the projections of the task on
 its interesting patterns (3), over the Cartesian abstractions of its
 landmark subtasks refined by CEGAR (4), or over both (5); in these, the
