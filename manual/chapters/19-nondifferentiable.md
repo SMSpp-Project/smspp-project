@@ -1320,17 +1320,16 @@ bounds and of the sides of the easy components, declared in advance by three
 further bits of `intDoEasy`; with `MasterProblemBlock` any part of an easy
 component may change, its constraint matrix included, and those bits are gone,
 the others following bit 0 with no gap. When all the components are easy the
-MP carries the exact model of each of them, and there is no bundle to build;
-what it solves is still regularized by the stabilizing term, and its solution
-is the proximal point of $f$ at $\bar x$, not a minimum. `BundleSolver` then
-takes $t$ to `dbltMaior` (and drops the box of the trust region, a side of
-which would otherwise be taken for an optimum) and returns
-what one solve of the MP gives, which is optimal up to a term of the order of
-$1 / t$; with no hard component there is no aggregate, and the value comes
-with no certificate. With `intRstAlg` (10 by default) one chooses what a
-new `Block` resets. With bit 0 the algorithmic parameters are kept, with bit 1
-the starting point is read from the `Variable`s (otherwise it is 0), and with
-bit 2 each call of `compute()` after the first empties the bundle and
+MP carries the exact model of each of them and is the problem itself:
+`BundleSolver` then solves it with no stabilization, whatever `intMPStbl`
+says, i.e., as the cutting-plane MP, and returns its optimum and the dual
+values of the easy components, or `kUnbounded` or `kInfeasible` as the MP says
+(since SMS++ 0.9.0; before, only the trust region dropped its box, and the
+other stabilizations returned the proximal point at `dbltMaior`, optimal up to
+a term of the order of $1 / t$). With `intRstAlg` (10 by default) one chooses
+what a new `Block` resets. With bit 0 the algorithmic parameters are kept, with
+bit 1 the starting point is read from the `Variable`s (otherwise it is 0), and
+with bit 2 each call of `compute()` after the first empties the bundle and
 starts as the first one (with $t$ back to `dbltInit`, to which it also goes
 back whenever the whole bundle is emptied), which is mostly useful for
 measuring the gain of the re-optimization. With bit 3 (since SMS++ 0.9.0), a
@@ -1448,6 +1447,11 @@ In `BundleSolver`, [Algorithm 19.2](19-nondifferentiable.md#alg-19-2) is
 implemented by `integer_direction()`, `integer_trial_point()` and
 `integer_step()`. At line 2, a starting point at which $F$ is not known is
 rounded and evaluated, and it becomes the center if $F$ is finite there. At
+line 5, the `:Solver` of the MP is given the cutoff $F(\bar x) -
+\varepsilon'$ with $\varepsilon' = (1 + 10^{-3}) \varepsilon$, so that a point
+where it stops has $v^* < - \varepsilon$ and is a step (since SMS++ 0.9.0;
+before, the cutoff was $F(\bar x) - \varepsilon$, and a point at it, with
+$v^* = - \varepsilon$, led to line 8 with no proof). At
 line 15, all the hard components are evaluated while there is no center or the
 MP has given no finite prediction; otherwise (since SMS++ 0.9.0), the
 linearization of a component cuts $x$ away when its value exceeds the value
@@ -1508,8 +1512,13 @@ stabilization, the level method with binary variables of the same paper is
 used instead: the cutting-plane MP is solved until there are a center and a
 lower bound $\underline F$, and then the MP is $\min \{ \frac12 \| x - \bar x
 \|^2 : \check F(x) \le \ell ,\; x \in X ,\; x_J \in \mathbb{Z}^J \}$ with $\ell
-= F(\bar x) - \max \{ \varepsilon , m_l ( F(\bar x) - \underline F ) \}$,
-$m_l$ being `dblLStabM`. The level is moved only when $F(\bar x)$ has decreased
+= F(\bar x) - \max \{ \varepsilon , (1 - m_l) ( F(\bar x) - \underline F )
+\}$, $m_l$ being `dblLStabM`, i.e., at the fraction $m_l$ of the gap above
+$\underline F$ as in the continuous level method, which is (19) of [van
+Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016) with their $\alpha$
+set to $1 - m_l$ (since SMS++ 0.9.0; before, $\max \{ \varepsilon , m_l (
+F(\bar x) - \underline F ) \}$, the same at the default 0.5). The level is
+moved only when $F(\bar x)$ has decreased
 by more than $\varepsilon$ or the last level set was empty. An empty level set
 makes $\ell$ a lower bound, but it only shrinks the gap by the factor $1 -
 m_l$, and the cutting-plane MP, whose bound is exact, is solved as well each
