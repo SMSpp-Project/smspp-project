@@ -170,6 +170,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the installers of the modules (the `tools/install_*.sh` and `.ps1` of
+  `MILPSolver`, `SATBlock`, `CSPBlock`, `MCFLemonSolver`, `PlanningBlock`,
+  `SDDPBlock` and `BinaryKnapsackBlock`) take `--toolchain`
+  (`-Toolchain`), which `INSTALL.sh` and `INSTALL.ps1` give them: they
+  build with the compilers of the toolchain and install the packages they
+  need by its manager, as the records of role build of `packages.tsv` say,
+  through the toolchain helpers that they share with the two scripts, and
+  `./installers check` checks the helpers in all of them and that every
+  package they install is a record of `packages.tsv`
+
 - `INSTALL.sh` and `INSTALL.ps1` are made of the same sections in the
   same order (the options, the helpers, the system and the toolchain, its
   bootstrap, the packages of its manager, CPLEX and Torch, the clone of

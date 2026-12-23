@@ -1203,13 +1203,13 @@ ensure_libstdcxx() {
 # copy in the submodule of the checkout of SMS++ (at the commit it pins) if
 # there is one, that of $SMSPP_INSTALLERS_REF (develop by default) of the
 # repository of the module otherwise, downloaded into a file and run from
-# there. Every installer takes the same arguments [see its header]: --jobs,
-# --env-file, --prefix (given here), and --system where this script may
-# install the packages of the system (where the installer may use apt); it
-# exits with 3 where its dependency cannot be installed, which is not an
-# error. The env-file it writes says where the dependency is (<NAME>_ROOT,
-# which is set here and kept in ROOT_VARS), its libraries and its programs,
-# which go on the paths of this run.
+# there. Every installer takes the same arguments [see its header]:
+# --toolchain, --jobs, --env-file, --prefix (given here), and --system where
+# this script may install the packages of the system (where the installer may
+# use its manager); it exits with 3 where its dependency cannot be installed, which is
+# not an error. The env-file it writes says where the dependency is
+# (<NAME>_ROOT, which is set here and kept in ROOT_VARS), its libraries and its
+# programs, which go on the paths of this run.
 run_module_installer() {
   local module=$1 script=$2 repo installer env rc key value
   shift 2
@@ -1227,8 +1227,8 @@ run_module_installer() {
   fi
   env=$(mktemp)
   rc=0
-  bash "$installer" --jobs="${MAX_JOBS}" --env-file="$env" "${sys[@]}" "$@" ||
-    rc=$?
+  bash "$installer" --toolchain="$TOOLCHAIN" --jobs="${MAX_JOBS}" \
+       --env-file="$env" "${sys[@]}" "$@" || rc=$?
   if [ "$rc" -eq 0 ]; then
     while IFS='=' read -r key value; do
       case "$key" in
