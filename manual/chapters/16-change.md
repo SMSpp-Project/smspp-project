@@ -1370,11 +1370,6 @@ solve from scratch; the testers of `BinaryKnapsackBlock` and of
 | `strCheckpointFile` | `""` | the netCDF file to which a solve stopped by a budget writes its frontier (since SMS++ 0.9.0) |
 | `strRestartFile` | `""` | the netCDF file out of which the next `compute()` rebuilds the frontier and goes on (since SMS++ 0.9.0) |
 
-The parameters of the schemes had `PBeFS` where they now have `BnX`
-(e.g., `strPBeFSScheme`, `intPBeFSIncremental`): the old names are
-deprecated aliases of the new ones, both in the configuration files and as
-values of the enums of `BranchAndXSolver`.
-
 A new `BlockSolverConfig` replaces the inner `:Solver`s of the previous one.
 Giving `BranchAndXSolver` another `Block` drops all that belongs to the old
 one (inner `:Solver`s, retained tree, best solution, and the pool of the
