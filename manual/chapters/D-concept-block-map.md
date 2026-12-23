@@ -739,7 +739,12 @@ of a step of a Model Predictive Control is stage $k + 1$ of the previous one:
 the $\pi$-th inequality row of a level at stage $k$ takes the state of the
 $\pi$-th one at stage $k + 1$ if the two stages have as many rows of that
 level, and keeps its own otherwise (e.g., at the last stage); if the solution
-of this subproblem violates some row, it tries them by index as with 1.
+of this subproblem violates some row, it tries them by index as with 1. With
+`intWarmRepair` $k > 0$ (since SMS++ 0.9.0, 0 by default), the rows that the
+solution of the subproblem by index violates enter its working set, and the
+subproblem is solved again, up to $k$ times, before the warm start is given
+up; with `intWarmStart` 2 the shifted subproblem is taken only if it needs no
+repair.
 
 `HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
 with `daqp_set_soft_weights()`, in a plugin of its own when the libraries are
