@@ -662,7 +662,15 @@ the `RowConstraint`s of $(B)$ and of its sub-`Block`s. Bits 1 and 2 declare
 that the `Solution`s of $(B)$ stored in the global pool suffice to compute
 again, respectively, the coefficients and the constant of their
 linearizations; without them, a change of $(B)$ that affects the coefficients
-(or the constant) deletes the linearization from the global pool.
+(or the constant) deletes the linearization from the global pool. The
+coefficients and the constant of a linearization are computed when it is
+stored in the global pool, as they are given for the current linearization
+(the constant from the bound with bit 0), and kept with it (since SMS++
+0.9.0): a linearization read by name is the one that was stored, whatever the
+`Solution` of $(B)$ holds and whatever was computed afterwards. They are
+computed again out of that `Solution` only after a change of $A$ (the
+coefficients) or of $b$ or of the sides of $(B)$ (the constants), for which its
+`Solution` `Configuration` has to ask for the dual values (`intGPMaxSz`).
 
 The `:Solver` of $(B)$ is the one in position `intSolverIndex` (0 by default)
 among those registered to it, which has to be a `CDASolver` for the
