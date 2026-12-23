@@ -301,7 +301,7 @@ with their types and the UndoChange that `apply()` returns.
 | [`GroupChange`](https://smspp.gitlab.io/smspp-project/d9/d1c/class_s_m_spp__di__unipi__it_1_1_group_change.html) | core | a list of `Change`s applied in order | the `GroupChange` of the undos in reverse order |
 | `BinaryKnapsackBlock[Rngd/Sbst]Change` | `BinaryKnapsackBlock` | as above | the old data; `eUnfixX` after `eFixX` and vice versa |
 | [`SATBlockChange`](https://smspp.gitlab.io/smspp-project/d9/d02/class_s_m_spp__di__unipi__it_1_1_s_a_t_block_change.html) | `SATBlock` | `eFixX`, `eUnfixX` of some $x$ | the other type, at the previous values |
-| [`CSPBlockChange`](https://smspp.gitlab.io/smspp-project/d2/d63/class_s_m_spp__di__unipi__it_1_1_c_s_p_block_change.html) | `CSPBlock` | `eAssign`, `eRemove`, `eSplitLE`, `eSplitGT`, `eSetDomain` of some domains | `eSetDomain` with the previous domains |
+| [`CSPBlockChange`](https://smspp.gitlab.io/smspp-project/d2/d63/class_s_m_spp__di__unipi__it_1_1_c_s_p_block_change.html) | `CSPBlock` | `eAssign`, `eRemove`, `eSplitLE`, `eSplitGT`, `eSetDomain` of some domains | `eSetDomain` with the previous domains and the whole previous state of their view |
 | [`LagrangianChange`](https://smspp.gitlab.io/smspp-project/d7/da2/class_s_m_spp__di__unipi__it_1_1_lagrangian_change.html) | `LagrangianDualSolver` | those of `AbstractChange` | as `AbstractChange`, or as in [Remark 16.1](16-change.md#rem-16-1) |
 | `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign` with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
 | `PlanningStepChange` | `PlanningBlock` | `eChgInit` by an operator, forward or backward | the other direction |
@@ -311,7 +311,14 @@ of some variables of a `CSPBlock`, as a branching does. With the value $d_k$
 given for the variable $v_k$, `eAssign` makes the domain of $v_k$ the value
 $d_k$ only, `eRemove` takes $d_k$ out of it, `eSplitLE` keeps its values not
 larger than $d_k$ and `eSplitGT` those larger; `eSetDomain` gives each
-variable the values listed for it, and it is the undo of the others. A
+variable the values listed for it, and it is the undo of the others. The
+box, the fixings and the indicators of the abstract representation follow
+the new domains, as the `issueAMod` of `apply()` says, and with a structure
+the change goes to the sub-`Block`s that hold the variables; the undo
+carries the whole state of before of the variables (domains, boxes and
+fixings), which it writes back as it is, so that it gives back exactly
+what was there after any `AbstractChange` undone before it (since SMS++
+0.9.0). A
 `LagrangianChange` is an `AbstractChange` that the `apply()` of a
 `LagrangianDualRelaxationSolver` handles in a specific way
 ([§16.12](16-change.md#sec-16-12)); applied directly to a `Block`, this has to

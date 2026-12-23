@@ -330,9 +330,12 @@ current domains that satisfy the active hard constraints and minimize
 the costs plus the weights of the violated active soft constraints. Its
 abstract representation has one integer `ColVariable` per variable,
 bounded by the extremes of its current domain, one `FRowConstraint` per
-linear hard constraint with $\le$ or $=$, and one `:CSPConstraint` per
-other hard constraint, which checks it and carries a linear relaxation
-of it where a cheap one is valid. For an all-different constraint whose
+linear constraint with $\le$ or $=$, and one `:CSPConstraint` per other
+constraint, which checks it at the values of its scope and carries a
+linear relaxation of it where a cheap one is valid; a constraint that is
+inactive or soft has its abstract `Constraint` relaxed, which follows its
+activity and its weight (since SMS++ 0.9.0). For an all-different
+constraint whose
 distinct variables $x_1, \ldots, x_k$ have in their current domains the
 values $v_1 < \cdots < v_p$ altogether, this is the single row
 $\sum_{j=1}^k v_j \le \sum_{i=1}^k x_i \le \sum_{j=1}^k v_{p-j+1}$ if
@@ -344,14 +347,48 @@ a positive table, the relaxation is the box of each variable between the
 smallest and the largest value that the tuples give it. There is none for
 the negative table, whose feasible set is not convex, nor for the
 element, the cumulative and the linear constraint with $\ne$, whose
-relaxations would need auxiliary variables. Soft constraints and holes in
-the domains are not in it, and the costs are in it only with the
-indicators. These are built if the configuration of the static variables
-is a `SimpleConfiguration< int >` of value 1, and they are a binary $y_{v,d}$ per value
-of each universe, the rows $\sum_d y_{v,d} = 1$ and $x_v = \sum_d d\,
-y_{v,d}$, and the `Objective` $\min \sum_{v,d} c_{v,d}\, y_{v,d}$, whose
-changes (e.g., the Lagrangian term of a `LagBFunction`) become changes of
-the costs; without the indicators there is no abstract `Objective`. As for
+relaxations would need auxiliary variables. The costs are in it only with
+the indicators. These are built if the configuration of the static
+variables is a `SimpleConfiguration< int >` of value 1, and they are a
+binary $y_{v,d}$ per value of each universe, the indicators of the values
+out of the current domain being fixed to 0, the rows $\sum_d y_{v,d} = 1$
+and $x_v = \sum_d d\, y_{v,d}$, and the `Objective` $\min \sum_{v,d}
+c_{v,d}\, y_{v,d}$; without the indicators there is no abstract
+`Objective`, a hole of a domain has no abstract view, and a soft
+constraint is never enforced in it. The current domains are the source of
+truth, and the boxes, the fixings and the relaxations are their abstract
+view, which hides values of a domain $B_v \supseteq D_v$ beneath it (since
+SMS++ 0.9.0). The invariant, which every method keeps, is that $D_v$ is
+what the view leaves of $B_v$: with $l_v \le x_v \le u_v$ the box of $v$,
+$D_v = \{ d \in B_v : l_v \le d \le u_v ,\ y_{v,d} \text{ not fixed to }
+0 \}$, and only $d$ if $x_v$ is fixed to $d$ or $y_{v,d}$ to 1. A fixing,
+an unfixing or a bound of a box made by someone else (e.g., the
+`AbstractChange` of a branching, with an `issueAMod` whose
+`concerns_Block()` is true) is brought into the domain from the state
+alone, so that its undo gives back the domain of before, holes included. A
+change of a domain (by `chg_domains()`, `add_values()` or a
+`CSPBlockChange`) makes the new domain $B_v$ and writes the view so as to
+let it through, i.e., the box is its min..max, the indicators out of it
+are fixed to 0 and a fixing stays only within its value; the undo of a
+`CSPBlockChange` writes back the whole state of before (the domain, $B_v$,
+the box and the fixings). Hence changes of both kinds undone in the
+reverse order give back what was there; `add_values()`, which is not
+undone, is the exception. With a structure, the father gives its
+sub-`Block`s the values that leave and join a domain, so that a fixing of
+their own stays, and its `:Solver`s are told both by its `CSPBlockMod` and
+by those of the sub-`Block`s; a fixing in a sub-`Block` stays in it. A
+change of the `Objective`
+(e.g., the Lagrangian term of a `LagBFunction`) is a change of the costs,
+a coefficient $\kappa_v$ of $x_v$ adding $\kappa_v d$ to the cost of each
+value $d$ of $v$, exact since $x_v = \sum_d d\, y_{v,d}$ and $\sum_d
+y_{v,d} = 1$; any other change of the abstract representation from outside
+throws, the change being made by then. Once the abstract `Objective` is
+there, a change that would make an active soft constraint is refused, and
+once the abstract variables are there so is `add_variables()`. `is_sol_feasible()` reads a
+`ColVariableSolution` and checks its values, each within a tolerance of an
+integer, against the physical
+representation, without touching the variables, so that a `LagBFunction`
+purges by it the columns that a removal of values makes infeasible. As for
 `SATBlock`, the variables may be dealt out to groups, out of which
 `set_structure()` builds one sub-`CSPBlock` per group with `kDecomposition`;
 this requires that no soft constraint be active, since its weight would have
@@ -370,7 +407,10 @@ annotations of the search in the solve item of FlatZinc (e.g.,
 `int_search`) are kept, in netCDF too, and written back, so that a backend
 explores the problem in the order given by the instance. Also, a
 `CSPBlockChange` represents the changes of the domains that a branching
-makes. `FlatZincCSPSolver`
+makes; with a structure, a change of the domains of the father goes to the
+sub-`Block` of each variable and to its copies, while a fixing of an
+indicator of a sub-`Block` is digested by it and stays in it, since the
+sub-`Block`s of a decomposition are solved apart. `FlatZincCSPSolver`
 writes the `CSPBlock` as a model of MiniZinc ([Nethercote et al.
 2007](Z-bibliography.md#ref-nethercote2007)), runs the MiniZinc driver
 on it as a separate process, and reads back the last complete
@@ -385,7 +425,23 @@ arguments are the entries of the vector-of-string parameter
 by `org.chuffed.chuffed` for Chuffed. The CP-SAT of the bundle of
 MiniZinc is `cp-sat` from MiniZinc 2.8.6 on and `com.google.ortools.sat`
 before, and either name is taken and passed to the driver as the one it
-lists with `--solvers`.
+lists with `--solvers`. Its configuration is one ComputeConfig,
+`config/FlatZincCfg.txt` of the module, with no time limit, which is
+installed with it and which the tests of the module, the suite
+`tests/CSPBlock` and the tool `smspp_cspblock_solver` read by their own
+override (since SMS++ 0.9.0). The parameters of `:Solver` are flags of FlatZinc
+(since SMS++ 0.9.0): `intMaxThread` is `-p` (0 for all the cores), the
+int parameter `intFZFreeSearch` of value 1 is `-f`, `intMaxSol` is `-n`
+for a problem without an objective, and `-i` and `-s` are passed;
+the driver is given only the flags that its solver declares in the
+`stdFlags` that it lists with `--solvers-json`, and the time limit
+`dblMaxTime` as its `--time-limit`; a FlatZinc solver called directly,
+whose flags are not known, gets only those that a parameter asks for, the
+time limit as `-t`, and neither `-i` nor `-s`. The backend thus stops by
+itself and
+prints its last assignment and its statistics, the process group being
+terminated only $\max\{1, T/10\}$ seconds after the limit $T$, if it is
+still running.
 `FlatZincCSPSolver` solves exactly the hard problems, minimizing the
 costs of the values through an objective that it adds to the model.
 Since the backends minimize integers, the costs are multiplied by a
@@ -408,7 +464,21 @@ integer costs. For a solution that it cannot prove optimal, e.g., with
 soft constraints (which the backend enforces as hard ones), the solver
 returns `kLowPrecision`, and `get_lb()` is then $-\infty$.
 After `kInfeasible`, `get_lb()` is $+\infty$, in this solver and in
-`TableCSPSolver` (since SMS++ 0.9.0).
+`TableCSPSolver` (since SMS++ 0.9.0). With $E = \sum_v e_v$, a finite
+`dblUpCutOff` $U$ is the constraint $\sum_v \mathrm{rnd}(s\,
+c_{v,x_v}) \le \lceil s U + E \rceil - 1$ of the model, which keeps
+every $x$ of value below $U$ and whose refutation proves that none is, so
+that the solver returns `kCutOff` with `get_lb()` $= U$ rather than
+`kInfeasible`, whose $+\infty$ would make a bundle take the component as
+unbounded; a finite `dblLwCutOff` stops the backend at the first
+assignment of value at most it, with `kCutOff`. After `kStopTime`, the
+bound $\eta$ that the backend prints as `objectiveBound` gives `get_lb()`
+$= \min\{ (\eta - E)/s , U \}$ when all the constraints are hard, and
+$-\infty$ otherwise. If every `Modification` since the last solve is a
+change of the costs, the last assignment is still feasible: it is
+returned after a refutation or an empty `kStopTime`, at the new costs,
+and with the int parameter `intFZWarmStart` of value 1 it is the
+`warm_start` annotation of the solve item (since SMS++ 0.9.0).
 `TableCSPSolver` solves exactly, soft constraints included, a `CSPBlock`
 one of whose active hard positive tables covers all its variables, going
 through the tuples of that table (the one with fewest tuples, if there
