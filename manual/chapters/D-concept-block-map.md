@@ -775,6 +775,36 @@ that of `ConeConstraint::relative_violation()`, is also used by
 is still violated (e.g., because the loop of solves has stopped at its
 largest number of passes) gets the status `kStopIter`.
 
+What follows holds since SMS++ 0.9.0 as well. With bit 64 of
+`static_constraints`, a violated sum-exp or $p$-norm row also brings into the
+dynamic group `"hard_implied"` the linear rows that its violated terms imply
+alone, the most violated first and at most $k$ at each separation. A term
+$c_k e^{a_k^\top x + b_k}$ of a row $\sum_k c_k e^{a_k^\top x + b_k} \leq u$
+with no linear part implies $a_k^\top x \leq \ln ( u / c_k ) - b_k$; with a
+linear part $l^\top x$, the row implies the tangent at the current $x$ of
+$a_k^\top x + b_k \leq \ln ( u - l^\top x ) - \ln c_k$; a term of a $p$-norm
+row $s \| A x + b \|_p + l^\top x \leq u$ implies $\pm s ( a_k^\top x + b_k ) +
+l^\top x \leq u$. The first and the last ones are shifted when the
+right-hand side or $b$ of the row changes, the tangents are removed, and
+all of them age as the cuts do. A sixth entry $\theta \in [ 0 , 1 ]$ of
+`dynamic_constraints` makes a violated row of a lifted formulation get the
+cuts of its most violated terms until these cover the fraction $\theta$
+of the excess of its terms, besides those violated beyond $\tau$, within
+the largest number of cuts of a row (0 by default, i.e., only the
+latter); the outer approximation then improves by many terms at a pass, as
+in [Kronqvist et al. 2016](Z-bibliography.md#ref-kronqvist2016). Finally,
+the netCDF variable `IneqTolForm` of an `HQPBlock` (or
+`set_ineq_tol_form()`) gives each inequality row of the levels the form of
+the margin that it keeps when its slack $w^*$ is fixed: 0, the default,
+fixes the slack at $(1 + \delta) w^* + \tau$; 1, for a row on the logarithm
+$\rho$ of a value, at $w^* + \omega \ln ( 1 + \delta ) + \tau$, i.e., the
+value within $1 + \delta$ times its optimum, the margin of the two-phase
+$\varepsilon$-constraint method of [Breedveld et al.
+2009](Z-bibliography.md#ref-breedveld2009); 2 at $w^* + \delta | w^* +
+\omega d | + \tau$, i.e., a fraction $\delta$ of the value of the row
+rather than of its excess ($\omega$ the weight of the row, $d$ its
+right-hand side, and $\tau$ alone if $w^* \leq 0$).
+
 What this paragraph describes also holds since SMS++ 0.9.0. `HQPSolver`
 can give the levels different inner `Solver`s, as a `LagrangianDualSolver`
 does with its sub-`Block`s: `vstrInnerCfg` holds the filenames of some
