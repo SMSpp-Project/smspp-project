@@ -1767,14 +1767,19 @@ additive mode, since the `PlanningRelaxationSolver` is registered to the same
 over the groups of variables, which the change of the initial state lets
 reoptimize from one node to the next; with no `str_PRS_BSCfg`, $h = 0$. A
 node whose state agrees with the goal is solved, with the plan of cost $g$,
-and one is empty when no operator applies to its state or, with
-`intPRSTransp` set, when a cheaper prefix has reached the same state before,
-which prunes the duplicates of the graph of the states as the closed list of
-A* does (the table being that of one solver, i.e., of one worker of a
-parallel exploration, and emptied when the goal, the costs or the available
-operators change, since the cost of a state then changes too). Its `branch()`
-gives a child per available operator that applies to the state, so that the
-children partition the plans with the prefix.
+and one is empty when no operator applies to its state, when the inner
+`:Solver` finds no plan from it or, with `intPRSTransp` set, when a cheaper
+prefix has reached the same state before, which prunes the duplicates of the
+graph of the states as the closed list of A* does (the table being that of
+one solver, i.e., of one worker of a parallel exploration, and emptied when
+the goal, the costs or the available operators change, since the cost of a
+state then changes too). An empty node returns `kInfeasible` with the lower
+bound $+\infty$, by which `BranchAndXSolver` fences it, since a `kInfeasible`
+with no bound proves nothing ([§16.7](16-change.md#sec-16-7)). Its
+`branch()` gives a child per available operator that applies to the state,
+so that the children partition the plans with the prefix. The battery of
+`tests/PlanningBlock` runs `BranchAndXSolver` over it, best-first,
+depth-first and depth-first on two workers, against `PlanningSearchSolver`.
 
 ### `FASTQPARelaxationSolver`
 
