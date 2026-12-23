@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--toolchain` (`-toolchain`), the toolchain of `toolchains.tsv` with
+  which `INSTALL.sh` and `INSTALL.ps1` build (by default the first of the
+  system, or the one of `SMSPP_TOOLCHAIN`, or the one chosen from a menu on
+  a terminal), `--method=package` (`-method package`), which installs the
+  package of SMS++ of the channel of the toolchain (the PPA on Ubuntu, the
+  tap of Homebrew on macOS) and builds nothing, and `--jobs` (`-jobs`), in
+  place of `MAX_JOBS`, which is still read; `INSTALL.ps1` has all the
+  `-without<Dependency>` of `INSTALL.sh` (`-withoutHighs`, `-withoutStopt`,
+  `-withoutAblemon` and so on, and `-withPermon`), since the ports of
+  vcpkg that a dependency needs are a feature of `vcpkg.json`, all on by
+  default, and a module that needs a dependency that is skipped is turned
+  off on Windows too; the job `windows-vs2022` of `platforms.yml` builds
+  without quadprog
+
 - `toolchains.tsv`, the toolchains with which the scripts build (the
   compilers, the generator of CMake, whether the C++20 modules are built,
   the package manager of the libraries and the programs installed first),
@@ -155,6 +169,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `packaging/README.md` and chapter 2 of the manual say so
 
 ### Changed
+
+- `INSTALL.sh` and `INSTALL.ps1` are made of the same sections in the
+  same order (the options, the helpers, the system and the toolchain, its
+  bootstrap, the packages of its manager, CPLEX and Torch, the clone of
+  SMS++, the dependencies that the modules install, SMS++, the
+  environment), with helpers paired by name and role; they install only the
+  programs and the libraries of the toolchain chosen, so that the toolchain
+  `gcc` no longer installs clang and the OpenMP of LLVM (the `Dockerfile`
+  installs them for the jobs that build with clang++); they refuse an
+  option that has no meaning for the toolchain or the method, as the
+  options of Windows in `INSTALL.sh`; `extlib/makefile-paths` holds the
+  prefixes that the run set, and every prefix that an installer of a module
+  writes is given to CMake; `INSTALL.sh` says at its end with which
+  compiler the makefiles build (`make CC=<compiler>`), and `INSTALL.ps1`
+  gives `-Jobs` to the installers of the modules
 
 - `INSTALL.sh` refuses an argument that is none of its options, and a
   `--without-<name>` whose dependency `packages.tsv` does not have, which

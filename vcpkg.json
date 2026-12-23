@@ -1,11 +1,8 @@
 {
   "name": "smspp",
   "version": "0.8.0",
+  "$comment": "the optional dependencies are features, one per dependency of packages.tsv that a port gives, all of them on by default: INSTALL.ps1 -without<Name> leaves its feature out [see Get-VcpkgFeatures]",
   "dependencies": [
-    {
-      "name": "ablemon",
-      "version>=": "1.9.0"
-    },
     "boost-algorithm",
     "boost-dll",
     "boost-iostreams",
@@ -16,32 +13,120 @@
     "boost-serialization",
     "boost-timer",
     "bzip2",
-    "daqp",
     "eigen3",
     "getopt",
-    {
-      "$comment": "extras builds the HiPO interior point solver, as INSTALL.sh does elsewhere, on OpenBLAS",
-      "name": "highs",
-      "features": [ "extras" ]
-    },
-    "liblinear",
-    "libsvm",
-    "minisat-master-keying",
     "msmpi",
     "netcdf-cxx4",
-    "osqp",
-    {
-      "name": "piqp",
-      "version>=": "0.7.0"
-    },
-    "proxsuite",
     "pthreads",
-    "qpmad",
-    "quadprog",
-    "qpoases",
-    "stopt",
     "zlib"
   ],
+  "default-features": [
+    "ablemon",
+    "daqp",
+    "highs",
+    "liblinear",
+    "libsvm",
+    "minisat",
+    "osqp",
+    "piqp",
+    "proxsuite",
+    "qpmad",
+    "qpoases",
+    "quadprog",
+    "stopt"
+  ],
+  "features": {
+    "ablemon": {
+      "description": "abLEMON, which MCFLemonSolver needs",
+      "dependencies": [
+        {
+          "name": "ablemon",
+          "version>=": "1.9.0"
+        }
+      ]
+    },
+    "daqp": {
+      "description": "DAQP, for DAQPMILPSolver",
+      "dependencies": [
+        "daqp"
+      ]
+    },
+    "highs": {
+      "description": "HiGHS, for HiGHSMILPSolver",
+      "dependencies": [
+        {
+          "$comment": "extras builds the HiPO interior point solver, as INSTALL.sh does elsewhere, on OpenBLAS",
+          "name": "highs",
+          "features": [
+            "extras"
+          ]
+        }
+      ]
+    },
+    "liblinear": {
+      "description": "LIBLINEAR, for SVMBlock",
+      "dependencies": [
+        "liblinear"
+      ]
+    },
+    "libsvm": {
+      "description": "LIBSVM, for SVMBlock",
+      "dependencies": [
+        "libsvm"
+      ]
+    },
+    "minisat": {
+      "description": "MiniSat, for the MiniSATSolver of SATBlock",
+      "dependencies": [
+        "minisat-master-keying"
+      ]
+    },
+    "osqp": {
+      "description": "OSQP, for OSQPMILPSolver",
+      "dependencies": [
+        "osqp"
+      ]
+    },
+    "piqp": {
+      "description": "PIQP, for PIQPMILPSolver",
+      "dependencies": [
+        {
+          "name": "piqp",
+          "version>=": "0.7.0"
+        }
+      ]
+    },
+    "proxsuite": {
+      "description": "ProxSuite, for ProxQPMILPSolver",
+      "dependencies": [
+        "proxsuite"
+      ]
+    },
+    "qpmad": {
+      "description": "qpmad, for qpmadMILPSolver",
+      "dependencies": [
+        "qpmad"
+      ]
+    },
+    "qpoases": {
+      "description": "qpOASES, for qpOASESMILPSolver",
+      "dependencies": [
+        "qpoases"
+      ]
+    },
+    "quadprog": {
+      "description": "quadprog, under the GPL, for quadprogMILPSolver",
+      "dependencies": [
+        "quadprog"
+      ]
+    },
+    "stopt": {
+      "description": "StOpt, which SDDPBlock needs",
+      "dependencies": [
+        "stopt"
+      ]
+    }
+  },
   "overrides": [
     {
       "$comment": "the HiGHS of the builtin-baseline is 1.13.1, while the tests of MILPSolver run on HiGHS 1.16 or later: the release that the installer of MILPSolver builds elsewhere [see packaging/third_party.py]",

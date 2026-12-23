@@ -17,7 +17,8 @@
 # programs of each toolchain are records of packages.tsv, every external of   #
 # packaging/modules.py has a record, the modules and the installers that the  #
 # records name exist, the ports of the vcpkg column are those of vcpkg.json,  #
-# and each -without<Name> of INSTALL.ps1 is a dependency:                     #
+# and the switches -without<Name> and -with<Name> of INSTALL.ps1 are the      #
+# dependencies, one each:                                                     #
 #                                                                             #
 #     ./installers check [--repo <umbrella>]                                  #
 #                                                                             #
@@ -91,7 +92,7 @@ def check_tables(repo, toolchains, packages):
     """What is wrong in the tables, as a list of messages."""
     bad = []
     names = {r["name"]: r for r in packages}
-    roles = ("tool", "core", "dep", "opt")
+    roles = ("tool", "core", "dep", "opt", "package")
     managers = [k for k in packages[0] if k not in
                 ("name", "role", "modules", "dir", "windir")]
     with open(os.path.join(repo, ".gitmodules")) as f:
@@ -158,6 +159,14 @@ def check_tables(repo, toolchains, packages):
         role = names.get(lower.get(n.lower(), ""), {}).get("role")
         if role != ("dep" if w == "without" else "opt"):
             bad.append(f"INSTALL.ps1: -{w}{n} is no option of packages.tsv")
+    # and the other way round, one switch per dependency of role dep or opt
+    switches = {(w, n.lower()) for w, n in
+                re.findall(r"\[switch\]\$(without|with)(\w+)", param)}
+    for r in packages:
+        w = {"dep": "without", "opt": "with"}.get(r["role"])
+        if w and (w, r["name"].lower()) not in switches:
+            bad.append(f"INSTALL.ps1: no switch -{w}{r['name']} of "
+                       f"packages.tsv")
     return bad
 
 

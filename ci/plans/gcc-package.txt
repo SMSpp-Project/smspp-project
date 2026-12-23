@@ -1,0 +1,6 @@
+INSTALL.sh --dry-run: nothing is installed
+system:     linux (apt)
+toolchain:  gcc
+method:     package
+package:    smspp-project 
+exit code: 0

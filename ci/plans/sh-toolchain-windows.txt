@@ -1,0 +1,2 @@
+INSTALL.sh: msvc is a toolchain of Windows: run INSTALL.ps1 -toolchain msvc.
+exit code: 2

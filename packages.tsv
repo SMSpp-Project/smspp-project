@@ -17,7 +17,8 @@
 #              tools of toolchains.tsv]; core, a dependency that is always    #
 #              installed; dep, one that is installed unless                   #
 #              --without-<name>; opt, one that is installed only with         #
-#              --with-<name>                                                  #
+#              --with-<name>; package, the package of SMS++ that              #
+#              --method=package installs                                      #
 #   apt, aur,  how each manager gives it: the names of its packages,          #
 #   msys2,     separated by ","; + if nothing is to be installed (the         #
 #   brew,      toolchain has it, or it is not needed there); @<Module>/<what> #
@@ -52,6 +53,8 @@ git           tool  git  -  -  git  git  -  -  -  -
 curl          tool  curl  -  -  +  -  -  -  -  -
 bash          tool  +  -  -  bash  -  -  -  -  -
 wget          tool  -  -  -  -  wget  -  -  -  -
+# add-apt-repository, which adds the PPA of SMS++ [see smspp]
+ppa           tool  software-properties-common  -  -  -  -  -  -  -  -
 
 # --- the dependencies of the core --------------------------------------------
 boost         core  libboost-dev  boost  boost  boost  -  boost-*  -  -  -
@@ -60,8 +63,9 @@ eigen         core  libeigen3-dev  eigen  eigen3  eigen  -  eigen3  -  -  -
 # their instances
 netcdf-cxx4   core  libnetcdf-c++4-dev,netcdf-bin  netcdf-cxx  netcdf-cxx \
     hdf5,netcdf,netcdf-cxx  -  netcdf-cxx4,zlib,bzip2  -  -  -
-# OpenMP comes with GCC (libgomp, in gcc-libs on Arch) and with MSVC
-openmp        core  libomp-dev  +  +  libomp  -  +  -  -  -
+# OpenMP comes with GCC (libgomp, in gcc-libs on Arch) and with MSVC, while
+# the Clang of Xcode needs that of LLVM
+openmp        core  +  +  +  libomp  -  +  -  -  -
 posix         core  +  +  +  +  -  getopt,pthreads  -  -  -
 msmpi         core  +  +  +  +  -  msmpi  -  -  -
 
@@ -130,3 +134,9 @@ flatzinc      dep   @CSPBlock/flatzinc_backends  -  - \
 fastdownward  dep   @PlanningBlock/fast_downward  -  - \
     @PlanningBlock/fast_downward  -  @PlanningBlock/fast_downward  - \
     fast-downward  fast-downward
+
+# --- the package of SMS++ ----------------------------------------------------
+# what --method=package installs: the metapackage of the PPA of the project
+# (ppa:smspp-project/smspp) on Ubuntu, the formula of its tap of Homebrew
+smspp         package  smspp-project  -  -  SMSpp-Project/smspp/smspp  - \
+    -  -  -  -

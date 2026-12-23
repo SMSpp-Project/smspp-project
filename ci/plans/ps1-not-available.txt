@@ -1,0 +1,2 @@
+INSTALL.ps1: -withPermon: permon is not available with msvc.
+exit code: 2
