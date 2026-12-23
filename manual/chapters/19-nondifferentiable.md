@@ -312,17 +312,25 @@ by index. The variables of an easy component are those of its inner `Block`,
 which the MP does not create.
 
 The aggregate subgradient $z^*$ and error $\sigma^*$ given by `get_z_vector()`
-and `get_aggregated_alpha()` are divided by `aggregate_mass()`, i.e., by the
+and `get_aggregated_alpha()` are, in both forms (in the primal one since
+SMS++ 0.9.0), divided by `aggregate_mass()`, i.e., by the
 mass $\mu = \lambda + r$ of all the rows, the horizontal one of the global
 lower bound included (null subgradient, error $f(\bar x) - LB$); they are thus
 a convex combination, and a certificate on $\max \{ f , LB \}$. The mass is 1
 with the proximal term alone, $1 + \omega$ in the doubly stabilized MP and
 $\omega$ under the pure level stabilization (save while no level is set, when
-the MP has the proximal objective and the mass is 1). The step is not divided:
-in terms of the convex combination $\hat g = z^* / \mu$ it is $d^* = - t \mu
-\hat g$, whence the update $t \leftarrow t (1 + \omega)$ of the doubly
-stabilized method at a serious step
-([§19.3](19-nondifferentiable.md#sec-19-3)).
+the MP has the proximal objective and the mass is 1). The KKT conditions of
+the three quadratic MPs, $0 \in \mu \, \partial m(d^*) + d^* / t$ with the
+proximal term and $0 \in \omega \, \partial m(d^*) + d^*$ under the pure
+level, say that $d^*$ is also the step of the proximal MP with the parameter
+$\tilde t = t \mu$, or $\tilde t = \omega$ under the pure level, which
+`get_step_scale()` gives (since SMS++ 0.9.0; $t$ under the trust region):
+$d^* = - \tilde t z^*$, which is how the primal MP reads $z^*$, and $- v^* =
+\sigma^* + \tilde t \| z^* \|^2$, so that every result on the proximal MP
+holds with $\tilde t$ in place of $t$. This is also the update $t \leftarrow
+t (1 + \omega)$ of the doubly stabilized method at a serious step
+([§19.3](19-nondifferentiable.md#sec-19-3)): $t (1 + \omega)$ is the
+proximal parameter of the step just taken.
 
 *Easy components in the MP.* The inner `Block` of an easy component is
 registered as a sub-`Block` of the dual MP, which records the father it had
@@ -589,7 +597,10 @@ In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
 f_k$ those of component $k$). With $v^* = \sum_k v_k^*$ and
-$\Delta^* = D^*_t(z^*) + \sigma^*$, component $k$ then gets the cutoffs
+$\Delta^* = D^*_{\tilde t}(z^*) + \sigma^*$, with $\tilde t$ the step
+scale above under the quadratic stabilizations (since SMS++ 0.9.0; $t$
+before) and $t$ under the trust region, so that $\Delta^* \le - v^*$ (the
+two are equal under the trust region), component $k$ then gets the cutoffs
 $$
 \bar u_k = \max \{\, \bar\tau - ( \bar f(x) - \bar f_k(x) ) \,,\,
            \bar f_k(\bar x) + v_k^* - m_2 \beta_k v^* \,\} , \qquad

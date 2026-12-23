@@ -78,7 +78,7 @@ named in the configuration of the `:Solver` that uses them.
 
 | Module | `:Block`s | `:Solver`s |
 |------|----------|----------|
-| `SMS++` (core) | `AbstractBlock`, `PolyhedralFunctionBlock`, `MasterProblemBlock`, `BendersBlock`, `LagBFunction` and `BendersBFunction` (also `C05Function`s) | `UpdateSolver`, `R3BSolver` (since SMS++ 0.9.0), `BoxSolver`, `FakeSolver` |
+| `SMS++` (core) | `AbstractBlock`, `PolyhedralFunctionBlock`, `MasterProblemBlock` (whose `get_step_scale()`, since SMS++ 0.9.0, is the parameter of the proximal MP with the same step), `BendersBlock`, `LagBFunction` and `BendersBFunction` (also `C05Function`s) | `UpdateSolver`, `R3BSolver` (since SMS++ 0.9.0), `BoxSolver`, `FakeSolver` |
 | `MCFBlock` | `MCFBlock` | |
 | `MCFClassSolver` | | `MCFSolver` (a template over the `MCFClass` solvers) |
 | `MCFLemonSolver` | | `MCFLemonSolverNetworkSimplex`, `MCFLemonSolverCycleCanceling`, `MCFLemonSolverCostScaling`, `MCFLemonSolverCapacityScaling`, each as `< GR , C , V >` with `GR` either `SmartDigraph` or `MCFListDigraph` |
