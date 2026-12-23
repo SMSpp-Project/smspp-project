@@ -1,0 +1,15 @@
+INSTALL.ps1 -dryRun: nothing is installed
+system:     Windows (vcpkg)
+toolchain:  msvc
+root:       C:
+jobs:       4
+packages:   git wget cmake[ADD_CMAKE_TO_PATH=System]
+ports:      those of vcpkg.json
+torch:      by INSTALL.ps1
+msmpi:      by INSTALL.ps1
+installer:  mosek by MILPSolver\tools\install_milp_backends.ps1 -Backend mosek -Prefix C:\Program Files\Mosek
+installer:  scip by MILPSolver\tools\install_milp_backends.ps1 -Backend scip -Prefix C:\Program Files\SCIPOptSuite
+installer:  clarabel by MILPSolver\tools\install_milp_backends.ps1 -Backend clarabel -Prefix C:\clarabel
+installer:  flatzinc by CSPBlock\tools\install_flatzinc_backends.ps1 -Prefix C:\minizinc
+installer:  fastdownward by PlanningBlock\tools\install_fast_downward.ps1 -Prefix C:\fast-downward
+exit code: 0

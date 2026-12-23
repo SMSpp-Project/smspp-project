@@ -106,29 +106,47 @@ def replace_table(path, table, comment="#"):
 
 # ----- the externals of each channel ------------------------------------- #
 # abstract name -> (build dependency, run dependency) of the channel, or
-# None where the channel has no package of it; a module whose required
-# externals are not all here is left out of the channel
+# None where the channel has no package of it, read from the column of the
+# channel of packages.tsv of the umbrella; a module whose required externals
+# are not all here is left out of the channel
 
-ARCH = {
-    "boost": ("boost", "boost"),
-    "eigen": ("eigen", "eigen"),
-    "netcdf-cxx4": ("netcdf-cxx", "netcdf-cxx"),
-    "openmp": None,                  # libgomp, in gcc-libs
-    "stopt": ("stopt", "stopt"),     # AUR, aur/stopt in this directory
-    "libsvm": ("libsvm", "libsvm"),
-    "liblinear": ("liblinear", "liblinear"),   # AUR
-    "cadical": ("cadical", "cadical"),
-    "minisat": ("minisat", "minisat"),
-    "highs": ("highs", "highs"),
-    "scip": ("scip", "scip"),
-    # the static library of the osqp package, which MILPSolver prefers, is
-    # made of slim LTO objects, which a build without LTO cannot link
-    "osqp": None,
-    # aur/ablemon in this directory, at least at the version that
-    # MCFLemonSolver needs
-    "ablemon": (f"ablemon>={M.ABLEMON['min']}",
-                f"ablemon>={M.ABLEMON['min']}"),
-}
+
+def channel_table(column, minimum=None):
+    """The externals of the channel whose column of packages.tsv is column:
+    a package is taken where the column names one, and None where it says
+    that the channel has none (-), that nothing is needed (+) or that an
+    installer builds it (@); minimum gives the least version of some."""
+    minimum = minimum or {}
+    with open(os.path.join(HERE, "..", "packages.tsv")) as f:
+        text = re.sub(r"\\\n\s*", " ", f.read())
+    fields = None
+    table = {}
+    for line in text.split("\n"):
+        f = line.split()
+        if not f:
+            continue
+        if f[0] == "#":
+            if fields is None and f[1:2] == ["name"] and f[-1] != "#":
+                fields = f[1:]
+            continue
+        if f[0].startswith("#") or fields is None:
+            continue
+        e = f[fields.index(column)]
+        if "," in e:
+            sys.exit(f"packages.tsv: {f[0]} has more than one package "
+                     f"in {column}")
+        if e in ("-", "+") or e.startswith("@"):
+            table[f[0]] = None
+        else:
+            if f[0] in minimum:
+                e = f"{e}>={minimum[f[0]]}"
+            table[f[0]] = (e, e)
+    return table
+
+
+# abLEMON from the AUR [see aur/ablemon], at least at the version that
+# MCFLemonSolver needs
+ARCH = channel_table("aur", {"ablemon": M.ABLEMON["min"]})
 
 
 def disabled_finds(table):
@@ -497,13 +515,7 @@ package() {{
 # MCFLemonSolver are left out and SATBlock and SVMBlock come without the
 # solvers they wrap
 
-MSYS2 = {
-    "boost": ("boost", "boost"),
-    "eigen": ("eigen3", "eigen3"),
-    "netcdf-cxx4": ("netcdf-cxx", "netcdf-cxx"),
-    "highs": ("highs", "highs"),
-    "openmp": None,
-}
+MSYS2 = channel_table("msys2")
 
 
 def gen_msys2(rel, base):

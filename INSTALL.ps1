@@ -1,92 +1,115 @@
 <#
     .SYNOPSIS
-    This script installs SMS++ and all its dependencies.
+    Installs SMS++ and all its dependencies on Windows.
 
     .DESCRIPTION
-    This script performs the installation of SMS++ and all its dependencies.
-    If not already present, it clones the smspp-project repositories, then builds and installs them.
+    Installs SMS++ and all its dependencies on Windows: it clones the
+    smspp-project repositories, if they are not there, and builds and
+    installs them.
 
-    You can use the `-installRoot <your-custom-path>` option to specify your SMS++ custom installation root.
-    You can use the `-cplexInstaller <path-to-installer>` option to point to your own CPLEX installer.
-    The ports of vcpkg are those of the latest vcpkg, whose commit is written
-    as the builtin-baseline of vcpkg.json at each run; you can use the
-    `-vcpkgBaseline <commit>` option to take another one (`-updatevcpkg`,
-    which did it on demand, is now the default).
-    The compiler is that of Visual Studio 2022 or later, or of its Build Tools, with the
-    C++ tools: an installation that is there is used (the latest, if there are more), and
-    if there is none the script installs the Build Tools of the latest Visual Studio, from
-    the bootstrapper of its Stable channel (https://aka.ms/vs/stable/vs_buildtools.exe).
-    You can use the `-latestBuildTools` option to install those Build Tools (or bring them
-    up to date) and build with them even when another Visual Studio is there.
-    You can use the `-withoutCplex` option to skip the installation of CPLEX.
-    You can use the `-withoutGurobi` option to skip the installation of Gurobi.
-    You can use the `-withoutMosek` option to skip the installation of MOSEK.
-    You can use the `-withoutSCIP` option to skip the installation of SCIP.
-    You can use the `-withoutClarabel` option to skip the installation of Clarabel, whose C
-    interface is built with the Rust toolchain (cargo).
-    Note that PIPS-IPM++ (PIPSMILPSolver) is not supported on Windows, so there is no related option.
-    Note that HPIPM (HPIPMMILPSolver), which is in no vcpkg registry, is not installed on Windows,
-    so there is no related option.
-    Note that PERMON (PERMONMILPSolver), which is in no vcpkg registry, is not installed on Windows,
-    so there is no related option.
-    Note that HiGHS, DAQP, qpOASES, ProxSuite, PIQP, OSQP, qpmad, quadprog, StOpt, abLEMON (the
-    port ablemon), LIBSVM and LIBLINEAR come from vcpkg (vcpkg.json), so there are no related options:
-    DAQP, PIQP, qpmad, quadprog and ablemon, which the default registry of vcpkg does not carry,
-    come from the SMS++ vcpkg registry (https://gitlab.com/smspp/vcpkg-registry). quadprog is
-    under the GPL, so that a MILPSolver built with it is too.
-    Note that MiniSat comes from vcpkg (vcpkg.json, the port minisat-master-keying), while
-    CaDiCaL is not packaged for Windows, so there are no related options: SATBlock is built
-    with MiniSATSolver and without CaDiCaLSATSolver.
-    Note that RECORD and COMBO use POSIX clocks and 128-bit integers, which MSVC does not have,
-    so there are no related options: BinaryKnapsackBlock is built without the Solver that wrap them.
-    You can use the `-withoutTorch` option to skip the installation of Torch.
-    You can use the `-withoutFlatzinc` option to skip the installation of the FlatZinc
-    backend (the MiniZinc bundle) used by FlatZincCSPSolver; CSPBlock still builds without
-    it, only solving a CSPBlock through an external solver needs it.
-    You can use the `-withoutFastdownward` option to skip the installation of the planner
-    Fast Downward used by FastDownwardSolver; PlanningBlock still builds without it.
-    The MiniZinc bundle, Fast Downward, and Gurobi, MOSEK, SCIP and Clarabel
-    are installed by their modules, by the installers in the tools of CSPBlock,
-    PlanningBlock and MILPSolver [see Invoke-ModuleInstaller], taken from the
-    clone of SMS++, which is made before them, or from the develop of the
-    modules.
-    You can use the `-withoutSMSpp` option to skip the installation of SMS++.
-    Run again, the script brings up to date what it installed: Clarabel goes to its latest
-    release and is built again only when it changed, Gurobi, MOSEK, SCIP and Torch are installed
-    again when the version asked for changes (the old installation is set aside, and put back if
-    the new one fails), and vcpkg and SMS++ are pulled; CPLEX, whose installer needs a license,
-    is never touched once installed.
-    You can use the `-withExperiments` option to also fetch and build the private experiments
-    submodule, which needs access to its repository; without it the script never touches it.
-    You can use the `-withoutDefenderExclusions` option to skip adding the Windows Defender path
-    exclusions for the vcpkg and SMS++ directories (added by default to avoid spurious
-    "Permission denied" / "File exists" errors when an antivirus locks or quarantines freshly
-    built executables; if you run a third-party antivirus you must exclude those paths in it too).
+    The toolchain (the compilers, the generator of CMake, and the package
+    manager of the libraries) is a record of toolchains.tsv, and how each
+    dependency is installed with that manager is a record of packages.tsv,
+    both next to this script. The compiler is that of Visual Studio 2022 or
+    later, or of its Build Tools, with the C++ tools: an installation that
+    is there is used (the latest, if there are more), and if there is none
+    the script installs the Build Tools of the latest Visual Studio, from the
+    bootstrapper of its Stable channel
+    (https://aka.ms/vs/stable/vs_buildtools.exe). The programs of the build
+    come from Chocolatey, and the libraries from vcpkg (vcpkg.json), whose
+    ports are those of the latest vcpkg, whose commit is written as the
+    builtin-baseline of vcpkg.json at each run: HiGHS, DAQP, qpOASES,
+    ProxSuite, PIQP, OSQP, qpmad, quadprog, StOpt, abLEMON (the port
+    ablemon), MiniSat (the port minisat-master-keying), LIBSVM and LIBLINEAR
+    among them, DAQP, PIQP, qpmad, quadprog and ablemon from the SMS++ vcpkg
+    registry (https://gitlab.com/smspp/vcpkg-registry). quadprog is under
+    the GPL, so that a MILPSolver built with it is too. PIPS-IPM++, HPIPM,
+    PERMON, CaDiCaL and RECORD are not installed on Windows (RECORD and
+    COMBO use POSIX clocks and 128-bit integers, which MSVC does not have),
+    so that the Solvers that wrap them are not built. Gurobi, MOSEK, SCIP,
+    Clarabel (whose C interface is built with the Rust toolchain, cargo),
+    the MiniZinc bundle that the FlatZincCSPSolver of CSPBlock runs and the
+    planner Fast Downward that the FastDownwardSolver of PlanningBlock runs
+    are installed by the installers in the tools of MILPSolver, CSPBlock and
+    PlanningBlock [see Invoke-ModuleInstaller], taken from the clone of
+    SMS++, which is made before them, or from the develop of the modules.
 
-    .AUTHOR
-    Donato Meoli
+    Run again, the script brings up to date what it installed: Clarabel goes
+    to its latest release and is built again only when it changed, Gurobi,
+    MOSEK, SCIP and Torch are installed again when the version asked for
+    changes (the old installation is set aside, and put back if the new one
+    fails), and vcpkg and SMS++ are pulled; CPLEX, whose installer needs a
+    license, is never touched once installed.
+
+    An argument that is none of the parameters stops the script.
+
+    .PARAMETER installRoot
+    Where SMS++ is installed (in <installRoot>\smspp-project), C:\ by
+    default.
+
+    .PARAMETER cplexInstaller
+    The installer of IBM ILOG CPLEX Optimization Studio, which is never
+    downloaded.
+
+    .PARAMETER withoutCplex
+    Skips CPLEX; the other -without<Dependency> skip the dependencies of
+    the same name (Gurobi, MOSEK, SCIP, Clarabel, Torch, the FlatZinc
+    back-end of FlatZincCSPSolver, Fast Downward).
+
+    .PARAMETER withoutSMSpp
+    Installs the dependencies only.
+
+    .PARAMETER withExperiments
+    Also fetches and builds the private submodule experiments, which needs
+    access to its repository; without it the script never touches it.
+
+    .PARAMETER vcpkgBaseline
+    The commit of vcpkg whose ports are taken, in place of that of the
+    latest vcpkg (-updatevcpkg, which did it on demand, is now the
+    default).
+
+    .PARAMETER latestBuildTools
+    Installs the Build Tools of the latest Visual Studio (or brings them up
+    to date) and builds with them even when another Visual Studio is there.
+
+    .PARAMETER withoutDefenderExclusions
+    Does not add the Windows Defender path exclusions for the vcpkg and
+    SMS++ directories, which are added by default to avoid spurious
+    "Permission denied" / "File exists" errors when an antivirus locks or
+    quarantines freshly built executables (a third-party antivirus has to
+    exclude those paths too).
+
+    .PARAMETER dryRun
+    Prints what the script would install and how it would configure SMS++,
+    and stops.
+
+    .PARAMETER help
+    Prints this text and stops.
 
     .NOTES
-    Ensure that you run this script using PowerShell as administrator.
+    Author: Donato Meoli.
 
-    If you encounter an error about script execution policies, use the following command to temporarily allow
-    script execution for the current session:
+    Run this script in PowerShell as administrator. If the execution policy
+    refuses it, allow scripts for the current session by
 
         Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
-    otherwise, you can modify the script execution policy overall in the system by:
+    or for the whole system by
 
         Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope LocalMachine -Force
 
-    .EXAMPLES
-    If you are inside the cloned repository:
+    MAX_JOBS in the environment is the number of parallel jobs of the
+    builds (by default, the logical processors).
 
-        .\INSTALL.ps1 -installRoot <your-custom-path> -without<some-dependency>
+    .EXAMPLE
+    .\INSTALL.ps1 -installRoot <your-custom-path> -without<some-dependency>
 
-    If you have not yet cloned the SMS++ repository, you can run the script directly:
+    Inside the cloned repository.
 
-        & ([scriptblock]::Create((New-Object System.Net.WebClient).DownloadString('https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.ps1'))) -installRoot <your-custom-path> -without<some-dependency>
+    .EXAMPLE
+    & ([scriptblock]::Create((New-Object System.Net.WebClient).DownloadString('https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.ps1'))) -installRoot <your-custom-path> -without<some-dependency>
 
+    Without a clone of the SMS++ repository.
 #>
 
 # The options, given by name only: an argument that is none of them (e.g.,
@@ -110,8 +133,21 @@ param(
     [switch]$latestBuildTools,
     [switch]$withoutDefenderExclusions,
     [string]$installRoot = "C:\", # Default if not provided
-    [string]$cplexInstaller = "" # Path to a user-provided CPLEX installer
+    [string]$cplexInstaller = "", # Path to a user-provided CPLEX installer
+    [switch]$dryRun,
+    [switch]$help
 )
+
+if ($help) {
+    if ($PSCommandPath) {
+        Get-Help $PSCommandPath -Detailed
+    } else {
+        Write-Host ("[see the head of INSTALL.ps1 in " +
+                    "https://gitlab.com/smspp/smspp-project/-/raw/develop/" +
+                    "INSTALL.ps1]")
+    }
+    exit 0
+}
 
 # Remove trailing backslash from installRoot if present
 $installRoot = $installRoot.TrimEnd('\')
@@ -568,8 +604,281 @@ function Get-DepVersion
 }
 # ----- END smspp deps helpers ---------------------------------------------- #
 
-# Detect operating system and execute the appropriate installation function
+# ----- BEGIN smspp toolchain helpers --------------------------------------- #
+# The same in INSTALL.ps1 and in every tools/install_*.ps1 of the modules of  #
+# SMS++, as the CI of the umbrella checks: the fields of a toolchain, and the #
+# packages that give a dependency with a package manager, read from           #
+# toolchains.tsv and packages.tsv of the umbrella [see their heads].          #
+# --------------------------------------------------------------------------- #
+
+# toolchains.tsv and packages.tsv: $env:SMSPP_TOOLCHAINS and
+# $env:SMSPP_PACKAGES, those of the checkout that this script is in, or those
+# of the develop of the umbrella, downloaded
+foreach ($t in "TOOLCHAINS", "PACKAGES") {
+    $v = "SMSPP_$t"
+    $n = "$($t.ToLower()).tsv"
+    $f = [Environment]::GetEnvironmentVariable($v)
+    if (-not $f -or -not (Test-Path $f)) {
+        $f = $null
+        if ($PSScriptRoot) {
+            foreach ($g in (Join-Path $PSScriptRoot $n),
+                           (Join-Path $PSScriptRoot "..\..\$n")) {
+                if (Test-Path $g) {
+                    $f = (Resolve-Path $g).Path
+                    break
+                }
+            }
+        }
+        if (-not $f) {
+            $g = Join-Path ([System.IO.Path]::GetTempPath()) "smspp-$n"
+            try {
+                Invoke-WebRequest -UseBasicParsing -OutFile $g -Uri `
+                    "https://gitlab.com/smspp/smspp-project/-/raw/develop/$n"
+                $f = $g
+            } catch {
+            }
+        }
+        if ($f) { [Environment]::SetEnvironmentVariable($v, $f) }
+    }
+}
+
+# The records of the table $Path, each an array of its fields, the records
+# that go on in the next line joined and the comments left out
+function Get-TcRecords
+{
+    param([string]$Path)
+
+    if (-not $Path -or -not (Test-Path $Path)) { return @() }
+    $text = (Get-Content -Raw $Path) -replace '\\\r?\n\s*', ' '
+    $records = @()
+    foreach ($line in $text -split '\r?\n') {
+        $line = $line.Trim()
+        if (-not $line -or $line.StartsWith('#')) { continue }
+        $records += , ($line -split '\s+')
+    }
+    return $records
+}
+
+# The field $Field (key, os, manager, cc, cxx, generator, modules, bootstrap
+# or tools) of the toolchain $Key of toolchains.tsv, "" if it is "-"
+function Get-TcField
+{
+    param([string]$Key, [string]$Field)
+
+    $cols = @{ key = 0; os = 1; manager = 2; cc = 3; cxx = 4;
+               generator = 5; modules = 6; bootstrap = 7; tools = 8 }
+    foreach ($f in @(Get-TcRecords $env:SMSPP_TOOLCHAINS)) {
+        if ($f[0] -eq $Key) {
+            $i = $cols[$Field]
+            if (($i -lt $f.Count) -and ($f[$i] -ne '-')) { return $f[$i] }
+            return ""
+        }
+    }
+    return ""
+}
+
+# The toolchains of the system $Os (linux, macos or windows), its default
+# first
+function Get-TcKeys
+{
+    param([string]$Os)
+
+    return @(Get-TcRecords $env:SMSPP_TOOLCHAINS |
+             Where-Object { $_[1] -eq $Os } | ForEach-Object { $_[0] })
+}
+
+# The field $Field (name, role, modules, dir, windir, or a manager: apt,
+# aur, msys2, brew, choco, vcpkg) of the dependency $Name of packages.tsv,
+# "" if it is "-"
+function Get-PkgField
+{
+    param([string]$Name, [string]$Field)
+
+    $cols = @{ name = 0; role = 1; apt = 2; aur = 3; msys2 = 4; brew = 5;
+               choco = 6; vcpkg = 7; modules = 8; dir = 9; windir = 10 }
+    foreach ($f in @(Get-TcRecords $env:SMSPP_PACKAGES)) {
+        if ($f[0] -eq $Name) {
+            $i = $cols[$Field]
+            if (($i -lt $f.Count) -and ($f[$i] -ne '-')) { return $f[$i] }
+            return ""
+        }
+    }
+    return ""
+}
+
+# The dependencies of the roles $Role (tool, core, dep, opt) of
+# packages.tsv, in the order of its records
+function Get-PkgNames
+{
+    param([string[]]$Role)
+
+    return @(Get-TcRecords $env:SMSPP_PACKAGES |
+             Where-Object { $Role -contains $_[1] } |
+             ForEach-Object { $_[0] })
+}
+
+# What the manager $Manager gives of the dependency $Name: the names of its
+# packages separated by ",", + if nothing is to be installed,
+# @<Module>/<what>[:<backend>] if an installer installs it, @cplex or
+# @torch, and "" if it is not available [see packages.tsv]
+function Get-PkgName
+{
+    param([string]$Name, [string]$Manager)
+
+    return (Get-PkgField $Name $Manager)
+}
+
+# The packages that the manager $Manager installs for the dependencies
+# $Names: those that an installer installs, and those that the manager does
+# not have, are left out, and on msys2 each has the prefix of the
+# environment
+function Get-PkgList
+{
+    param([string]$Manager, [string[]]$Names)
+
+    $list = @()
+    foreach ($d in $Names) {
+        $p = Get-PkgName $d $Manager
+        if ((-not $p) -or ($p -eq '+') -or $p.StartsWith('@')) { continue }
+        foreach ($q in $p -split ',') {
+            if ($Manager -eq 'msys2') { $q = "$env:MINGW_PACKAGE_PREFIX-$q" }
+            $list += $q
+        }
+    }
+    return $list
+}
+
+# Installs by the manager $Manager the packages of the dependencies $Names
+# [see Get-PkgList]: by Chocolatey (choco), whose packages may carry the
+# arguments of their installer in brackets, e.g., cmake[ADD_CMAKE_TO_PATH=
+# System]; vcpkg, whose ports are those of vcpkg.json, installs nothing here
+function Install-Pkg
+{
+    param([string]$Manager, [string[]]$Names)
+
+    foreach ($p in (Get-PkgList $Manager $Names)) {
+        switch ($Manager) {
+            "choco" {
+                if ($p -match '^([^\[]+)\[(.*)\]$') {
+                    choco install $Matches[1] --installargs $Matches[2] -y `
+                        --limit-output
+                } else {
+                    choco install $p -y --limit-output
+                }
+            }
+            "vcpkg" { }
+            default {
+                throw "Install-Pkg: $Manager is not a manager of Windows"
+            }
+        }
+    }
+}
+
+# The arguments of CMake that make it build with the toolchain $Key: its
+# generator, but that of Visual Studio, which the script finds, its toolset
+# (vs:<toolset>) and its compilers [see toolchains.tsv]
+function Get-TcCmakeArgs
+{
+    param([string]$Key)
+
+    $a = @()
+    $g = Get-TcField $Key generator
+    if ($g -match '^vs:(.+)$') {
+        $a += @("-T", $Matches[1])
+    } elseif ($g -and ($g -ne 'vs')) {
+        $a += @("-G", $g)
+    }
+    $c = Get-TcField $Key cc
+    if ($c) { $a += "-DCMAKE_C_COMPILER=$c" }
+    $c = Get-TcField $Key cxx
+    if ($c) { $a += "-DCMAKE_CXX_COMPILER=$c" }
+    return $a
+}
+# ----- END smspp toolchain helpers ----------------------------------------- #
+
+if (-not $env:SMSPP_TOOLCHAINS -or -not $env:SMSPP_PACKAGES) {
+    Write-Error "toolchains.tsv and packages.tsv cannot be read."
+    exit 1
+}
+
+# Detect the operating system, the toolchain [see toolchains.tsv] and its
+# package manager: SMSPP_OS (windows) stands for the system of the machine,
+# which -dryRun then plans for
 $OS = [System.Environment]::OSVersion.Platform
+if ($env:SMSPP_OS -eq "windows") { $OS = "Win32NT" }
+$Toolchain = @(Get-TcKeys windows)[0]
+$Manager = Get-TcField $Toolchain manager
+
+# Whether the dependency $Name is to be installed, i.e., it has an option
+# -without<Name> and it is not given
+function Test-Installed
+{
+    param([string]$Name)
+
+    return (-not (Get-Variable -Name "without$Name" -ValueOnly `
+                               -ErrorAction SilentlyContinue))
+}
+
+# The installers of the modules that this run calls, in the order of
+# packages.tsv: for each dependency that vcpkg does not give but that an
+# installer of a module installs, as its record says
+# (@<Module>/<what>[:<backend>]), and that is not skipped, the dependency,
+# the module, the installer (install_<what>.ps1) and its parameters
+function Get-ModuleInstallers
+{
+    foreach ($d in (Get-PkgNames dep, opt)) {
+        $e = Get-PkgName $d $Manager
+        if ($e -notmatch '^@([^/]+)/([^:]+)(:(.+))?$') { continue }
+        if (-not (Test-Installed $d)) { continue }
+        $module = $Matches[1]
+        $what = $Matches[2]
+        $extra = @{}
+        if ($Matches[4]) { $extra.Backend = $Matches[4] }
+        $dir = [Environment]::ExpandEnvironmentVariables(
+            (Get-PkgField $d windir))
+        if ($dir -notmatch '^[A-Za-z]:\\') { $dir = "C:\$dir" }
+        $extra.Prefix = $dir
+        [pscustomobject]@{ Name = $d; Module = $module;
+                           Script = "install_$what.ps1"; Extra = $extra }
+    }
+}
+
+# With -dryRun, the plan of the run, and nothing else: the toolchain, the
+# packages of Chocolatey and the ports of vcpkg, the dependencies that the
+# script and the installers of the modules install and where, and how
+# SMS++ is configured
+if ($dryRun) {
+    Write-Host "INSTALL.ps1 -dryRun: nothing is installed"
+    Write-Host "system:     Windows ($Manager)"
+    Write-Host "toolchain:  $Toolchain"
+    Write-Host "root:       $installRoot"
+    Write-Host "jobs:       $env:MAX_JOBS"
+    $tools = (Get-TcField $Toolchain tools) -split ','
+    Write-Host "packages:   $((Get-PkgList choco $tools) -join ' ')"
+    Write-Host "ports:      those of vcpkg.json"
+    foreach ($d in "cplex", "torch") {
+        if (Test-Installed $d) {
+            Write-Host ("{0,-11} by INSTALL.ps1" -f "${d}:")
+        }
+    }
+    Write-Host "msmpi:      by INSTALL.ps1"
+    foreach ($i in Get-ModuleInstallers) {
+        $b = if ($i.Extra.Backend) { " -Backend $($i.Extra.Backend)" } else { "" }
+        Write-Host ("installer:  $($i.Name) by $($i.Module)\tools\" +
+                    "$($i.Script)$b -Prefix $($i.Extra.Prefix)")
+    }
+    if (-not $withoutSMSpp) {
+        $a = @(Get-TcCmakeArgs $Toolchain)
+        if ((Get-TcField $Toolchain modules) -eq 'off') {
+            $a += '-DSMSpp_BUILD_MODULE=OFF'
+        }
+        Write-Host ("SMS++:      $installRoot\smspp-project, by cmake -S . " +
+                    "-B build -G <the Visual Studio found> $($a -join ' ')")
+    }
+    exit 0
+}
+
+# Detect operating system and execute the appropriate installation function
 if ($OS -eq "Win32NT")
 {
     Set-Location "C:\"
@@ -652,8 +961,9 @@ if ($OS -eq "Win32NT")
         refreshenv
     }
     choco feature disable -n=showDownloadProgress
-    choco install git wget -y --limit-output
-    choco install cmake --installargs 'ADD_CMAKE_TO_PATH=System' -y
+    # the programs of the toolchain [see toolchains.tsv], which vcpkg does not
+    # give
+    Install-Pkg choco ((Get-TcField $Toolchain tools) -split ',')
     # Python 3, which builds Fast Downward and runs its driver, if there is
     # none (the alias of the Microsoft Store that Windows may have in the
     # PATH is no Python)
@@ -881,34 +1191,15 @@ function Invoke-ModuleInstaller
 }
 
 # Install the dependencies that a module installs itself, by the installer in
-# its tools, before SMS++ is built: the backends of MILPSolver that vcpkg does
-# not give (Gurobi, SCIP, MOSEK, Clarabel), the MiniZinc bundle that the
-# FlatZincCSPSolver of CSPBlock runs, and the planner Fast Downward that the
-# FastDownwardSolver of PlanningBlock runs, so that its tests find them
+# its tools, before SMS++ is built [see Get-ModuleInstallers]: the back-ends
+# of MILPSolver that vcpkg does not give (Gurobi, SCIP, MOSEK, Clarabel), the
+# MiniZinc bundle that the FlatZincCSPSolver of CSPBlock runs, and the
+# planner Fast Downward that the FastDownwardSolver of PlanningBlock runs, so
+# that its tests find them
 if (-not $withoutSMSpp) { Sync-SMSpp }
-if (-not $withoutGurobi) {
-    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
-        -Extra @{ Backend = "gurobi"; Prefix = "C:\gurobi" }
-}
-if (-not $withoutMosek) {
-    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
-        -Extra @{ Backend = "mosek"; Prefix = "C:\Program Files\Mosek" }
-}
-if (-not $withoutSCIP) {
-    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
-        -Extra @{ Backend = "scip"; Prefix = "C:\Program Files\SCIPOptSuite" }
-}
-if (-not $withoutClarabel) {
-    Invoke-ModuleInstaller -Module MILPSolver -Script install_milp_backends.ps1 `
-        -Extra @{ Backend = "clarabel"; Prefix = "C:\clarabel" }
-}
-if (-not $withoutFlatzinc) {
-    Write-Host "Installing or updating the FlatZinc backend (the MiniZinc bundle)..."
-    Invoke-ModuleInstaller -Module CSPBlock -Script install_flatzinc_backends.ps1 -Extra @{ Prefix = "C:\minizinc" }
-}
-if (-not $withoutFastdownward) {
-    Write-Host "Installing or updating the planner Fast Downward..."
-    Invoke-ModuleInstaller -Module PlanningBlock -Script install_fast_downward.ps1 -Extra @{ Prefix = "C:\fast-downward" }
+foreach ($i in Get-ModuleInstallers) {
+    Write-Host "Installing or updating $($i.Name) by the installer of $($i.Module)..."
+    Invoke-ModuleInstaller -Module $i.Module -Script $i.Script -Extra $i.Extra
 }
 
 # Install SMSPP
@@ -976,9 +1267,12 @@ if (-not $withoutSMSpp)
         exit 1
     }
     Write-Host "Configuring with $cmakeExe and the generator $vsGenerator"
-    # no C++20 modules: MSVC stops with an internal error (C1001) on the
-    # interfaces of the modules, while the small one of the configuration
-    # check builds [see SMS++/cmake/CheckModule.cmake]
+    # the toolset and the compilers of the toolchain, and the C++20 modules
+    # off where it does not build them [see toolchains.tsv]
+    $tcFlags = @(Get-TcCmakeArgs $Toolchain)
+    if ((Get-TcField $Toolchain modules) -eq 'off') {
+        $tcFlags += '-DSMSpp_BUILD_MODULE=OFF'
+    }
     # vcpkg removes the build tree and the package of each port once it is
     # installed, which keeps the disk taken by the build to the installed
     # ports
@@ -986,7 +1280,7 @@ if (-not $withoutSMSpp)
         "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
         '-DVCPKG_INSTALL_OPTIONS=--clean-after-build' `
         "-DCMAKE_INSTALL_PREFIX=$SMSPP_ROOT" '-Wno-dev' `
-        '-DSMSpp_BUILD_MODULE=OFF' $experimentsFlag
+        @tcFlags $experimentsFlag
     # run cmake-gui
     if ($HAS_CMAKE_GUI) {
         # select submodules, then Configure and Generate the build files

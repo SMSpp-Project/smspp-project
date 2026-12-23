@@ -2,15 +2,22 @@
 ###############################################################################
 #                                 installers                                  #
 #                                                                             #
-# Checks the installers of the dependencies that the modules install          #
-# themselves, which INSTALL.sh and INSTALL.ps1 call [see run_module_installer #
-# and Invoke-ModuleInstaller there]: each one is read at the commit of its    #
+# Checks the installers of SMS++: INSTALL.sh, INSTALL.ps1, and those of the   #
+# dependencies that the modules install themselves, which the two call [see   #
+# run_module_installer and Invoke-ModuleInstaller there] as the records of    #
+# packages.tsv say (@<Module>/<what>): each one is read at the commit of its  #
 # module that the umbrella pins, from the repository of the module, and the   #
 # block of helpers between "BEGIN smspp installer helpers" and "END smspp     #
 # installer helpers" must be the same in all those of one language (the       #
 # .sh, the .ps1), so that a change to it is made in all of them; so must the  #
-# block between "BEGIN smspp deps helpers" and "END smspp deps helpers",      #
-# which reads deps.tsv, in them and in INSTALL.sh (INSTALL.ps1):              #
+# blocks between "BEGIN smspp deps helpers" and "END smspp deps helpers",     #
+# which reads deps.tsv, and between "BEGIN smspp toolchain helpers" and "END  #
+# smspp toolchain helpers", which reads toolchains.tsv and packages.tsv, in   #
+# them and in INSTALL.sh (INSTALL.ps1). The tables are checked too: the       #
+# programs of each toolchain are records of packages.tsv, every external of   #
+# packaging/modules.py has a record, the modules and the installers that the  #
+# records name exist, the ports of the vcpkg column are those of vcpkg.json,  #
+# and each -without<Name> of INSTALL.ps1 is a dependency:                     #
 #                                                                             #
 #     ./installers check [--repo <umbrella>]                                  #
 #                                                                             #
@@ -22,6 +29,8 @@
 ###############################################################################
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
@@ -31,16 +40,125 @@ BEGIN = "BEGIN smspp installer helpers"
 END = "END smspp installer helpers"
 DEPS_BEGIN = "BEGIN smspp deps helpers"
 DEPS_END = "END smspp deps helpers"
+TC_BEGIN = "BEGIN smspp toolchain helpers"
+TC_END = "END smspp toolchain helpers"
+# the managers whose installers are the .sh, and the one whose are the .ps1
+SH_MANAGERS = ("apt", "msys2", "brew")
+PS1_MANAGERS = ("vcpkg",)
 
 
-def calls(text):
-    """The (module, script) pairs of the calls of the installers."""
-    found = re.findall(
-        r"run_module_installer\s+(\w+)\s+(install_\w+\.sh)", text)
-    found += re.findall(
-        r"Invoke-ModuleInstaller\s+-Module\s+(\w+)\s+-Script\s+"
-        r"(install_\w+\.ps1)", text)
-    return sorted(set(found))
+def table(path):
+    """The records of a table of the umbrella (deps.tsv, toolchains.tsv,
+    packages.tsv), each a dict from the names of its fields, which are
+    those of its line "# name ..." (or "# key ...")."""
+    with open(path) as f:
+        text = re.sub(r"\\\n\s*", " ", f.read())
+    fields, records = None, []
+    for line in text.split("\n"):
+        f = line.split()
+        if not f:
+            continue
+        if f[0] == "#":
+            # the line of the names of the fields, which is no line of the
+            # box of the head
+            if fields is None and f[1:2] in (["name"], ["key"]) and \
+                    f[-1] != "#":
+                fields = f[1:]
+            continue
+        if f[0].startswith("#"):
+            continue
+        if fields is None or len(f) != len(fields):
+            sys.exit(f"{path}: {f[0]} has {len(f)} fields, not "
+                     f"{len(fields or [])}")
+        records.append(dict(zip(fields, f)))
+    return records
+
+
+def calls(packages):
+    """The (module, script) pairs of the installers that the records of
+    packages.tsv name (@<Module>/<what>[:<backend>])."""
+    found = set()
+    for r in packages:
+        for managers, ext in ((SH_MANAGERS, "sh"), (PS1_MANAGERS, "ps1")):
+            for m in managers:
+                g = re.match(r"^@(\w[\w+]*)/(\w+)(:\w+)?$", r[m])
+                if g:
+                    found.add((g.group(1), f"install_{g.group(2)}.{ext}"))
+    return sorted(found)
+
+
+def check_tables(repo, toolchains, packages):
+    """What is wrong in the tables, as a list of messages."""
+    bad = []
+    names = {r["name"]: r for r in packages}
+    roles = ("tool", "core", "dep", "opt")
+    managers = [k for k in packages[0] if k not in
+                ("name", "role", "modules", "dir", "windir")]
+    with open(os.path.join(repo, ".gitmodules")) as f:
+        submodules = set(re.findall(r"^\s*path\s*=\s*(\S+)", f.read(),
+                                    re.M))
+    for t in toolchains:
+        if t["manager"] not in managers + ["-"]:
+            bad.append(f"toolchains.tsv: {t['key']}: no manager "
+                       f"{t['manager']} in packages.tsv")
+        for p in t["tools"].split(","):
+            if names.get(p, {}).get("role") != "tool":
+                bad.append(f"toolchains.tsv: {t['key']}: {p} is no tool "
+                           f"of packages.tsv")
+    for r in packages:
+        if r["role"] not in roles:
+            bad.append(f"packages.tsv: {r['name']}: no role {r['role']}")
+        for m in r["modules"].split(","):
+            if m != "-" and m not in submodules:
+                bad.append(f"packages.tsv: {r['name']}: no module {m}")
+        for k in managers:
+            g = re.match(r"^@([^/:]+)/", r[k])
+            if g and g.group(1) not in submodules:
+                bad.append(f"packages.tsv: {r['name']}: no module "
+                           f"{g.group(1)} in {k}")
+    # the externals of packaging/modules.py
+    sys.path.insert(0, os.path.join(repo, "packaging"))
+    sys.dont_write_bytecode = True
+    import modules as M
+    for m in M.MODULES:
+        for e in m[3] + m[4]:
+            if e not in names:
+                bad.append(f"packages.tsv: no record of {e}, an external "
+                           f"of {m[0]} in packaging/modules.py")
+    # the ports of vcpkg.json
+    with open(os.path.join(repo, "vcpkg.json")) as f:
+        manifest = json.load(f)
+    deps = manifest.get("dependencies", [])
+    for feat in manifest.get("features", {}).values():
+        deps += feat.get("dependencies", [])
+    ports = {d if isinstance(d, str) else d["name"] for d in deps}
+    listed = set()
+    for r in packages:
+        e = r["vcpkg"]
+        if e in ("-", "+") or e.startswith("@"):
+            continue
+        for p in e.split(","):
+            if p.endswith("*"):
+                listed |= {q for q in ports if q.startswith(p[:-1])}
+            else:
+                listed.add(p)
+    for p in sorted(ports - listed):
+        bad.append(f"vcpkg.json: the port {p} is in no record of "
+                   f"packages.tsv")
+    for p in sorted(listed - ports):
+        bad.append(f"packages.tsv: the port {p} is not in vcpkg.json")
+    # the switches of INSTALL.ps1
+    with open(os.path.join(repo, "INSTALL.ps1")) as f:
+        text = f.read()
+    param = re.search(r"^param\((.*?)^\)", text, re.S | re.M).group(1)
+    lower = {n.lower(): n for n in names}
+    for w, n in re.findall(r"\[switch\]\$(without|with)(\w+)", param):
+        if n.lower() in ("smspp", "defenderexclusions", "experiments"):
+            continue
+        role = names.get(lower.get(n.lower(), ""), {}).get("role")
+        if role != ("dep" if w == "without" else "opt"):
+            bad.append(f"INSTALL.ps1: -{w}{n} is no option of packages.tsv")
+    return bad
 
 
 def pinned(repo, module):
@@ -63,18 +181,26 @@ def main():
     parser.add_argument("--repo", default=".")
     args = parser.parse_args()
 
-    scripts = ""
+    toolchains = table(f"{args.repo}/toolchains.tsv")
+    packages = table(f"{args.repo}/packages.tsv")
+    bad = check_tables(args.repo, toolchains, packages)
+    for b in bad:
+        print(b)
+    ok = not bad
+
     deps = {}  # language -> [(where, block of the deps helpers)]
+    tcs = {}   # language -> [(where, block of the toolchain helpers)]
     for name in ("INSTALL.sh", "INSTALL.ps1"):
         with open(f"{args.repo}/{name}") as f:
             text = f.read()
-        scripts += text
-        deps.setdefault(name.rsplit(".", 1)[1], []).append(
+        lang = name.rsplit(".", 1)[1]
+        deps.setdefault(lang, []).append(
             (name, helpers(text, DEPS_BEGIN, DEPS_END)))
+        tcs.setdefault(lang, []).append(
+            (name, helpers(text, TC_BEGIN, TC_END)))
 
     blocks = {}  # language -> [(where, block)]
-    ok = True
-    for module, script in calls(scripts):
+    for module, script in calls(packages):
         sha = pinned(args.repo, module)
         url = (f"https://gitlab.com/smspp/{module.lower()}/-/raw/{sha}/"
                f"tools/{script}")
@@ -82,26 +208,31 @@ def main():
             text = r.read().decode()
         block = helpers(text)
         where = f"{module}/tools/{script} at {sha[:8]}"
-        deps[script.rsplit(".", 1)[1]].append(
-            (where, helpers(text, DEPS_BEGIN, DEPS_END)))
+        lang = script.rsplit(".", 1)[1]
+        deps[lang].append((where, helpers(text, DEPS_BEGIN, DEPS_END)))
+        # an installer that has no block of the toolchain helpers yet
+        tc = helpers(text, TC_BEGIN, TC_END)
+        if tc is not None:
+            tcs[lang].append((where, tc))
         if block is None:
             print(f"{where}: no block of helpers")
             ok = False
             continue
-        blocks.setdefault(script.rsplit(".", 1)[1], []).append((where, block))
+        blocks.setdefault(lang, []).append((where, block))
 
-    # the helpers of deps.tsv, the same in INSTALL.sh (INSTALL.ps1) and in
-    # every installer of the same language
-    for lang, found in sorted(deps.items()):
-        first_where, first = found[0]
-        for where, block in found:
-            if block is None:
-                print(f"{where}: no block of the helpers of deps.tsv")
-                ok = False
-            elif block != first:
-                print(f"{where}: the helpers of deps.tsv differ from "
-                      f"{first_where}")
-                ok = False
+    # the helpers of deps.tsv and those of the toolchains, the same in
+    # INSTALL.sh (INSTALL.ps1) and in every installer of the same language
+    for what, found_all in (("deps.tsv", deps), ("the toolchains", tcs)):
+        for lang, found in sorted(found_all.items()):
+            first_where, first = found[0]
+            for where, block in found:
+                if block is None:
+                    print(f"{where}: no block of the helpers of {what}")
+                    ok = False
+                elif block != first:
+                    print(f"{where}: the helpers of {what} differ from "
+                          f"{first_where}")
+                    ok = False
 
     for lang, found in sorted(blocks.items()):
         first_where, first = found[0]

@@ -290,7 +290,8 @@ be proposed first, by themselves.
 left to the hand. An external is named in `modules.py` by an abstract name
 (e.g., `highs` or `stopt`), which goes into the required or the optional
 list of the row; a new one is mapped to its package in each channel, i.e.,
-in `ARCH` and `MSYS2` of `gen_recipes.py` and in the table of the externals
+in its record of `packages.tsv` of the umbrella, whose columns `aur` and
+`msys2` `gen_recipes.py` reads, and in the table of the externals
 of `conan/smspp/conanfile.py`, `spack/.../smspp/package.py`,
 `nix/package.nix` and `xmake/packages/s/smspp/xmake.lua` (and in
 `CMAKE_NAME` and `ROOT_VAR` of `modules.py` when a Find module of SMS++ looks

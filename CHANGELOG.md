@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `toolchains.tsv`, the toolchains with which the scripts build (the
+  compilers, the generator of CMake, whether the C++20 modules are built,
+  the package manager of the libraries and the programs installed first),
+  and `packages.tsv`, how each package manager gives each dependency (its
+  packages, the installer of the module that installs it, or none, and
+  then the modules that are turned off), which `INSTALL.sh`, `INSTALL.ps1`
+  and `packaging/gen_recipes.py` (for the AUR and MSYS2) read in place of
+  their own lists, by helpers that `./installers check` keeps the same in
+  the two scripts and checks against `vcpkg.json` and
+  `packaging/modules.py`; `--dry-run` (`-dryRun`) prints what a run would
+  install and how it would configure SMS++, `--help` (`-help`) the options,
+  and the job `installers-plan` compares the dry runs of every toolchain
+  with the plans of `ci/plans`
+
 - `deps.tsv`, the third-party sources of SMS++, one record each with its
   repository, its files, how its latest version is found, the cap of its
   version where a newer major one breaks SMS++ and a fallback: `INSTALL.sh`,
@@ -141,6 +155,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `packaging/README.md` and chapter 2 of the manual say so
 
 ### Changed
+
+- `INSTALL.sh` refuses an argument that is none of its options, and a
+  `--without-<name>` whose dependency `packages.tsv` does not have, which
+  it ignored; the option of abLEMON is `--without-ablemon`, its abstract
+  name, `--without-lemon` being still accepted; the comment-based help of
+  `INSTALL.ps1`, whose keywords `Get-Help` did not take, is read by it
 
 - the job `nightly:modules` builds with `-Werror=overloaded-virtual`, so
   that it fails on a class that redefines some of the overloads of a virtual

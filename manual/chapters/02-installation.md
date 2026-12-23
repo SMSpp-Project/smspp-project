@@ -132,11 +132,20 @@ and install the dependencies in default locations. The first is
 (Debian, Ubuntu and their derivatives, and macOS), which accepts
 `--without-<dependency>` flags (`--without-cplex`, `--without-gurobi`,
 `--without-mosek`, `--without-scip`, `--without-highs`,
-`--without-stopt`, `--without-torch`, `--without-lemon`,
+`--without-stopt`, `--without-torch`, `--without-ablemon`,
 `--without-flatzinc`, `--without-fastdownward`, `--without-smspp`, and
 so on). The second is `INSTALL.ps1` (Windows), which accepts the
 corresponding `-without<Dependency>` switches (`-withoutCplex`,
 `-withoutGurobi`, `-withoutSCIP`, `-withoutSMSpp` and a few others).
+Both refuse an argument that is none of their options, print them with
+`--help` (`-help`), and with `--dry-run` (`-dryRun`) print what they
+would install and how they would configure SMS++, installing nothing
+(since SMS++ 0.9.0). What changes from a toolchain to another (the
+compilers, the generator of CMake, the package manager of the libraries)
+is a record of `toolchains.tsv`, and how each manager gives each
+dependency (its packages, or the installer of the module that installs
+it) is a record of `packages.tsv`, which also names the modules that are
+turned off when the dependency is not installed, both in the umbrella.
 On Windows, most of the open-source dependencies come from vcpkg and
 have no switch, HiGHS among them, which vcpkg builds with its HiPO
 interior point solver (and hence with OpenBLAS), as the installer of

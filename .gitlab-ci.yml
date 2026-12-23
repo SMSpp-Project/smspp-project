@@ -41,9 +41,11 @@ changelog:
     - ./changelog check --repo .
 
 # The installers of the dependencies that the modules install themselves,
-# called by INSTALL.sh and INSTALL.ps1: the block of helpers that each one
-# carries is the same in all of them, read at the commits the umbrella pins
-# [see ./installers]. It needs no clone of the submodules.
+# called by INSTALL.sh and INSTALL.ps1 as packages.tsv says: the blocks of
+# helpers that each one carries are the same in all of them, read at the
+# commits the umbrella pins, and the tables agree with vcpkg.json and
+# packaging/modules.py [see ./installers]. It needs no clone of the
+# submodules.
 installers:
   stage: check
   image: alpine
@@ -58,6 +60,24 @@ installers:
     - apk add --no-cache git python3
   script:
     - ./installers check --repo .
+
+# What INSTALL.sh and INSTALL.ps1 would install, and how they would
+# configure SMS++, for each toolchain of toolchains.tsv on the system it
+# names, by their dry runs, which have to give the plans of ci/plans [see
+# ci/installers-plan]: nothing is installed, so that it takes seconds.
+installers-plan:
+  stage: check
+  image: mcr.microsoft.com/powershell:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $SMSPP_MODULE
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  before_script: []
+  script:
+    - ci/installers-plan
 
 # The pins of the sources of third parties that the build fetches (FastFlow,
 # RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases and the

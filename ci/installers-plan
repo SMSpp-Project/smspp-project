@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+
+###############################################################################
+#                              installers-plan                                #
+#                                                                             #
+# Runs INSTALL.sh --dry-run and INSTALL.ps1 -dryRun for each toolchain of     #
+# toolchains.tsv on the system it names (SMSPP_OS, and on Linux SMSPP_DISTRO, #
+# stand for those of the machine), and for some options, and compares what    #
+# each prints with the plan of ci/plans/<case>.txt: a change of the tables or #
+# of the scripts that changes what is installed, or how SMS++ is configured,  #
+# shows as a difference there. It runs as root, from the directory of the     #
+# umbrella, with pwsh for INSTALL.ps1:                                        #
+#                                                                             #
+#     ci/installers-plan            # compares, exits with 1 on a difference  #
+#     ci/installers-plan --update   # writes the plans anew                   #
+#                                                                             #
+# Each case also says what an option that the scripts refuse gives.           #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+###############################################################################
+
+set -u
+
+update=0
+[ "${1:-}" = "--update" ] && update=1
+
+export MAX_JOBS=4
+export ProgramFiles='C:\Program Files'
+root=/opt/smspp-plan
+rc=0
+
+# The case $1: the command after it, whose output (and exit code) is
+# compared with ci/plans/$1.txt
+plan() {
+  local name=$1 out
+  shift
+  out=$("$@" 2>&1; echo "exit code: $?")
+  # the colours of the errors of pwsh
+  out=$(printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g')
+  if [ "$update" -eq 1 ]; then
+    printf '%s\n' "$out" > "ci/plans/${name}.txt"
+  elif ! diff -u "ci/plans/${name}.txt" <(printf '%s\n' "$out"); then
+    echo "${name}: the plan differs from ci/plans/${name}.txt"
+    rc=1
+  else
+    echo "${name}: as planned"
+  fi
+}
+
+sh_plan() {
+  env SMSPP_OS="$1" SMSPP_DISTRO="${2:-}" bash INSTALL.sh --dry-run \
+      --install-root="$root" "${@:3}"
+}
+
+ps1_plan() {
+  env SMSPP_OS=windows pwsh -NoProfile -File INSTALL.ps1 -dryRun "$@"
+}
+
+plan gcc sh_plan linux ubuntu
+plan gcc-without sh_plan linux debian --without-stopt --without-lemon \
+     --without-cplex --with-permon --with-experiments
+plan appleclang sh_plan macos "" --without-torch --without-smspp
+plan msvc ps1_plan
+plan msvc-without ps1_plan -withoutCplex -withoutGurobi -withoutSMSpp
+plan sh-unknown sh_plan linux ubuntu --without-scipp
+plan sh-unknown-option sh_plan linux ubuntu --bogus
+plan ps1-unknown ps1_plan --without-scip
+exit "$rc"

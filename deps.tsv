@@ -6,10 +6,10 @@
 # .ps1) download, which they read by dep_version and dep_url (Get-DepVersion  #
 # and Get-DepUrl) of their helpers, and what the build, the vcpkg registry    #
 # and the recipes of packaging/ fetch, whose pins packaging/third_party.py    #
-# checks against the fallbacks here and moves with them. An installer takes  #
-# the latest release at run time, and the fallback when the latest cannot be #
-# read (no network, a refused request) or has no file for the system; a      #
-# source with no release is taken at the commit of its fallback. The fields  #
+# checks against the fallbacks here and moves with them. An installer takes   #
+# the latest release at run time, and the fallback when the latest cannot be  #
+# read (no network, a refused request) or has no file for the system; a       #
+# source with no release is taken at the commit of its fallback. The fields   #
 # of a record are separated by blanks ("-" for an empty one), and a record    #
 # goes on in the next line when it ends with "\":                             #
 #                                                                             #

@@ -2,76 +2,65 @@
 
 # ------------------------------------------------------------------------------
 # SYNOPSIS
-#     This script installs SMS++ and all its dependencies on Unix-based systems.
+#     INSTALL.sh [--install-root=<dir>] [--cplex-installer=<file>]
+#                [--without-<dependency>]... [--with-<dependency>]...
+#                [--without-smspp] [--with-experiments] [--dry-run] [--help]
+#
+#     Installs SMS++ and all its dependencies on Linux (Debian, Ubuntu and
+#     their derivatives) and macOS: it clones the smspp-project repositories,
+#     if they are not there, and builds and installs them.
+#
+# OPTIONS
+#     --install-root=<dir>     where the dependencies and SMS++ (in
+#                              <dir>/smspp-project) are installed; by default
+#                              /opt (with sudo) or $HOME on Linux, /Library
+#                              (with sudo) or $HOME on macOS
+#     --cplex-installer=<file> the installer of IBM ILOG CPLEX Optimization
+#                              Studio, which is never downloaded
+#     --without-<dependency>   skips a dependency, one of those that --help
+#                              lists after this text
+#     --with-<dependency>      installs a dependency that is not installed
+#                              otherwise, i.e., PERMON (and PETSc, which is
+#                              large and is built from its sources)
+#     --without-smspp          installs the dependencies only
+#     --with-experiments       also fetches and builds the private submodule
+#                              experiments, which needs access to its
+#                              repository; without it the script never
+#                              touches that submodule
+#     --dry-run                prints what the script would install and how
+#                              it would configure SMS++, and stops
+#     --help                   prints this text and stops
+#
+#     --without-lemon (the old name of --without-ablemon), --with-quadprog
+#     (quadprog is installed by default) and --without-coinor (nothing
+#     needs COIN-OR) are accepted for the scripts that pass them. An
+#     argument that is none of these stops the script. MAX_JOBS in the
+#     environment is the number of parallel jobs of the builds (by default
+#     the processors, as many as the memory allows).
 #
 # DESCRIPTION
-#     This script performs the installation of SMS++ and all its dependencies
-#     on Unix-based systems. If not already present, it clones the smspp-project
-#     repositories, then builds and installs them.
-#
-#     You can use the `--install-root=<your-custom-path>` option to specify your custom installation root.
-#     You can use the `--cplex-installer=<path-to-installer>` option to point to your own CPLEX installer.
-#     You can use the `--without-cplex` option to skip the installation of CPLEX.
-#     You can use the `--without-gurobi` option to skip the installation of Gurobi.
-#     You can use the `--without-mosek` option to skip the installation of MOSEK.
-#     You can use the `--without-scip` option to skip the installation of SCIP.
-#     You can use the `--without-highs` option to skip the installation of HiGHS.
-#     You can use the `--without-pips` option to skip the installation of PIPS-IPM++.
-#     You can use the `--without-daqp` option to skip the installation of DAQP.
-#     You can use the `--without-qpoases` option to skip the installation of qpOASES.
-#     You can use the `--without-proxsuite` option to skip the installation of ProxSuite.
-#     You can use the `--without-piqp` option to skip the installation of PIQP.
-#     You can use the `--without-osqp` option to skip the installation of OSQP.
-#     You can use the `--without-qpmad` option to skip the installation of qpmad.
-#     You can use the `--without-hpipm` option to skip the installation of HPIPM.
-#     You can use the `--with-permon` option to install PERMON (and PETSc,
-#     which is large and is built from its sources), which is not installed
-#     otherwise.
-#     You can use the `--without-quadprog` option to skip the installation of
-#     quadprog, which is under the GPL, so that a MILPSolver built with it is
-#     too.
-#     You can use the `--without-clarabel` option to skip the installation of
-#     Clarabel, whose C interface is built with the Rust toolchain (cargo).
-#     You can use the `--without-stopt` option to skip the installation of StOpt.
-#     You can use the `--without-torch` option to skip the installation of Torch.
-#     You can use the `--without-lemon` option to skip the installation of
-#     abLEMON, the maintained fork of LEMON.
-#     You can use the `--without-libsvm` option to skip the installation of LIBSVM.
-#     You can use the `--without-liblinear` option to skip the installation of LIBLINEAR.
-#     You can use the `--without-cadical` option to skip the installation of CaDiCaL.
-#     You can use the `--without-minisat` option to skip the installation of MiniSat.
-#     You can use the `--without-record` option to skip the installation of RECORD.
-#     You can use the `--without-flatzinc` option to skip the installation of
-#     the FlatZinc backend (the MiniZinc bundle) used by FlatZincCSPSolver.
-#     You can use the `--without-fastdownward` option to skip the installation
-#     of the planner Fast Downward used by FastDownwardSolver.
-#     You can use the `--without-smspp` option to skip the installation of SMS++.
-#     You can use the `--with-experiments` option to also fetch and build the
-#     private experiments submodule, which needs access to its repository;
-#     without it the script never touches that submodule.
-#
-#     Skipping a dependency that an SMS++ module hard-requires automatically
-#     disables that module when building SMS++, so configuration does not fail
-#     looking for a missing library: --without-stopt disables SDDPBlock
-#     (and the tools that solve one), --without-lemon disables
-#     MCFLemonSolver, and --without-pips disables PIPSMILPSolver. CaDiCaL
-#     and MiniSat are optional for SATBlock, which builds the SAT solvers it finds, and RECORD is
-#     optional for BinaryKnapsackBlock, which builds RECORDBinaryKnapsackSolver
-#     if it finds it. COMBO, which BinaryKnapsackBlock can also use, is for
-#     academic or non-commercial use only and is not installed: whoever has
-#     its combo.c and combo.h gives their directory as COMBO_ROOT. CSPBlock
-#     still builds without the FlatZinc backend: only solving a CSPBlock through
-#     an external solver (FlatZincCSPSolver) needs it, so --without-flatzinc
-#     skips it without disabling CSPBlock; the same holds for PlanningBlock
-#     and Fast Downward, which only FastDownwardSolver runs, so that
-#     --without-fastdownward does not disable PlanningBlock.
-#     These two dependencies, the backends of MILPSolver but CPLEX (Gurobi
-#     among them), CaDiCaL and MiniSat, RECORD, StOpt and abLEMON are
-#     installed by their modules, by the installers in the tools of CSPBlock,
-#     PlanningBlock, MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock
-#     and MCFLemonSolver [see run_module_installer], taken from the clone of
+#     The toolchain (the compilers, the generator of CMake, and the package
+#     manager of the libraries) is a record of toolchains.tsv, and how each
+#     dependency is installed with that manager is a record of packages.tsv,
+#     both next to this script: the manager installs those it has, and the
+#     installers in the tools of the modules (CSPBlock, PlanningBlock,
+#     MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock, MCFLemonSolver)
+#     install the others [see run_module_installer], taken from the clone of
 #     SMS++, which is made before them, or from the develop of the modules
-#     with --without-smspp.
+#     with --without-smspp; CPLEX and Torch are installed by this script.
+#
+#     Skipping a dependency that an SMS++ module needs disables that module,
+#     as packages.tsv says, so that its configuration does not fail looking
+#     for a missing library (e.g., --without-stopt disables SDDPBlock,
+#     --without-ablemon MCFLemonSolver), while a module that uses one only
+#     if it finds it does without it: the back-ends of MILPSolver, CaDiCaL
+#     and MiniSat of SATBlock, RECORD of BinaryKnapsackBlock, the MiniZinc
+#     bundle of the FlatZincCSPSolver of CSPBlock, and Fast Downward of the
+#     FastDownwardSolver of PlanningBlock. quadprog is under the GPL, so that
+#     a MILPSolver built with it is too. COMBO, which BinaryKnapsackBlock can
+#     also use, is for academic or non-commercial use only and is not
+#     installed: whoever has its combo.c and combo.h gives their directory as
+#     COMBO_ROOT.
 #
 # AUTHOR
 #     Donato Meoli
@@ -85,13 +74,9 @@
 #
 #     Using `curl`:
 #
-#         If you want to install SMS++ with all dependencies:
-#
 #             curl -s https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh | sudo bash -s -- --install-root=<your-custom-path> --without-<some-dependency>
 #
 #     Using `wget`:
-#
-#         If you want to install SMS++ with all dependencies:
 #
 #             wget -qO- https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh | sudo bash -s -- --install-root=<your-custom-path> --without-<some-dependency>
 #
@@ -334,6 +319,170 @@ dep_version() {
 }
 # ----- END smspp deps helpers ---------------------------------------------- #
 
+# ----- BEGIN smspp toolchain helpers --------------------------------------- #
+# The same in INSTALL.sh and in every tools/install_*.sh of the modules of    #
+# SMS++, as the CI of the umbrella checks: the fields of a toolchain, and the #
+# packages that give a dependency with a package manager, read from           #
+# toolchains.tsv and packages.tsv of the umbrella [see their heads].          #
+# --------------------------------------------------------------------------- #
+
+# toolchains.tsv and packages.tsv: $SMSPP_TOOLCHAINS and $SMSPP_PACKAGES,
+# those of the checkout that this script is in, or those of the develop of
+# the umbrella, downloaded
+for smspp_t in TOOLCHAINS PACKAGES; do
+  smspp_v="SMSPP_${smspp_t}"
+  smspp_n="$(echo "$smspp_t" | tr '[:upper:]' '[:lower:]').tsv"
+  if [ -z "${!smspp_v:-}" ] || [ ! -f "${!smspp_v:-}" ]; then
+    printf -v "$smspp_v" '%s' ""
+    smspp_here=$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2> /dev/null && pwd)
+    for smspp_f in "${smspp_here}/${smspp_n}" "${smspp_here}/../../${smspp_n}"
+    do
+      if [ -f "$smspp_f" ]; then
+        printf -v "$smspp_v" '%s' \
+               "$(cd "$(dirname "$smspp_f")" && pwd)/${smspp_n}"
+        break
+      fi
+    done
+    if [ -z "${!smspp_v}" ]; then
+      smspp_f=$(mktemp)
+      if curl -fsL -o "$smspp_f" \
+              "https://gitlab.com/smspp/smspp-project/-/raw/develop/${smspp_n}"
+      then
+        printf -v "$smspp_v" '%s' "$smspp_f"
+      else
+        rm -f "$smspp_f"
+      fi
+    fi
+    export "${smspp_v?}"
+  fi
+done
+
+# The field $3 (a number) of the record $2 of the table $1, nothing if it is
+# "-"; with $2 empty, the field $3 of every record whose field $4 is one of
+# the words $5 separated by "|"
+tc_record() {
+  [ -n "$1" ] && [ -f "$1" ] || return 0
+  awk -v d="$2" -v n="$3" -v k="${4:-0}" -v w="${5:-}" '
+    sub( /\\$/ , "" ) { line = line $0 " " ; next }
+    { $0 = line $0 ; line = "" }
+    /^[[:space:]]*(#|$)/ { next }
+    d == "" { if( $k ~ "^(" w ")$" ) print $n ; next }
+    $1 == d { if( $n != "-" ) print $n ; exit }' "$1"
+}
+
+# The field $2 (key, os, manager, cc, cxx, generator, modules, bootstrap or
+# tools) of the toolchain $1 of toolchains.tsv, nothing if it is "-"
+tc_field() {
+  local n
+  case "$2" in
+    key) n=1 ;; os) n=2 ;; manager) n=3 ;; cc) n=4 ;; cxx) n=5 ;;
+    generator) n=6 ;; modules) n=7 ;; bootstrap) n=8 ;; tools) n=9 ;;
+    *) return 1 ;;
+  esac
+  tc_record "${SMSPP_TOOLCHAINS:-}" "$1" "$n"
+}
+
+# The toolchains of the system $1 (linux, macos or windows), its default
+# first
+tc_keys() {
+  tc_record "${SMSPP_TOOLCHAINS:-}" "" 1 2 "$1"
+}
+
+# The field $2 (name, role, modules, dir, windir, or a manager: apt, aur,
+# msys2, brew, choco, vcpkg) of the dependency $1 of packages.tsv, nothing
+# if it is "-"
+pkg_field() {
+  local n
+  case "$2" in
+    name) n=1 ;; role) n=2 ;; apt) n=3 ;; aur) n=4 ;; msys2) n=5 ;;
+    brew) n=6 ;; choco) n=7 ;; vcpkg) n=8 ;; modules) n=9 ;; dir) n=10 ;;
+    windir) n=11 ;;
+    *) return 1 ;;
+  esac
+  tc_record "${SMSPP_PACKAGES:-}" "$1" "$n"
+}
+
+# The dependencies of the role $1 (tool, core, dep or opt, or some of them
+# separated by "|") of packages.tsv, in the order of its records
+pkg_names() {
+  tc_record "${SMSPP_PACKAGES:-}" "" 1 2 "$1"
+}
+
+# What the manager $2 gives of the dependency $1: the names of its packages
+# separated by ",", + if nothing is to be installed, @<Module>/<what>
+# [:<backend>] if an installer installs it, @cplex or @torch, and nothing if
+# it is not available [see packages.tsv]
+pkg_name() {
+  pkg_field "$1" "$2"
+}
+
+# The packages that the manager $1 installs for the dependencies $2, $3,
+# ..., one per line: those that an installer installs, and those that the
+# manager does not have, are left out, and on msys2 each has the prefix of
+# the environment
+pkg_list() {
+  local m=$1 d p
+  shift
+  for d in "$@"; do
+    p=$(pkg_name "$d" "$m")
+    case "$p" in
+      "" | + | @*) continue ;;
+    esac
+    for p in ${p//,/ }; do
+      if [ "$m" = msys2 ]; then
+        p="${MINGW_PACKAGE_PREFIX:-}-${p}"
+      fi
+      echo "$p"
+    done
+  done
+}
+
+# Installs by the manager $1 the packages of the dependencies $2, $3, ...
+# [see pkg_list], as root by sudo where the manager is that of the system
+# and this script does not run as root
+pkg_install() {
+  local m=$1 p pkgs=() sudo=""
+  shift
+  while IFS= read -r p; do
+    pkgs+=( "$p" )
+  done < <(pkg_list "$m" "$@")
+  [ "${#pkgs[@]}" -gt 0 ] || return 0
+  if [ "$m" = apt ] && [ "$(id -u)" -ne 0 ]; then
+    sudo="sudo"
+  fi
+  case "$m" in
+    apt)
+      if [ -z "${smspp_apt_updated:-}" ]; then
+        $sudo apt-get update -q
+        smspp_apt_updated=1
+      fi
+      $sudo apt-get install -y -q "${pkgs[@]}"
+      ;;
+    msys2) pacman -S --needed --noconfirm "${pkgs[@]}" ;;
+    brew) brew install "${pkgs[@]}" ;;
+    *)
+      echo "pkg_install: $m is not a manager that installs packages" >&2
+      return 1
+      ;;
+  esac
+}
+
+# The arguments of CMake, one per line, that make it build with the
+# toolchain $1: its generator and its compilers [see toolchains.tsv]
+tc_cmake_args() {
+  local g c
+  g=$(tc_field "$1" generator)
+  case "$g" in
+    "" | vs*) ;;
+    *) printf '%s\n' -G "$g" ;;
+  esac
+  c=$(tc_field "$1" cc)
+  [ -z "$c" ] || echo "-DCMAKE_C_COMPILER=$c"
+  c=$(tc_field "$1" cxx)
+  [ -z "$c" ] || echo "-DCMAKE_CXX_COMPILER=$c"
+}
+# ----- END smspp toolchain helpers ----------------------------------------- #
+
 # Resolve where a dependency lives: reuse an existing install under the
 # default system root (DEFAULT_ROOT, set on Linux only) if present, otherwise
 # install it under the writable INSTALL_ROOT. With an explicit --install-root
@@ -473,84 +622,85 @@ run_module_installer() {
   return "$rc"
 }
 
-# The backends of MILPSolver that its installer installs, in the order in
-# which they are installed: the variable of the option that skips one, the
-# name of the backend, and the directory under the installation root
-milp_backends=(
-  "install_gurobi     gurobi     gurobi"
-  "install_mosek      mosek      mosek"
-  "install_scip       scip       scip"
-  "install_highs      highs      HiGHS"
-  "install_daqp       daqp       daqp"
-  "install_qpoases    qpoases    qpOASES"
-  "install_proxsuite  proxsuite  proxsuite"
-  "install_piqp       piqp       piqp"
-  "install_osqp       osqp       osqp"
-  "install_qpmad      qpmad      qpmad"
-  "install_hpipm      hpipm      hpipm"
-  "install_permon     permon     permon"
-  "install_quadprog   quadprog   quadprog"
-  "install_clarabel   clarabel   clarabel"
-  "install_pips       pips       pips-ipmpp"
-)
+# The installers of the modules that this run calls, one per line, in the
+# order of packages.tsv: the dependency, the module, the installer
+# (install_<what>.sh), the backend (or -) and the prefix, for each
+# dependency that the manager $MANAGER does not give but that an installer
+# of a module installs, as its record says (@<Module>/<what>[:<backend>]),
+# and that is not skipped
+module_installers() {
+  local d e what backend
+  for d in $(pkg_names "dep|opt"); do
+    e=$(pkg_name "$d" "$MANAGER")
+    case "$e" in
+      @cplex | @torch) continue ;;
+      @*/*) ;;
+      *) continue ;;
+    esac
+    is_installed "$d" || continue
+    e=${e#@}
+    what=${e#*/}
+    backend=-
+    case "$what" in
+      *:*) backend=${what#*:} ; what=${what%%:*} ;;
+    esac
+    echo "$d ${e%%/*} install_${what}.sh $backend" \
+         "$(resolve_dep_root "$(pkg_field "$d" dir)")"
+  done
+}
+
+# Whether the dependency $1 is to be installed, i.e., it is not skipped by
+# its option [see the options], its variable install_<name> being 1
+is_installed() {
+  local v="install_$1"
+  [ "${!v:-0}" -eq 1 ]
+}
 
 # Install the dependencies that a module installs itself, by the installer in
-# its tools: the backends of MILPSolver but CPLEX, the SAT solvers of
-# SATBlock (CaDiCaL, MiniSat), RECORD of BinaryKnapsackBlock, StOpt of
-# SDDPBlock and abLEMON of MCFLemonSolver (the variable of the prefix of
-# each, e.g., HiGHS_ROOT, is set from its env-file, for the makefile-paths
-# and the flags of CMake below), the MiniZinc bundle that the
-# FlatZincCSPSolver of CSPBlock runs, and the planner Fast Downward that the
-# FastDownwardSolver of PlanningBlock runs, which builds its LP heuristics if
-# it finds CPLEX (installed before). They are installed last, since their
-# installers are taken from the clone of SMS++ that fetch_smspp makes first,
-# and no dependency installed before them needs them.
+# its tools [see module_installers]: the backends of MILPSolver but CPLEX,
+# the SAT solvers of SATBlock (CaDiCaL, MiniSat), RECORD of
+# BinaryKnapsackBlock, StOpt of SDDPBlock and abLEMON of MCFLemonSolver (the
+# variable of the prefix of each, e.g., HiGHS_ROOT, is set from its
+# env-file, for the makefile-paths and the flags of CMake below), the
+# MiniZinc bundle that the FlatZincCSPSolver of CSPBlock runs, and the
+# planner Fast Downward that the FastDownwardSolver of PlanningBlock runs,
+# which builds its LP heuristics if it finds CPLEX (installed before). They
+# are installed last, since their installers are taken from the clone of
+# SMS++ that fetch_smspp makes first, and no dependency installed before
+# them needs them.
 install_module_deps() {
-  local row flag backend dir
+  local d module script backend prefix args
   if [ "$install_smspp" -eq 1 ]; then
     fetch_smspp
   fi
-  for row in "${milp_backends[@]}"; do
-    read -r flag backend dir <<< "$row"
-    if [ "${!flag}" -eq 1 ]; then
-      run_module_installer MILPSolver install_milp_backends.sh \
-                           --backend="$backend" \
-                           --prefix="$(resolve_dep_root "$dir")"
+  if [ -n "${CPLEX_ROOT:-}" ] && [ -d "${CPLEX_ROOT}/cplex" ]; then
+    export cplex_DIR="${CPLEX_ROOT}/cplex"
+  fi
+  # the installers read from the standard input of this script, not from the
+  # list
+  while read -r d module script backend prefix <&3; do
+    echo "Installing ${d} by the installer of ${module}..."
+    args=( --prefix="$prefix" )
+    if [ "$backend" != - ]; then
+      args+=( --backend="$backend" )
+    fi
+    run_module_installer "$module" "$script" "${args[@]}"
+  done 3< <(module_installers)
+}
+
+# The dependencies whose packages the manager of the toolchain installs
+# [see pkg_list]: the programs of the toolchain (its tools), those of the
+# core, and those of the others that are not skipped
+system_deps() {
+  local d
+  tc_field "$TOOLCHAIN" tools | tr ',' ' '
+  echo
+  pkg_names core
+  for d in $(pkg_names "dep|opt"); do
+    if is_installed "$d"; then
+      echo "$d"
     fi
   done
-  if [ "$install_cadical" -eq 1 ]; then
-    run_module_installer SATBlock install_sat_solvers.sh --backend=cadical \
-                         --prefix="$(resolve_dep_root cadical)"
-  fi
-  if [ "$install_minisat" -eq 1 ]; then
-    run_module_installer SATBlock install_sat_solvers.sh --backend=minisat \
-                         --prefix="$(resolve_dep_root minisat)"
-  fi
-  if [ "$install_record" -eq 1 ]; then
-    run_module_installer BinaryKnapsackBlock install_record.sh \
-                         --prefix="$(resolve_dep_root record)"
-  fi
-  if [ "$install_stopt" -eq 1 ]; then
-    run_module_installer SDDPBlock install_stopt.sh \
-                         --prefix="$(resolve_dep_root StOpt)"
-  fi
-  if [ "$install_lemon" -eq 1 ]; then
-    run_module_installer MCFLemonSolver install_ablemon.sh \
-                         --prefix="$(resolve_dep_root abLEMON)"
-  fi
-  if [ "$install_flatzinc" -eq 1 ]; then
-    echo "Installing the FlatZinc backend (the MiniZinc bundle)..."
-    run_module_installer CSPBlock install_flatzinc_backends.sh \
-                         --prefix="$(resolve_dep_root minizinc)"
-  fi
-  if [ "$install_fastdownward" -eq 1 ]; then
-    echo "Installing the planner Fast Downward..."
-    if [ -n "${CPLEX_ROOT:-}" ] && [ -d "${CPLEX_ROOT}/cplex" ]; then
-      export cplex_DIR="${CPLEX_ROOT}/cplex"
-    fi
-    run_module_installer PlanningBlock install_fast_downward.sh \
-                         --prefix="$(resolve_dep_root fast-downward)"
-  fi
 }
 
 # Function to install dependencies on Linux
@@ -560,40 +710,11 @@ install_on_linux() {
 
   echo "Starting the installation process on Linux..."
 
+  # The programs of the toolchain, the dependencies of the core and those
+  # that the manager gives [see system_deps]
   if [ "$HAS_SUDO" -eq 1 ]; then
-    # Update packages and install basic requirements
-    echo "Updating system and installing basic requirements..."
-    apt-get update -q
-    apt-get install -y -q build-essential clang cmake cmake-curses-gui git curl
-
-    # Install Boost libraries
-    echo "Installing Boost libraries..."
-    apt-get install -y -q libboost-dev
-
-    # Install OpenMP
-    echo "Installing OpenMP..."
-    apt-get install -y -q libomp-dev
-
-    # Install Eigen
-    echo "Installing Eigen..."
-    apt-get install -y -q libeigen3-dev
-
-    # Install NetCDF-C++, and the tools of NetCDF (ncgen, ncdump), with which
-    # some tests write their instances
-    echo "Installing NetCDF-C++..."
-    apt-get install -y -q libnetcdf-c++4-dev netcdf-bin
-
-    # Install LIBSVM
-    if [ "$install_libsvm" -eq 1 ]; then
-      echo "Installing LIBSVM..."
-      apt-get install -y -q libsvm-dev
-    fi
-
-    # Install LIBLINEAR
-    if [ "$install_liblinear" -eq 1 ]; then
-      echo "Installing LIBLINEAR..."
-      apt-get install -y -q liblinear-dev
-    fi
+    echo "Installing the packages of ${MANAGER}..."
+    pkg_install "$MANAGER" $(system_deps)
   fi
 
   # Install CPLEX
@@ -720,37 +841,10 @@ install_on_macos() {
     xcode-select --install
   fi
 
-  # Install basic requirements
-  echo "Installing basic requirements..."
-  brew install bash cmake git
-
-  # Install OpenMP
-  echo "Installing OpenMP..."
-  brew install libomp
-
-  # Install Boost libraries
-  echo "Installing Boost libraries..."
-  brew install boost
-
-  # Install Eigen
-  echo "Installing Eigen..."
-  brew install eigen
-
-  # Install NetCDF
-  echo "Installing NetCDF..."
-  brew install hdf5 netcdf netcdf-cxx
-
-  # Install LIBSVM
-  if [ "$install_libsvm" -eq 1 ]; then
-    echo "Installing LIBSVM..."
-    brew install libsvm
-  fi
-
-  # Install LIBLINEAR
-  if [ "$install_liblinear" -eq 1 ]; then
-    echo "Installing LIBLINEAR..."
-    brew install liblinear
-  fi
+  # The programs of the toolchain, the dependencies of the core and those
+  # that the manager gives [see system_deps]
+  echo "Installing the packages of ${MANAGER}..."
+  pkg_install "$MANAGER" $(system_deps)
 
   # Install CPLEX
   if [ "$install_cplex" -eq 1 ]; then
@@ -838,36 +932,27 @@ install_on_macos() {
   echo "Installation completed successfully on macOS."
 }
 
-# Default values indicating if dependencies should be installed
-# it works even if you use `install_*=0`
-install_cplex=${install_cplex:-1}
-install_gurobi=${install_gurobi:-1}
-install_mosek=${install_mosek:-1}
-install_scip=${install_scip:-1}
-install_highs=${install_highs:-1}
-install_pips=${install_pips:-1}
-install_daqp=${install_daqp:-1}
-install_qpoases=${install_qpoases:-1}
-install_proxsuite=${install_proxsuite:-1}
-install_piqp=${install_piqp:-1}
-install_osqp=${install_osqp:-1}
-install_qpmad=${install_qpmad:-1}
-install_hpipm=${install_hpipm:-1}
-install_permon=${install_permon:-0}
-install_quadprog=${install_quadprog:-1}
-install_clarabel=${install_clarabel:-1}
-install_stopt=${install_stopt:-1}
-install_torch=${install_torch:-1}
-install_lemon=${install_lemon:-1}
-install_libsvm=${install_libsvm:-1}
-install_liblinear=${install_liblinear:-1}
-install_cadical=${install_cadical:-1}
-install_minisat=${install_minisat:-1}
-install_record=${install_record:-1}
-install_flatzinc=${install_flatzinc:-1}
-install_fastdownward=${install_fastdownward:-1}
+if [ -z "${SMSPP_TOOLCHAINS:-}" ] || [ -z "${SMSPP_PACKAGES:-}" ]; then
+  echo "INSTALL.sh: toolchains.tsv and packages.tsv cannot be read." >&2
+  exit 1
+fi
+
+# Whether each dependency of packages.tsv is installed: install_<name> is 1
+# for those of role dep and 0 for those of role opt, unless the environment
+# sets it (e.g., install_gurobi=0), and the options below change it
+for smspp_d in $(pkg_names dep); do
+  smspp_v="install_${smspp_d}"
+  printf -v "$smspp_v" '%s' "${!smspp_v:-1}"
+done
+for smspp_d in $(pkg_names opt); do
+  smspp_v="install_${smspp_d}"
+  printf -v "$smspp_v" '%s' "${!smspp_v:-0}"
+done
+# abLEMON, whose option was --without-lemon, by the old name too
+install_ablemon=${install_lemon:-$install_ablemon}
 install_smspp=${install_smspp:-1}
 install_experiments=${install_experiments:-0}
+dry_run=0
 
 # Default value for installation root
 install_root=""
@@ -900,193 +985,138 @@ if [ -z "${MAX_JOBS:-}" ]; then
     [ "$MEM_JOBS" -lt "$MAX_JOBS" ] && MAX_JOBS=$MEM_JOBS
   fi
 fi
-echo "Building with ${MAX_JOBS} parallel jobs (set MAX_JOBS to change it)"
 
-# Parse command line arguments
+# The text of --help: the head of this script, and the dependencies of
+# packages.tsv that the options name
+print_help() {
+  if [ -f "${BASH_SOURCE[0]:-}" ]; then
+    sed -n '3,/^# -----/{ /^# -----/d; s/^# \{0,1\}//; p; }' \
+        "${BASH_SOURCE[0]}"
+  else
+    echo "[see the head of INSTALL.sh in" \
+         "https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh]"
+  fi
+  echo "    The dependencies (--without-<name>):"
+  echo "        $(pkg_names dep | tr '\n' ' ')"
+  echo "    The dependencies installed only if asked for (--with-<name>):"
+  echo "        $(pkg_names opt | tr '\n' ' ')"
+}
+
+# Parse command line arguments: an argument that is none of the options
+# stops the script, as does a dependency that packages.tsv does not have
 for arg in "$@"
 do
   case $arg in
-    --without-cplex)
-    install_cplex=0
-    shift
-    ;;
-    --without-gurobi)
-    install_gurobi=0
-    shift
-    ;;
-    --without-mosek)
-    install_mosek=0
-    shift
-    ;;
-    --without-scip)
-    install_scip=0
-    shift
-    ;;
-    --without-highs)
-    install_highs=0
-    shift
-    ;;
-    --without-pips)
-    install_pips=0
-    shift
-    ;;
-    --without-daqp)
-    install_daqp=0
-    shift
-    ;;
-    --without-qpoases)
-    install_qpoases=0
-    shift
-    ;;
-    --without-proxsuite)
-    install_proxsuite=0
-    shift
-    ;;
-    --without-piqp)
-    install_piqp=0
-    shift
-    ;;
-    --without-osqp)
-    install_osqp=0
-    shift
-    ;;
-    --without-qpmad)
-    install_qpmad=0
-    shift
-    ;;
-    --without-hpipm)
-    install_hpipm=0
-    shift
-    ;;
-    --with-permon)
-    install_permon=1
-    shift
-    ;;
-    --without-quadprog)
-    install_quadprog=0
-    shift
-    ;;
-    --without-clarabel)
-    install_clarabel=0
-    shift
-    ;;
+    --help | -h)
+      print_help
+      exit 0
+      ;;
+    --dry-run)
+      dry_run=1
+      ;;
     --with-quadprog)  # the default now, kept for the scripts that pass it
-    install_quadprog=1
-    shift
-    ;;
-    --without-stopt)
-    install_stopt=0
-    shift
-    ;;
-    --without-torch)
-    install_torch=0
-    shift
-    ;;
-    --without-lemon)
-    install_lemon=0
-    shift
-    ;;
-    --without-libsvm)
-    install_libsvm=0
-    shift
-    ;;
-    --without-liblinear)
-    install_liblinear=0
-    shift
-    ;;
-    --without-cadical)
-    install_cadical=0
-    shift
-    ;;
-    --without-minisat)
-    install_minisat=0
-    shift
-    ;;
-    --without-record)
-    install_record=0
-    shift
-    ;;
-    --without-flatzinc)
-    install_flatzinc=0
-    shift
-    ;;
-    --without-fastdownward)
-    install_fastdownward=0
-    shift
-    ;;
+      install_quadprog=1
+      ;;
     --without-coinor)
-    # accepted for compatibility: nothing in SMS++ depends on COIN-OR
-    shift
-    ;;
+      # accepted for compatibility: nothing in SMS++ depends on COIN-OR
+      ;;
+    --without-lemon)  # the old name of --without-ablemon
+      install_ablemon=0
+      ;;
     --without-smspp)
-    install_smspp=0
-    shift
-    ;;
+      install_smspp=0
+      ;;
     --with-experiments)
-    install_experiments=1
-    shift
-    ;;
+      install_experiments=1
+      ;;
     --install-root=*)
-    install_root="${arg#*=}"
-    shift
-    ;;
+      install_root="${arg#*=}"
+      ;;
     --cplex-installer=*)
-    cplex_installer="${arg#*=}"
-    shift
-    ;;
+      cplex_installer="${arg#*=}"
+      ;;
+    --without-*)
+      if [ "$(pkg_field "${arg#--without-}" role)" != dep ]; then
+        echo "INSTALL.sh: ${arg}: no such dependency [see --help]." >&2
+        exit 2
+      fi
+      printf -v "install_${arg#--without-}" '%s' 0
+      ;;
+    --with-*)
+      if [ "$(pkg_field "${arg#--with-}" role)" != opt ]; then
+        echo "INSTALL.sh: ${arg}: no such dependency [see --help]." >&2
+        exit 2
+      fi
+      printf -v "install_${arg#--with-}" '%s' 1
+      ;;
     *)
-    ;;
+      echo "INSTALL.sh: ${arg}: no such option [see --help]." >&2
+      exit 2
+      ;;
   esac
 done
+echo "Building with ${MAX_JOBS} parallel jobs (set MAX_JOBS to change it)"
 
 # Remove trailing slash from install_root if present
 install_root="${install_root%/}"
 
-# Detect operating system and execute the appropriate installation function
-OS="$(uname)"
+# Detect the operating system, the package manager and the toolchain [see
+# toolchains.tsv], where to install, and whether the packages of the system
+# can be installed (as root, or by sudo); SMSPP_OS (linux or macos) and, on
+# Linux, SMSPP_DISTRO (the ID of /etc/os-release) stand for those of the
+# machine, which --dry-run then plans for
+case "${SMSPP_OS:-}" in
+  linux) OS="Linux" ;;
+  macos) OS="Darwin" ;;
+  "") OS="$(uname)" ;;
+  *)
+    echo "INSTALL.sh: SMSPP_OS=${SMSPP_OS}: neither linux nor macos." >&2
+    exit 2
+    ;;
+esac
+if [ "$(id -u)" -eq 0 ] || sudo -n true 2> /dev/null; then
+  HAS_SUDO=1
+else
+  HAS_SUDO=0
+fi
 case "$OS" in
 "Linux")
-  if [ -f /etc/os-release ]; then
+  if [ -n "${SMSPP_DISTRO:-}" ]; then
+    ID=$SMSPP_DISTRO
+    ID_LIKE=""
+  elif [ -f /etc/os-release ]; then
     . /etc/os-release
-    # Debian, Ubuntu and their derivatives (Linux Mint, Pop!_OS, ...), which
-    # name them in ID_LIKE
-    if [ "$ID" = "ubuntu" ] || [ "$ID" = "debian" ] ||
-       [[ " ${ID_LIKE:-} " == *[[:space:]]ubuntu[[:space:]]* ]] ||
-       [[ " ${ID_LIKE:-} " == *[[:space:]]debian[[:space:]]* ]]; then
-      # Default system location where dependencies may already be installed
-      DEFAULT_ROOT="/opt"
-      # Check if the user has sudo access
-      if sudo -n true 2>/dev/null; then
-        HAS_SUDO=1
-      else
-        HAS_SUDO=0
-      fi
-      # Where to install dependencies that are not already present: an explicit
-      # --install-root wins (and disables default-location probing, placing
-      # everything there directly); otherwise the system default with sudo, or
-      # the user's home without it (each dependency still reused from the
-      # default location if found there)
-      if [ -n "$install_root" ]; then
-        INSTALL_ROOT="$install_root"
-        DEFAULT_ROOT="$install_root"
-      elif [ "$HAS_SUDO" -eq 1 ]; then
-        INSTALL_ROOT="$DEFAULT_ROOT"
-      else
-        INSTALL_ROOT="$HOME"
-      fi
-      mkdir -p "$INSTALL_ROOT"
-      SMSPP_ROOT="${INSTALL_ROOT}/smspp-project"
-      install_on_linux
-    else
-      echo "This script supports Debian-based Linux distros only."
-      exit 1
-    fi
+  fi
+  # Debian, Ubuntu and their derivatives (Linux Mint, Pop!_OS, ...), which
+  # name them in ID_LIKE
+  if [ "${ID:-}" = "ubuntu" ] || [ "${ID:-}" = "debian" ] ||
+     [[ " ${ID_LIKE:-} " == *[[:space:]]ubuntu[[:space:]]* ]] ||
+     [[ " ${ID_LIKE:-} " == *[[:space:]]debian[[:space:]]* ]]; then
+    MANAGER="apt"
   else
     echo "This script supports Debian-based Linux distros only."
     exit 1
   fi
+  TOOLCHAIN=$(tc_keys linux | head -n 1)
+  # Default system location where dependencies may already be installed
+  DEFAULT_ROOT="/opt"
+  # Where to install dependencies that are not already present: an explicit
+  # --install-root wins (and disables default-location probing, placing
+  # everything there directly); otherwise the system default with sudo, or
+  # the user's home without it (each dependency still reused from the
+  # default location if found there)
+  if [ -n "$install_root" ]; then
+    INSTALL_ROOT="$install_root"
+    DEFAULT_ROOT="$install_root"
+  elif [ "$HAS_SUDO" -eq 1 ]; then
+    INSTALL_ROOT="$DEFAULT_ROOT"
+  else
+    INSTALL_ROOT="$HOME"
+  fi
   ;;
 "Darwin")
+  TOOLCHAIN=$(tc_keys macos | head -n 1)
+  MANAGER=$(tc_field "$TOOLCHAIN" manager)
   # Check if the user has sudo access and the script is not being executed
   # on a server without display or interactive terminal
   if sudo -n true 2>/dev/null && [ -t 1 ] && [ -z "${CI:-}" ]; then
@@ -1096,14 +1126,98 @@ case "$OS" in
     HAS_SUDO=0
     INSTALL_ROOT="${install_root:-$HOME}"
   fi
-  mkdir -p "$INSTALL_ROOT"
-  SMSPP_ROOT="${INSTALL_ROOT}/smspp-project"
-  install_on_macos
   ;;
 *)
   echo "This script does not support the detected operating system."
   exit 1
   ;;
+esac
+SMSPP_ROOT="${INSTALL_ROOT}/smspp-project"
+
+# The flags of CMake for SMS++, in smspp_cmake_flags: those of the
+# toolchain, the C++20 modules off where the toolchain does not build them
+# [see toolchains.tsv], the experiments, and each module that needs a
+# dependency that is not installed (whose record of packages.tsv names it)
+# turned off, so that configuration does not fail looking for a library
+# the user asked not to install; a module that uses a dependency optionally
+# (e.g., Torch in BundleSolverML, the back-ends of MILPSolver, LIBSVM and
+# LIBLINEAR in SVMBlock) does without it by itself. Each prefix that an
+# installer of a module wrote (e.g., LEMON_ROOT, when abLEMON is not where
+# extlib says) is given too.
+smspp_cmake_args() {
+  local a d m
+  smspp_cmake_flags=( -DCMAKE_BUILD_TYPE=Release
+                      "-DCMAKE_INSTALL_PREFIX=${SMSPP_ROOT}" -Wno-dev )
+  while IFS= read -r a; do
+    smspp_cmake_flags+=( "$a" )
+  done < <(tc_cmake_args "$TOOLCHAIN")
+  if [ "$(tc_field "$TOOLCHAIN" modules)" = off ]; then
+    smspp_cmake_flags+=( -DSMSpp_BUILD_MODULE=OFF )
+  fi
+  if [ "$install_experiments" -eq 1 ]; then
+    smspp_cmake_flags+=( -DBUILD_experiments=ON )
+  else
+    smspp_cmake_flags+=( -DBUILD_experiments=OFF )
+  fi
+  for d in $(pkg_names "dep|opt"); do
+    if ! is_installed "$d" || [ -z "$(pkg_name "$d" "$MANAGER")" ]; then
+      for m in $(pkg_field "$d" modules | tr ',' ' '); do
+        smspp_cmake_flags+=( "-DBUILD_${m}=OFF" )
+      done
+    fi
+  done
+  for a in LEMON_ROOT CADICAL_ROOT RECORD_ROOT; do
+    if [ -n "${!a:-}" ]; then
+      smspp_cmake_flags+=( "-D${a}=${!a}" )
+    fi
+  done
+}
+
+# With --dry-run, the plan of the run, and nothing else: the toolchain, the
+# packages of the manager, the dependencies that the script and the
+# installers of the modules install and where, and how SMS++ is configured
+print_plan() {
+  local d module script backend prefix
+  echo "INSTALL.sh --dry-run: nothing is installed"
+  echo "system:     ${OS} (${MANAGER})"
+  echo "toolchain:  ${TOOLCHAIN}"
+  echo "root:       ${INSTALL_ROOT}"
+  echo "jobs:       ${MAX_JOBS}"
+  if [ "$OS" = "Darwin" ] || [ "$HAS_SUDO" -eq 1 ]; then
+    echo "packages:   $(pkg_list "$MANAGER" $(system_deps) | tr '\n' ' ')"
+  else
+    echo "packages:   none, without sudo"
+  fi
+  for d in cplex torch; do
+    if is_installed "$d"; then
+      echo "${d}:$(printf '%*s' $((11 - ${#d})) '')by INSTALL.sh"
+    fi
+  done
+  while read -r d module script backend prefix <&3; do
+    if [ "$backend" = - ]; then
+      backend=""
+    else
+      backend=" --backend=${backend}"
+    fi
+    echo "installer:  ${d} by ${module}/tools/${script}${backend}" \
+         "--prefix=${prefix}"
+  done 3< <(module_installers)
+  if [ "$install_smspp" -eq 1 ]; then
+    smspp_cmake_args
+    echo "SMS++:      ${SMSPP_ROOT}, by" \
+         "cmake -S . -B build ${smspp_cmake_flags[*]}"
+  fi
+}
+
+if [ "$dry_run" -eq 1 ]; then
+  print_plan
+  exit 0
+fi
+
+mkdir -p "$INSTALL_ROOT"
+case "$OS" in
+  "Linux") install_on_linux ;;
+  "Darwin") install_on_macos ;;
 esac
 
 # Skip installation of SMSpp if --without-smspp is specified
@@ -1156,45 +1270,12 @@ if [ "$install_smspp" -eq 1 ]; then
     fi
   fi
 
-  # Map each skipped dependency to the SMS++ modules that hard-require it (i.e.,
-  # whose CMakeLists has a `find_package(<lib> REQUIRED)`), and force those
-  # modules OFF so that configuration does not fail looking for a library the
-  # user asked not to install. Modules that consume a dependency optionally
-  # (Torch in BundleSolverML, the CPLEX/Gurobi/MOSEK/SCIP/HiGHS/DAQP/qpOASES/
-  # ProxQP/PIQP/OSQP/qpmad/quadprog/HPIPM/PERMON backends in MILPSolver,
-  # LIBSVM and LIBLINEAR in SVMBlock) degrade gracefully on their own and
-  # need no mapping here.
-  smspp_cmake_flags=()
-  if [ "$install_experiments" -eq 1 ]; then
-    smspp_cmake_flags+=("-DBUILD_experiments=ON")
-  else
-    smspp_cmake_flags+=("-DBUILD_experiments=OFF")
-  fi
-  if [ "$install_stopt" -eq 0 ]; then
-    # StOpt is required by SDDPBlock, and by the tools that solve one
-    smspp_cmake_flags+=("-DBUILD_SDDPBlock=OFF")
-  fi
-  if [ "$install_lemon" -eq 0 ]; then
-    # abLEMON is required by MCFLemonSolver.
-    smspp_cmake_flags+=("-DBUILD_MCFLemonSolver=OFF")
-  elif [ -n "${LEMON_ROOT:-}" ]; then
-    # abLEMON is not where extlib says (the LEMON of the system)
-    smspp_cmake_flags+=("-DLEMON_ROOT=${LEMON_ROOT}")
-  fi
-  # a CaDiCaL built from its source (whose installer then writes CADICAL_ROOT)
-  # is not where extlib says (the package)
-  if [ -n "${CADICAL_ROOT:-}" ]; then
-    smspp_cmake_flags+=("-DCADICAL_ROOT=${CADICAL_ROOT}")
-  fi
-  # without it, BinaryKnapsackBlock finds RECORD only in its default location
-  if [ -n "${RECORD_ROOT:-}" ]; then
-    smspp_cmake_flags+=("-DRECORD_ROOT=${RECORD_ROOT}")
-  fi
+  smspp_cmake_args
 
   # Build SMSpp, optimized: a build with no CMAKE_BUILD_TYPE, or a Debug one,
   # has no optimization at all, and building the Blocks of a large instance
   # becomes several times slower than solving it
-  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${SMSPP_ROOT}" -Wno-dev "${smspp_cmake_flags[@]}"
+  cmake -S . -B build "${smspp_cmake_flags[@]}"
   # Check if the script is not being executed on a server without display or interactive terminal
   if [ -t 1 ] && [ -z "${CI:-}" ]; then
     cd build
