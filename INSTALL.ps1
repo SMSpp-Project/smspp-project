@@ -89,7 +89,11 @@
 
 #>
 
-# Default values indicating if dependencies should be installed
+# The options, given by name only: an argument that is none of them (e.g.,
+# the --without-scip of INSTALL.sh) is refused, whereas by position it would
+# be taken as the value of the first option that takes a string
+# (-vcpkgBaseline), and the next ones as those of the others
+[CmdletBinding(PositionalBinding=$false)]
 param(
     [switch]$withoutCplex,
     [switch]$withoutGurobi,

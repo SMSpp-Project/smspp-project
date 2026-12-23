@@ -302,6 +302,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `INSTALL.ps1` refuses an argument that is none of its options, which
+  it took by position as the value of `-vcpkgBaseline` and then of
+  `-installRoot` and `-cplexInstaller`: `--without-scip` and
+  `--without-cplex`, the options of `INSTALL.sh`, made the commit
+  `--without-scip` the baseline of vcpkg and `--without-cplex` the
+  installation root
+
 - `INSTALL.sh` removes the `libgfortran.so.5` that libtorch ships, of an
   old GCC and needed by none of its libraries, which from the paths of the
   loader where `INSTALL.sh` puts Torch hid that of the system: on Ubuntu
