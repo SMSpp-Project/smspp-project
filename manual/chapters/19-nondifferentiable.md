@@ -388,9 +388,8 @@ of the dual MP the combination of the stored constants $f_k(\bar x) - a_i$
 gives the first two terms of $\sigma_k = \sum_i \theta_i ( f_k(\bar x) - a_i -
 \langle g_i , \bar x \rangle )$ at once, while the last one needs the
 aggregate subgradient $g^*_k = \sum_i \theta_i g_i$, at the cost of $O( |B^k|
-\, n )$; this cost is paid anyway when the aggregate row is built, which cannot
-enter the bundle without its vector, but not when only a scalar for the
-stopping test is required, which the optimal value of the MP may already give.
+\, n )$, which is not paid when only a scalar for the stopping test is
+required, since the optimal value of the MP may already give it.
 In the primal MP the total comes from $\langle z^* , d^* \rangle$, the values
 of the epigraph variables and the multiplier of the global lower bound, at a
 cost linear in $n$; in the dual MP it comes from the optimal value under the
@@ -401,7 +400,15 @@ row and also gives the value of each component at the solution of the MP.
 `get_raw_aggregated_alpha()` returns the raw constant $\sum_i \theta_i a_i$
 of the cuts $f(x) \ge \langle g_i , x \rangle + a_i$, read from the stored
 constants in the primal MP in the iterate form and recovered from them and
-from the cached $f_k(\bar x)$ otherwise. A change of the linear part of a
+from the cached $f_k(\bar x)$ otherwise. Both are those of $z^*_k$, the part of
+component $k$ in the stationarity of the MP (all its rows and its lower bound,
+divided by their mass $\lambda$), not those of the aggregate row that replaces
+rows of a full bundle: `get_aggregate_combination( k , comb , eps , all_rows )`
+(since SMS++ 0.9.0) gives the latter as the slots and coefficients of the rows
+of component $k$ with a positive multiplier, the diagonal ones with $\theta_i$
+divided by their mass $\lambda - \gamma_k$ (with `all_rows`, also the vertical
+ones on the same scale) or, if this is not above `eps`, the vertical ones
+divided by theirs, the lower bound of the component never entering. A change of the linear part of a
 component moves each of its rows by the same $\Delta g$, the constants staying
 as they are: `shift_cuts( k , slots , delta )` adds $\Delta g$ to the
 subgradient of the rows of component $k$ in the given slots (the vertical rows
@@ -930,15 +937,23 @@ oracle has for the component in the iteration, and the method goes on, since
 aggregate given back to the component is the combination of
 its diagonal rows divided by their mass, i.e., by $\lambda - \gamma_k$ up to
 the accuracy of the `:Solver` of the MP, or, when these have no mass, that of
-its vertical rows divided by theirs. The convex combination that a caller
-reads instead ([§19.1](19-nondifferentiable.md#sec-19-1)) divides all the
-rows of the component by $\lambda$; it is a convex one only when no lower bound
-of a component has a positive multiplier, and the primal solutions recovered
-from it are not reliable with the doubly stabilized MP. `has_dual_solution()`
-returns `false` when a linearization with a nonzero multiplier has left the
-global pool of its component, whose primal information the caller could no
-longer retrieve, and when no linearization of a hard component has a nonzero
-multiplier, as after a failed MP.
+its vertical rows divided by theirs
+(`MasterProblemBlock::get_aggregate_combination()`,
+[§19.2](19-nondifferentiable.md#sec-19-2)), and the MP receives the same row,
+read back from the global pool. The combination that a caller reads instead
+([§19.1](19-nondifferentiable.md#sec-19-1)) divides the multipliers of all the
+rows of the component by the mass of the diagonal ones, $\lambda - \gamma_k$
+(since SMS++ 0.9.0), so that the diagonal coefficients are convex and the
+vertical ones conic on the same scale, the lower bounds being left out; next to
+the aggregate of the iteration it is the aggregate with coefficient 1 and the
+vertical rows of the base with those coefficients. The primal solutions
+recovered from it are not reliable with the doubly stabilized MP.
+`has_dual_solution()` returns `false` when a linearization with a positive
+multiplier has left the global pool of its component, whose primal information
+the caller could no longer retrieve, and when no diagonal linearization of a
+hard component has a positive multiplier (since SMS++ 0.9.0), i.e., when only
+vertical rows or the lower bounds are in the base, as also after a failed MP:
+there is then no point to combine.
 
 Finally, bits 0-1 of `intBPar7` choose how
 `BundleSolver` treats the global pool of each component, which other
