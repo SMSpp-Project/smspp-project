@@ -1695,14 +1695,22 @@ the name under which they are registered.
 
 | Name | Factory | Rule | Source |
 |---|---|---|---|
-| `Polyak` | `Stepsize` | constant $\beta$, level at the best lower bound | [Polyak 1969](Z-bibliography.md#ref-polyak1969) |
+| `Polyak` | `Stepsize` | constant $\beta$, level at the target (lower bound or cutoff) | [Polyak 1969](Z-bibliography.md#ref-polyak1969) |
 | `ColorTV` | `Stepsize` | $\beta$ changed by green, yellow and red iterations (default) | [Barahona and Anbil 2000](Z-bibliography.md#ref-barahona2000) |
-| `FumeroTV` | `Stepsize` | level moving from the lower bound to the best value | [Fumero 2001](Z-bibliography.md#ref-fumero2001) |
+| `FumeroTV` | `Stepsize` | level moving from the target to the best value | [Fumero 2001](Z-bibliography.md#ref-fumero2001) |
 | `Volume` | `Deflection` | the modified Volume algorithm (default) | [Bahiense et al. 2002](Z-bibliography.md#ref-bahiense2002) |
 | `PrimalDual` | both | simple or weighted averages | [Nesterov 2009](Z-bibliography.md#ref-nesterov2009) |
 
-`Polyak` and `FumeroTV` need a finite lower bound on $f$, given by the `Block`
-or by the components, and throw without one, while `ColorTV` does not. We
+`Polyak` and `FumeroTV` need a finite *target* for the level, and throw
+without one, while `ColorTV` does not. The target (`Stepsize::read_target()`,
+since SMS++ 0.9.0) is the best lower bound on $f$, given by the `Block` or by
+the components, or the cutoff on the value of a point (`dblLwCutOff` for a
+convex function, `dblUpCutOff` for a concave one) if it is larger. The cutoff
+is the value that the caller is content with, e.g., the value of the
+incumbent in a branch-and-bound, which bounds a Lagrangian dual: if it is
+below the optimal value the level is a valid one, and if it is above it the
+method stops with `kCutOff` once it reaches it. It is never a certified
+bound. We
 remark that the first three rules of the table are *target value* ones, i.e.,
 $\nu_i = \beta_i ( f(\bar\lambda_i) - f^{lev}_i ) / \| d_i \|^2$ with $\beta_i
 \in (0, 2)$, and they differ in the choice of $\beta_i$ and of the level
@@ -1712,8 +1720,7 @@ and it plays both roles when it is named in `strStepsize`. With
 and each step is serious; otherwise the `Deflection` decides whether
 $\bar\lambda$ moves (`do_SS()`).
 The parameters of the rules are as follows. `Polyak` has $\beta_i =$
-`dblPolyakBeta` ($10^{-2}$ by default) and the level at the best lower
-bound. `ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
+`dblPolyakBeta` ($10^{-2}$ by default) and the level at the target. `ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
 has decreased by a relative $10^{-6}$ at least, yellow if $d_i^\top g_i
 < 10^{-6}$ but $f$ has decreased, and red otherwise. Starting from
 `dblColorBeta0` (1), it doubles $\beta$ after `intColorGreen` (1)
@@ -1722,7 +1729,7 @@ by 1.1 after `intColorYellow` (400) yellow ones and by 0.67 after
 `intColorRed` (10) red ones (while $\beta > 5 \cdot 10^{-4}$). Its level
 starts 5% below the first value. Whenever the value comes within 5% of
 it, the level is lowered by 2.5% of its absolute value, and at least to 5%
-below the value, but never below the best lower bound. Near 0 the rule is
+below the value, but never below the target. Near 0 the rule is
 somewhat different: the level becomes $-10$ when the value is in $(-9.5,
 10)$, and a level in $[-10, 10]$ is reset to about 5% below the value as
 soon as this is below 10.
@@ -1801,7 +1808,11 @@ with the stepsize scaled by the Lipschitz constants (`dblLipFactor`), where
 $n$ is the number of components ($|K|$, plus 1 when there is a 0-th one).
 This variant cannot be deflected. When the stepsize is at most
 $10^{-8}\,t^*$ for more than 100 consecutive iterations ($100\,n$ in the
-incremental variant), `compute()` returns `kLowPrecision`.
+incremental variant) in which the best value does not decrease by a relative
+$10^{-6}$, `compute()` returns `kLowPrecision`; an improvement restarts the
+count (since SMS++ 0.9.0), so that a method whose first steps are tiny
+because its start is far from the optimum in scale (say, at value 0, with
+`ColorTV` putting its level 5% below) is not stopped while it improves.
 
 As an upper bound one has the best value found, while a lower bound is
 only available from the `Block` (`get_valid_lower_bound()`) or from the
