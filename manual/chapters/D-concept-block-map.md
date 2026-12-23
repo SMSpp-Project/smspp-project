@@ -1057,8 +1057,14 @@ course, the strength of the relaxation does not tell the time of a
 `:MILPSolver`: on a `NuclearUnitBlock` of 48 instants with the default
 rows of its rules, T with the matching variables and no Perspective Cuts
 took Gurobi over 100 seconds, against a few with `SUTypes` or with
-`PCuts`. Among the networks, `DCNetworkBlock` writes the DC flows in the
-KIRCHHOFF formulation (the default), or in the PTDF and CYCLE ones of
+`PCuts`. The bit 16777216 (`DPRestr`, since SMS++ 0.9.0) makes the DP
+formulation restricted, i.e., it begins with the arcs of two paths of the
+graph, that of the minimum commitment and that of the unit always on, and
+`generate_dynamic_variables()` adds those of the path of each schedule it is
+given, with their powers and their rows; it requires the DP formulation, and
+it is refused with start-up tiers and, in a `NuclearUnitBlock`, with the rows
+of its run rules. Among the networks, `DCNetworkBlock` writes the DC flows in
+the KIRCHHOFF formulation (the default), or in the PTDF and CYCLE ones of
 [Hörsch et al. 2018](Z-bibliography.md#ref-horsch2018), all with the same
 optimal value. `ACNetworkBlock` adds by default the strengthened
 second-order cone relaxation of [Coffrin et al.
