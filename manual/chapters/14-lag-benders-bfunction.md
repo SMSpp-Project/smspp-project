@@ -286,7 +286,7 @@ are not relaxed. An end is infinite if some $x_j$ whose cost changes is
 unbounded on the side that matters, and both are if the quadratic
 coefficients change too; a `:Solver` of the outer problem that reads the
 interval may then keep its lower bound moved by the lower end, as
-`BundleSolver` and `SubGradSolver` do on request
+`BundleSolver` and `SubGradSolver` do by default
 ([§19](19-nondifferentiable.md#ch-19)).
 
 The addition and removal of Lagrangian pairs, instead, change the outer

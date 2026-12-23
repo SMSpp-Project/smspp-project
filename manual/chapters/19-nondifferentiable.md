@@ -1180,7 +1180,7 @@ to the domain, by the same rule.
 | `intMPFixQuad` | 0 | 1 writes the proximal dual MP in $z' = \sqrt t \, z$ |
 | `intMPHScaling` | 1 | bit-wise scaling of the hard components: bit 0 rows, bit 1 epigraph variable |
 | `intDoEasy` | 1 | bit-wise: easy components, and which of their duals are kept |
-| `intRstAlg` | 2 | bit-wise: what a new `Block` resets, the starting point, a reset at each call |
+| `intRstAlg` | 10 | bit-wise: what a new `Block` resets, the starting point, a reset at each call, the bounds kept through a change in an interval (since SMS++ 0.9.0) |
 | `intFrcLstSS` | 0 | bit-wise: last evaluation at the returned point, untrusted values of a `State` |
 | `dblRelAcc`, `dblAbsAcc` | $10^{-6}$, $+\infty$ | accuracy $\varepsilon$ of the stopping test |
 | `dbltStar` | 100 | $t^*$ of the stopping test |
@@ -1301,7 +1301,7 @@ takes $t$ to `dbltMaior` (and drops the box of the trust region, a side of
 which would otherwise be taken for an optimum) and returns
 what one solve of the MP gives, which is optimal up to a term of the order of
 $1 / t$; with no hard component there is no aggregate, and the value comes
-with no certificate. With `intRstAlg` (2 by default) one chooses what a
+with no certificate. With `intRstAlg` (10 by default) one chooses what a
 new `Block` resets. With bit 0 the algorithmic parameters are kept, with bit 1
 the starting point is read from the `Variable`s (otherwise it is 0), and with
 bit 2 each call of `compute()` after the first empties the bundle and
@@ -1314,9 +1314,9 @@ linear costs change, keeps its lower estimates and the global lower bound
 moved by $lo$ instead of losing them, while its values at the points are
 dropped as with a NaN `shift()` and the level target is set anew; in the next
 call, a value at the stability centre within the accuracy of the bound so
-kept stops it at once. Without bit 3 only `shift()` is read, as by the
-default 2. The state of `BundleSolver` is a `BundleSolverState`,
-holding the stability
+kept stops it at once. Bit 3 is on by default (since SMS++ 0.9.0), and
+without it only `shift()` is read, as by the previous default 2. The state
+of `BundleSolver` is a `BundleSolverState`, holding the stability
 center, the parameters of the stabilization and the global pools of the hard
 components; it is not stored, but built anew at each `get_State()`, which is
 not possible with groups (`dblCmpAggr` $> 0$), whose `C05SumFunction` has no
@@ -1757,7 +1757,7 @@ not decreased by 1%. A SS is declared when $f$ decreases by at least
 with $f_{rec}$ the best value found. `PrimalDual`
 uses simple averages with `intPDAverage` 1, the default, and weighted
 ones with 0, and the factor of its stepsize is `dblLipFactor`.
-Finally, `intResetAlg` (0 by default) chooses what is reset at each call
+Finally, `intResetAlg` (4 by default) chooses what is reset at each call
 of `compute()` after the first: bit 0 the rules, as after
 a change of the function, and bit 1 the stability center, which is then
 read from the `ColVariable`s. With bit 2 (since SMS++ 0.9.0), a change of
@@ -1765,7 +1765,9 @@ the components that is only known to lie in an interval $[ lo , hi ]$
 ([§13.3](13-function-family.md#sec-13-3)) moves the certified lower bound
 by the sum of the lower ends, each times the weight of its component,
 instead of dropping it, so that a value within the accuracy of the bound so
-kept stops the next call. We can now state the method.
+kept stops the next call; bit 2 is on by default (since SMS++ 0.9.0),
+while bit 0, which resets the rules, drops the bound all the same. We can
+now state the method.
 
 <span id="alg-19-3"></span>**Algorithm 19.3** (deflected projected
 subgradient method).
