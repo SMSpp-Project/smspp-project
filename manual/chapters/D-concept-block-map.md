@@ -102,7 +102,7 @@ named in the configuration of the `:Solver` that uses them.
 | `HQPBlock` | `HQPBlock`, `HQPDistBlock` | `HQPSolver`, `HQPStageSolver`, `HQPDAQPSolver` (since SMS++ 0.9.0, built where DAQP is) |
 | `MILPSolver` | | `MILPSolver` (which only builds the matrix form), `CPXMILPSolver` and `GRBMILPSolver` (which, since SMS++ 0.9.0, may open CPLEX and Gurobi when they are used instead of linking them, by `MILPSolver_CPLEX_RUNTIME` and `MILPSolver_GUROBI_RUNTIME`), `SCIPMILPSolver`, `HiGHSMILPSolver`, `MOSEKMILPSolver`, `ClarabelMILPSolver`, `DAQPMILPSolver`, `FASTQPAMILPSolver` (since SMS++ 0.9.0), `FASTQPARelaxationSolver` (a `:RelaxationSolver`, since SMS++ 0.9.0), `HPIPMMILPSolver`, `OSQPMILPSolver`, `PERMONMILPSolver`, `PIPSMILPSolver`, `PIQPMILPSolver`, `ProxQPMILPSolver`, `QPMADMILPSolver`, `QPOASESMILPSolver`, `QuadProgMILPSolver`, all of them `:RelaxationSolver`s of `BranchAndXSolver` through their base `MILPRelaxationSolver` (since SMS++ 0.9.0) |
 | `BundleSolver` | | `BundleSolver`, `ParallelBundleSolver`; `BundleSolverML` in the library `BundleSolverML`, built where Torch is |
-| `BDMinQuadSolver` (not distributed) | | `BDMinQuadSolver` (a `:Solver` of the primal `MasterProblemBlock`) |
+| `BDMinQuadSolver` (not distributed) | | `BDMinQuadSolver` (a `:Solver` of the `MasterProblemBlock`) |
 | `SubGradSolver` | | `SubGradSolver`, with the step-size rules `Polyak`, `ColorTV`, `FumeroTV`, `PrimalDual` and the deflection rules `Volume`, `PrimalDual` |
 | `FrankWolfeSolver` | | `FrankWolfeSolver`, `IntegralityBarrierSolver` |
 | `LagrangianDualSolver` | | `LagrangianDualSolver`, `PrimalProximalHeur`, `LagrangianDualRelaxationSolver`, `FakeCDASolver` (the default inner `Solver`, which does nothing); `LagrangianDualRelaxationSolverML` in the library `LagrangianDualSolverML`, built where Torch is |
@@ -150,9 +150,9 @@ found, which a program has to link in order to use them (with the
 makefiles, since SMS++ 0.9.0, the first two are plugins of their modules,
 loaded when they are asked for).
 
-*`BDMinQuadSolver`.* A `:Solver` of the primal `MasterProblemBlock` of
-`BundleSolver`, in the proximal and in the doubly stabilized forms, by
-the active-set method of
+*`BDMinQuadSolver`.* A `:Solver` of the `MasterProblemBlock` of
+`BundleSolver`, in its primal and (since SMS++ 0.9.0) in its dual form
+and with all its stabilizations, by the active-set method of
 [Frangioni 1996](Z-bibliography.md#ref-frangioni1996), developed in
 [§19.5](19-nondifferentiable.md#sec-19-5). This module is not
 distributed, since its repository is private, and it is built only

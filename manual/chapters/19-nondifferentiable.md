@@ -1590,7 +1590,7 @@ untouched.
 
 ## 19.5 `BDMinQuadSolver` {#sec-19-5}
 
-`BDMinQuadSolver` is a `:CDASolver` for the primal MP of `BundleSolver`, i.e.,
+`BDMinQuadSolver` is a `:CDASolver` for the MP of `BundleSolver`, i.e.,
 a `:Solver` of a `MasterProblemBlock`, that solves it with the active-set
 method for the disaggregate bundle master of [Frangioni
 1996](Z-bibliography.md#ref-frangioni1996). It reads from the
@@ -1601,16 +1601,31 @@ rows of the cuts and of the level. Its state is kept from one `compute()` to
 the next, and it only receives the rows that have been added, removed or
 changed, which lets it restart from the previous base, as
 [§19.2](19-nondifferentiable.md#sec-19-2) requires of the `:Solver` of the MP.
-It handles the proximal and the doubly stabilized MP with a linear 0-th
-component. It throws `std::invalid_argument` on the dual MP, easy components,
-linear constraints, a hosted `Block`, integer coordinates, a quadratic 0-th
-component, the scaling of the components, a concave component, a hard
-component that is not a `PolyhedralFunctionBlock`, a center out of the box,
-and every stabilization other than the proximal and the doubly stabilized one
-(i.e., the level alone, the trust region and none). Its tolerances are
-`dblRelAcc`, on the relative duality gap, and `dblFAccSol`, on the feasibility
-of the multipliers (since SMS++ 0.9.0), a value out of $(0, \infty)$ giving
-the built-in $10^{-6}$. Also since SMS++ 0.9.0, `intBDMQQMode` chooses how the
+It handles the MP in its primal form and, since SMS++ 0.9.0, in its dual one:
+the method solves the two problems at once, and the form only determines where
+the data is read and where the solution is written. It also handles all the
+stabilizations: the proximal and the doubly stabilized one and, since SMS++
+0.9.0, the level alone, the trust region and none. With the trust region and
+with no stabilization the MP is a linear program, and all the variables must
+have finite bounds, which a finite trust region always gives; otherwise
+`compute()` returns `kError`, unless it can prove that the MP is empty or
+unbounded. Also since SMS++ 0.9.0 it handles the separable quadratic 0-th
+component of the primal MP; with the trust region and with no stabilization,
+only the variables with no quadratic term then need finite bounds. When the
+coefficients of that component are not all equal, all the scalar products
+between the subgradients are computed again each time that $t$ or the
+coefficients change. The solver throws `std::invalid_argument` on easy
+components, linear constraints, a hosted `Block`, integer coordinates, a
+quadratic 0-th component together with a global lower bound, the scaling of
+the components, a hard component that is not a `PolyhedralFunctionBlock`, a
+center out of the box, a concave component in the primal form, and an infinite
+$t$ of the proximal term in the dual one. With the level alone the MP has to be
+solved accurately, e.g., with `dblRelAcc` $10^{-10}$: close to the optimum the
+level is only slightly below the value at the center, and with a loose
+tolerance $d = 0$ is accepted as a solution, so that the method does not move.
+The tolerances of the solver are `dblRelAcc`, on the relative duality gap, and
+`dblFAccSol`, on the feasibility of the multipliers (since SMS++ 0.9.0), a
+value out of $(0, \infty)$ giving the built-in $10^{-6}$. Also since SMS++ 0.9.0, `intBDMQQMode` chooses how the
 entries of the matrix $Q$ of the method are computed (eagerly, a whole row
 when an item enters, or lazily, the default), and `intBDMQPricing` whether the
 reduced costs are computed by $Q$, by $z$ or, by default, by a choice made at
@@ -1640,8 +1655,10 @@ for instances on which the default settings fail. Since SMS++ 0.9.0, `dblLwCutOf
 `dblUpCutOff`, in the frame of the `Objective` of the MP, stop the solve
 with `kCutOff` at the first restricted optimum at which a point (whose
 value `get_ub()` then returns) or a bound (which `get_lb()` returns, and
-only with no box) reaches them, which is how the cutoff that
-`MasterProblemBlock::set_improvement_cutoff()` sets is honored.
+only with no box or with $t = +\infty$) reaches them, which is how the cutoff
+that `MasterProblemBlock::set_improvement_cutoff()` sets is honored. The
+cutoffs are ignored when the MP has a quadratic 0-th component, the
+stabilization has no quadratic term, and some variables have none either.
 A `kCutOff` with no point, which only the upper cutoff gives, is returned
 by `solve_master()` with no solution read.
 We remark that the module is private: its submodule is not checked out by
@@ -2226,7 +2243,8 @@ develops a complete example with `BundleSolver` on CFL.
 
 *`BDMinQuadSolver`.* In the core suite, the `BlockSolverConfig`
 [`SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt)
-registers it with its default parameters, and the list `MPBSolvers.txt` of the
+registers it with `dblRelAcc` $10^{-10}$, which the level stabilization needs,
+and the other parameters at their default, and the list `MPBSolvers.txt` of the
 suite `SMS++/MasterProblemBlock` has it beside the `GRBMILPSolver` of reference
 and nine other `:MILPSolver`s (among which `CPXMILPSolver`, `DAQPMILPSolver`
 and `OSQPMILPSolver`), which solve the same master problems.
