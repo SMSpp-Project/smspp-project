@@ -549,6 +549,26 @@ function Get-TcKeys
              Where-Object { $_[1] -eq $Os } | ForEach-Object { $_[0] })
 }
 
+# The toolchain $Key, or else SMSPP_TOOLCHAIN in the environment, or else
+# the first toolchain of Windows, its default
+function Get-TcDefault
+{
+    param([string]$Key)
+
+    if ($Key) { return $Key }
+    if ($env:SMSPP_TOOLCHAIN) { return $env:SMSPP_TOOLCHAIN }
+    return @(Get-TcKeys windows)[0]
+}
+
+# The package manager of the libraries of the toolchain $Key, its field
+# manager
+function Get-TcManager
+{
+    param([string]$Key)
+
+    return (Get-TcField $Key manager)
+}
+
 # The field $Field (name, role, modules, dir, windir, or a manager: apt,
 # aur, msys2, brew, choco, vcpkg) of the dependency $Name of packages.tsv,
 # "" if it is "-"
@@ -568,8 +588,8 @@ function Get-PkgField
     return ""
 }
 
-# The dependencies of the roles $Role (tool, core, dep, opt) of
-# packages.tsv, in the order of its records
+# The dependencies of the roles $Role (tool, core, dep, opt, build,
+# package) of packages.tsv, in the order of its records
 function Get-PkgNames
 {
     param([string[]]$Role)

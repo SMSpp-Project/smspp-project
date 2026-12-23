@@ -92,7 +92,7 @@ def check_tables(repo, toolchains, packages):
     """What is wrong in the tables, as a list of messages."""
     bad = []
     names = {r["name"]: r for r in packages}
-    roles = ("tool", "core", "dep", "opt", "package")
+    roles = ("tool", "core", "dep", "opt", "build", "package")
     managers = [k for k in packages[0] if k not in
                 ("name", "role", "modules", "dir", "windir")]
     with open(os.path.join(repo, ".gitmodules")) as f:

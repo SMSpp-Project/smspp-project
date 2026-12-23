@@ -505,6 +505,38 @@ tc_keys() {
   tc_record "${SMSPP_TOOLCHAINS:-}" "" 1 2 "$1"
 }
 
+# The toolchain $1, or else SMSPP_TOOLCHAIN in the environment, or else the
+# first toolchain of the system [see dep_os], its default
+tc_default() {
+  local t=${1:-${SMSPP_TOOLCHAIN:-}}
+  if [ -z "$t" ]; then
+    t=$(tc_keys "$(dep_os)")
+    t=${t%%$'\n'*}
+  fi
+  echo "$t"
+}
+
+# The package manager of the libraries of the toolchain $1: its field
+# manager, or on Linux that of the distribution, apt on Debian, Ubuntu and
+# their derivatives (as SMSPP_DISTRO, or else the ID and ID_LIKE of
+# /etc/os-release, say), and nothing on another one
+tc_manager() {
+  local m id="" like=""
+  m=$(tc_field "$1" manager)
+  if [ -z "$m" ] && [ "$(tc_field "$1" os)" = linux ]; then
+    if [ -n "${SMSPP_DISTRO:-}" ]; then
+      id=$SMSPP_DISTRO
+    elif [ -f /etc/os-release ]; then
+      id=$(. /etc/os-release && echo "${ID:-}")
+      like=$(. /etc/os-release && echo "${ID_LIKE:-}")
+    fi
+    case " ${id} ${like} " in
+      *" debian "* | *" ubuntu "*) m=apt ;;
+    esac
+  fi
+  echo "$m"
+}
+
 # The field $2 (name, role, modules, dir, windir, or a manager: apt, aur,
 # msys2, brew, choco, vcpkg) of the dependency $1 of packages.tsv, nothing
 # if it is "-"
@@ -519,8 +551,9 @@ pkg_field() {
   tc_record "${SMSPP_PACKAGES:-}" "$1" "$n"
 }
 
-# The dependencies of the role $1 (tool, core, dep or opt, or some of them
-# separated by "|") of packages.tsv, in the order of its records
+# The dependencies of the role $1 (tool, core, dep, opt, build or package,
+# or some of them separated by "|") of packages.tsv, in the order of its
+# records
 pkg_names() {
   tc_record "${SMSPP_PACKAGES:-}" "" 1 2 "$1"
 }
@@ -556,9 +589,10 @@ pkg_list() {
 
 # Installs by the manager $1 the packages of the dependencies $2, $3, ...
 # [see pkg_list], as root by sudo where the manager is that of the system
-# and this script does not run as root
+# and this script does not run as root; a package cask:<name> of Homebrew
+# is the cask <name>
 pkg_install() {
-  local m=$1 p pkgs=() sudo=""
+  local m=$1 p pkgs=() sudo="" formulae=() casks=()
   shift
   while IFS= read -r p; do
     pkgs+=( "$p" )
@@ -576,7 +610,20 @@ pkg_install() {
       $sudo apt-get install -y -q "${pkgs[@]}"
       ;;
     msys2) pacman -S --needed --noconfirm "${pkgs[@]}" ;;
-    brew) brew install "${pkgs[@]}" ;;
+    brew)
+      for p in "${pkgs[@]}"; do
+        case "$p" in
+          cask:*) casks+=( "${p#cask:}" ) ;;
+          *) formulae+=( "$p" ) ;;
+        esac
+      done
+      if [ "${#formulae[@]}" -gt 0 ]; then
+        brew install "${formulae[@]}"
+      fi
+      if [ "${#casks[@]}" -gt 0 ]; then
+        brew install --cask "${casks[@]}"
+      fi
+      ;;
     *)
       echo "pkg_install: $m is not a manager that installs packages" >&2
       return 1
@@ -603,11 +650,11 @@ tc_cmake_args() {
 # ----- 5. the system and the toolchain ---------------------------------------
 
 # The system: OS (Linux or Darwin, as uname says) and SYSTEM (linux or
-# macos, as toolchains.tsv says), on Linux the package manager of the
-# distribution (DISTRO_MANAGER), and whether the packages of the system can
-# be installed (HAS_SUDO: as root, or by sudo); SMSPP_OS (linux or macos)
-# and, on Linux, SMSPP_DISTRO (the ID of /etc/os-release) stand for those of
-# the machine, which --dry-run then plans for
+# macos, as toolchains.tsv says), on Linux the ID and the ID_LIKE of the
+# distribution, and whether the packages of the system can be installed
+# (HAS_SUDO: as root, or by sudo); SMSPP_OS (linux or macos) and, on Linux,
+# SMSPP_DISTRO (the ID of /etc/os-release) stand for those of the machine,
+# which --dry-run then plans for
 detect_os() {
   case "${SMSPP_OS:-}" in
     linux) OS="Linux" ;;
@@ -631,20 +678,9 @@ detect_os() {
       elif [ -f /etc/os-release ]; then
         . /etc/os-release
       fi
-      # Debian, Ubuntu and their derivatives (Linux Mint, Pop!_OS, ...),
-      # which name them in ID_LIKE
-      if [ "${ID:-}" = "ubuntu" ] || [ "${ID:-}" = "debian" ] ||
-         [[ " ${ID_LIKE:-} " == *[[:space:]]ubuntu[[:space:]]* ]] ||
-         [[ " ${ID_LIKE:-} " == *[[:space:]]debian[[:space:]]* ]]; then
-        DISTRO_MANAGER="apt"
-      else
-        echo "This script supports Debian-based Linux distros only."
-        exit 1
-      fi
       ;;
     Darwin)
       SYSTEM=macos
-      DISTRO_MANAGER=""
       # sudo is used only on a terminal, not on a server without display
       if [ "$HAS_SUDO" -eq 1 ] && { [ ! -t 1 ] || [ -n "${CI:-}" ]; }; then
         HAS_SUDO=0
@@ -705,8 +741,14 @@ choose_toolchain() {
       ;;
   esac
   TOOLCHAIN=$toolchain
-  MANAGER=$(tc_field "$TOOLCHAIN" manager)
-  MANAGER=${MANAGER:-$DISTRO_MANAGER}
+  # on Linux, the manager of the distribution [see tc_manager]: Debian,
+  # Ubuntu and their derivatives (Linux Mint, Pop!_OS, ...), which name them
+  # in ID_LIKE
+  MANAGER=$(tc_manager "$TOOLCHAIN")
+  if [ -z "$MANAGER" ]; then
+    echo "This script supports Debian-based Linux distros only."
+    exit 1
+  fi
 }
 
 # Whether the option $1 was given
