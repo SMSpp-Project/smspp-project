@@ -646,7 +646,15 @@ may first give a plan of cost $U$ (`intPSSUBSearch`), below which A* then
 searches, proving the plan optimal without expanding the states of
 $f = U$. Finally, `intPSSTRounds` and `intPSSTState` (0 by default) separate
 the transport rows in the relaxation of the initial state, for every
-worker, and of every state solved, for the worker that solves it. The
+worker, and of every state solved, for the worker that solves it. With
+`intPSSMaxSCP` 3 to 5 (0 by default) the heuristic of `intPSSHeur` 0 to 2
+is maxed with the cost partitionings of `intPSSHeur` 3 to 5, which is
+admissible, and the lazy A* of 1 solves the relaxation only for the
+states it selects whose look-ups (the cost partitionings, the potentials)
+do not already give the heuristic; since the state enters the relaxation
+only by right-hand sides, `intPSSLPMemo` (0 by default) keeps per worker
+that many values of the relaxation by the key of its right-hand sides,
+and a state of a key already met is not solved again. The
 tests of the module are in its `test/` directory, and the battery in the
 suite `tests/PlanningBlock`.
 
