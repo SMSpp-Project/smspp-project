@@ -632,7 +632,8 @@ $h_P( s ) = c_P - \sum_i \pi_i( n_i( s ) )$ of a state becomes
 $h_T( s ) = h_P( s ) + \sum_i \bar{d}_i( n_i( s ) )$, with
 $h_P \le h_T \le h_{LP}$ and the same look-up, a node at an infinite
 distance proving the state a dead end. Bit 0 does it for the dual solutions
-kept, bit 1 for the last one of `intPSSLastPot`. With 3 to 5 it
+kept, bit 1 for the last one of `intPSSLastPot`; a dual solution whose
+tables exceed its own value in its state keeps its potentials. With 3 to 5 it
 is the saturated cost partitioning over the projections of the task on
 its interesting patterns (3), over the Cartesian abstractions of its
 landmark subtasks refined by CEGAR (4), or over both (5); in these, the
