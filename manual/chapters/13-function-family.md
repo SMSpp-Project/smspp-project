@@ -469,7 +469,12 @@ following concrete leaf classes.
   `compute( false )` then computes it even though the `Variable`s have not
   changed (since SMS++ 0.9.0). The value of a `QuadFunction`, which
   `get_lower_estimate()` and `get_upper_estimate()` also return, includes its
-  off-diagonal part.
+  off-diagonal part. A `QuadFunction` answers `is_convex()` and
+  `is_concave()` out of an $LDL^T$ factorization of its Hessian, which it
+  keeps until the quadratic part changes: any change does, whether made by
+  the methods of `QuadFunction` or by those of `DQuadFunction` (e.g., a
+  negative diagonal term set by `modify_term()`), and a zero Hessian is both
+  convex and concave (since SMS++ 0.9.0).
 - [`PolyhedralFunction`](https://smspp.gitlab.io/smspp-project/de/da6/class_s_m_spp__di__unipi__it_1_1_polyhedral_function.html)
   is the pointwise maximum (convex case) or minimum (concave case) of a finite
   set of affine pieces, possibly with a bound and with "vertical" pieces that
