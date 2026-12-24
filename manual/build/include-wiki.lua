@@ -6,8 +6,9 @@
 -- heading gets the id X-<anchor>, with the anchor that GitLab gives it, and
 -- those of level 2 the number X.1, X.2, ...; a link to a section of the page
 -- goes to that id, a link to another page of the Wiki goes to the Wiki, and
--- the line [[_TOC_]] of GitLab is dropped. Run before crossref-link.lua,
--- which then takes the links to the sections as those of any chapter.
+-- the line [[_TOC_]] of GitLab is dropped, as is the \ of a \| in code.
+-- Run before crossref-link.lua, which then takes the links to the sections
+-- as those of any chapter.
 
 local WIKI = 'https://gitlab.com/smspp/smspp-project/-/wikis/'
 local here = PANDOC_SCRIPT_FILE:match('(.*/)') or './'
@@ -47,6 +48,11 @@ local function include(path, letter, chapter)
         h.content:insert(1, pandoc.Str(letter .. '.' .. n))
       end
       return h
+    end,
+    -- a | within the code of a cell of a table is written \| on GitLab
+    Code = function(c)
+      c.text = c.text:gsub('\\|', '|')
+      return c
     end,
     Link = function(l)
       local t = l.target

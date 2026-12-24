@@ -133,6 +133,8 @@ def wiki_page(path, letter, page):
             continue
         if s == '[[_TOC_]]':
             continue
+        if s.startswith('|'):  # the tables read | within code as it is
+            line = line.replace('\\|', '|')
         h = re.match(r'^(#{1,6}) (.*)$', line)
         if h:
             a, k = slug(h.group(2)), 1
