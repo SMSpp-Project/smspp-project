@@ -45,6 +45,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the job `installers-plan` compares the dry runs of every toolchain
   with the plans of `ci/plans`
 
+- the toolchain `clang` of `INSTALL.sh` on Debian, Ubuntu and their
+  derivatives: Clang on the libstdc++ of GCC, by Ninja, with its
+  `clang-scan-deps` and the OpenMP of LLVM, so that the C++20 modules of
+  SMS++ are built where the check of the core says they can be; the job
+  `ubuntu-lts` of `platforms.yml` runs `INSTALL.sh` with `gcc` and with
+  `clang`, the image of the CI is made by `INSTALL.sh` with both, and
+  `nightly:modules` takes Clang and Ninja from it, and a build tree of
+  SMS++ made by another generator than that of the toolchain is
+  configured afresh
+
 - `deps.tsv`, the third-party sources of SMS++, one record each with its
   repository, its files, how its latest version is found, the cap of its
   version where a newer major one breaks SMS++ and a fallback: `INSTALL.sh`,

@@ -48,7 +48,8 @@
 
 # --- the programs of the build -----------------------------------------------
 gcc           tool  build-essential  -  -  -  -  -  -  -  -
-clang         tool  clang  -  -  -  -  -  -  -  -
+clang         tool  clang,clang-tools,libomp-dev  -  -  -  -  -  -  -  -
+ninja         tool  ninja-build  -  ninja  ninja  -  -  -  -  -
 cmake         tool  cmake,cmake-curses-gui  -  -  cmake \
     cmake[ADD_CMAKE_TO_PATH=System]  -  -  -  -
 git           tool  git  -  -  git  git  -  -  -  -
