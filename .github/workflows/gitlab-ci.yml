@@ -1,0 +1,235 @@
+# --------------------------------------------------------------------------- #
+# The pipeline of GitLab of a project of the group, run on GitHub, called by  #
+# the workflow CI of the umbrella and of every module:                        #
+#                                                                             #
+#   jobs:                                                                     #
+#     gitlab:                                                                 #
+#       uses: SMSpp-Project/smspp-project/\                                   #
+#             .github/workflows/gitlab-ci.yml@develop                         #
+#       with: { variables: "${{ inputs.variables }}" }                        #
+#       secrets: inherit                                                      #
+#                                                                             #
+# The job plan decides whether it runs here and which jobs of .gitlab-ci.yml  #
+# it runs [see ci/gitlab-on-github]; the stages that have jobs are s1, ...,   #
+# s6, one after the other, each job of a stage in its own runner and in its   #
+# image. Each job posts its state on the commit of GitLab, under its name of  #
+# GitLab, and carries its artifacts and its cache to the next stages as       #
+# GitLab does. The access token of GitLab is the secret GITLAB_STATUS_TOKEN;  #
+# the other secrets of the mirror reach the jobs as the variables of the      #
+# project do on GitLab.                                                       #
+# --------------------------------------------------------------------------- #
+
+name: GitLab CI
+
+on:
+  workflow_call:
+    inputs:
+      variables:
+        description: 'variables of the pipeline: KEY=VALUE, KEY=VALUE, ...'
+        type: string
+        required: false
+        default: ''
+      tools-ref:
+        description: 'commit or branch of the umbrella of ci/gitlab-on-github'
+        type: string
+        required: false
+        default: develop
+
+env:
+  GITLAB_TOKEN: ${{ secrets.GITLAB_STATUS_TOKEN }}
+  TOOL: >-
+    https://gitlab.com/smspp/smspp-project/-/raw/${{ inputs.tools-ref
+    }}/ci/gitlab-on-github
+
+jobs:
+  plan:
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      ctx: ${{ steps.plan.outputs.ctx }}
+      s1: ${{ steps.plan.outputs.s1 }}
+      s2: ${{ steps.plan.outputs.s2 }}
+      s3: ${{ steps.plan.outputs.s3 }}
+      s4: ${{ steps.plan.outputs.s4 }}
+      s5: ${{ steps.plan.outputs.s5 }}
+      s6: ${{ steps.plan.outputs.s6 }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: the plan
+        id: plan
+        env:
+          GL_EVENT: ${{ github.event_name }}
+          GL_REF: ${{ github.ref_name }}
+          GL_TAG: ${{ github.ref_type == 'tag' && '1' || '0' }}
+          GL_SHA: ${{ github.sha }}
+          GL_BEFORE: ${{ github.event.before }}
+          GL_VARS: ${{ inputs.variables }}
+          GL_REPO: ${{ github.repository }}
+          GL_RUN: ${{ github.run_id }}
+        run: |
+          python3 -c 'import yaml' 2>/dev/null ||
+            sudo apt-get install -y -qq python3-yaml > /dev/null
+          curl -fsSL "$TOOL" -o "$RUNNER_TEMP/gitlab-on-github"
+          python3 "$RUNNER_TEMP/gitlab-on-github" plan
+
+  s1:
+    needs: plan
+    if: needs.plan.outputs.s1 != '[]'
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.s1) }}
+    steps: &steps
+      - name: running, on GitLab
+        env: { GL_CTX: "${{ needs.plan.outputs.ctx }}" }
+        run: |
+          python3 -c 'import yaml' 2>/dev/null ||
+            sudo apt-get install -y -qq python3-yaml > /dev/null
+          curl -fsSL "$TOOL" -o "$RUNNER_TEMP/gitlab-on-github"
+          python3 "$RUNNER_TEMP/gitlab-on-github" status running \
+                  "${{ matrix.job }}"
+      # the image of the project and a build of the umbrella take more than
+      # the runner leaves free
+      - name: room on the disk
+        if: matrix.big
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+                         /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: origin on GitLab
+        env: { GL_CTX: "${{ needs.plan.outputs.ctx }}" }
+        run: git remote set-url origin
+               "$(jq -r .vars.CI_REPOSITORY_URL <<< "$GL_CTX")"
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          pattern: art-*
+          path: ${{ runner.temp }}/arts
+      - uses: actions/cache/restore@v6
+        if: matrix.cache_key != ''
+        with:
+          path: ${{ matrix.cache_paths }}
+          key: ${{ matrix.cache_key }}-${{ github.run_id }}-none
+          restore-keys: ${{ matrix.cache_restore }}
+      - name: ${{ matrix.job }}
+        id: run
+        env:
+          GL_CTX: ${{ needs.plan.outputs.ctx }}
+          GL_SECRETS: ${{ toJSON(secrets) }}
+        run: python3 "$RUNNER_TEMP/gitlab-on-github" run "${{ matrix.job }}"
+      - uses: actions/upload-artifact@v7
+        if: steps.run.outputs.art == 'true'
+        with:
+          name: ${{ matrix.art }}
+          path: ${{ runner.temp }}/gl/art/art.tar
+          retention-days: ${{ steps.run.outputs.days }}
+      - uses: actions/cache/save@v6
+        if: steps.run.outputs.cache_save == 'true'
+        with:
+          path: ${{ matrix.cache_paths }}
+          key: >-
+            ${{ matrix.cache_key }}-${{ github.run_id }}-${{
+            github.run_attempt }}-${{ matrix.art }}
+      - name: the outcome, on GitLab
+        if: always()
+        env:
+          GL_CTX: ${{ needs.plan.outputs.ctx }}
+          RC: ${{ steps.run.outputs.rc }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          case "$RC" in
+            0) s=success ;;
+            "") [ "$JOB_STATUS" = cancelled ] && s=canceled || s=failed ;;
+            *) s=failed ;;
+          esac
+          python3 "$RUNNER_TEMP/gitlab-on-github" status "$s" \
+                  "${{ matrix.job }}"
+          [ "$RC" = 0 ]
+
+  s2:
+    needs: [plan, s1]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.s2 != '[]' &&
+          !contains(needs.*.result, 'failure') }}
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.s2) }}
+    steps: *steps
+
+  s3:
+    needs: [plan, s1, s2]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.s3 != '[]' &&
+          !contains(needs.*.result, 'failure') }}
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.s3) }}
+    steps: *steps
+
+  s4:
+    needs: [plan, s1, s2, s3]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.s4 != '[]' &&
+          !contains(needs.*.result, 'failure') }}
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.s4) }}
+    steps: *steps
+
+  s5:
+    needs: [plan, s1, s2, s3, s4]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.s5 != '[]' &&
+          !contains(needs.*.result, 'failure') }}
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.s5) }}
+    steps: *steps
+
+  s6:
+    needs: [plan, s1, s2, s3, s4, s5]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.s6 != '[]' &&
+          !contains(needs.*.result, 'failure') }}
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.timeout }}
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.s6) }}
+    steps: *steps

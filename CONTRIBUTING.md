@@ -111,20 +111,30 @@ private `smspp-develop` group of the SMS++ developers): its
    request that has to keep a layout of its own says so with
    `[skip style]` in its title.
 
-4. The pipelines run on GitLab, and the workflows of the mirrors on GitHub
-   (`.github/workflows` of the umbrella and `ci.yml` of each module) run
-   the same builds and tests. When GitLab cannot run them, e.g., when the
-   minutes of CI of the group are spent, the variable `CI_ON_GITHUB` is set
-   to 1 in every project, by hand or by the hourly workflow
-   `ci-quota-switch.yml` of the umbrella, which sets it when a job fails
-   with `ci_quota_exceeded` and deletes it in the next month: GitLab
-   creates no pipeline, and each job of GitHub posts its state on the
-   commit of GitLab, so that the commit and the merge request show the
-   outcome with a link to the run. Deleting the variable brings the
-   pipelines back; a single pipeline is run anyway with `CI_ON_GITHUB` set
-   to 0 among its variables. The jobs of GitHub post with the access token
-   of GitLab in the secret `GITLAB_STATUS_TOKEN` of each mirror, and post
-   nothing without it.
+4. The pipelines run on GitLab; on GitHub, the workflow `CI` of each mirror
+   runs the same pipeline, i.e., the jobs of its `.gitlab-ci.yml`, each in
+   its image, with its rules, variables, caches and artifacts
+   (`ci/gitlab-on-github`, by the workflow `gitlab-ci.yml` of the umbrella
+   that every `ci.yml` calls). It runs on every push to develop and master,
+   and on any other push when GitLab cannot run it, i.e., when the variable
+   `CI_ON_GITHUB` is 1 in the project, or when the pipeline of GitLab of the
+   same commit failed because the minutes of CI of the group are spent; in
+   the latter case it also sets `CI_ON_GITHUB` to 1 in every project, as the
+   workflow `ci-quota-switch.yml` of the umbrella does every quarter of an
+   hour. With `CI_ON_GITHUB` at 1, GitLab creates no pipeline, and each job
+   of GitHub posts its state on the commit of GitLab under its name of
+   GitLab, so that the commit and the merge request show the outcome with a
+   link to the run; a branch with an open merge request runs the pipeline
+   of the merge request, and the schedules of the umbrella (the nightly
+   build and test, the CHANGELOG of every module) run on GitHub too. The
+   switch gives the minutes back to GitLab when they return: it tries a job
+   of one second every three hours, and deletes the variables it set in
+   the next month anyway; one set by hand is left alone, and a single
+   pipeline is run on GitLab anyway with `CI_ON_GITHUB` set to 0 among its
+   variables. The jobs that act on GitLab itself (releases, Pages) and those
+   of a runner of their own do not run on GitHub. The jobs of GitHub read
+   the access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of each
+   mirror, and without it run only on develop and master.
 
 5. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:

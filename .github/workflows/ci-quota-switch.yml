@@ -1,22 +1,36 @@
 # Moves the CI of the group smspp from GitLab to GitHub when the minutes of
-# CI of GitLab are spent, and back when they are renewed [see item 4 of
-# CONTRIBUTING.md]. The projects are the umbrella and its submodules on
-# GitLab, i.e., the relative URLs of .gitmodules. Every hour it looks at
-# their jobs of the last 2 hours: if one has failed with ci_quota_exceeded,
-# it sets CI_ON_GITHUB to 1 in every project, with the month in the
-# description of the variable. In a later month it deletes the variables
-# that it set, and if the minutes are still spent the next failed job sets
-# them again. A variable set by hand, i.e., with another description, is
-# never touched.
+# CI of GitLab are spent, and back when they are there again [see item 4 of
+# CONTRIBUTING.md and `switch` in ci/gitlab-on-github]. The projects are the
+# umbrella and its submodules on GitLab, i.e., the relative URLs of
+# .gitmodules. Every quarter of an hour it looks at their pipelines of the
+# last hours:
 #
+#   - if a job of the last 2 hours failed with ci_quota_exceeded, it sets
+#     CI_ON_GITHUB to 1 in every project, with the month in the description
+#     of the variable (the workflow CI of a mirror does the same as soon as
+#     it finds its own commit failed so, see gitlab-ci.yml);
+#
+#   - once every three hours, while the variable is set, it runs a job of
+#     one second on the branch ci-quota-probe of the umbrella: if the job
+#     runs, the minutes are back (bought, or renewed) and it deletes the
+#     variables; in a later month it deletes them anyway, and if the
+#     minutes are still spent the next failed job sets them again;
+#
+#   - the commits whose pipeline of GitLab failed for the minutes in the
+#     last 6 hours, and on which GitHub has posted nothing, get the workflow
+#     CI of their mirror run again, or started if it never ran.
+#
+# A variable set by hand, i.e., with another description, is never touched.
 # The access token of GitLab is the secret GITLAB_STATUS_TOKEN, the one by
-# which the jobs post their states (scope api, Maintainer of the projects).
+# which the jobs post their states (scope api, Maintainer of the projects);
+# the one of GitHub, by which the workflows of the mirrors run again, is
+# MIRROR_PAT.
 
 name: CI quota switch
 
 on:
   schedule:
-    - cron: '41 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 concurrency:
@@ -26,53 +40,17 @@ jobs:
   switch:
     if: github.repository == 'SMSpp-Project/smspp-project'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
-      TOKEN: ${{ secrets.GITLAB_STATUS_TOKEN }}
-      API: https://gitlab.com/api/v4
-      MARK: 'set by the CI quota switch for'
+      GITLAB_TOKEN: ${{ secrets.GITLAB_STATUS_TOKEN }}
+      GH_TOKEN: ${{ secrets.MIRROR_PAT }}
+      TOOL: >-
+        https://gitlab.com/smspp/smspp-project/-/raw/${{ github.sha
+        }}/ci/gitlab-on-github
     steps:
-      - uses: actions/checkout@v5
-        with:
-          sparse-checkout: .gitmodules
-          sparse-checkout-cone-mode: false
       - name: the switch
         run: |
-          set -euo pipefail
-          [ -n "$TOKEN" ] || { echo "no GITLAB_STATUS_TOKEN"; exit 0; }
-          gl() { curl -sf -H "PRIVATE-TOKEN: $TOKEN" "$@"; }
-          month=$(date -u +%Y-%m)
-          since=$(date -u -d '2 hours ago' +%s)
-          projects="smspp/smspp-project $(git config -f .gitmodules \
-                     --get-regexp '\.url$' | awk '$2 ~ /^\.\.\/.*\.git$/ {
-                     sub(/^\.\.\//, "smspp/", $2); sub(/\.git$/, "", $2);
-                     print $2 }')"
-          enc() { jq -rn --arg p "$1" '$p|@uri'; }
-          # the description of CI_ON_GITHUB in a project, "" if it is unset
-          state() {
-            gl "$API/projects/$(enc "$1")/variables/CI_ON_GITHUB" \
-              | jq -r '.description // "manual"' || true
-          }
-          spent=0
-          for p in $projects; do
-            q="jobs?scope[]=failed&per_page=50"
-            n=$(gl "$API/projects/$(enc "$p")/$q" \
-                | jq --argjson s "$since" '[.[] | select(.failure_reason ==
-                     "ci_quota_exceeded" and (.created_at | sub("\\.[0-9]+Z$";
-                     "Z") | fromdateiso8601) >= $s)] | length' || echo 0)
-            [ "$n" -gt 0 ] && { echo "quota exceeded in $p"; spent=1; }
-          done
-          for p in $projects; do
-            d=$(state "$p")
-            u="$API/projects/$(enc "$p")/variables"
-            if [ -z "$d" ] && [ $spent = 1 ]; then
-              gl -X POST "$u" --data-urlencode key=CI_ON_GITHUB \
-                 --data-urlencode value=1 \
-                 --data-urlencode "description=$MARK $month" >/dev/null \
-                && echo "on   $p" || echo "FAIL $p"
-            elif [[ "$d" == "$MARK "* ]] && [ "$d" != "$MARK $month" ] \
-                 && [ $spent = 0 ]; then
-              gl -X DELETE "$u/CI_ON_GITHUB" >/dev/null \
-                && echo "off  $p" || echo "FAIL $p"
-            fi
-          done
+          python3 -c 'import yaml' 2>/dev/null ||
+            sudo apt-get install -y -qq python3-yaml > /dev/null
+          curl -fsSL "$TOOL" -o "$RUNNER_TEMP/gitlab-on-github"
+          python3 "$RUNNER_TEMP/gitlab-on-github" switch

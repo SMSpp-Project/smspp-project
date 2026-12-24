@@ -18,10 +18,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `batteries.yml`, `docker-image.yml` and the `ci.yml` of the modules,
   with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN`)
 
-- the hourly workflow `ci-quota-switch.yml`, which sets `CI_ON_GITHUB` to 1
-  in the umbrella and in every module when a job of GitLab fails because
-  the minutes of CI of the group are spent, and deletes it in the next
-  month; a `CI_ON_GITHUB` set by hand is left alone
+- the workflow `ci-quota-switch.yml`, which every quarter of an hour sets
+  `CI_ON_GITHUB` to 1 in the umbrella and in every module when a job of
+  GitLab fails because the minutes of CI of the group are spent, runs again
+  on GitHub the commits that their failure left red, and deletes the
+  variables when a job of one second on the branch `ci-quota-probe` runs
+  again, or in the next month; a `CI_ON_GITHUB` set by hand is left alone
+
+- `ci/gitlab-on-github` and the reusable workflow `gitlab-ci.yml`, which
+  the workflow `CI` of the umbrella and of every module calls: the pipeline
+  of GitLab of the project, read from its `.gitlab-ci.yml` (includes,
+  extends, `!reference`, rules, `only`/`except`, variables, caches and
+  artifacts), run on GitHub job by job in the image of each, the stages one
+  after the other, every job posting its state on the commit of GitLab
+  under its own name. It runs on develop and master, and on any push when
+  `CI_ON_GITHUB` is 1 or the pipeline of GitLab of the commit failed for
+  the minutes, which also turns the switch on; a branch with an open merge
+  request runs the pipeline of the merge request, and the schedules of the
+  umbrella, the nightly and the CHANGELOG of every module, run with
+  `CI_ON_GITHUB` on
 
 - the CMake build stops when `BranchAndXSolver`, `PlanningBlock` and
   `UCBlock` pin different commits of PBeFS in their `cmake/PBeFS.cmake`,
