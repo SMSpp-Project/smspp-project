@@ -825,7 +825,7 @@ exploration).
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and
-`explore()` in [`BranchAndXSolver.cpp:2619-3291`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2673-3345),
+`explore()` in [`BranchAndXSolver.cpp:2722-3394`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2722-3394),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. If a
 cutoff of `BranchAndXSolver` is set (`dblLwCutOff` for a maximization,
 `dblUpCutOff` for a minimization; since SMS++ 0.9.0), the exploration starts
@@ -891,7 +891,7 @@ other partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:2727-2797`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2749-2819)).
+([`BranchAndXSolver.h:2804-2874`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2804-2874)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -991,7 +991,7 @@ received in the meantime is examined separately (those in a
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
 of the `Objective`, makes the next `compute()` solve from scratch. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:4582-4607`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4641-4666))
+([`BranchAndXSolver.cpp:4691-4716`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4691-4716))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -1084,7 +1084,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:2386-2615`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2440-2669)).
+([`BranchAndXSolver.cpp:2489-2718`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2489-2718)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1125,10 +1125,14 @@ default formulation, e.g., a `ThermalUnitBlock` of a `UCBlock` configured to
 have the reserve terms in its `Objective` had none in the copies). The
 `Change`s apply to any of the copies, since they
 identify what they change by indices or by `AbstractPath`s relative to the
-`Block`; a `Block` that gives no copy is copied as an `AbstractBlock` mirroring
-its abstract representation (`AbstractBlock::mirror()`), and only if the mirror
+`Block`; a `Block` that gives no copy, or whose `get_R3_Block()` throws
+`std::invalid_argument` (as the default `Block::get_R3_Block()` does for a
+`Block` with sub-`Block`s and no base, e.g., a `StochasticBlock`), is copied
+as an `AbstractBlock` mirroring its abstract representation
+(`AbstractBlock::mirror()`), and only if the mirror
 misses something, being then a relaxation of the `Block`, it cannot be explored
-in parallel and `compute()` throws. An inner `:Solver` that throws during any
+in parallel and `compute()` throws, saying why there is no R3 copy and what the
+mirror misses (since SMS++ 0.9.0). An inner `:Solver` that throws during any
 exploration does not leave the `Block` at a node, since the inner `:Solver`s
 are taken back to the root and the tree is deleted before the exception
 leaves `compute()`, and in the parallel explorations (across the tree or across
@@ -1172,7 +1176,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:3297-4087`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3351-4141).
+[`BranchAndXSolver.cpp:3400-4190`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3400-4190).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound and its branching `Change`s already
