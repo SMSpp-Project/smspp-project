@@ -992,7 +992,12 @@ f(x) \geq f(\hat{x}) - \nabla f(\hat{x})^\top \hat{x} + \sum_i \min\{
 $$
 
 whatever $\hat{x}$ and $\pi$ are, which `get_safe_bound()` gives (with the
-sign of the sense). Of course, it is $-\infty$ as soon as a $z_j \neq 0$
+sign of the sense). The bounds $\underline{x}$ and $\overline{x}$ are those
+of the `Block` intersected with the ones written in the engine only by
+`write_col_bounds()` (e.g., by a branching), and $z$ is computed out of
+$\pi$, not read from the reduced costs of the engine: the bound is there
+also when these do not fit the `OneVarConstraint`s of the `Block`, e.g., a
+reduced cost that points to such a bound. Of course, it is $-\infty$ as soon as a $z_j \neq 0$
 points to an infinite bound, i.e., on any variable unbounded on one side
 whose reduced cost is not exactly 0. A finite safe bound replaces the
 `get_lb()` of a minimization (the `get_ub()` of a maximization) of
