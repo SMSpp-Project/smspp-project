@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `batteries.yml`, `docker-image.yml` and the `ci.yml` of the modules,
   with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN`)
 
+- the hourly workflow `ci-quota-switch.yml`, which sets `CI_ON_GITHUB` to 1
+  in the umbrella and in every module when a job of GitLab fails because
+  the minutes of CI of the group are spent, and deletes it in the next
+  month; a `CI_ON_GITHUB` set by hand is left alone
+
 - the CMake build stops when `BranchAndXSolver`, `PlanningBlock` and
   `UCBlock` pin different commits of PBeFS in their `cmake/PBeFS.cmake`,
   since they share the copy of the first one added and the pins of the
