@@ -305,6 +305,21 @@ the `Solver`s ([Source:
 `map_back_solution()` and `map_forward_solution()` move the `Solution` that
 `get_Solution()` gives with `solc`, while for any `r3bc` other than `nullptr`
 these methods and `get_R3_Block()` are those of the base `Block` class.
+A change of the original reaches such a copy through
+`map_forward_Modification()` (since SMS++ 0.9.0): a physical `Modification` of
+the `UCBlock`, of a `UnitBlock` or of a `NetworkBlock` is mapped by calling on
+the copy the setter that has issued it, with the data that the original has
+when the mapping is done (so that it can be deferred), and one of a sub-`Block`
+by the same method of the sub-`Block`, with the same sub-`Block` of the copy.
+The setter changes the abstract representation of the copy as well, hence the
+abstract `Modification` are not mapped and the method returns false for them;
+it does so also for a change made to the abstract representation of the
+original alone (a `Variable` fixed, say), and for the physical `Modification`
+that no setter of the copy can make, i.e., the change of the investment cost
+of a `ThermalUnitBlock`, which comes from its `Objective`, and the fixing of
+its `Variable`s ([Source:
+[`UnitBlock.h`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UnitBlock.h),
+`copy_R3_Modification()`]).
 
 ### A copy for every `Block`: the mirror
 
@@ -802,8 +817,9 @@ lemma stops holding as soon as one call returns `false`, and since
 `add_Modification()` ignores the returned value, a `Modification` that the
 `:Block` cannot map is dropped without notice; hence, whoever relies on an
 `UpdateSolver` has to know which `Modification`s the `:Block` maps (for the
-mirror, those listed in [§10.4](10-r3block.md#sec-10-4); for CFL, those
-listed in its header). Conversely, a `false` does not necessarily leave $R$
+mirror and for the copies of `UCBlock`, `UnitBlock` and `NetworkBlock`,
+those listed in [§10.4](10-r3block.md#sec-10-4); for CFL, those listed in its
+header). Conversely, a `false` does not necessarily leave $R$
 out of date, since a `:Block` may also answer `false` for a change that does
 not concern its R3 Block, as CFL does for its flow relaxation
 ([§10.5](10-r3block.md#sec-10-5)).

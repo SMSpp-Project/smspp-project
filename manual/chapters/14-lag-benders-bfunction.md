@@ -441,7 +441,15 @@ something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
 kept in sync by an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)), which
 requires `get_R3_Block( nullptr )` and `map_back_solution()` to work for each
-$(B_i)$.
+$(B_i)$; a change of $(B_i)$ then reaches the copy only if the
+`map_forward_Modification()` of $(B_i)$ maps it. Those of `UCBlock`,
+`UnitBlock` and `NetworkBlock` map the physical `Modification`
+([§10.4](10-r3block.md#sec-10-4), since SMS++ 0.9.0), and no `:Block` maps
+the abstract ones, the copy having its own abstract representation: a change
+made to the abstract representation of $(B_i)$ alone (a `Variable` fixed, a
+coefficient of a `Constraint` changed directly) is not seen by the copy, and
+the Lagrangian Dual is then that of the unchanged $(B_i)$ (since SMS++
+0.9.0, this is said in the comments of `LagrangianDualSolver`).
 
 The output is a dual bound and a *convexified* primal solution, i.e.,
 the convex combination of inner solutions given by the multipliers of
