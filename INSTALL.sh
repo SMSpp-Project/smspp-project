@@ -1323,7 +1323,7 @@ ensure_libstdcxx() {
 # (<NAME>_ROOT, which is set here and kept in ROOT_VARS), its libraries and its
 # programs, which go on the paths of this run.
 run_module_installer() {
-  local module=$1 script=$2 repo installer env rc key value
+  local module=$1 script=$2 repo installer env rc key value dir
   shift 2
   ensure_libstdcxx
   installer="${SMSPP_ROOT}/${module}/tools/${script}"
@@ -1353,9 +1353,14 @@ run_module_installer() {
             export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH:-}:${value}"
           elif [ "$OS" = "MSYS2" ]; then
             # Windows finds the DLLs on the PATH, also after this run
-            # [see export_env]
-            RUN_PATHS+=( "$(cygpath -u "$value")" )
-            export PATH="${PATH}:${RUN_PATHS[-1]}"
+            # [see export_env], and CMake installs them in the bin next
+            # to the lib of their import libraries
+            value=$(cygpath -u "$value")
+            for dir in "$value" "${value%/*}/bin"; do
+              [ -d "$dir" ] || continue
+              RUN_PATHS+=( "$dir" )
+              export PATH="${PATH}:${dir}"
+            done
           else
             export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:${value}"
           fi
