@@ -331,7 +331,7 @@ multipliers that its algorithm produces. A `:MILPSolver`, for instance,
 obtains from its back-end one multiplier $\pi_i$ per row with the sign of
 the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
-([`MILPSolver.cpp:5276-5278`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5274-5276)). In the same way, it writes
+([`MILPSolver.cpp:6175-6177`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6175-6177)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
 constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
 than one `OneVarConstraint`, only one of them receives it (all the others
@@ -341,7 +341,7 @@ $r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
 `BoxConstraint`, which is the tightest bound of both sides, takes it whatever
 its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
 it is the one the sign points to
-([`MILPSolver.cpp:5337-5385`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5335-5383)). For a fixed `ColVariable` it is
+([`MILPSolver.cpp:6226-6289`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6226-6289)). For a fixed `ColVariable` it is
 the `OneVarConstraint` whose two sides are both equal to its value. A reduced
 cost whose sign points to a side with no `OneVarConstraint`, while the other
 side has one, is dropped if it is below $10^{-6}$ in absolute value (the sign
@@ -434,7 +434,7 @@ $( F^\top d )_j$) is still to be decided.
 A concrete `:Block` typically defines a `:Solution`, which stores the
 solution in terms of its *physical* representation, usually far more
 compactly than the abstract one; each of the three running examples
-has one. `MCFSolution` ([`MCFBlock.h:2693`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2696)) stores the flows of the
+has one. `MCFSolution` ([`MCFBlock.h:2698`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2698)) stores the flows of the
 arcs and/or the potentials of the nodes, i.e., the natural primal and
 dual data of a min-cost flow problem (the potentials with the signs of
 `get_pi()`).
@@ -549,7 +549,7 @@ solution, together with the data of the problem it belongs to, out of
 `Solver::get_solution_Block()`, i.e., out of the `Block` of the `:Solver`, or
 out of the copy of it on which the `compute()` solves each problem, if it does
 so
-([`Solver.h:1938-1957`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1938-1957)).
+([`Solver.h:1945-1964`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1945-1964)).
 
 Until that step is taken, code that uses SMS++ should follow the
 convention of [§7.7](07-physical-abstract.md#sec-7-7): although the

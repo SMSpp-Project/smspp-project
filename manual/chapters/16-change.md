@@ -532,7 +532,7 @@ columns that its fixings purge ([§16.12](16-change.md#sec-16-12)).
 ## 16.8 Branch-and-X: formulation and correctness {#sec-16-8}
 
 We now state the B&X as the code does (cf. the class comment,
-[`BranchAndXSolver.h:99-304`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L101-313)).
+[`BranchAndXSolver.h:101-313`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L101-313)).
 Its `Block` encodes the problem $$ z^* = \max \{ f(x) : x
 \in X \} $$ (a minimization being the mirror image, which the sense of the
 `Objective` selects). It is solved by recursively partitioning $X$ and
@@ -757,7 +757,7 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:605-860`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L618-881).
+[`BranchAndXSolver.cpp:618-881`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L618-881).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a

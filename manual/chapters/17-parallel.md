@@ -56,7 +56,7 @@ By comparing the caller with the recorded owner, `lock()` distinguishes a
 A single rule of *direction* is left to the user: an entity that owns a
 sub-`Block` never tries to own a `Block` that includes it, and no entity tries
 to own two different `Block`s
-([`Block.h:1905-1962`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1905-1962)).
+([`Block.h:1927-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1927-1969)).
 Under this rule the protocol cannot deadlock, as the following lemma
 states.
 
@@ -96,7 +96,7 @@ guarantee of fairness.
 
 <span id="rem-17-1"></span>**Remark 17.1.** The protocol gives no precedence
 to a waiting writer
-([`Block.h:2162-2235`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2162-2238)).
+([`Block.h:2169-2245`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2169-2245)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
 another thread then sleeps. A `read_lock()` on a `Block` that is already
 read-locked, instead, joins the readers at once without the mutex, since it
@@ -181,7 +181,7 @@ A `ThinComputeInterface` may expose a
 object, a snapshot of its internal algorithmic state, through `virtual State *
 get_State( void ) const` and `put_State( const State & )` or `put_State( State
 && )`
-([`ThinComputeInterface.h:2018-2070`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L2018-2070)).
+([`ThinComputeInterface.h:2070-2122`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L2070-2122)).
 A `State` can be serialized to netCDF, stored, and later restored into a
 (compatible) `:Solver`. This serves (at least) three purposes: (i)
 *checkpointing*, whereby a long-running solve saves its `State` periodically

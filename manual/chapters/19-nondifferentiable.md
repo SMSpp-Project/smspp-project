@@ -90,8 +90,8 @@ active `Variable`s in the same order, and the changes of these come as one
 for the `Objective` of the `Block`, if this is not empty), the cheaper path in
 which every component sees the whole $x$ is kept; a change of the active
 `Variable`s of a single component switches to the general one, and a quadratic
-0-th component requires the former
-([`BundleSolver.h:4761-4805`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L4761-4805)).
+0-th component, which need not have all of $x$, works with both
+([`BundleSolver.h:5666-5720`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L5666-5720)).
 `SubGradSolver` has no such restriction either.
 
 This is the shape of the `LagrangianDualBlock` built by a
@@ -622,7 +622,7 @@ returns, i.e., the targets less what the other components contribute. Bits 2
 and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
 or (almost) the accuracy that the method has currently achieved (bit 3), the
 larger one if both are set
-([`BundleSolver.cpp:6840-6986`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6840-6986)).
+([`BundleSolver.cpp:7169-7334`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L7169-7334)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
@@ -1519,7 +1519,7 @@ stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3649-3755`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3649-3755)).
+([`BundleSolver.h:3807-3913`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3807-3913)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -1584,7 +1584,7 @@ $\bar x$ (the local branching constraint of [Fischetti and Lodi
 2003](Z-bibliography.md#ref-fischetti2003), used in the stabilized Benders'
 method of [Baena et al. 2020](Z-bibliography.md#ref-baena2020)), and the
 reverse one is the same sum $\ge \kappa + 1$
-([`MasterProblemBlock.h:1984-2035`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L1984-2035)).
+([`MasterProblemBlock.h:2004-2055`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L2004-2055)).
 With the proximal term, $t_{max}$ is `dbltMaior` and $m_{incr}$ is `dblmxIncr`.
 Neither $t$ nor the fraction is ever decreased, as in the experiments of [Baena
 et al. 2020](Z-bibliography.md#ref-baena2020), where the radius is not reset

@@ -109,7 +109,7 @@ as the way to configure a *tree of `Block`s* at once:
 This map is also the one format of a `Configuration` that every
 `:Solver` understands in `get_var_solution()` and `get_dual_solution()`,
 which write the solution in the `Block` and accept a `Configuration` that
-selects a part of it ([`Solver.h:1537-1555`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1537-1555)). Since this map does not depend on how
+selects a part of it ([`Solver.h:1544-1562`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1544-1562)). Since this map does not depend on how
 the sub-`Block`s of an instance are numbered, a `:Solver` can read it
 without knowing the `:Block`s of the tree. Those `Block`s whose
 `classname()` is a key, or that the key `"*"` covers, are *chosen*, and
@@ -136,7 +136,7 @@ selection).
 ```
 
 It is implemented by `for_each_selected()`
-([`Block.h:10225-10268`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10231-10274)). The visit is breadth-first, hence father-first,
+([`Block.h:10271-10314`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10271-10314)). The visit is breadth-first, hence father-first,
 and a chosen `Block` stops it on its branch (line 6 or 7), even when the
 `Configuration` it is mapped to is `nullptr`, while `has_selected()` returns
 whether the map chooses any `Block` at all. The latter is used by a
@@ -150,7 +150,7 @@ never less).
 A
 [`BlockConfig`](https://smspp.gitlab.io/smspp-project/d6/d34/class_s_m_spp__di__unipi__it_1_1_block_config.html)
 gathers, in one object, all the `Configuration` slots that a `Block`
-exposes. Its fields ([`Block.h:9983-10015`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9989-10021)), in the order in which they
+exposes. Its fields ([`Block.h:10029-10061`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10029-10061)), in the order in which they
 are declared and in which the text format lists them, are the
 following.
 
@@ -209,7 +209,7 @@ that slot in the last $c_h$, $h \ge h_0$, in which it is not `nullptr`, and it
 is `nullptr` if there is no such $c_h$.*
 
 *Proof.* By induction on $k$, using the semantics documented for
-`set_BlockConfig()` ([`Block.h:2353-2389`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2356-2392)). A non-differential $c_h$ is
+`set_BlockConfig()` ([`Block.h:2380-2416`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2380-2416)). A non-differential $c_h$ is
 moved into the `Block`, the previous `BlockConfig` being deleted, and
 hence after it each slot is that of $c_h$, which is the statement for
 $k = h = h_0$. A differential $c_h$ is moved as it is if the `Block`
@@ -398,7 +398,7 @@ that hidden `BendersBFunction` and of its inner `MCFBlock` (including the
 `BlockSolverConfig` that attaches a `:Solver` to the inner `MCFBlock`, which
 BenForm requires) is then passed through `f_extra_Configuration`. Its
 format is documented at
-[`CapacitatedFacilityLocationBlock.h:801-854`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L808-861):
+[`CapacitatedFacilityLocationBlock.h:802-863`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L802-863):
 it is a
 `SimpleConfiguration< std::pair< Configuration * , Configuration * > >`
 whose first element is the R3 Block configuration of the inner `MCFBlock`,

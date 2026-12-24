@@ -70,7 +70,7 @@ by name.
 ### Registering a class
 
 A concrete class joins its factory through two macros
-([`SMSFactory.h:60-150`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L60-150) and [`SMSFactory.h:337-606`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L337-606)):
+([`SMSFactory.h:60-150`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L60-150) and [`SMSFactory.h:392-661`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L392-661)):
 
 - in the class declaration (private part of the `.h`):
   `SMSpp_insert_in_factory_h;`
@@ -221,7 +221,7 @@ the variables of the file.
 
 To cope with this, [`SMSnetCDF.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h) provides a few general functions
 that any `:Block` or `:Solution` can use to write a group made of
-many parts ([`SMSnetCDF.h:2316-2472`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h#L2316-2472)):
+many parts ([`SMSnetCDF.h:2315-2471`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h#L2315-2471)):
 
 - `write_via_memory()` has a given function write each part into
   an in-memory netCDF file of its own (an `NcMemFile`), and then
@@ -253,7 +253,7 @@ These functions are used in the standard example above: a `UCBlockSolution` writ
 `NetworkBlockSolution`s of all the time instants stacked in a single group
 `NetworkBlock` when there is one for every time instant, and one group per
 time instant (by `write_via_memory()`) otherwise
-([`UCBlock.cpp:3862-3883`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3862-3883)),
+([`UCBlock.cpp:3874-3895`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3874-3895)),
 and the solutions of its units stacked in the group `UnitBlock`, with one
 stack per tree (in practice, per type of unit). Similarly, the `Solution` of
 a `TwoStageStochasticBlock` writes those of its scenarios stacked in the
@@ -353,7 +353,7 @@ the `Block` is read. If both attributes are there, `"type"` takes precedence;
 the same holds for a `Configuration`, a `Solution` and a `State`. Note that
 `new_Block()` with a group returns `nullptr`, instead of throwing, if anything
 goes wrong
-([`Block.h:1301-1349`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1301-1349)).
+([`Block.h:1307-1355`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1307-1355)).
 
 By the same `"type"` attribute, a `Configuration` file names an
 `RBlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)), a serialized
@@ -390,8 +390,8 @@ returns `nullptr` if anything goes wrong, while the former throws and leaves
 the image as it was. Through a pointer to a `:Block` that redefines
 `serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
 called as `myBlock->Block::serialize( image )`
-([`Block.h:1270-1298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1270-1298)
-and [`Block.h:7220-7240`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7226-7246)).
+([`Block.h:1276-1304`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1276-1304)
+and [`Block.h:7264-7284`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7264-7284)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -426,7 +426,7 @@ inner ones that it builds while reading itself are not, since
 `deserialize( netCDF::NcGroup )` has no such argument). The same is done by
 hand with `almost_new_Block()` (and `almost_deserialize()`), which returns
 the `:Block` not yet read together with the group to read it from
-([`Block.h:1328-1338`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1328-1338)).
+([`Block.h:1358-1395`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1358-1395)).
 
 *`ncdump` for debugging.* When a serialized
 `Block` does not deserialize as expected, `ncdump` on the file is
@@ -456,7 +456,7 @@ methods factory of [Chapter 15](15-methods-factory.md#ch-15) are in
 the libraries call the same function and reach the same map. Also, the factories of
 the modules are defined in the same way, in a source file of the module: that
 of `ScenarioGenerator` in
-[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L615-624),
+[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L614-623),
 those of `Stepsize` and `Deflection` in `SubGradSolver.cpp`, and that of
 `NetworkBlock::NetworkData` in `NetworkBlock.cpp`.
 
@@ -468,7 +468,7 @@ void SMSpp_force_load_<ClassName>( void )`. The function `smspp_keep_module(
 into every target that links `<target>`, whose static object calls
 `SMSpp_force_load_<name>()` for each `<name>` (`<target>` if none is given)
 when the program starts
-([`SMSppModule.cmake:57-91`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L63-97)).
+([`SMSppModule.cmake:63-97`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L63-97)).
 A module that has no non-template class named after it (e.g.,
 `MCFClassSolver`, whose classes are `MCFSolver< ... >` and `MCFSolverState`)
 defines that function by `SMSpp_define_force_load( <module> )`, as
@@ -485,7 +485,7 @@ shared library of the directory in which it is called (and of those below it)
 link whole, by the `WHOLE_ARCHIVE` feature of CMake, the static libraries that
 it reaches through its links, i.e., those of the build tree and the installed
 ones of SMS++
-([`SMSppModule.cmake:93-168`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L99-174)).
+([`SMSppModule.cmake:99-174`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L99-174)).
 This needs CMake 3.30 or later; an older one stops the configuration with an
 error, instead of linking an archive whole twice. Finally, the makefiles do the same
 with the options of remedy 2 of [§18.2](18-factories-netcdf.md#sec-18-2)
@@ -667,7 +667,7 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:77-260`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L77-260)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
+([`SMSFactory.cpp:184-303`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L184-303)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
 and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there and the class is usable (`SMSpp_is_usable()`, since
 SMS++ 0.9.0), and `false` if LOAD-PLUGIN throws. The registration of

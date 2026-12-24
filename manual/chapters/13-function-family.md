@@ -360,7 +360,7 @@ For a `C05Function`, reusing *values* is not enough: one would like to reuse
 `C05FunctionModVarsAddd` (respectively, `C05FunctionModVarsRngd` and
 `C05FunctionModVarsSbst` for a removal) declares that the change is *strongly*
 quasi-additive
-([`C05Function.h:2213-2250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2213-2250)),
+([`C05Function.h:2214-2252`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2214-2252)),
 which means that the linearizations in the global pool can be updated to
 linearizations of the new function: for an addition, by computing the $N$ new
 entries of their vector $g$ with `get_linearization_coefficients()`, for a

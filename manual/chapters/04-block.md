@@ -282,7 +282,7 @@ registered in the factory of `Block`s, since the author of the `:Block`
 has done so once and for all by two macros. The first is
 the line `SMSpp_insert_in_factory_h;` in the private part of the declaration of
 the class (in
-[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2415)),
+[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2417)),
 and the second the line `SMSpp_insert_in_factory_cpp_1( MCFBlock );`
 at namespace scope in exactly one `.cpp` file, here
 [`MCFBlock.cpp`](https://gitlab.com/smspp/mcfblock/-/blob/develop/src/MCFBlock.cpp),
