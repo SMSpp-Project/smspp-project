@@ -59,6 +59,11 @@ sh_package() {
       --method=package "${@:3}"
 }
 
+sh_msys2() {
+  env SMSPP_OS=windows MSYSTEM="$1" MINGW_PACKAGE_PREFIX="$2" bash INSTALL.sh \
+      --dry-run "${@:3}"
+}
+
 ps1_plan() {
   env SMSPP_OS=windows pwsh -NoProfile -File INSTALL.ps1 -dryRun "$@"
 }
@@ -69,7 +74,12 @@ plan gcc-without sh_plan linux debian --without-stopt --without-lemon \
      --without-cplex --with-permon --with-experiments --jobs=2
 plan clang sh_plan linux ubuntu --toolchain=clang --without-torch
 plan appleclang sh_plan macos "" --without-torch --without-smspp
+plan ucrt64 sh_msys2 UCRT64 mingw-w64-ucrt-x86_64 --install-root="$root" \
+     --without-gurobi
+plan clang64 sh_msys2 CLANG64 mingw-w64-clang-x86_64 --install-root="$root"
 plan msvc ps1_plan
+plan ucrt64-ps1 ps1_plan -toolchain ucrt64 -installRoot 'D:\smspp' \
+     -withoutGurobi -withoutLemon -jobs 2
 plan msvc-without ps1_plan -withoutCplex -withoutGurobi -withoutStopt \
      -withoutHighs -withExperiments -jobs 2
 # the packages of SMS++
@@ -82,6 +92,13 @@ plan msvc-package ps1_plan -method package
 plan sh-toolchain-windows sh_plan linux ubuntu --toolchain=msvc
 plan ps1-toolchain-linux ps1_plan -toolchain gcc
 plan sh-windows-option sh_plan linux ubuntu --latest-build-tools
+plan sh-msys2-other-shell sh_msys2 UCRT64 mingw-w64-ucrt-x86_64 \
+     --toolchain=clang64
+plan sh-msys2-msvc sh_msys2 UCRT64 mingw-w64-ucrt-x86_64 --toolchain=msvc
+plan sh-msys2-mingw64 sh_msys2 MINGW64 mingw-w64-x86_64
+plan sh-msys2-package sh_msys2 UCRT64 mingw-w64-ucrt-x86_64 --method=package
+plan ps1-msys2-latest-build-tools ps1_plan -toolchain clang64 \
+     -latestBuildTools
 plan ps1-not-available ps1_plan -withPermon
 plan sh-unknown sh_plan linux ubuntu --without-scipp
 plan sh-unknown-option sh_plan linux ubuntu --bogus

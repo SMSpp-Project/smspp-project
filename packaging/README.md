@@ -269,9 +269,13 @@ its behalf, and `SMS++/cmake/FastFlow.cmake` patches the Windows layer of
 FastFlow, which ThermalUnitDPSolver of UCBlock and SVMBlock include and which
 is written for MSVC (`ff/platforms/liblfds.h` has no branch for MinGW, and
 `platform.h` redefines what MinGW already has), so that under MinGW it takes
-the branch of Linux (`FF_SMSPP_MINGW`). The job `windows-msys2` of
-`.github/workflows/platforms.yml` builds the umbrella, by CMake and by the
-makefiles, with the `ucrt64` and `clang64` environments on their packages. The
+the branch of Linux (`FF_SMSPP_MINGW`). The jobs `windows-msys2` of
+`.github/workflows/platforms.yml` run `INSTALL.ps1 -toolchain ucrt64` and
+`clang64`, which hand over to `INSTALL.sh` in a shell of MSYS2, and then
+build the tests by CMake and every module by the makefiles, on the packages
+of MSYS2 and on what the installers of the modules build (the open-source QP
+solvers, Clarabel, abLEMON, RECORD); the `msys2` column of `packages.tsv`,
+which names those installers too, gives the dependencies of the PKGBUILD. The
 Find module of the core looks for the library of netCDF-C++ of MSYS2 by both
 its names, `netcdf_c++4` and `netcdf-cxx4`.
 

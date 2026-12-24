@@ -131,6 +131,10 @@ def channel_table(column, minimum=None):
             continue
         if f[0].startswith("#") or fields is None:
             continue
+        # the programs of the toolchains, the packages that the installers
+        # build with and the package of SMS++ are no dependencies of a recipe
+        if f[fields.index("role")] in ("tool", "build", "package"):
+            continue
         e = f[fields.index(column)]
         if "," in e:
             sys.exit(f"packages.tsv: {f[0]} has more than one package "

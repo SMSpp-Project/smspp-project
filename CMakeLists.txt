@@ -122,8 +122,11 @@ macro(makefile_macros_to_cmake file)
     FILE(STRINGS ${file} paths)
     foreach (path IN LISTS paths)
         if (path) # ignore empty lines, i.e., \n
-            # makes empty the comment lines, i.e., those start with #...
+            # makes empty the comment lines, i.e., those start with #, and
+            # those that define a macro of make by :=, which only make reads
+            # [see makefile-default-paths-mingw]...
             string(REGEX REPLACE "^[ \t]*[#].*" "" path ${path})
+            string(REGEX REPLACE ".*:=.*" "" path "${path}")
             if (path) # ... and then ignore them
 
                 string(REGEX MATCH ".*[=]" lhs "${path}") # retrieve the lhs
@@ -141,6 +144,13 @@ macro(makefile_macros_to_cmake file)
                     string(REGEX REPLACE "\"" "" rhs ${rhs}) # remove ", if any
                     # remove tab or white space from head or tail
                     string(STRIP "${rhs}" rhs)
+                    # the root of MSYS2 and the prefix of its environment
+                    if (DEFINED SMSppMSYS)
+                        string(REPLACE "$(SMSppMINGW)" "${SMSppMINGW}" rhs
+                               "${rhs}")
+                        string(REPLACE "$(SMSppMSYS)" "${SMSppMSYS}" rhs
+                               "${rhs}")
+                    endif ()
 
                     # ... and if it is not a default path in Unix...
                     if (NOT (rhs STREQUAL /usr OR
@@ -177,6 +187,16 @@ if (SMSPP_EXTLIB_DEFAULTS)
         else ()
             makefile_macros_to_cmake(extlib/makefile-default-paths-linux)
         endif ()
+    elseif (MINGW)
+        # in a shell of MSYS2: its root, e.g., C:/msys64, and the prefix of
+        # its environment, e.g., C:/msys64/ucrt64, which the file names as
+        # $(SMSppMSYS) and $(SMSppMINGW)
+        execute_process(COMMAND cygpath -m /
+                        OUTPUT_VARIABLE SMSppMSYS
+                        OUTPUT_STRIP_TRAILING_WHITESPACE)
+        string(REGEX REPLACE "/$" "" SMSppMSYS "${SMSppMSYS}")
+        set(SMSppMINGW "${SMSppMSYS}$ENV{MINGW_PREFIX}")
+        makefile_macros_to_cmake(extlib/makefile-default-paths-mingw)
     elseif (WIN32)
         makefile_macros_to_cmake(extlib/makefile-default-paths-win)
     endif ()
