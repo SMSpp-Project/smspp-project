@@ -1165,7 +1165,9 @@ the pt, DP and SU formulations of [Bacci et al.
 path in the graph of the runs on and off of the unit of [Frangioni and
 Gentile 2006b](Z-bibliography.md#ref-frangioni2006b), and 5 and 6 the SD
 and SUSD formulations of [Bacci et al.
-2021](Z-bibliography.md#ref-bacci2021) (7 is refused).
+2021](Z-bibliography.md#ref-bacci2021) (7 is refused). A negative value, or
+a bit that neither `ThermalUnitBlock` nor a derived class reads, is
+refused with an exception (since SMS++ 0.9.0).
 With the bit 8 (`PCuts`), the perspective reformulation of the quadratic
 cost is added ([Frangioni and Gentile 2006a](Z-bibliography.md#ref-frangioni2006a),
 [Frangioni et al. 2009](Z-bibliography.md#ref-frangioni2009)). Its cuts
@@ -1228,7 +1230,7 @@ stability time. At most a given number of modulations, start-ups and deep
 decreases is allowed per day, and of start-ups per week (since SMS++
 0.9.0); with power bands, each modulation crosses exactly one boundary
 between two bands. In the same `int`, the bits 8 to 11 (since SMS++ 0.9.0, as
-the bits 12 to 17 and 19 to 22 below) choose the formulation of these
+the bits 12 to 17, 19 to 22 and 25 below) choose the formulation of these
 rules, as $256 k$ for its code $k$ from 0 to 9. The default is F1 (0),
 which the bits `TightRules` 32 and `TightRamp` 64 strengthen and,
 with `TightRules`, `TightCuts` 128 separates. F0 has the indicators of the
@@ -1242,7 +1244,10 @@ and F7 are the flows on the graph of the labels of the dynamic program, as
 the path formulations of [Bacci et al.
 2024](Z-bibliography.md#ref-bacci2024) are for a thermal unit. F5 is without
 the counters of the day, F6 with them, and F7 with the output restricted to a
-finite set as in [Guan et al. 2018](Z-bibliography.md#ref-guan2018). Finally, F2A
+finite set as in [Guan et al. 2018](Z-bibliography.md#ref-guan2018). The
+labels of F5 and F6 count the steps of a modulation also where the
+longest modulation cannot bind, so that their relaxations are at least as
+tight as that of F2. Finally, F2A
 is F2 with the flow on the automaton of the modulations with the counters
 of the day, and JZ has the big-M rows of [Jenkins et al.
 2018](Z-bibliography.md#ref-jenkins2018). The bit `BandConfig` (524288)
@@ -1250,11 +1255,23 @@ turns F2 into F3b, which keeps and moves the band of the output by
 configurations. All of them describe the same schedules (F7 with a cost
 linear in the output) on top of any formulation of the thermal part, and
 differ in their size and in the strength of their continuous relaxation.
+In F2, F3a, F4 and F2A the output after and before each move is bounded by
+the cases of the move, which gives the convex hull of the cases in the
+outputs of two consecutive instants, but where a ramp exceeds the span of
+the outputs or a case is empty (since SMS++ 0.9.0); the stability after a
+start-up longer than the minimum up time is written by the rows that go
+back to the start-up, $m_t + \sum_{k=j+1}^{\min\{t,j+\tau^+\}} w_k \leq
+u_j$, in place of the cliques, in every compact formulation and in F1
+(since SMS++ 0.9.0).
 With F2, F3a, F3b and F2A, the bit `TightCuts` separates as lazy
 constraints the rows of the stability and of the longest modulation.
 Since these rows are part of the description of the schedules, a
 `:MILPSolver` has then to separate them also at its integer solutions.
-The other bits (12 to 17 and 20 to 22) add or replace families of rows,
+The other bits (12 to 17, 20 to 22 and 25) add or replace families of rows
+(bit 25, `F1Strong`, since SMS++ 0.9.0, writes in F1 the stability after a
+start-up by the turn-on row of each instant, which is exact with the rows
+that go back to the start-up, and bounds the starts of the modulations
+from above where they exist; it is off by default),
 or make continuous the starts and the ends of the modulations but for the
 ends at the horizon (bit 22),
 each with the formulations listed with it in the Doxygen of
@@ -1280,10 +1297,12 @@ This $h$ is consistent, and since it accounts for the minimum up and down
 times but not for the ramps, it is strengthened by the cost-to-go of the
 relaxation that keeps the ramps and drops those times. A node whose bound exceeds
 the cost of the best schedule found is not expanded, and the dispatch of
-an expanded node is stopped as soon as its bound does. The bound, the
-stopping rule and the proof that the value and the schedule are those of
-`intBoundPrune` 0 are our construction, given in the Doxygen of the
-class. The best-first search is chosen by the name in `strAStarScheme`
+an expanded node is stopped as soon as its bound does. The scheme is the
+bounding of a dynamic program by a lower bound and an incumbent of [Morin
+and Marsten 1976](Z-bibliography.md#ref-morin1976); the bound, the stopping
+rule and the proof that the value and the schedule are those of
+`intBoundPrune` 0 are specific to this graph, and given in the Doxygen of
+the class. The best-first search is chosen by the name in `strAStarScheme`
 among the A* of [Hart et al.
 1968](Z-bibliography.md#ref-hart1968) (`"astar"`), the batch A*
 (`"batch"`, the default), the hash distributed A* of [Kishimoto et al.
@@ -1308,7 +1327,12 @@ larger. `intBoundPrune` (default 1) removes the states that no
 completion can take below a feasible schedule. The bounds are controlled
 by `intWCtg` (0 none, 1 the default, the cost-to-go of the relaxation
 that keeps the ramps, 2 also one per label for a `NuclearUnitBlock`),
-`intWCtgMinStates` (default 4) and `intCBMinStates` (default 0). Note
+`intWCtgMinStates` (default 4) and `intCBMinStates` (default 0).
+With `intMaxSol` larger than 1 (since SMS++ 0.9.0),
+`ThermalUnitExtDPSolver` also gives, after the optimal schedule, up to
+`intMaxSol` - 1 others, the backtracks of the other states at the last
+instant in increasing order of their value, each feasible, as a
+`LagBFunction` asks for further linearizations. Note
 that `intBoundPrune` has the same name in the two `:Solver`s, but neither
 the same meaning nor the same default. In `ThermalUnitDPSolver` it
 chooses the order of the search (0 meaning no search by bounds), in
@@ -1319,10 +1343,13 @@ each of them. With start-up tiers (since SMS++ 0.9.0),
 of its arc, while `ThermalUnitExtDPSolver` keeps the off states by their
 duration from the minimum down time $\tau^-$ to $\min\{ L_S , T - 1 +
 \max\{ -\tau_0 , 0 \} \}$, the cold delay $L_S$ if the horizon reaches it,
-the longer runs being all cold, and drops a layer that is not cheaper than
-a younger one; the bounds of `ThermalUnitDPSolver` take the least cost of
-a tier, the completion bound and the cost-to-go of
-`ThermalUnitExtDPSolver` the tier of each layer, hence all remain lower
+the longer runs being all cold (a unit off since at least $L_S > T$
+instants has at most $T - \tau^- + 1$ layers, the durations up to $T - 1$
+and one for the cold start), and drops a layer that is not cheaper than a
+younger one; the cost-to-go of both `:Solver`s and the completion bound of
+`ThermalUnitExtDPSolver` charge each start-up the tier of its layer, an
+off node of `ThermalUnitDPSolver` being bounded by the cost-to-go of the
+layer 0 at the end of its minimum down time, hence all remain lower
 bounds. `NuclearUnitDPSolver` and `NuclearUnitExtDPSolver` are the two
 `:Solver`s on a `NuclearUnitBlock`, with the same parameters. Their nodes
 or states also carry the label of the operating rules (the state of the
@@ -1337,6 +1364,31 @@ once per downward modulation, the rows (70) bounding them from above too
 `NuclearUnitDPSolver` still gives the value of `intBoundPrune` 0, but its
 schedule may be another one of the same value, since the on nodes
 dominated by another one of the same instant make the ties go otherwise.
+Both have `dblDomEps` (0 by default, since SMS++ 0.9.0): with $\varepsilon
+> 0$ the domination of the states also removes a state when another one is
+not larger than it plus $\varepsilon / T$, the schedule found costs at
+most the optimum plus $\varepsilon$, and `get_lb()` is its value less, at
+each instant at which a state has been so removed, the largest excess over
+it of the state that removed one there, at most $\varepsilon / T$.
+`dblDomAcc` takes as $\varepsilon$ a share of the accuracy that the caller
+asks (`dblAbsAcc`, `dblRelAcc`), e.g., a `LagBFunction` on behalf of the
+bundle method; either accuracy is enough, as in the `:MILPSolver`s, so the
+larger of the two is taken, the relative one on the value of the last run.
+In `ThermalUnitExtDPSolver`, `intDomPieces` 1 also spends the error on the
+pieces, replacing a value function by a convex majorant within
+$\varepsilon / T$ with fewer pieces as in [Burkard et al.
+1991](Z-bibliography.md#ref-burkard1991), and `intUseCutOff` 1 bounds the
+states by `dblUpCutOff`, the `Solver` returning `kCutOff` when no schedule
+is as good; all three are off by default. When no schedule of the last run
+is an incumbent, `ThermalUnitExtDPSolver` builds one from the initial
+state by a forward pass guided by its cost-to-go, as soon as the latter is
+built. The `Solution` of the two nuclear `:Solver`s is the one of the
+`NuclearUnitBlock` with the schedule written in its `Variable`, hence of
+the same shape as those of the `Block`, and every `Variable` of the rules
+travels in it, so that a convex combination of `Solution`s, as a
+`LagBFunction` makes, satisfies the rows and costs the combination of the
+costs. A deep decrease fixed to 1 is honored, keeping only the deep moves
+at that instant (since SMS++ 0.9.0).
 
 *`InvestmentBlock`.* Its `InvestmentFunction` is the value
 $$

@@ -61,6 +61,12 @@ project that the text names in words (the last three sections).
    gradients.* INFORMS Journal on Computing **34**(5) (2022), 2611–2620,
    <https://doi.org/10.1287/ijoc.2022.1191>.
 
+<span id="ref-burkard1991"></span>
+9. R. E. Burkard, H. W. Hamacher, G. Rote. *Sandwich approximation of
+   univariate convex functions with an application to separable convex
+   programming.* Naval Research Logistics **38**(6) (1991), 911–924,
+   <https://doi.org/10.1002/nav.3800380609>.
+
 <span id="ref-codato2006"></span>
 9. G. Codato, M. Fischetti. *Combinatorial Benders' cuts for mixed-integer
    linear programming.* Operations Research **54**(4) (2006), 756–766,
@@ -364,6 +370,11 @@ project that the text names in words (the last three sections).
 61. E. L. Lawler, D. E. Wood. *Branch-and-bound methods: a survey.*
     Operations Research **14**(4) (1966), 699–719,
     <https://doi.org/10.1287/opre.14.4.699>.
+
+<span id="ref-morin1976"></span>
+59. T. L. Morin, R. E. Marsten. *Branch-and-bound strategies for dynamic
+    programming.* Operations Research **24**(4) (1976), 611–627,
+    <https://doi.org/10.1287/opre.24.4.611>.
 
 <span id="ref-morrison2016"></span>
 62. D. R. Morrison, S. H. Jacobson, J. J. Sauppe, E. C. Sewell.
