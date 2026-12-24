@@ -1,0 +1,2 @@
+INSTALL.sh: the environment MINGW64 of MSYS2 has no toolchain: run INSTALL.sh in a shell of UCRT64 or CLANG64 [see toolchains.tsv].
+exit code: 2

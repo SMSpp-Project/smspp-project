@@ -1,0 +1,24 @@
+Building with 4 parallel jobs (--jobs=<n> to change it)
+INSTALL.sh --dry-run: nothing is installed
+system:     windows (msys2)
+toolchain:  ucrt64
+method:     build
+root:       /opt/smspp-plan
+jobs:       4
+programs:   mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-cmake make git mingw-w64-ucrt-x86_64-pkgconf 
+packages:   mingw-w64-ucrt-x86_64-boost mingw-w64-ucrt-x86_64-eigen3 mingw-w64-ucrt-x86_64-netcdf-cxx mingw-w64-ucrt-x86_64-highs 
+installer:  mosek by MILPSolver/tools/install_milp_backends.sh --backend=mosek --prefix=/opt/smspp-plan/mosek
+installer:  scip by MILPSolver/tools/install_milp_backends.sh --backend=scip --prefix=/opt/smspp-plan/scip
+installer:  daqp by MILPSolver/tools/install_milp_backends.sh --backend=daqp --prefix=/opt/smspp-plan/daqp
+installer:  qpoases by MILPSolver/tools/install_milp_backends.sh --backend=qpoases --prefix=/opt/smspp-plan/qpOASES
+installer:  proxsuite by MILPSolver/tools/install_milp_backends.sh --backend=proxsuite --prefix=/opt/smspp-plan/proxsuite
+installer:  piqp by MILPSolver/tools/install_milp_backends.sh --backend=piqp --prefix=/opt/smspp-plan/piqp
+installer:  osqp by MILPSolver/tools/install_milp_backends.sh --backend=osqp --prefix=/opt/smspp-plan/osqp
+installer:  qpmad by MILPSolver/tools/install_milp_backends.sh --backend=qpmad --prefix=/opt/smspp-plan/qpmad
+installer:  quadprog by MILPSolver/tools/install_milp_backends.sh --backend=quadprog --prefix=/opt/smspp-plan/quadprog
+installer:  clarabel by MILPSolver/tools/install_milp_backends.sh --backend=clarabel --prefix=/opt/smspp-plan/clarabel
+installer:  record by BinaryKnapsackBlock/tools/install_record.sh --prefix=/opt/smspp-plan/record
+installer:  ablemon by MCFLemonSolver/tools/install_ablemon.sh --prefix=/opt/smspp-plan/abLEMON
+installer:  flatzinc by CSPBlock/tools/install_flatzinc_backends.sh --prefix=/opt/smspp-plan/minizinc
+SMS++:      /opt/smspp-plan/smspp-project, by cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/smspp-plan/smspp-project -Wno-dev -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DSMSpp_BUILD_MODULE=OFF -DBUILD_experiments=OFF -DBUILD_SDDPBlock=OFF
+exit code: 0

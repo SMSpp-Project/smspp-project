@@ -188,6 +188,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the job `installers-plan` compares the dry runs of every toolchain
   with the plans of `ci/plans`
 
+- the toolchains `ucrt64` and `clang64` of MSYS2 (the GCC of UCRT64 and the
+  Clang of CLANG64, by Ninja, on the packages of MSYS2): `INSTALL.ps1
+  -toolchain ucrt64` installs MSYS2 where it is not there, brings its
+  packages up to date and hands over to `INSTALL.sh`, which it runs in a
+  shell of the environment with the same options, and which also runs by
+  itself in such a shell, with no Visual Studio, Chocolatey, vcpkg or
+  MS-MPI; the installers of the modules build the open-source QP solvers,
+  Clarabel, abLEMON and RECORD there, and run their installers in
+  PowerShell for Gurobi, MOSEK, SCIP and the MiniZinc bundle;
+  `extlib/makefile-default-paths-mingw`, which CMake and the makefiles take
+  in a shell of MSYS2 in place of `makefile-default-paths-win`; the jobs
+  `windows-msys2` of `platforms.yml` run `INSTALL.ps1` with both, and
+  `ci/installers-plan` has their plans; the record `msys2` of `deps.tsv`
+
 - the toolchain `clang` of `INSTALL.sh` on Debian, Ubuntu and their
   derivatives: Clang on the libstdc++ of GCC, by Ninja, with its
   `clang-scan-deps` and the OpenMP of LLVM, so that the C++20 modules of

@@ -1,0 +1,2 @@
+INSTALL.ps1: -latestBuildTools: an option of the toolchains of Visual Studio, not of clang64.
+exit code: 2

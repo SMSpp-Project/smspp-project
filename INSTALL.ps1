@@ -38,6 +38,17 @@
     Skipping a dependency that an SMS++ module needs disables that module,
     as packages.tsv says (e.g., -withoutStopt disables SDDPBlock).
 
+    With ucrt64 (the GCC of the environment UCRT64 of MSYS2) and clang64
+    (the Clang of CLANG64), the script installs MSYS2 in C:\msys64 where it
+    is not there, from the archive of its latest base, brings its packages
+    up to date, and hands over to INSTALL.sh, which it runs in a shell of
+    the environment with the same options, written as INSTALL.sh writes
+    them: the compilers and the libraries are the packages of MSYS2, the
+    dependencies that MSYS2 does not have are built by the installers of
+    the modules (or, for the builds of Windows of Gurobi, MOSEK, SCIP and
+    the MiniZinc bundle, installed by their installers in PowerShell), and
+    nothing of Visual Studio, Chocolatey, vcpkg or MS-MPI is installed.
+
     Run again, the script brings up to date what it installed: Clarabel goes
     to its latest release and is built again only when it changed, Gurobi,
     MOSEK, SCIP and Torch are installed again when the version asked for
@@ -56,9 +67,10 @@
     modules install, (11) SMS++, (12) the environment.
 
     .PARAMETER toolchain
-    The toolchain, a record of toolchains.tsv for Windows (msvc); without
-    it, SMSPP_TOOLCHAIN in the environment, else, on a terminal, the one
-    chosen from a menu of those of Windows, else the first of them.
+    The toolchain, a record of toolchains.tsv for Windows (msvc, the
+    default, ucrt64 or clang64); without it, SMSPP_TOOLCHAIN in the
+    environment, else, on a terminal, the one chosen from a menu of those of
+    Windows, else the first of them.
 
     .PARAMETER method
     build (the default) builds the dependencies and SMS++; package installs
@@ -106,8 +118,8 @@
     even when another Visual Studio is there.
 
     .PARAMETER withoutDefenderExclusions
-    Does not add the Windows Defender path exclusions for the vcpkg and
-    SMS++ directories, which are added by default to avoid spurious
+    Does not add the Windows Defender path exclusions for the vcpkg (or
+    MSYS2) and SMS++ directories, which are added by default to avoid spurious
     "Permission denied" / "File exists" errors when an antivirus locks or
     quarantines freshly built executables (a third-party antivirus has to
     exclude those paths too).
@@ -613,7 +625,8 @@ function Get-PkgName
 # The packages that the manager $Manager installs for the dependencies
 # $Names: those that an installer installs, and those that the manager does
 # not have, are left out, and on msys2 each has the prefix of the
-# environment
+# environment, but a package msys:<name> of the environment MSYS (e.g.,
+# make), which is <name>
 function Get-PkgList
 {
     param([string]$Manager, [string[]]$Names)
@@ -623,7 +636,13 @@ function Get-PkgList
         $p = Get-PkgName $d $Manager
         if ((-not $p) -or ($p -eq '+') -or $p.StartsWith('@')) { continue }
         foreach ($q in $p -split ',') {
-            if ($Manager -eq 'msys2') { $q = "$env:MINGW_PACKAGE_PREFIX-$q" }
+            if ($Manager -eq 'msys2') {
+                if ($q.StartsWith('msys:')) {
+                    $q = $q.Substring(5)
+                } else {
+                    $q = "$env:MINGW_PACKAGE_PREFIX-$q"
+                }
+            }
             $list += $q
         }
     }
@@ -784,9 +803,13 @@ function Test-Options
                 }
             }
             if (-not (Get-PkgName smspp $Manager)) {
+                $how = ""
+                if ($Manager -eq "vcpkg") {
+                    $how = (": a project takes the port smspp of the SMS++ " +
+                            "vcpkg registry in its vcpkg.json")
+                }
                 Stop-With ("-method package: no package of SMS++ for " +
-                           "${Manager}: a project takes the port smspp of " +
-                           "the SMS++ vcpkg registry in its vcpkg.json.") 2
+                           "$Manager$how.") 2
             }
         }
         default {
@@ -925,26 +948,121 @@ function Add-DefenderExclusions
     }
 }
 
+# MSYS2, for the toolchains whose manager is msys2, in $script:Msys2Root
+# (C:\msys64, where the runners of GitHub have it): installed there, if it
+# is not, from the archive of its latest base (the record msys2 of
+# deps.tsv), then its packages brought up to date, twice, since an update of
+# its core ends the first one
+$script:Msys2Root = "C:\msys64"
+function Initialize-Msys2
+{
+    $bash = Join-Path $Msys2Root "usr\bin\bash.exe"
+    if (-not (Test-Path $bash)) {
+        Write-Host "Installing MSYS2 in $Msys2Root..."
+        $sfx = Join-Path $env:TEMP "msys2-base.sfx.exe"
+        Invoke-WebRequest -UseBasicParsing -OutFile $sfx `
+            -Uri (Get-DepSource msys2)
+        & $sfx -y "-o$(Split-Path $Msys2Root)"
+        if ($LASTEXITCODE -ne 0) { Stop-With "MSYS2 cannot be unpacked." 1 }
+        Remove-Item $sfx
+        # the first login, which makes the keys of pacman
+        & $bash -lc " "
+    }
+    Write-Host "Updating the packages of MSYS2..."
+    foreach ($i in 1, 2) {
+        & $bash -lc "pacman -Syu --noconfirm"
+        if ($LASTEXITCODE -ne 0) {
+            Stop-With "pacman cannot update the packages of MSYS2." 1
+        }
+    }
+}
+
+# The options of this run in the form of INSTALL.sh, which has the same ones,
+# one to one, for a toolchain of MSYS2
+function Get-ShOptions
+{
+    $o = @("--toolchain=$Toolchain")
+    foreach ($k in $BoundOptions.Keys) {
+        $v = $BoundOptions[$k]
+        switch -regex ($k) {
+            '^(toolchain|withoutDefenderExclusions|updatevcpkg)$' { break }
+            '^method$' { $o += "--method=$v"; break }
+            '^installRoot$' {
+                $o += "--install-root=$($v -replace '\\', '/')"
+                break
+            }
+            '^jobs$' { $o += "--jobs=$v"; break }
+            '^cplexInstaller$' {
+                $o += "--cplex-installer=$($v -replace '\\', '/')"
+                break
+            }
+            '^dryRun$' { $o += "--dry-run"; break }
+            '^withoutSMSpp$' { $o += "--without-smspp"; break }
+            '^withExperiments$' { $o += "--with-experiments"; break }
+            '^without(.+)$' {
+                $o += "--without-$($Matches[1].ToLower())"
+                break
+            }
+            '^with(.+)$' { $o += "--with-$($Matches[1].ToLower())"; break }
+        }
+    }
+    return $o
+}
+
+# Hand over to INSTALL.sh, the one next to this script or that of the
+# develop of the umbrella, in a shell of the environment of MSYS2 of the
+# toolchain (e.g., UCRT64 for ucrt64), with the options of this run [see
+# Get-ShOptions] and the tables of this run, and exit with its code
+function Invoke-InstallSh
+{
+    $sh = $null
+    if ($PSScriptRoot) { $sh = Join-Path $PSScriptRoot "INSTALL.sh" }
+    if (-not $sh -or -not (Test-Path $sh)) {
+        $sh = Join-Path $env:TEMP "INSTALL.sh"
+        Invoke-WebRequest -UseBasicParsing -OutFile $sh -Uri `
+            "https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh"
+    }
+    foreach ($v in "SMSPP_DEPS", "SMSPP_TOOLCHAINS", "SMSPP_PACKAGES") {
+        $f = [Environment]::GetEnvironmentVariable($v)
+        if ($f) {
+            [Environment]::SetEnvironmentVariable($v, ($f -replace '\\', '/'))
+        }
+    }
+    $env:MSYSTEM = $Toolchain.ToUpper()
+    $env:CHERE_INVOKING = "1"
+    $words = @($sh -replace '\\', '/') + @(Get-ShOptions)
+    $cmd = "exec bash " + (($words | ForEach-Object { "'$_'" }) -join ' ')
+    Write-Host "INSTALL.sh in a shell of $($env:MSYSTEM): $cmd"
+    & (Join-Path $Msys2Root "usr\bin\bash.exe") -lc $cmd
+    exit $LASTEXITCODE
+}
+
 # The Windows Defender exclusions, the steps of the bootstrap of the
 # toolchain [see toolchains.tsv], and its programs (its tools) by
 # Chocolatey, which is installed first: Python 3 too, which builds Fast
 # Downward and runs its driver, if there is none (the alias of the Microsoft
-# Store that Windows may have in the PATH is no Python)
+# Store that Windows may have in the PATH is no Python). With a toolchain of
+# MSYS2, MSYS2 alone, and then INSTALL.sh, which installs the rest in its
+# shell [see Invoke-InstallSh]: no Visual Studio, Chocolatey, vcpkg or
+# MS-MPI
 function Initialize-Toolchain
 {
     # Windows Defender path exclusions for the build directories, before any
     # build runs
     if (-not $withoutDefenderExclusions) {
-        Add-DefenderExclusions -Paths @($env:VCPKG_ROOT, "$installRoot\smspp-project")
+        $tree = if ($Manager -eq "msys2") { $Msys2Root } else { $env:VCPKG_ROOT }
+        Add-DefenderExclusions -Paths @($tree, "$installRoot\smspp-project")
     }
     foreach ($step in ((Get-TcField $Toolchain bootstrap) -split ',')) {
         switch ($step) {
             "vs" { Initialize-VisualStudio }
+            "msys2" { Initialize-Msys2 }
             default {
                 Stop-With "no bootstrap step $step [see toolchains.tsv]." 1
             }
         }
     }
+    if ($Manager -eq "msys2") { Invoke-InstallSh }
 
     Write-Host "Installing the programs of the toolchain $Toolchain..."
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
@@ -1602,6 +1720,12 @@ function Write-Plan
     Write-Host "system:     windows ($Manager)"
     Write-Host "toolchain:  $Toolchain"
     Write-Host "method:     $method"
+    if ($Manager -eq "msys2") {
+        Write-Host "msys2:      $Msys2Root, its packages brought up to date"
+        Write-Host ("INSTALL.sh: in a shell of $($Toolchain.ToUpper()), " +
+                    "$((Get-ShOptions) -join ' ')")
+        return
+    }
     Write-Host "root:       $installRoot"
     Write-Host "jobs:       $MAX_JOBS"
     $tools = (Get-TcField $Toolchain tools) -split ','
