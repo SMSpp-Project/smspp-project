@@ -588,6 +588,20 @@ made it acceptable in the meantime (since SMS++ 0.9.0). Before, that
 relaxation, with status `kOK`, and `HPIPMMILPSolver`, `QPMADMILPSolver`,
 `QuadProgMILPSolver` and `PIPSMILPSolver` crashed.
 
+A `ColVariable` that appears in a row or in the `Objective` without being
+a column of the problem, i.e., one of a `Block` out of the tree of the
+`Solver` or of a sub-`Block` given to `set_excluded_blocks()`, is a
+constant at its current value, as `Solver::compute()` prescribes
+([§6.1](06-solver.md#sec-6-1)): its terms go in the constant of the
+objective and shift both sides of the rows, `compute( true )` loads the
+problem again if its value has changed since the load, and so does a
+`Modification` of such a row or `Objective`, or one bringing such a
+`Variable` into a row or into the `Objective`; it is refused, by a
+`std::invalid_argument`, in a quadratic row, in the off-diagonal part of a
+quadratic `Objective` and in a `ConeConstraint` (since SMS++ 0.9.0;
+before, its coefficient in the `Objective` was written out of the vector
+of the costs, and in the rows of an LP it counted as 0).
+
 <span id="tab-6-2"></span>**Table 6.2.** The derived classes of
 `MILPSolver`. "Relaxed" means that the integer `ColVariable`s are accepted
 only with `intRelaxIntVars` nonzero; "rays" and "Farkas" indicate whether the
@@ -1027,6 +1041,9 @@ on a continuous (or relaxed) problem with linear rows, an `Objective` whose
 `Function` is a `C05Function`, and an engine that gives the dual solution.
 If a residual exceeds the tolerance, `compute()` returns `kError`, while the
 solution can still be read and `get_kkt_residuals()` gives the three values.
+A relaxed `FRowConstraint` has $l_i = -\infty$ and $u_i = +\infty$ in the
+check, as it is free in the engine (since SMS++ 0.9.0; before, a solution
+violating it failed the check).
 
 With `intSafeBound` nonzero (since SMS++ 0.9.0; it is 0 by default) the
 same multipliers give, on a convex problem, a bound that does not depend on
