@@ -850,13 +850,32 @@ The `:Solver` of $(B)$ is the one in position `intSolverIndex` (0 by default)
 among those registered to it, which has to be a `CDASolver` for the
 linearizations to come from its dual solution (since SMS++ 0.9.0 it may be
 any `:Solver`, whose linearizations are then the no-good cuts below). The
-`BendersBFunction` forwards several of its own parameters to it: `intMaxIter`,
-`dblMaxTime` and `dblRelAcc` as they are, `dblAbsAcc`, `dblUpCutOff` and
-`dblLwCutOff` divided by the weight (cf.
-[§14.1](14-lag-benders-bfunction.md#sec-14-1)), `intLPMaxSz` as
-`intMaxDSol`, and `dblRAccLin` and `dblAAccLin` as `dblRAccDSol` and
-`dblAAccDSol`, since the linearization comes from the dual solution; the last
-three do nothing on a `:Solver` that is not a `CDASolver`.
+`BendersBFunction` forwards several of its own parameters to it: those of
+`ThinComputeInterface` (`intMaxIter`, `intMaxThread`, `intEverykIt`,
+`dblMaxTime`, `dblEveryTTm`) and `dblRelAcc` as they are, `dblAbsAcc`,
+`dblUpCutOff` and `dblLwCutOff` divided by the weight (cf.
+[§14.1](14-lag-benders-bfunction.md#sec-14-1)), a NaN cutoff being no
+cutoff, `intLPMaxSz` as `intMaxDSol`, and `dblRAccLin` and `dblAAccLin` as
+`dblRAccDSol` and `dblAAccDSol`, since the linearization comes from the dual
+solution; the last three do nothing on a `:Solver` that is not a
+`CDASolver`. Those of the `:Solver` itself are reached by name, and by an
+index past `intLastBendersBFPar` (`dblLastBendersBFPar` for the double ones).
+Since SMS++ 0.11.0 all of them are kept in a differential `ComputeConfig`
+that `compute()` gives to the `:Solver`, as in `LagBFunction`: they can be
+given before $(B)$ has a `:Solver`, `set_ComputeConfig()` sets them after the
+`BlockSolverConfig` that registers it, and the `:Solver` that
+`intSolverIndex` chooses gets them all.
+
+Every dual value of $(B)$ is NaN before its `:Solver` is asked for the dual
+solution or the dual direction (since SMS++ 0.11.0), and `compute()` asks
+for it right after the solve. A dual value that the `:Solver` does not write,
+as a `LagrangianDualSolver` does with the `Constraint`s of a component solved
+by a dynamic programming or by a MILP, makes `compute()` return `kError` if
+the optimality cut reads it, i.e., if it belongs to a row of the mapping, or
+to any `Constraint` when the constant is computed from the dual values (bit 0
+of `intLinComp` off); with the constant from the bound, the cut is stored in
+the global pool with its coefficients, as the no-good cuts are. A dual
+direction with a dual value left unwritten is taken as no dual direction.
 
 ### The phase one and the global lower bound
 
@@ -1010,7 +1029,10 @@ drops one of the equations of dual feasibility), the value changing
 unpredictably. Adding a `Constraint` keeps the pool (its multiplier being 0),
 and removing one keeps the entries in which its multiplier is zero. Any other
 change of the model of $(B)$ may take away the feasibility of the dual
-solutions, and it is reported as the "nuclear" `FunctionMod`; the mapping is
+solutions, and it is reported as the "nuclear" `FunctionMod`, save a changed
+constant of an `Objective` of $(B)$, which moves $\varphi$ by a known amount
+and is reported with that shift, the constants of the optimality cuts of the
+pool moving by it (since SMS++ 0.11.0); the mapping is
 therefore coarser than that of `LagBFunction` for changes of the
 coefficients and of the `Objective` of $(B)$. The no-good cuts of the pool,
 instead, are written with the values of $\varphi$, and they are deleted (with
