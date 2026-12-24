@@ -531,7 +531,19 @@ the list of files `vstr_LDSl_Cfg` (positionally with `vint_LDSl_WBCfg` and
 `Configuration` with which the multipliers and the convex multipliers are
 read from the inner `:Solver` (e.g., to read only a part of them)
 ([`LagrangianDualSolver.h`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h),
-`set_par()`).
+`set_par()`). The first one also decides the duals of the components that
+the inner `:Solver` handles as easy (cf.
+[the easy components](19-nondifferentiable.md#sec-19-3)): no `:Solver` of
+their own computes them, and they are written by `get_var_solution()` of
+the inner `:Solver` only if its `Configuration` asks for them, i.e., for a
+`BundleSolver` with `intDoEasy` 7, a `SimpleConfiguration<int>` with value
+1 (the file `GetInnerVarSolConfig.txt` of the tools and of the tests). With
+no valid `int_InnerS_WVarSCfg`, `get_dual_solution()` throws
+`std::logic_error` when the duals of an easy component are asked for, by
+`nullptr` or by a `Configuration` choosing it, rather than leaving them
+with the values they had (since SMS++ 0.9.0; before, they stayed NaN where
+an `InvestmentFunction` had reset them, and its first evaluation failed);
+the duals of the relaxed constraints alone need nothing of the components.
 
 <span id="tab-14-2"></span>**Table 14.2.** The parameters of
 `LagrangianDualSolver` and their defaults.
@@ -540,7 +552,7 @@ read from the inner `:Solver` (e.g., to read only a part of them)
 |---|---|---|
 | `int_LDSlv_iBCopy` | 0 | 1 wraps an R3B copy of each $(B_i)$, kept in sync by an `UpdateSolver` |
 | `int_LDSlv_NNMult` | 1 | nonnegative multipliers of the inequality rows (no effect on equalities) |
-| `int_InnerS_WVarSCfg` | $-1$ | position in `vstr_LDSl_Cfg` of the `Configuration` with which the multipliers are read ($-1$ none) |
+| `int_InnerS_WVarSCfg` | $-1$ | position in `vstr_LDSl_Cfg` of the `Configuration` with which the multipliers, and the duals of the easy components, are read ($-1$ none, and then no duals of an easy component) |
 | `int_InnerS_WDualSCfg` | $-1$ | the same for the convex multipliers of the convexified solution |
 | `intPushCostToOwner` | 1 | the Lagrangian costs are written in the `Objective` of the sub-`Block` owning each `Variable` |
 | `intSparseLagPairs` | 1 | each `LagBFunction` gets only its own multipliers (0 all of them) |
