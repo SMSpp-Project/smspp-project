@@ -243,7 +243,8 @@ principle need specific parameters, i.e., a `ComputeConfig`
 none; however, the `Objective` of `InvestmentBlock` is an `InvestmentFunction`,
 whose evaluation requires solving an inner `Block`, and the tests give it its
 `ComputeConfig` (with the `BlockSolverConfig` of the inner `Block` in the extra
-`Configuration`) by an `OBlockConfig`, as in
+`Configuration`, and the `BlockConfig` of its `UCBlock`s, `UnitBCfg.txt`) by
+an `OBlockConfig`, as in
 [`IBOCfg.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/IBOCfg.txt).
 The named slot `f_objective_Configuration` gates the *generation* of the
 `Objective`, while the `O` handler carries the *`ComputeConfig`* that the

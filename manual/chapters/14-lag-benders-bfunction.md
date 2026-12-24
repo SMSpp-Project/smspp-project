@@ -165,7 +165,7 @@ When $X$ is unbounded, $\varphi(y)$ may be $+\infty$. The inner `:Solver`
 then proves it by a direction $\chi$ of $X$ along which the objective of
 (14.1) grows indefinitely, its `has_var_direction()` returns true, and
 `LagBFunction` turns $\chi$ into a vertical linearization
-([`LagBFunction.cpp:1966-1987`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1966-1987)).
+([`LagBFunction.cpp:1990-2012`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1990-2012)).
 For a linear $c$ and $g(x) = b - A x$ (as in
 [§13.2](13-function-family.md#sec-13-2)), $\varphi(y) = +\infty$ wherever
 $c \chi > y (A \chi)$, hence $c \chi \le y (A \chi)$ holds on the domain of
@@ -264,11 +264,15 @@ changes the $i$-th entry of all the linearizations by the same known amount,
 and it is issued as a `C05FunctionModLinRngd`, whose `shift()` is NaN since
 the change of the value depends on $y_i$. Any other change of $(B)$ is issued
 with `shift()` NaN, whence a `:Solver` of the outer problem keeps no bound
-([Lemma 13.2](13-function-family.md#lem-13-2) (iv)). This holds also for a
+([Lemma 13.2](13-function-family.md#lem-13-2) (iv)), unless the
+`Modification` says that the region or the objective of $(B)$ move one way
+only: the `shift()` is then $+\infty$ or $-\infty$, as
+`FunctionMod::shift_of()` gives it out of the bits of the `Modification`
+(since SMS++ 0.9.0; the same function serves `InvestmentFunction`). A
 change that can only grow $X$, say, a `Variable` that is no longer fixed
-(since SMS++ 0.9.0): such a change cannot take away the feasibility of the
-solutions in the global pool, which is therefore kept whole, but it changes
-the value of $\varphi$ by an amount that is not known. A change that may
+(since SMS++ 0.9.0), cannot take away the feasibility of the solutions in
+the global pool, which is therefore kept whole, while the value of
+$\varphi$ can only decrease (increase if $(B)$ maximizes). A change that may
 shrink $X$, instead, may make some of the stored solutions infeasible: each of
 them is checked, those that are no longer feasible are deleted, and the
 `C05FunctionMod` lists them. Since the value of $\varphi$ at the stability
@@ -691,7 +695,7 @@ $(B)$ may not give; e.g., a `:Solver` of convex QPs usually does not. For this
 case, `set_phase_one()` (since SMS++ 0.9.0) gives the `BendersBFunction` a
 second `BendersBFunction`, its *phase one*, with the same active `Variable`s
 in the same order
-([`BendersBFunction.h:2092-2124`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2093-2125)).
+([`BendersBFunction.h:2214-2253`](https://gitlab.com/smspp/smspp/-/blob/develop/include/BendersBFunction.h#L2214-2253)).
 Its inner `Block` is a copy of $(B)$ (cf. `AbstractBlock::mirror()`,
 [§10.4](10-r3block.md#sec-10-4)) in which the `Constraint`s that the mapping
 writes into are relaxed by nonnegative slacks, and whose `Objective` minimizes
@@ -829,7 +833,7 @@ before is still feasible, and hence the new function satisfies $\varphi' \le
 `shift()` $-\infty$ or $+\infty$ (exchanged if $(B)$ maximizes) when the
 `Modification` declares that the region may only grow or only shrink, and NaN
 otherwise
-([`BendersBFunction.cpp:1914-1946`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1914-1946)).
+([`BendersBFunction.cpp:1919-1951`](https://gitlab.com/smspp/smspp/-/blob/develop/src/BendersBFunction.cpp#L1919-1951)).
 
 Removing `Variable`s from $(B)$ also keeps the pool (a removed column only
 drops one of the equations of dual feasibility), the value changing
@@ -844,6 +848,17 @@ the `BendersBFunctionMod` that says so) by any change of $(B)$ or of the
 mapping that may change $\varphi$, the removal of a `Constraint` and the
 addition of active `Variable`s included; the removal of an active `Variable`,
 which is as if it were 0, keeps them without its coefficient.
+
+At the same $x$, `compute( false )` solves $(B)$ again whenever something has
+changed since the last solve: a parameter given to its `:Solver` (an accuracy,
+a cutoff or a time, as a `BundleSolver` gives before it evaluates a point
+again), a `Modification` of $(B)$, or the `:Solver` itself; it also solves it
+again after a stop on a limit or an error, so that the `:Solver` can go on.
+Only when nothing has changed and the last status was final (`kOK`,
+`kInfeasible` or `kUnbounded`) is that status returned without asking the
+`:Solver` (since SMS++ 0.9.0; before, the status of the last solve was
+returned whenever $x$ had not changed, and the tighter accuracy never reached
+the `:Solver`).
 
 *The running example.* CFL in the Benders formulation
 ([§3.5](03-mental-model.md#sec-3-5)) is built on this. The master carries

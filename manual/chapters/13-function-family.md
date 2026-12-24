@@ -319,7 +319,7 @@ relevant `Modification` is a `FunctionModVars` (`FunctionModVarsAddd` for an
 addition, `FunctionModVarsRngd` and `FunctionModVarsSbst` for the removal of a
 range or of a subset), which carries the affected `Variable`s and encodes,
 again in the value of `shift()`, whether the change is *quasi-additive*
-([`Function.h:1107-1250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1107-1250)).
+([`Function.h:1131-1274`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Function.h#L1131-1274)).
 Adding `Variable`s $y$ to a function $f_{\text{old}}(x)$ is quasi-additive if
 
 $$

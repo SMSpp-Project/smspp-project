@@ -1282,6 +1282,27 @@ allows a `BundleSolver` to minimize $\mathcal F$. If
 the investment and the value to that file. Also, the handlers of the
 event `eAtTheBeginning` are called at the start of each `compute()`,
 before the inner `Block` is solved.
+The parameters of the first `Solver` of the inner `Block` are set as those
+of the `InvestmentFunction`, as for `LagBFunction`: `intMaxThread`,
+`dblMaxTime` and the others of `ThinComputeInterface` by their name,
+`intLPMaxSz` as `intMaxDSol`, and those of the `:Solver` itself by name;
+they are kept and given to the `Solver` by `compute()`, so that they reach
+one that comes after them or replaces the one they were given with, and
+`compute( false )` at the same point solves the inner `Block` again when
+one of them, or the inner `Block`, has changed, as `BendersBFunction` does
+(since SMS++ 0.9.0). A dual value that the `Solver` does not write (that of
+a component of a `LagrangianDualSolver` solved by a DP, say) is NaN, and a
+linearization that reads it makes `compute()` return `kError` rather than
+give a coefficient out of another evaluation. A `Modification` of the inner
+`Block` is the shift that `FunctionMod::shift_of()` gives, with the global
+pool kept when its linearizations stay below the function, and a changed
+constant of an `Objective` inside is the exact shift; removing an active
+`Variable` fixes its assets to 0, with the shift of their cost there. The
+key `"UnitBlockConfig"` of the extra `Configuration` is the `BlockConfig`,
+read from a file, of every `UCBlock` of the inner `Block`, whose extra
+`Configuration` is the `BlockSolverConfig` of the copy of a unit with no
+copies; `set_global_lower_bound()` and `set_phase_one()` are those of
+`BendersBFunction` (all since SMS++ 0.9.0).
 
 *`TwoStageStochasticBlock`.* This `Block` holds the extensive form of the
 two-stage program $\min\{ c^\top x + \sum_s p_s Q(x, \xi_s) : x \in X \}$

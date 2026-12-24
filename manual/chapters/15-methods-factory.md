@@ -375,11 +375,11 @@ by `"UCBlock::resize_unit"` and read back by
 `"UCBlock::get_resize_unit_linearization"`; otherwise, the unit is replicated
 by `"UCBlock::replicate"` and read back by
 `"UCBlock::get_replicate_linearization"`
-([`InvestmentFunction.cpp:1832-1841`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L1832-1841)).
+([`InvestmentFunction.cpp:2766-2775`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2766-2775)).
 These functions are resolved once, when the assets are grouped, and a missing
 one throws `std::logic_error`, whose message gives the form in which it was
 looked for
-([`InvestmentFunction.cpp:2178-2220`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2178-2220)):
+([`InvestmentFunction.cpp:3136-3177`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L3136-3177)):
 
 ```cpp
 g.setter = Block::get_method_fs< Block::MF_dbl_sp , Block::Subset && ,
@@ -391,7 +391,7 @@ g.linearization = Block::get_query_fs< Block::MF_dbl_msp ,
 
 After each solve of the inner `Block`, the coefficients of a linearization are
 read by calling the query on the indices of the group
-([`InvestmentFunction.cpp:2010-2011`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2010-2011)),
+([`InvestmentFunction.cpp:2941-2942`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2941-2942)),
 
 ```cpp
 std::invoke( *group.linearization , piece , Block::MF_dbl_msp( answer ) ,
