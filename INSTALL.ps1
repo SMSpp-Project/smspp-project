@@ -68,9 +68,10 @@
 
     .PARAMETER toolchain
     The toolchain, a record of toolchains.tsv for Windows (msvc, the
-    default, ucrt64 or clang64, or wsl, with which the script only says
-    whether WSL is there and prints the command that installs SMS++ in its
-    distribution, with the options given, for the user to run there);
+    default, clang-cl, ucrt64 or clang64, or wsl, with which the script
+    only says whether WSL is there and prints the command that installs
+    SMS++ in its distribution, with the options given, for the user to run
+    there);
     without it, SMSPP_TOOLCHAIN in the environment, else, on a terminal, the
     one chosen from a menu of those of Windows, else the first of them.
 
@@ -909,6 +910,32 @@ function Initialize-VisualStudio
     $env:VCPKG_VISUAL_STUDIO_PATH = $vsInstallPath
 }
 
+# The Clang of Visual Studio (clang-cl) and its toolset of MSBuild
+# (ClangCL), for the toolchain clang-cl: added to the Visual Studio found
+# [see Initialize-VisualStudio] by its installer where they are not there
+function Initialize-VsClang
+{
+    $components = @("Microsoft.VisualStudio.Component.VC.Llvm.Clang",
+                    "Microsoft.VisualStudio.Component.VC.Llvm.ClangToolset")
+    $has = & $vswhere -path $vsInstallPath -requires $components `
+                      -property installationPath
+    if ($has) {
+        Write-Host "The Clang of Visual Studio is already installed."
+        return
+    }
+    Write-Host "Adding the Clang of Visual Studio to $vsInstallPath..."
+    $setup = Join-Path ${env:ProgramFiles(x86)} `
+                 "Microsoft Visual Studio\Installer\setup.exe"
+    $vsArgs = @("modify", "--installPath", "`"$vsInstallPath`"")
+    foreach ($c in $components) { $vsArgs += @("--add", $c) }
+    $vsArgs += @("--quiet", "--norestart")
+    $p = Start-Process -FilePath $setup -ArgumentList $vsArgs -Wait -PassThru
+    if ($p.ExitCode -notin 0, 3010, 1641) {
+        Stop-With ("The installer of Visual Studio exited with " +
+                   "$($p.ExitCode) adding its Clang.") 1
+    }
+}
+
 function Add-DefenderExclusions
 {
     param(
@@ -1087,6 +1114,7 @@ function Initialize-Toolchain
     foreach ($step in ((Get-TcField $Toolchain bootstrap) -split ',')) {
         switch ($step) {
             "vs" { Initialize-VisualStudio }
+            "vsclang" { Initialize-VsClang }
             "msys2" { Initialize-Msys2 }
             default {
                 Stop-With "no bootstrap step $step [see toolchains.tsv]." 1

@@ -19,7 +19,11 @@
 # packaging/modules.py has a record, the modules and the installers that the  #
 # records name exist, the ports of the vcpkg column are those of vcpkg.json,  #
 # and the switches -without<Name> and -with<Name> of INSTALL.ps1 are the      #
-# dependencies, one each:                                                     #
+# dependencies, one each. INSTALL.sh and INSTALL.ps1 are compared side by     #
+# side: their sections, their helpers (by the pairs of PAIRS), their options  #
+# and defaults, the columns of the tables they read and their exit codes; so  #
+# are the options of the .sh and of the .ps1 of each installer of a module.   #
+# What only one of them has is listed below with its reason:                  #
 #                                                                             #
 #     ./installers check [--repo <umbrella>]                                  #
 #                                                                             #
@@ -105,6 +109,8 @@ def check_tables(repo, toolchains, packages):
             bad.append(f"toolchains.tsv: {t['key']}: no manager "
                        f"{t['manager']} in packages.tsv")
         for p in t["tools"].split(","):
+            if p == "-":
+                continue
             if names.get(p, {}).get("role") != "tool":
                 bad.append(f"toolchains.tsv: {t['key']}: {p} is no tool "
                            f"of packages.tsv")
@@ -186,6 +192,243 @@ def helpers(text, begin=BEGIN, end=END):
     return m.group(0) if m else None
 
 
+# ----- the two scripts, side by side ------------------------------------- #
+# INSTALL.sh and INSTALL.ps1 have the same sections, options, helpers,
+# columns of the tables and exit codes; what one has and the other has not
+# is listed here with its reason, so that any other difference stops the
+# check [see check_parity]
+
+# the helpers of INSTALL.sh and those of INSTALL.ps1 that do the same
+PAIRS = {
+    "stop_with": "Stop-With",
+    "cleanup_on_error": "Restore-SetAside",
+    "version_differs": "Test-VersionDiffers",
+    "set_aside": "Set-Aside",
+    "mark_version": "Set-InstalledVersion",
+    "dep_field": "Get-DepField",
+    "dep_expand": "Expand-DepTemplate",
+    "dep_source": "Get-DepSource",
+    "dep_url": "Get-DepUrl",
+    "dep_answers": "Test-DepAnswers",
+    "dep_version": "Get-DepVersion",
+    "tc_record": "Get-TcRecords",
+    "tc_field": "Get-TcField",
+    "tc_keys": "Get-TcKeys",
+    "tc_default": "Get-TcDefault",
+    "tc_manager": "Get-TcManager",
+    "pkg_field": "Get-PkgField",
+    "pkg_names": "Get-PkgNames",
+    "pkg_name": "Get-PkgName",
+    "pkg_list": "Get-PkgList",
+    "pkg_install": "Install-Pkg",
+    "tc_cmake_args": "Get-TcCmakeArgs",
+    "detect_os": "Get-SystemOs",
+    "choose_toolchain": "Select-Toolchain",
+    "check_options": "Test-Options",
+    "is_installed": "Test-Installed",
+    "choose_jobs": "Select-Jobs",
+    "bootstrap_toolchain": "Initialize-Toolchain",
+    "install_packages": "Install-Packages",
+    "system_deps": "Get-VcpkgFeatures",
+    "install_cplex": "Install-Cplex",
+    "install_torch": "Install-Torch",
+    "fetch_smspp": "Sync-SMSpp",
+    "run_module_installer": "Invoke-ModuleInstaller",
+    "module_installers": "Get-ModuleInstallers",
+    "install_module_deps": "Install-ModuleDeps",
+    "smspp_cmake_args": "Get-SMSppCmakeArgs",
+    "build_smspp": "Build-SMSpp",
+    "export_env": "Export-Env",
+    "print_plan": "Write-Plan",
+}
+
+# the helpers that only one of the two has, and why
+SH_ONLY = {
+    "read_only": "an installation of root under /opt, when run without "
+                 "sudo",
+    "resolve_dep_root": "the default root /opt of Linux, looked into first",
+    "extract_zip": "unzip may be missing, PowerShell has Expand-Archive",
+    "dep_os": "the deps helpers of INSTALL.ps1 know the system: windows",
+    "tc_path": "the paths of MSYS2 in the form of its compilers",
+    "sh_keys": "the toolchains of MSYS2 on Windows, the others being "
+               "those of INSTALL.ps1",
+    "given": "the options given by name, $PSBoundParameters in PowerShell",
+    "choose_root": "the root by sudo or by the home, C:\\ on Windows",
+    "can_install_packages": "the packages of the system need sudo; on "
+                            "Windows vcpkg needs nothing",
+    "install_package": "--method=package by the PPA and the tap, which "
+                       "vcpkg has not",
+    "ensure_libstdcxx": "the libstdc++ that clang takes on Linux",
+    "print_help": "the help of PowerShell (Get-Help) reads the comment of "
+                  "INSTALL.ps1",
+}
+PS1_ONLY = {
+    "Find-VisualStudio": "Visual Studio",
+    "Initialize-VisualStudio": "Visual Studio",
+    "Initialize-VsClang": "the toolset ClangCL of Visual Studio",
+    "Add-DefenderExclusions": "Windows Defender",
+    "Initialize-Msys2": "the installation of MSYS2",
+    "Get-ShOptions": "the options handed over to INSTALL.sh (MSYS2, WSL)",
+    "Invoke-InstallSh": "the hand-over to INSTALL.sh in MSYS2",
+    "Show-WslPointer": "the command of INSTALL.sh to run in WSL",
+    "Get-MsMpiInstalledInfo": "MS-MPI",
+    "Uninstall-ProgramSilent": "MS-MPI",
+    "Ensure-MsMpiVersion": "MS-MPI",
+    "Install-MsMpi": "MS-MPI",
+    "Add-ToSystemPath": "the PATH of the machine in the registry",
+    "Update-EnvironmentVariables": "the variables of the machine in the "
+                                   "registry",
+}
+
+# the options of INSTALL.sh and the parameters of INSTALL.ps1 that only one
+# has (the switches of the dependencies are checked with packages.tsv)
+SH_ONLY_OPTIONS = {
+    "with-quadprog": "kept for old scripts, quadprog is installed by default",
+    "without-coinor": "kept for old scripts, nothing needs COIN-OR",
+    "without-lemon": "the old --without-ablemon, an Alias in INSTALL.ps1",
+}
+PS1_ONLY_OPTIONS = {
+    "updatevcpkg": "kept for old scripts, the latest vcpkg is the default",
+}
+# the options of INSTALL.ps1 that INSTALL.sh refuses, by name
+REFUSED = {"vcpkg-baseline", "latest-build-tools",
+           "without-defender-exclusions"}
+# the defaults that differ, and why
+DEFAULTS_DIFFER = {
+    "install-root": "the home or /opt by sudo, C:\\ on Windows",
+    "jobs": "MAX_JOBS in the environment, 0 (that is, all the cores)",
+}
+# the sections whose titles differ, and why
+SECTIONS_DIFFER = {
+    8: "MS-MPI, which only Windows installs",
+}
+
+
+def kebab(name):
+    """installRoot -> install-root, withoutSMSpp -> without-smspp."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower()
+
+
+def sections(text):
+    return {int(n): t for n, t in
+            re.findall(r"^# ----- (\d+)\. (.+?) -+$", text, re.M)}
+
+
+def sh_options(text):
+    """The options of the loop on the arguments, with no generic one."""
+    loop = re.search(r'^for arg in "\$@"\n(.*?)^done', text,
+                     re.S | re.M).group(1)
+    names = set()
+    for pat in re.findall(r"^\s*(--[^)]*?)\)", loop, re.M):
+        for alt in pat.split("|"):
+            alt = alt.strip()
+            if alt.startswith("--") and "?" not in alt:
+                names.add(alt[2:].split("=")[0])
+    return names
+
+
+def ps1_options(text):
+    """The parameters of param(), with their defaults ('' for a switch)."""
+    param = re.search(r"^param\((.*?)^\)", text, re.S | re.M).group(1)
+    found = {}
+    for typ, name, default in re.findall(
+            r"\[(\w+)\]\$(\w+)(?:\s*=\s*([^,\n]+))?", param):
+        found[name] = (typ, (default or "").strip().strip('"'))
+    return found
+
+
+def check_parity(sh, ps1, where=("INSTALL.sh", "INSTALL.ps1")):
+    """What differs between the two scripts, as a list of messages."""
+    bad = []
+    a, b = where
+    # the sections
+    s1, s2 = sections(sh), sections(ps1)
+    if sorted(s1) != sorted(s2):
+        bad.append(f"{a} has the sections {sorted(s1)}, {b} {sorted(s2)}")
+    for n in sorted(set(s1) & set(s2)):
+        if s1[n] != s2[n] and n not in SECTIONS_DIFFER:
+            bad.append(f"section {n}: '{s1[n]}' in {a}, '{s2[n]}' in {b}")
+    # the helpers
+    f1 = set(re.findall(r"^([a-z_0-9]+)\(\)", sh, re.M))
+    f2 = set(re.findall(r"^function ([A-Za-z0-9-]+)", ps1, re.M))
+    for f in sorted(f1 - set(PAIRS) - set(SH_ONLY)):
+        bad.append(f"{a}: the helper {f} has no twin in {b}, nor a reason")
+    for f in sorted(f2 - set(PAIRS.values()) - set(PS1_ONLY)):
+        bad.append(f"{b}: the helper {f} has no twin in {a}, nor a reason")
+    for x, y in PAIRS.items():
+        if (x in f1) != (y in f2):
+            bad.append(f"the helpers {x} ({a}) and {y} ({b}): one is "
+                       f"missing")
+    # the options
+    o1 = sh_options(sh)
+    o2 = {kebab(n): v for n, v in ps1_options(ps1).items()
+          if not re.match(r"with(out)?[A-Z]", n) or
+          kebab(n) in ("without-smspp", "with-experiments",
+                       "without-defender-exclusions")}
+    o1.discard("help")
+    o2.pop("help", None)
+    for o in sorted(o1 - set(o2) - set(SH_ONLY_OPTIONS)):
+        bad.append(f"{a}: --{o} has no twin in {b}, nor a reason")
+    for o in sorted(set(o2) - o1 - set(PS1_ONLY_OPTIONS)):
+        bad.append(f"{b}: -{o} has no twin in {a}, nor a reason")
+    refused = set()
+    m = re.search(r"^\s*(--vcpkg[^)]*)\)\s*\n\s*refused", sh, re.M)
+    if m:
+        refused = {x.strip()[2:].split("=")[0] for x in m.group(1).split("|")}
+    if refused != REFUSED:
+        bad.append(f"{a} refuses {sorted(refused)}, not {sorted(REFUSED)}")
+    # the defaults
+    d1 = dict(re.findall(r'^([a-z_]+)="([^"]*)"$',
+                         sh.split("# ----- 2.")[0], re.M))
+    for o, (typ, d) in sorted(o2.items()):
+        v = o.replace("-", "_")
+        if typ == "string" and v in d1 and d1[v] != d and \
+                o not in DEFAULTS_DIFFER:
+            bad.append(f"--{o}: '{d1[v]}' in {a}, '{d}' in {b}")
+    # the columns of the tables that the two read
+    for t1, t2 in (("tc_field", "Get-TcField"), ("pkg_field", "Get-PkgField"),
+                   ("dep_field", "Get-DepField")):
+        c1 = set(re.findall(t1 + r" +\S+ +([a-z_]+)", sh))
+        c2 = set(re.findall(t2 + r" +\S+ +([a-z_]+)", ps1))
+        # the columns of the places of the dependencies, one per system
+        c1 -= {"dir"}
+        c2 -= {"windir", "windows"}
+        if c1 != c2:
+            bad.append(f"{t1} reads {sorted(c1)} in {a}, {t2} "
+                       f"{sorted(c2)} in {b}")
+    # the exit codes
+    e1 = set(re.findall(r"(?:stop_with|exit) +(\d+)", sh))
+    e2 = set(re.findall(r"exit +(\d+)", ps1))
+    e2 |= set(re.findall(r"Stop-With\b[^\n]*[)\"] +(\d+)\s*$", ps1, re.M))
+    # Stop-With with no code exits with 2
+    e2 |= {"2"} if re.search(r"Stop-With\b[^\n]*[)\"]\s*$", ps1,
+                             re.M) else set()
+    if e1 != e2:
+        bad.append(f"the exit codes: {sorted(e1)} in {a}, {sorted(e2)} "
+                   f"in {b}")
+    return bad
+
+
+# the options of an installer of a module that only its .sh has, and why
+MODULE_SH_ONLY = {
+    "system": "the libraries registered in ld.so.conf, which Windows has not",
+}
+
+
+def check_module_parity(sh, ps1, where):
+    """The options of the .sh and the parameters of the .ps1 of an installer
+    of a module, which are the same."""
+    o1 = {o[2:].split("=")[0] for o in
+          re.findall(r"^\s*(--[a-z-]+=?\*?)\)", sh, re.M)}
+    o2 = {kebab(n[0].lower() + n[1:]) for n in ps1_options(ps1)}
+    bad = []
+    for o in sorted(o1 - o2 - set(MODULE_SH_ONLY) - {"help"}):
+        bad.append(f"{where}: --{o} of the .sh has no twin in the .ps1")
+    for o in sorted(o2 - o1):
+        bad.append(f"{where}: -{o} of the .ps1 has no twin in the .sh")
+    return bad
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["check"])
@@ -195,6 +438,11 @@ def main():
     toolchains = table(f"{args.repo}/toolchains.tsv")
     packages = table(f"{args.repo}/packages.tsv")
     bad = check_tables(args.repo, toolchains, packages)
+    with open(f"{args.repo}/INSTALL.sh") as f:
+        sh = f.read()
+    with open(f"{args.repo}/INSTALL.ps1") as f:
+        ps1 = f.read()
+    bad += check_parity(sh, ps1)
     for b in bad:
         print(b)
     ok = not bad
@@ -211,6 +459,7 @@ def main():
             (name, helpers(text, TC_BEGIN, TC_END)))
 
     blocks = {}  # language -> [(where, block)]
+    texts = {}   # installer -> {language: text}
     for module, script in calls(packages):
         sha = pinned(args.repo, module)
         url = (f"https://gitlab.com/smspp/{module.lower()}/-/raw/{sha}/"
@@ -219,6 +468,16 @@ def main():
             text = r.read().decode()
         block = helpers(text)
         where = f"{module}/tools/{script} at {sha[:8]}"
+        # the .sh and the .ps1 of one installer, side by side
+        pair = texts.setdefault(script.rsplit(".", 1)[0], {})
+        pair[script.rsplit(".", 1)[1]] = text
+        if len(pair) == 2:
+            for msg in check_module_parity(pair["sh"], pair["ps1"],
+                                           f"{module}/tools/{script[:-4]}"
+                                           if script.endswith(".ps1") else
+                                           f"{module}/tools/{script[:-3]}"):
+                print(msg)
+                ok = False
         lang = script.rsplit(".", 1)[1]
         deps[lang].append((where, helpers(text, DEPS_BEGIN, DEPS_END)))
         tcs[lang].append((where, helpers(text, TC_BEGIN, TC_END)))

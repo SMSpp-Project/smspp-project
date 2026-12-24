@@ -188,6 +188,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the job `installers-plan` compares the dry runs of every toolchain
   with the plans of `ci/plans`
 
+- the toolchain `clang-cl` of `INSTALL.ps1`, the Clang of Visual Studio by
+  its toolset `ClangCL`, which `INSTALL.ps1` adds to the Visual Studio it
+  finds where it is not there, on the ports of vcpkg; in `platforms.yml`,
+  `windows-msvc` runs with both `msvc` and `clang-cl`, `windows-wsl` runs
+  the command that `INSTALL.ps1 -toolchain wsl` prints in the Ubuntu of WSL
+  and the tests there, `ubuntu-lts` with
+  `gcc` also on the arm64 runner of Ubuntu (where the tests of CSPBlock
+  with MiniZinc may fail, as MiniZinc has no bundle for Linux on arm64),
+  `macos` runs the tests of MILPSolver and those of CSPBlock with MiniZinc
+  as on Linux, and `windows-plugins` builds `GRBMILPSolver` and `CPXMILPSolver` again to
+  open Gurobi and CPLEX at run time, and checks that they say so when they
+  find none and that Gurobi is opened once it is there
+
+- `./installers check` compares `INSTALL.sh` and `INSTALL.ps1` side by
+  side (their sections, their helpers pair by pair, their options with
+  their defaults, the columns of the tables they read and their exit
+  codes), and the options of the `.sh` and of the `.ps1` of each installer
+  of a module, what only one of them has being listed in it with its
+  reason, so that the job `installers` of the CI stops on any other
+  difference
+
 - `INSTALL.ps1 -toolchain wsl`, which builds nothing: it says whether WSL
   is there, and prints the command of `INSTALL.sh`, with the options given,
   that installs SMS++ in the distribution of WSL

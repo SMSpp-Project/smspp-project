@@ -21,14 +21,16 @@
 #              installers of the modules ("-": the default of CMake, i.e.,    #
 #              with the generator of Visual Studio, its compiler)             #
 #   generator  the generator of CMake ("-": its default; vs: that of the      #
-#              Visual Studio that INSTALL.ps1 finds or installs)              #
+#              Visual Studio that INSTALL.ps1 finds or installs, and          #
+#              vs:<toolset> with the toolset <toolset>, e.g., ClangCL)        #
 #   modules    whether the C++20 modules of SMS++ are built: auto, as the     #
 #              check of SMS++/cmake/CheckModule.cmake says, or off            #
 #   bootstrap  what the script does before installing anything else: xcode,   #
 #              the Command Line Tools of Xcode; vs, the Visual Studio, or its #
 #              Build Tools, with the C++ tools; msys2, MSYS2 (by INSTALL.ps1, #
 #              which then runs INSTALL.sh in its shell) and its packages      #
-#              brought up to date; wsl, the command of INSTALL.sh that        #
+#              brought up to date; vsclang, the Clang of that Visual Studio   #
+#              and its toolset ClangCL; wsl, the command of INSTALL.sh that   #
 #              installs SMS++ in the distribution of WSL, printed             #
 #   tools      the records of packages.tsv (of role tool) that are installed  #
 #              first, i.e., the compilers and the programs of the build       #
@@ -50,6 +52,10 @@ appleclang  macos    brew     -    -    -          off      xcode      \
 # no C++20 modules with MSVC, which stops with an internal error (C1001) on
 # their interfaces, while the small one of the check builds
 msvc        windows  vcpkg    -    -    vs         off      vs         \
+    git,wget,cmake
+# the Clang of Visual Studio (clang-cl), by its toolset ClangCL, on the ports
+# of vcpkg, which MSVC builds and whose ABI clang-cl shares
+clang-cl    windows  vcpkg    -    -    vs:ClangCL  off     vs,vsclang \
     git,wget,cmake
 # the GCC of the environment UCRT64 of MSYS2, the one that MSYS2
 # recommends, by Ninja, on the packages of MSYS2: INSTALL.ps1 installs MSYS2
