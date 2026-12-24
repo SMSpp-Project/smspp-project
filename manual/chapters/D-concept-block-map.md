@@ -1714,7 +1714,9 @@ is one `ColVariable` per variable and an `FRealObjective` whose
 `C05Function`, a `LukFiFunction`, gives the value and a subgradient. In turn,
 the integer parameters of the latter, `intNrCmp` (default 1) and `intseed`
 (default 0), are the number $m$ of the cones of MaxQR and the seed of the
-generator that draws their data at each `compute()`. Seven of the
+generator that draws their data at each `compute()`; `intGPMaxSz` of
+`C05Function` is kept and given back, since `BundleSolver` asks for a global
+pool of at least its size, but the pool stores nothing. Seven of the
 functions are nonconvex (Rosenbrock, Crescent, Mifflin2, Colville1, HS78,
 Gill and Lewis), and `is_convex()` returns false for them (since SMS++
 0.9.0; before, it returned true for all the functions); the header lists

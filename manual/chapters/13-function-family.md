@@ -382,7 +382,13 @@ empty pool is cheaper). Note that a `C05FunctionModVarsAddd` derives from
 that `LinearFunction` issues carry the linear ones (`linear_delta()`). Whoever
 holds data that depend on them (e.g., the constants of the global pool of a
 `LagBFunction`, [§14.2](14-lag-benders-bfunction.md#sec-14-2)) can then update
-them.
+them. A `QuadFunction` from which `Variable`s are removed issues first, for
+each off-diagonal term $q_{ij} x_i x_j$ of a removed `Variable`, the
+`QuadFunctionModSbst` that setting $q_{ij}$ to 0 would issue (its `delta()` is
+$-q_{ij}$), with shift 0 as the removal, and then the Modification of
+`DQuadFunction` for the diagonal part (since SMS++ 0.9.0); a `:Solver` that
+keeps the quadratic coefficients therefore takes the off-diagonal terms away
+with the `Variable`.
 
 The Lagrangian function (13.1) is the case that motivates the
 distinction. If a block $A' u = b'$ of constraints is added to $(P)$ and
@@ -455,7 +461,15 @@ following concrete leaf classes.
   (a `C15Function`) is a *separable* quadratic function, a sum of terms $q_i
   x_i^2 + a_i x_i$ plus a constant, and
   [`QuadFunction`](https://smspp.gitlab.io/smspp-project/d3/d99/class_s_m_spp__di__unipi__it_1_1_quad_function.html),
-  derived from it, a general (non-diagonal) quadratic function.
+  derived from it, a general (non-diagonal) quadratic function. These two and
+  `LinearFunction` keep the value of the last `compute()`, which
+  `compute( false )` returns as it is only if the `Function` has not changed
+  since then: every method that modifies the coefficients, the constant term
+  or the active `Variable`s marks the value as to be computed anew, and
+  `compute( false )` then computes it even though the `Variable`s have not
+  changed (since SMS++ 0.9.0). The value of a `QuadFunction`, which
+  `get_lower_estimate()` and `get_upper_estimate()` also return, includes its
+  off-diagonal part.
 - [`PolyhedralFunction`](https://smspp.gitlab.io/smspp-project/de/da6/class_s_m_spp__di__unipi__it_1_1_polyhedral_function.html)
   is the pointwise maximum (convex case) or minimum (concave case) of a finite
   set of affine pieces, possibly with a bound and with "vertical" pieces that
@@ -523,7 +537,12 @@ following concrete leaf classes.
   them is seen as happening to the sum, while the `Observer` that each member
   had keeps receiving its `Modification`s, passed on by the sum; the members
   can be evaluated in parallel (`set_members_at_once()`), possibly on the
-  threads of whoever drives the group (`set_member_runner()`). `BundleSolver`
+  threads of whoever drives the group (`set_member_runner()`). The parameters
+  are passed on to the members as they are, but for the cutoffs
+  `dblUpCutOff` and `dblLwCutOff`, which are not, and for `dblMaxTime` and the
+  absolute accuracies `dblAbsAcc`, `dblAAccLin` and `dblAAccMlt`, which the
+  group keeps and shares out among them, and which `get_dbl_par()` returns as
+  they were given to the group (since SMS++ 0.9.0). `BundleSolver`
   uses it to put several components of its function into one.
 
 That the sum of linearizations is a linearization of the sum is the
