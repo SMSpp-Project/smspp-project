@@ -56,21 +56,43 @@ separable quadratic `DQuadFunction` (in `BundleSolver`, a quadratic $f_0$ has
 to be convex, and it requires the primal MP with the proximal, the trust region
 or no stabilization, [§19.2](19-nondifferentiable.md#sec-19-2)). If the
 components are all concave, (19.1) is instead a maximization, which both
-solvers turn internally into the minimization of the opposite. Either the
+solvers turn internally into the minimization of the opposite; a quadratic
+$f_0$ is then concave, with coefficients $q_j \le 0$, and the MP gets the
+convex quadratic part of $-f_0$ (since SMS++ 0.9.0). Either the
 `Block` has no sub-`Block` and an `FRealObjective` with a `C05Function` inside,
 or its `Objective` holds the 0-th component (possibly empty) and each component
 is in a sub-`Block` with no `Variable` or `Constraint`, whose `FRealObjective`
 contains it; in both cases the $x$ are the `ColVariable`s of the `Block`. For
 `SubGradSolver`, $X$ is a box given by `OneVarConstraint`s, possibly unbounded
-on either side. For `BundleSolver`, $X$ is a box $[L, U]$ given by the bounds
-of the `ColVariable`s and by `OneVarConstraint`s. With the primal MP, which
-hosts the `Block`, it may be cut by any `Constraint` that the `:Solver` of the
-MP can read, also on other `Variable`s of the `Block`; with the dual MP, only
-by `FRowConstraint`s with a `LinearFunction` of the $x$ inside, which it has as
-multipliers. Furthermore, `BundleSolver` requires that all the components have
-the same active `Variable`s, in the same order, at all times
-([`BundleSolver.h`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h),
-general notes of the class), while `SubGradSolver` does not.
+on either side. For `BundleSolver`, $X$ is a box $[L, U]$ given by the sign of
+the `ColVariable`s (each either free or nonnegative) and by `OneVarConstraint`s
+with any bounds $L_j \le U_j$; the `ColVariable`s are treated as continuous
+even when integer, unless `intIntVars` says otherwise
+([§19.3](19-nondifferentiable.md#sec-19-3)). With the primal MP it may be cut
+by any `Constraint` that the `:Solver` of the MP can read, also on other
+`Variable`s of the `Block`: the `Block` is then registered (not copied) as a
+sub-`Block` of the MP, whose `:Solver` is told to ignore its `Objective` and
+its sub-`Block`s, and the `Modification`s of these `Constraint`s reach that
+`:Solver` directly. With the dual MP, only by `FRowConstraint`s with a
+`LinearFunction` of the $x$ inside, which it has as multipliers; these are all
+read again, and given anew to the MP, at any `Modification` of them (a side or
+a coefficient changed, a row added, removed, relaxed or enforced). In both
+cases the values at the stability center and at the trial point are then
+computed again, since the indicator function of $X$ may have changed there,
+while the bundle is kept, the constraints belonging to no component; the level
+stabilization starts again, since a larger $X$ may have a minimum below its
+bound. The components of `BundleSolver` need not have the same active
+`Variable`s: the $x$ are the union of those of all the components (and of the
+0-th one), and the rows of each component are put in the MP through the map
+from its own indices to those of the union. When all of them have the same
+active `Variable`s in the same order, and the changes of these come as one
+`GroupModification` of identical `Modification`s, one per component (plus one
+for the `Objective` of the `Block`, if this is not empty), the cheaper path in
+which every component sees the whole $x$ is kept; a change of the active
+`Variable`s of a single component switches to the general one, and a quadratic
+0-th component requires the former
+([`BundleSolver.h:4761-4805`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L4761-4805)).
+`SubGradSolver` has no such restriction either.
 
 This is the shape of the `LagrangianDualBlock` built by a
 `LagrangianDualSolver` ([§14.2](14-lag-benders-bfunction.md#sec-14-2)),
@@ -89,6 +111,20 @@ which the component keeps as its *important* linearization
 ([§13.2](13-function-family.md#sec-13-2)); for a `LagBFunction` this is
 the convexified primal solution, whose meaning is given by
 [Theorem 14.1](14-lag-benders-bfunction.md#thm-14-1).
+The weights are the multipliers of the MP divided by the mass $\lambda$
+of the rows of each component. When the lower bounds of the MP (the
+global one, which is also the cutoff of a caller, e.g., the incumbent of a
+branch-and-bound, and those of the components) take part of the mass, the
+combination is a convex one only if the bounds of the components take
+none, and its residual (in the Lagrangian case, that of the relaxed
+constraints) is bounded only by $\frac{t}{2} \| w \|^2 \le \Delta^* /
+\lambda^2$, which is large exactly when the cutoff is nearly tight. Since
+SMS++ 0.9.0, when the share of the mass of the bounds exceeds
+`dblRecMPThr`, `BundleSolver` solves the MP once more without them before
+returning, and the combination is read from that solve: it is then the one
+that minimizes $D^*_t(w) + \sigma$ over the convex hull of the bundle, and
+its merit lies between $\Delta^*$ and $\Delta^* / \lambda^2$. Nothing else
+of the run changes.
 
 `FrankWolfeSolver` solves a different problem, i.e., the minimization
 of a differentiable function over a product of convex hulls
@@ -154,8 +190,8 @@ stabilizing term. The latter is chosen by one of the values of the enumerator
 
 - `kProximal` gives the term $\frac{1}{2t} \| d \|_2^2$ of (19.2).
 - `kLevel` gives the constraint that the model be at most a *level*
-  $f_{lev}$, the objective being (a multiple of) the squared distance
-  from $\bar x$
+  $f_{lev}$, the objective being the squared distance from $\bar x$, i.e.,
+  $\frac12 \| d \|_2^2$ (the proximal term with $t = 1$)
   ([Lemaréchal et al. 1995](Z-bibliography.md#ref-lemarechal1995)).
 - `kDoublyStabilized` gives both of them
   ([de Oliveira and Solodov 2016](Z-bibliography.md#ref-deoliveira2016)),
@@ -167,8 +203,9 @@ stabilizing term. The latter is chosen by one of the values of the enumerator
   into it the linearizations of the global pools that the bundle does not
   have (left there by itself or by another `Solver` of the same
   `Function`s) and solves it again (since SMS++ 0.9.0).
-- `kTrustRegion` gives the box $\| d \|_\infty \le t$ with a linear
-  objective, which $t = +\infty$ removes (hence `kNone` is
+- `kTrustRegion` gives the box $\| d \|_\infty \le t$, intersected with the
+  box of the variables, with a linear objective, which $t = +\infty$ removes
+  (hence `kNone` is
   `kTrustRegion` with an infinite $t$).
 - `kUpperLower` would give a pair of upper and lower centers; it is a
   reserved enumerator, for which the construction of the MP throws
@@ -188,7 +225,15 @@ quadratic 0-th component: inside the stabilizing term with the proximal
 stabilization, and as it is in the `Objective` with the trust region or with
 no stabilization (these two since SMS++ 0.9.0). With the dual form, and with
 the level or the doubly stabilized one, the construction of the MP throws
-`std::logic_error`. Both forms, instead, can give the proximal term a
+`std::logic_error`. The row of the value then has the model of $f$ without the
+quadratic part $Q(x) = \sum_j (\rho_j / 2) x_j^2$ of $f_0$, which would make
+it not convex; hence, with such an $f_0$, the valid lower bound that the
+`Block` declares by `set_valid_lower_bound()` has to be one of $f - Q$ (i.e.,
+of the linear part of $f_0$ plus the other components), which is also one of
+$f$ since $Q \ge 0$, while a bound of $f$ alone may cut off the optimum and is
+not to be set. The row translates it with $f(\bar x) - Q(\bar x)$, and the
+cutoff $f_c$ below, a value of $f$, never enters it (since SMS++ 0.9.0).
+Both forms can give the proximal term a
 diagonal metric $w > 0$ (`set_metric()`, since SMS++ 0.9.0), i.e., the term
 $\frac{1}{2t} \sum_j d_j^2 / w_j$ of the primal MP, or
 $\frac{t}{2} \sum_j w_j z_j^2$ of the dual one. This is the Euclidean term
@@ -264,6 +309,171 @@ the convexified primal solution, and therefore the threshold `dblNZEps`
 on its norm is best chosen as the tolerance of feasibility of the
 original problem.
 
+*Variables of the MP.* The `MasterProblemBlock` is dimensioned by `SetDim()`
+and built by `CreateEmptyMP()`, which creates as static the parts that exist
+throughout the optimization and as dynamic the others. In the dual MP, the
+mass $\lambda$ of the lower model, the multiplier $r$ of the global lower bound
+and the multiplier $\omega$ of the level row are static `ColVariable`s, tied by
+the row $\lambda + r - \omega = 1$ ($= 0$ under the pure level stabilization,
+whose objective has no model value). $\omega$ is fixed to 0 under the proximal
+stabilization and released when a finite level is set, and $r$ is fixed to 0
+until a finite global lower bound is set, so that each hard component then has
+the whole mass; the row of the bound depends on $\bar x$, and it is set again
+at each move of the center. For each hard component the multiplier $\gamma_k$
+of its lower bound is static (fixed to 0 if the component has none), while the
+multipliers $\theta_i$ of its rows come and go with them, and are dynamic. So
+are the variables $z$ and the multipliers $s^+$, $s^-$ of the box (one per
+coordinate and side, fixed to 0 where the bound is infinite), since coordinates
+may be added and removed, and the multipliers of the linear constraints of $X$,
+one per row and side. The primal MP has instead the step $d$ with its box, and
+the linear constraints as a dynamic group of `FRowConstraint`s on $d$, whose
+sides `set_x_bar()` moves in the displacement form. The groups that exist once
+per coordinate are `std::list`s paired with a vector of pointers for the access
+by index. The variables of an easy component are those of its inner `Block`,
+which the MP does not create.
+
+The aggregate subgradient $z^*$ and error $\sigma^*$ given by `get_z_vector()`
+and `get_aggregated_alpha()` are, in both forms (in the primal one since
+SMS++ 0.9.0), divided by `aggregate_mass()`, i.e., by the
+mass $\mu = \lambda + r$ of all the rows, the horizontal one of the global
+lower bound included (null subgradient, error $f(\bar x) - LB$); they are thus
+a convex combination, and a certificate on $\max \{ f , LB \}$. The mass is 1
+with the proximal term alone, $1 + \omega$ in the doubly stabilized MP and
+$\omega$ under the pure level stabilization (save while no level is set, when
+the MP has the proximal objective and the mass is 1). The KKT conditions of
+the three quadratic MPs, $0 \in \mu \, \partial m(d^*) + d^* / t$ with the
+proximal term and $0 \in \omega \, \partial m(d^*) + d^*$ under the pure
+level, say that $d^*$ is also the step of the proximal MP with the parameter
+$\tilde t = t \mu$, or $\tilde t = \omega$ under the pure level, which
+`get_step_scale()` gives (since SMS++ 0.9.0; $t$ under the trust region):
+$d^* = - \tilde t z^*$, which is how the primal MP reads $z^*$, and $- v^* =
+\sigma^* + \tilde t \| z^* \|^2$, so that every result on the proximal MP
+holds with $\tilde t$ in place of $t$. This is also the update $t \leftarrow
+t (1 + \omega)$ of the doubly stabilized method at a serious step
+([§19.3](19-nondifferentiable.md#sec-19-3)): $t (1 + \omega)$ is the
+proximal parameter of the step just taken.
+
+*Easy components in the MP.* The inner `Block` of an easy component is
+registered as a sub-`Block` of the dual MP, which records the father it had
+(the `LagBFunction`, or the `MasterProblemBlock` of another `:Solver` attached
+to the same `Block` that has registered it before) and passes that father the
+`Modification`s of the inner `Block`; these thus reach every MP in turn, and
+finally the `LagBFunction`. `clear()` gives the inner `Block` that father back,
+or has the MP that registered it next record it. The constraints of an easy
+component are needed in the homogeneous form $E u + \lambda e \ge 0$, i.e.,
+with its feasible region scaled by $\lambda$, and the MP never scales
+coefficients itself. For each easy component it tries, in this order, (i) a
+*size variable* $\lambda_k$ owned by the inner `Block`, which declares it by
+`set_owned_size_variable()`, returns it by `Block::get_size_variable()` and
+writes its rows with $\lambda_k e$ in place of $e$ (e.g., the supplies and the
+capacities of a transportation problem multiplied by $\lambda_k$), for which
+the MP adds the row $\lambda_k = \lambda$; (ii) `Block::set_size_variable()`,
+by which an inner `Block` that accepts it writes $\lambda$ itself in its rows;
+(iii) if asked by `use_easy_mirrors()` (bit 4 of `intDoEasy`), a copy of the
+inner `Block` made by `AbstractBlock::mirror()` and sized by $\lambda$, which
+the MP has in place of the inner `Block`. In the copy each row $\underline e
+\le a u \le \bar e$ becomes the pair $a u - \bar e \lambda \le 0$, $a u -
+\underline e \lambda \ge 0$ (a single row if $\underline e = \bar e$ or a side
+is infinite), the finite nonzero bounds of single variables become rows of the
+same kind, a variable fixed to $\bar u_j$ gives $u_j - \bar u_j \lambda = 0$,
+and the constant of the objective becomes a term in $\lambda$. The
+`Modification`s of the inner `Block` are written in the copy and the solutions
+of the copy back into the inner `Block`, and one that the copy cannot follow
+(e.g., the removal of a dynamic variable) puts the inner `Block` back in the
+MP, unscaled, with $\lambda$ fixed to 1. If every easy component is scaled in
+one of these ways, $\lambda \ge 0$ is free and the global lower bound can take
+its share of the mass. Otherwise, or with `use_easy_size_variables( false )`
+(bit 3 of `intDoEasy`), $\lambda$ is fixed to 1, and so are the $\lambda_k$
+through their rows; the constraints are then in their native form, and the
+global lower bound can only contribute together with the level row, since the
+row above gives $r = \omega$. This ties unscaled easy components to an MP whose
+objective has the model value, i.e., to the proximal and the doubly stabilized
+ones: under the pure level stabilization $\lambda = 1$ would force $\omega = 1
++ r$, which is a different problem, and the two should not be requested
+together. Note that $\lambda_k$ is not fixed, since its row has to move it;
+hence, a copy of the inner `Block` solved on its own has to fix it to 1 in
+order to give back the original problem. Way (ii) binds the inner `Block` to
+one MP: $\lambda$ is not given to an inner `Block` that the MP of another
+`:Solver` has registered as well (which may still be scaled through a copy), an
+MP that finds an inner `Block` sized by the $\lambda$ of another one throws
+`std::logic_error`, and, since `Block::set_size_variable()` has no general way
+of taking $\lambda$ back, the inner `Block` keeps it in its rows after
+`clear()`. Only a copy takes it back, and the copies, which duplicate the
+variables and the constraints of the components, are only made on request.
+
+*Interface for a bundle method.* The rows of hard component $k$ are given by
+`add_cut()`, changed by `modify_cut()` and, in the constant only, by
+`modify_alpha()`, which store their constants in the form of the MP.
+`set_reference()` gives the stability center and the values $f_k(\bar x)$,
+which shifts the constants of the dual MP and caches the values needed to
+recover the unshifted value of the function, and `set_x_bar()` refreshes the
+coefficients of $z$; `set_xref_tol()` gives the tolerance of the lazy
+reference ([§19.3](19-nondifferentiable.md#sec-19-3), `dblMPXRefTol`).
+`get_aggregated_alpha()` returns the shifted aggregate error, from which the
+level row is left out: the error that includes it gives with $z^*$ an
+inequality that only holds on the level set, which in general does not contain
+$\bar x$, and it may be negative. For one component $k$, in the iterate form
+of the dual MP the combination of the stored constants $f_k(\bar x) - a_i$
+gives the first two terms of $\sigma_k = \sum_i \theta_i ( f_k(\bar x) - a_i -
+\langle g_i , \bar x \rangle )$ at once, while the last one needs the
+aggregate subgradient $g^*_k = \sum_i \theta_i g_i$, at the cost of $O( |B^k|
+\, n )$, which is not paid when only a scalar for the stopping test is
+required, since the optimal value of the MP may already give it.
+In the primal MP the total comes from $\langle z^* , d^* \rangle$, the values
+of the epigraph variables and the multiplier of the global lower bound, at a
+cost linear in $n$; in the dual MP it comes from the optimal value under the
+proximal stabilization, and otherwise row by row (the rows of the components,
+plus the bounds, the box, the linear constraints and the easy components),
+which in the iterate form costs a product $\langle g_i , \bar x \rangle$ per
+row and also gives the value of each component at the solution of the MP.
+`get_raw_aggregated_alpha()` returns the raw constant $\sum_i \theta_i a_i$
+of the cuts $f(x) \ge \langle g_i , x \rangle + a_i$, read from the stored
+constants in the primal MP in the iterate form and recovered from them and
+from the cached $f_k(\bar x)$ otherwise. Both are those of $z^*_k$, the part of
+component $k$ in the stationarity of the MP (all its rows and its lower bound,
+divided by their mass $\lambda$), not those of the aggregate row that replaces
+rows of a full bundle: `get_aggregate_combination( k , comb , eps , all_rows )`
+(since SMS++ 0.9.0) gives the latter as the slots and coefficients of the rows
+of component $k$ with a positive multiplier, the diagonal ones with $\theta_i$
+divided by their mass $\lambda - \gamma_k$ (with `all_rows`, also the vertical
+ones on the same scale) or, if this is not above `eps`, the vertical ones
+divided by theirs, the lower bound of the component never entering. A change of the linear part of a
+component moves each of its rows by the same $\Delta g$, the constants staying
+as they are: `shift_cuts( k , slots , delta )` adds $\Delta g$ to the
+subgradient of the rows of component $k$ in the given slots (the vertical rows
+are untouched, and an empty or out-of-range slot is skipped), and the stored
+constant follows the subgradient where the representation makes it depend on
+it, i.e., in the displacement form, primal and dual, and stays as it is in the
+iterate form. Hence, the component need not be queried again for the rows it
+has given, nor its bundle reset.
+
+Nor is the MP built anew when the space of the $x$ changes, e.g., when a
+constraint is added to (or removed from) a `Block` whose Lagrangian dual is
+being solved: the stability center, $t$, the level and the reference are kept,
+and the MP grows or shrinks by the coordinates concerned. A new coordinate is
+0 both at $\bar x$ and at the points where the rows were computed, and hence no
+linearization error changes. `add_vars( n , coefficients )` takes, for each row
+of each hard component, indexed by its slot, its coefficients on the new
+coordinates, and appends the variables and the box of these, their coupling
+rows in the dual MP, their terms in the level row and in the objective, and the
+new columns of the hard components, all as ordinary `Modification`s, so that
+the `:Solver` of the MP updates it in place. `remove_vars( subset , sz )`
+projects the rows on the remaining coordinates, which is valid since the
+component declares the removal *strongly quasi-additive*, i.e., the function
+after it is the one before restricted to $x_j = 0$ for the removed $j$, up to a
+constant (cf. `C05FunctionModVars` in `C05Function.h`; for a change that is not
+declared so, `BundleSolver` resets the bundle of the component). In the
+displacement form the constant of row $i$ then moves by $\sum_j a_{ij} \bar
+x_j$ over the removed $j$ (by $\sum_j a_{ij} x_{ref,j}$ under the lazy
+reference), while in the iterate form it does not depend on the reference; if
+some removed $\bar x_j \neq 0$, the value at the center is no longer known, and
+`BundleSolver` takes the next point where $f$ is finite as the new center. When
+a component starts (or stops) depending on a coordinate that stays in the MP
+because another component sees it, the rows of that component are reloaded
+from its global pool through the new map from its indices to those of the MP
+(an easy component gets or loses its terms in the coupling row of the
+coordinate).
+
 ## 19.3 `BundleSolver` {#sec-19-3}
 
 [`BundleSolver`](https://smspp.gitlab.io/smspp-project/d7/dd4/class_s_m_spp__di__unipi__it_1_1_bundle_solver.html)
@@ -276,7 +486,8 @@ parameter `intMPStbl` chooses the stabilization (0 to 4, i.e., `kProximal`,
 `kLevel`, `kDoublyStabilized`, `kNone` and `kTrustRegion`), `intMPPrimal` the
 form of the MP, and the file `strMPBSolverCfg` the `BlockSolverConfig` that
 gives the MP its `:Solver`; with easy components (`intDoEasy`) the MP is the
-dual one. We describe the method by [Algorithm
+dual one even if the primal one is requested (a warning is then logged). We
+describe the method by [Algorithm
 19.1](19-nondifferentiable.md#alg-19-1), from which we omit the vertical
 linearizations, the start from a point out of $X$ and the management of the
 level.
@@ -312,19 +523,88 @@ bundle method).
 $\varepsilon = \min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f(\bar x)|
 , 1 \} \}$, $t^*$ is `dbltStar`, and the norm and the threshold
 $\varepsilon_z$ come from `intWZNorm` and `dblNZEps`; a nonpositive `dbltStar`
-leaves only the second test. A lower bound comes from $z^*$ being "0" in this
-sense, from the model over the box of the variables when this is bounded, from
-an empty level set, or from a valid bound of the `Block`. With unbounded
-variables only the first is usually available, and an absolute threshold
+leaves only the second test. With the pure level stabilization neither test is
+used, and the method stops when the gap between $f(\bar x)$ and the lower
+bound given by an empty level set is within $\varepsilon$. A lower bound comes
+from $z^*$ being "0" in this sense, from the model over the box of the
+variables, from an empty level set, or from a valid bound of the `Block`. The
+second is the minimum over the box of the linearization $f(\bar x) + \min \{
+v^* , 0 \} + \langle s , x - y^* \rangle$ at the trial point $y^* = \bar x +
+d^*$, which is a certified bound, and the centre is optimal when its value is
+within $\varepsilon$ of it. With `intBoxLB` 0, the default, $s = z^*$ and the
+minimum is bounded by the Hölder inequality, hence it is $-\infty$ as soon as a
+coordinate with $z^*_j \neq 0$ has an infinite bound. With `intBoxLB` 1 (since
+SMS++ 0.9.0), $s$ is the aggregate of the rows only, i.e., $z^*$ without the
+normals of the box [see `MasterProblemBlock::get_box_multipliers()`], and the
+minimum is taken by
+sign, coordinate by coordinate, which is never lower and is finite as soon as
+$s_j$ points to a finite bound on every coordinate; for the Lagrangian dual
+of $A u \leq b$ over $x \geq 0$, $s$ is the residual $b - A \hat u$ of the
+convexified primal solution $\hat u$, and the bound is finite as soon as
+$\hat u$ is feasible. With `intBoxLB` 2 the minimum is taken over an
+enclosure of the minima instead: an aggregate $g$ of a past iteration that
+points strictly to the finite bound $B_j$ of each coordinate with one infinite
+bound (on a Lagrangian dual, the residual of a strictly feasible $\hat u$,
+as a Slater point) gives $\sum_j | g_j | \, | x^*_j - B_j | \leq R$ for
+every minimum $x^*$, with $R$ from $f(\bar x)$ and the value of that
+aggregate, and the bound is then finite whatever the sign of $s$. With
+unbounded variables and no such aggregate only the first is usually
+available, and an absolute threshold
 (`intWZNorm` 2) may never be reached when $f$ is large (say, a cost of
 the order of $10^8$); in this case the method stops on the test with $t^*$ and
 gives no lower bound. With `intWZNorm` 10, instead, the threshold `dblNZEps`
 is relative to the norm of the first complete subgradient, and therefore to
-the scale of $f$.
+the scale of $f$. In general, bits 0-1 of `intWZNorm` choose the norm of $z^*$
+(0 the $\infty$-norm, 1 the 1-norm, 2 the Euclidean one), and bits 2-3 the
+factor of `dblNZEps`: 0 none, 1 the same norm of the gradient of the 0-th
+component (fixed if it is linear, taken where the factor is computed if it is
+quadratic; as 0 if there is no 0-th component), 2 that of the first full
+subgradient, i.e., the sum of that gradient and of one diagonal linearization
+of each hard component. The last two make the test relative to the size of the
+subgradients of the function at hand, and the factor is computed once, at the
+first MP at which it can be (for 2, the first at which every hard component
+has a row), and not recomputed afterwards. When $t^* < 0$, $|t^*|$ still enters
+the estimate $\varepsilon_U$ below, and with it the $t$-strategies and the
+rules of `intBPar6` and `intTrgtMng`. No stop is declared while $\sigma^* < -
+\varepsilon$ (line 7 handles it), while some hard component has no diagonal
+linearization in the bundle (at the small $t$ of `dbltEmpty`, below, $z^*$ and
+$\sigma^*$ are small because of the stabilization, not because $\bar x$ is
+optimal), nor while the linearization errors are not computed at the current
+center, e.g., after a change of the 0-th component, which also drops the global
+lower bound, the bound over the box and the level, since the minimum may have
+moved anywhere.
 A caller that needs the bound, as the Benders decomposition does with its
 master, sets `intCertBound` 1: then the test with $t^*$ alone does not stop
 the method, which goes on until the second test certifies the bound (since
 SMS++ 0.9.0).
+Conversely, a valid lower bound that the `Block` declares by
+`set_valid_lower_bound()`, or the bound over the box under the proximal, the
+trust region or no stabilization, stops the method as soon as it is within
+$\varepsilon$ of $f(\bar x)$, whatever $z^*$ is. The latter is computed at
+each MP of these three stabilizations (with none, $z^* = 0$ and the bound is
+the value of the MP), but not under the level, the doubly stabilized and the
+integer ones, whose MPs have bounds of their own, and the largest of the
+bounds so found is kept as the global lower bound.
+
+The cutoffs `dblUpCutOff` and `dblLwCutOff` of the `Solver` interface end
+`compute()` with `kCutOff` (rather than `kOK`, since the answer need not be
+optimal) as soon as a point is at least as good as asked, i.e., its value is at
+most `dblLwCutOff` for a convex function and at least `dblUpCutOff` for a
+concave one, the point becoming the stability center, or as soon as the
+certified global bound proves that no point can be. The former cutoff, $f_c$
+in the convex frame of the method, is also the global lower bound of the MP, or
+the larger of it and the true one, with either form of the MP (save the primal
+one with easy components, whose row of the value has the hard components only,
+and which `BundleSolver` never builds, and save a quadratic 0-th component,
+whose row of the value lacks the quadratic part, see above). In a branch-and-bound $f_c$ is the
+value of the incumbent, which then stabilizes the dual of the node. Yet $f_c$
+is not a bound: what the MP proves is a bound on $\max \{ f , f_c \}$, which is
+recorded as the global lower bound only when it is above $f_c$, the level is
+never put below $f_c$, and an optimality test passed with $f(\bar x)$ within
+$\varepsilon$ of $f_c$ ends the call with `kCutOff`. An MP that fails with the
+row of $f_c$ is solved again without it, which then stays out until `compute()`
+returns. The test is part of the main loop, and hence it applies to the integer
+variant below as well, which however does not give the cutoff to its MP.
 At line 12, the
 bounds on $f(x)$ come from the components already evaluated and, for the
 others, from their models and (with bit 4 of `intTrgtMng`) from their
@@ -338,12 +618,15 @@ returns, i.e., the targets less what the other components contribute. Bits 2
 and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
 or (almost) the accuracy that the method has currently achieved (bit 3), the
 larger one if both are set
-([`BundleSolver.cpp:6198-6344`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6203-6349)).
+([`BundleSolver.cpp:6840-6986`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L6840-6986)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
 f_k$ those of component $k$). With $v^* = \sum_k v_k^*$ and
-$\Delta^* = D^*_t(z^*) + \sigma^*$, component $k$ then gets the cutoffs
+$\Delta^* = D^*_{\tilde t}(z^*) + \sigma^*$, with $\tilde t$ the step
+scale above under the quadratic stabilizations (since SMS++ 0.9.0; $t$
+before) and $t$ under the trust region, so that $\Delta^* \le - v^*$ (the
+two are equal under the trust region), component $k$ then gets the cutoffs
 $$
 \bar u_k = \max \{\, \bar\tau - ( \bar f(x) - \bar f_k(x) ) \,,\,
            \bar f_k(\bar x) + v_k^* - m_2 \beta_k v^* \,\} , \qquad
@@ -351,8 +634,14 @@ $$
            \underline f_k(x) ) \,,\, \bar f_k(\bar x) + v_k^* +
            |m_1| \beta_k \Delta^* \,\} ,
 $$
-where $\beta_k = 1 / h$, with $h$ the number of hard components, shares
-the required decrease among them. Its first term is the value that component $k$ has to
+where $\beta_k$ shares the required decrease among the hard components:
+$\beta_k = 1 / h$, with $h$ their number, by default, and, with bits 5- of
+`intTrgtMng` equal to 1, $\beta_k = \gamma_k / \sum_j \gamma_j$ with
+$\gamma_k = |v_k^*| / ( |\bar f_k(\bar x)| + 1 )$, the choice suggested in
+[van Ackooij and Frangioni 2018](Z-bibliography.md#ref-vanackooij2018),
+section 3.6, or (with 2) $\gamma_k$ times the average time of an evaluation of
+component $k$, so that a cheap component is asked a tighter accuracy (since
+SMS++ 0.9.0). Its first term is the value that component $k$ has to
 reach, given the current estimates of the others, and the second is its
 share of the decrease; hence, the SS (NS) test holds when all the
 components meet their share ([van Ackooij and Frangioni
@@ -361,41 +650,149 @@ either test already holds, nor while some component has no
 linearization. The accuracy of bit 2 is $( \bar u_k - \underline
 u_k ) / \max \{ 1 , |\bar f_k(\bar x)| \}$, and that given by either bit
 is never below `dblRelAcc` $/ 1.01$.
-In this loop `dblMinNrEvls` sets how many components are
-evaluated in any case, and with `dblIncrCost` the others are evaluated anyway
-when this is cheap with respect to a MP. For the NS, the target of $m_1$
+When some hard component has no linearization there is no model to set the
+targets with: the NS target is then $-\infty$, and the SS one is $f(\bar x)$,
+which is $+\infty$ only while this is unknown, so that a SS always improves on
+a known center (the recovery from the failures of the MP, below, may empty the
+bundle in the middle of a call). In this loop `dblMinNrEvls` sets how many
+components are evaluated in any case, i.e., $\lfloor$ `dblMinNrEvls`
+$\rfloor$ when it is nonnegative and the fraction $-$ `dblMinNrEvls` of the
+hard components when it is negative, which with many components avoids that
+very few evaluations produce many costly MPs. With `dblIncrCost` the others
+are evaluated anyway when what they are expected to cost is at most
+`dblIncrCost` times what a MP is expected to cost (both exponential averages of
+the times measured in the run; only the sequential inner loop applies it). A
+NS shown on part of the components
+may discard a point that the whole evaluation would make a SS, which happens
+when the total model error $\sum_k e_k$, $e_k = f_k(x) - \check f_k(x)$, lies
+between the two targets, i.e., above $m_1 \Delta^*$ but below $m_2 |v^*|$.
+With `dblIncrPred` $= \pi > 0$ the loop goes on in this case if
+$\underline f(x) + \pi |v^*| \sum_k r_k \le \bar\tau$, the sum running over
+the components not yet evaluated, where $r_k$ is the average of the past
+ratios $e_k / |v^*|$ of component $k$ (the mean of the others if it has none);
+it never goes on when $\underline f(x) > \bar\tau$, since the step is then
+null whatever the other components give. With `intIncrOrder` 1 the sequential
+loop evaluates first the component with the largest ratio between $r_k$ and
+its average time of evaluation, a component not evaluated for $h$ inner loops
+first. Neither the order nor the choice to go on affects convergence ([van
+Ackooij and Frangioni 2018](Z-bibliography.md#ref-vanackooij2018), section 3);
+both are off by default (since SMS++ 0.9.0). Each hard component is given,
+before it is evaluated, the value of its model at the point, at least its
+lower bound, as the estimate of its value of `set_value_estimate()`
+([§6.4](06-solver.md#sec-6-4)) (since SMS++ 0.9.0): the lower end for a
+convex component, the upper one for a concave one, the other infinite. The
+value is the one that the MP has already computed, and since the model is
+made of linearizations of the component (also of an inexact evaluation,
+whose linearization is not tight at its point but still below the
+component) the estimate is valid, save for the accuracy of the MP and of
+the oracle. It is given only when it is the model at the point that is
+evaluated, i.e., not when `Modification`s are waiting to be processed, when
+the component has no linearization in the bundle, when the MP has been
+solved with low precision or has no mass on the rows of each component (as
+the primal MP of the pure level may have, whose $v^k$ are then bound only
+by their sum), with integer `Variable`s, nor at a point other than that of
+the MP (scaled, clamped into the box or rounded). A component that computes
+through a `:Solver` (`LagBFunction`, `BendersBFunction`,
+`InvestmentFunction`) gives it to it. Conversely, the estimate given to the
+`BundleSolver` itself serves its next `compute()`: its end below the function
+that is minimized, the only one that `BundleSolver::set_value_estimate()`
+keeps, is a global lower bound, as that of the `Block`, and the
+larger of the two is the one that the MP, the level and the stopping test
+use, in that `compute()` only: what the MP proves with the estimate $L$ in
+it is a bound on $\max \{ f , L \}$, hence one on $f$ when it is clearly
+above $L$, and at the start of the next `compute()` the bounds within the
+accuracy of $L$ are dropped and the others kept. For the NS, the target of $m_1$
 (`dblm1`) is $f(\bar x) + (1 + m_1) v^*$ when $m_1 \le 0$, as in the shipped
 configurations (e.g., $m_1 = -0.30$), and $f(\bar x) + v^* + m_1 \Delta^*$
 when $m_1 > 0$ (the default 0.01), with the $\Delta^*$ defined above. Note that
 both a SS and a NS may be possible when the target of $m_1$ is below that of
 $m_2$ (e.g., when $|m_1| < m_2$ with $m_1 \le 0$), and then the SS is
-preferred. Line 7 is a noise reduction, meant for oracles that do not deliver
-the accuracy they promise, which shows in a "too negative" aggregate error.
+preferred. The condition $|m_1| \le m_2$ is checked by `compute()`, so that
+`dblm1` and `dblm2` can be set in any order. Line 7 is a noise reduction,
+meant for oracles that do not deliver the accuracy they promise, which shows
+in a "too negative" aggregate error.
+A NS is taken before all the components are evaluated only if the target of
+$m_1$ is above the model at the trial point (since SMS++ 0.9.0), which
+$v^* < 0$ ensures: with an inexact oracle a negative $\sigma^*$ within the
+accuracy may give $v^* \geq 0$, and then all the components are evaluated
+and, if the MP does not change, the noise reduction increases $t$.
 
 *Management of t.* The rules for $t$ come in three layers, set by
 `inttSPar1` and `dbltSPar3`. These are (i) a long-term strategy, chosen by bits 2
 and 3 of `inttSPar1` (the default 12 selects the "balancing" one), (ii) the
-counters `intMnSSC` and `intMnNSC` of consecutive SS and NS before $t$ may
-grow or shrink, by factors in given ranges and always within [`dbltMinor`,
-`dbltMaior`], and (iii) the heuristics that pick the new value out of the
-data of the current iteration.
+counters `intMnSSC` and `intMnNSC`, i.e., $t$ may grow only after more than
+`intMnSSC` consecutive SS, and shrink only after more than `intMnNSC`
+consecutive NS, with the same $t$, by factors in given ranges and within
+[`dbltMinor`, `dbltMaior`] (save for a positive `dbltEmpty`, below), and (iii)
+the heuristics that pick the new value out of the data of the current
+iteration (with no heuristic, the factor is the one of its range closest to
+1, i.e., `dblmnIncr` or `dblmnDecr`). With $|$`dbltSPar3`$| > 1$ (0 by
+default, as any value in $[-1, 1]$) the heuristics may change $t$ even where
+the other two layers keep it: in $[t /$ `dbltSPar3` $, t \cdot$
+`dbltSPar3`$]$ when it is positive (hence also a
+decrease at a SS and an increase at a NS), and only upwards at a SS and
+downwards at a NS, by a factor up to $-$`dbltSPar3`, when it is negative.
 
-While some component has no subgradient yet (a vertical linearization,
-which only cuts its domain, does not count), $t$ is `dbltEmpty` (`dbltMinor`
-by default). Hence, the MP gives the point of the domain closest to the
+Until a point at which $f$ is finite is known (the starting point may be out
+of $X$ or of the domain of $f$), the values of the components are measured
+from the reference value 0 instead of $f_k(\bar x)$, so that the
+linearization errors may be negative; the first trial point at which $f$ is
+finite becomes the center (a SS), and from then on the errors are taken at
+the center, the reference being $f_k(\bar x)$. While some component has no
+subgradient yet (a vertical linearization,
+which only cuts its domain, does not count), $t$ is `dbltEmpty`, and it goes
+back to its previous value as soon as every hard component has one. Within a
+sequence of NS this can only happen again if all the diagonal rows of some
+component are removed, e.g., when the lower bounds take all its mass ($r = 1$,
+or $\gamma_k = \lambda$), and each restoration of the previous value may then
+be an increase of $t$. The
+default 0 means `dbltMinor`; a positive value is used up to `dbltMaior`, also
+below `dbltMinor` (whence the exception above), and a negative one leaves $t$
+as it is, so that the first step is one of the current $t$, which may be
+preferable when the starting point is known to be poor. With the default, the
+MP gives the point of the domain closest to the
 stability center even when the 0-th component is not null, as in a Lagrangian
 dual whose relaxed rows have a right-hand side (since SMS++ 0.9.0 this is done
 for each component, while before it was done only when none of them had a
 subgradient). An MP found empty with that $t$ may only be badly scaled, when
-vertical linearizations of a far point cut it, and it is therefore solved
-again with the previous $t$ before it is believed.
+vertical linearizations of a far point cut it (cf. the failures of the MP,
+below).
+
+The values of `dbltInit`, `dbltMinor`, `dbltMaior`, `dbltEmpty` and
+`dbltStar` are absolute, and they are right only for $f$ and $x$ of order
+one: under $f \to a f$ and $x \to b x$ the MP is the same problem only if
+$t \to (b^2 / a) \, t$, which the factors of the $t$-strategies respect and
+these five numbers do not (hence, e.g., the runs of a Lagrangian dual with
+costs of the order of $10^8$ need a smaller `dbltMinor`). With bit 0 of
+`intTScale` (since SMS++ 0.9.0) they are multiplied by a reference value
+$t_{ref}$, computed at the first MP in which every hard component has a
+diagonal linearization: $t_{ref} = (f(\bar x) - LB) / \| \hat g \|^2$ (the
+step of [Polyak 1969](Z-bibliography.md#ref-polyak1969)) with bit 1 and a
+valid lower bound $LB$, and otherwise $\| \bar x \| / \| \hat g \|$, or $|
+f(\bar x) | / \| \hat g \|^2$ with bit 2 or when $\bar x = 0$, where $\hat
+g$ is the sum of the gradient of the 0-th component and of the diagonal
+linearization of each hard component with the smallest error. All of them
+scale as $b^2 / a$, and the method is then the same at every scale, up to
+the "1" of $\max \{ |f(\bar x)| , 1 \}$ in $\varepsilon$. With bit 3, $t^*$
+is `dbltStar` times the largest $t$ that has given a SS in the call (the
+current $t$ before the first one), which makes the stopping test scale free
+by itself: if $f$ has quadratic growth with modulus $\mu$ and $\mu t^* > 1$,
+the test certifies $f(\bar x) - f_* \le \varepsilon \mu t^* / (\mu t^* -
+1)$, and $\mu$ scales as $a / b^2$. $t_{ref}$ is computed once when $t$
+starts (first call, resets) or, with bit 4, at each call; when it changes,
+$t$ is multiplied by the ratio of the new value to the old one. As it
+changes a finite number of times in a call, the bounds on $t$ of [Theorem
+19.1](19-nondifferentiable.md#thm-19-1) still hold.
 
 In the doubly stabilized mode each SS sets $t \leftarrow t (1 + \mu)$, with
 $\mu$ the multiplier of the level constraint, as in the update of the
 proximal parameter of [de Oliveira and Solodov
 2016](Z-bibliography.md#ref-deoliveira2016) (Algorithm 2.4); hence, the
 values $t (1 + \mu)$ are the proximal parameters implicitly chosen by the
-level. With `intTDisc` $k > 0$, the first $k$ iterations of each call are
+level (cf. the mass of the MP in [§19.2](19-nondifferentiable.md#sec-19-2)).
+This update, within [`dbltMinor`, `dbltMaior`], overrides at a SS the
+heuristics, the counter `intMnSSC` and the endgame rule below. With `intTDisc`
+$k > 0$, the first $k$ iterations of each call are
 doubly stabilized and serve to discover $t$. After them the level row is
 switched off, $t$ is set to the geometric mean of the last 5 values of $t (1
 + \mu)$, and the method goes on as a proximal one (both the geometric mean
@@ -405,10 +802,19 @@ stabilized method throughout.
 In the level stabilization the level is $f(\bar x) - \Delta$, and an empty
 level set makes it a valid lower bound. When a lower bound $LB$ is known,
 $\Delta = (1 - m_l)( f(\bar x) - LB )$, with $m_l$ = `dblLStabM` (0.5 by
-default). Otherwise $\Delta$ is exogenous. It starts from
-`dblLStabDlt` $\cdot \max \{ |f(\bar x)| , 1 \}$ (`dblLStabDlt` is 0.1 by
-default). It is then multiplied by `dblLStabIncr` (2 by default) when the gate
-of `intMnSSC` opens, the last SS has decreased $f$ by at least $\Delta /$
+default). After more than `intMnNSC` consecutive NS $\Delta$ is multiplied by
+$m_l$ (in the doubly stabilized mode only if the multiplier of the level row
+exceeds $10^{-8}$), and after more than `intMnSSC` consecutive SS, with a
+known $LB$, it is capped at $(1 - m_l)$ times the new gap. Otherwise $\Delta$
+is exogenous. It starts from the decrease
+predicted by a proximal MP with the level row off (under the pure level
+stabilization the MP keeps this proximal objective until a level is set), or
+from `dblLStabDlt` $\cdot
+\max \{ |f(\bar x)| , 1 \}$ (`dblLStabDlt` is 0.1 by default) when this is
+not positive; in the doubly stabilized mode the latter is also a minimum of
+the former. Under the pure level stabilization, while no lower bound is
+known, it is then multiplied by `dblLStabIncr` (2 by default) when the gate of
+`intMnSSC` opens, the last SS has decreased $f$ by at least $\Delta /$
 `dblLStabIncr` and the model is accurate, i.e., $( f(x) - \check f(x) ) /
 \max \{ |\check f(x)| , 1 \} \le$ `dblLStabSmall` ($10^{-2}$ by default,
 $\check f$ being the cutting-plane model). The pure level stabilization also
@@ -417,12 +823,16 @@ has a device against stagnation, of our construction. After $\max \{ 3 ,$
 $f$ are tiny w.r.t. the open gap $D^*_{t^*}(z^*) + \sigma^*$, with no sizable
 change of $f$ in between, $\Delta$ is multiplied by `dblLStabIncr`$^2$, since
 on the cycling cases that motivate the device one ordinary increase is at
-once undone by the NS rule. When a lower bound leaves the gap $g$, $\Delta$ is
-then kept within $[$`dblLStabDlt`$\cdot g , (1 - m_l) g]$. Furthermore, with the
-pure level stabilization a NS after which the MP is unchanged, and the
-multiplier of the level row is at most 1, multiplies $\Delta$ by
-`dblLStabIncr` instead of shortening it (a level noise reduction), and `intMaxLevelNR` (5 by default) consecutive ones stop the
-method with `kLowPrecision`.
+once undone by the NS rule. When a lower bound given with the function leaves
+the gap $g$, $\Delta$ is then kept within $[$`dblLStabDlt`$\cdot g , (1 - m_l)
+g]$; otherwise a lower bound found by the method is dropped as a target, and
+$\Delta$ is kept at least `dblLStabDlt` $\cdot \max \{ |f(\bar x)| , 1 \}$.
+Furthermore, with the pure level stabilization a NS after which the MP is
+unchanged, and the multiplier of the level row is at most 1, multiplies
+$\Delta$ by `dblLStabIncr` instead of shortening it (a level noise
+reduction, capped at the gap when a lower bound is known), and
+`intMaxLevelNR` (5 by default) consecutive ones stop the method with
+`kLowPrecision`.
 
 Bits 0 and 1 of `inttSPar1` turn the heuristics on at a SS
 and at a NS, bits 6-7 and 8-9 choose which one is used at each, and bit
@@ -463,10 +873,41 @@ heuristic then goes through the long-term strategy and the factors
 `dblmxIncr`, `dblmnIncr` (10 and 1.5, the range of an increase) and
 `dblmxDecr`, `dblmnDecr` (0.1 and 0.66, that of a decrease). No
 heuristic is used with the level and the trust region stabilizations,
-nor at a SS of the doubly stabilized one.
+nor at a SS of the doubly stabilized one. The norm of $z^*$ in the
+heuristics is the Euclidean one, whatever the norm `intWZNorm` chooses
+for the stopping test, and $\alpha$ is summed over the components
+evaluated in the iteration only.
+
+Bit 11 (+2048) of `inttSPar1` replaces, at a NS, the heuristic and the
+range of a decrease with the proximity control of [Kiwiel
+1990](Z-bibliography.md#ref-kiwiel1990) (since SMS++ 0.9.0). When the
+counter `intMnNSC` and the long-term strategy allow a decrease, $t$ is
+decreased only if the new linearizations are far from the model at
+$\bar x$, i.e., $\sum_{k \in E} \alpha_k > c \, (-v^*)$, with $E$ the
+hard components evaluated in the iteration, $\alpha_k$ the linearization
+error at $\bar x$ of the first new subgradient of component $k$ and $c$ =
+`dbltSPar5` (1 by default); otherwise the NS is due to the model rather
+than to the length of the step, $t$ is kept, and the counter is not reset,
+so that the next NS tests again. A NS declared from the pools with no oracle
+call (bit 1 of `intPoolSep`, below) has no new linearization, and it keeps
+$t$ as well. When some component has not been
+evaluated the sum is a lower bound on the error of the whole new
+linearization, and the test is only stricter. When the test holds, the new
+$t$ is the minimizer of the quadratic in the fraction of the step with
+value 0 and slope $v^*$ at 0 and value $\Delta f$ at 1, i.e., $t_K = t
+(-v^*) / (2 (\Delta f - v^*))$, taken in $[t \cdot$ `dblmxDecr` $, t]$
+(Kiwiel's $[t / 10 , t]$ with the default 0.1); hence, $t$ never increases
+at a NS, as [Theorem 19.1](19-nondifferentiable.md#thm-19-1) asks.
+Kiwiel's test is $\alpha > \max \{ \varepsilon_v , -10 v^* \}$, with
+$\varepsilon_v$ a running estimate of the variation of $f$ that depends on
+the scale of the variables, which we leave out.
 
 The long-term strategies use the estimate $\varepsilon_U = (\sigma^* +
-D^*_{t^*}(z^*)) / \max \{ |f(\bar x)| , 1 \}$ of the relative gap. The "soft"
+D^*_{|t^*|}(z^*)) / \max \{ |f(\bar x)| , 1 \}$ of the relative gap,
+where $D^*_t(z) = \frac{t}{2} \| z \|_2^2$ under the proximal and the doubly
+stabilized stabilizations, $t \| z \|_1$ under the trust region and 0 with
+no stabilization; the stopping test with $t^*$ is $\varepsilon_U \le$
+`dblRelAcc` when the relative accuracy is the binding one. The "soft"
 one (bits 2-3 equal to 1) inhibits the decreases of $t$ at a NS whose
 predicted decrease is "small", i.e., $|v^*| \le$ `dbltSPar2` $\cdot
 \varepsilon_U \, \varepsilon$, with $\varepsilon$ the accuracy of the
@@ -475,14 +916,32 @@ when $|v^*| \le$ `dbltSPar2` $\cdot \varepsilon_U \max \{ |f(\bar x)| ,
 1 \}$ (i.e., $|v^*|$ is below `dbltSPar2` times the estimated gap
 $\sigma^* + D^*_{t^*}(z^*)$), before the trial point is formed it sets $t$
 to the value at which the sensitivity analysis of the MP predicts $|v^*|$
-to reach that threshold (but not above $t^*$), and it solves the MP again.
+to reach that threshold (but not above $t^*$, and only with `dbltStar` $> 0$),
+and it solves the MP again.
 Instead, the
-"balancing" one (3, the default) inhibits the increases when $D^*_{t^*}(z^*)
-\le$ `dbltSPar2` $\cdot \sigma^*$ and the decreases when `dbltSPar2` $\cdot
+"balancing" one (3, the default) inhibits the increases at a SS when
+$D^*_{t^*}(z^*) \le$ `dbltSPar2` $\cdot \sigma^*$, unless 10 consecutive SS
+have been done, and the decreases at a NS when `dbltSPar2` $\cdot
 D^*_{t^*}(z^*) \ge |\sigma^*|$ (`dbltSPar2` is $10^{-3}$ by default). Bit 4
 adds the "endgame" rule, which decreases $t$ regardless of the other rules
 when $D^*_{t^*}(z^*)$ is below a tenth of the accuracy $\varepsilon$ of the
-stopping test.
+stopping test (with no guarantee, especially when the oracle generates its
+variables dynamically); bit 5 is reserved.
+
+Under the trust region $t$ is the radius of the box, and it only changes by
+the significant increases and decreases above; a SS whose $d^*$ does not reach
+a side of the box does not count towards
+`intMnSSC`, since a larger box would not have changed it. As long as no point
+of the domain is known the bundle only has vertical linearizations, and the
+MP, a linear program, gives a vertex of the box they leave rather than the
+point closest to $\bar x$: each MP then starts from `dbltMinor`, and the box
+is enlarged by `dblmxIncr` only as long as the MP is empty. If the radius
+reaches `dbltMaior` with the MP still empty, the MP is solved once without the
+box: if it is empty again, so is the domain; otherwise the domain is only far
+from $\bar x$, and the box is enlarged past `dbltMaior` (the step of the MP
+without the box is never used). For the same reason, the vertical
+linearizations are never removed from the bundle under the trust region and
+with no stabilization.
 
 *The metric.* With `set_metric()` the MP has the diagonal metric $w$ of
 [§19.2](19-nondifferentiable.md#sec-19-2), and the norm of $z^*$ in the
@@ -526,7 +985,8 @@ the stopping test of `dbltStar` in the norm of the metric they can miss a
 stop at tight accuracy.
 
 *Management of the bundle.* At most `intBPar2` linearizations are kept
-per component, between `intBPar4` and `intBPar3` new ones are fetched
+per component (at least 2, the value 2 forcing an aggregation at each
+iteration), between `intBPar4` and `intBPar3` new ones are fetched
 from it at each evaluation, and those unused in the last `intBPar1` MPs
 are removed. However, the maximum number actually requested may grow with the
 accuracy, unless `intBPar6` is 0 (the default), which keeps it at
@@ -535,8 +995,10 @@ between the required and the estimated relative gap, $\beta$ =
 `dblBPar5` (30 by default) and $b$ = `intBPar4` if $\beta > 0$,
 `intBPar3` otherwise. The number is then $b + [\beta \rho]$, $b + [\beta
 \sqrt\rho]$ or $b + [\beta / \log_{10}(1 / \rho)]$ for `intBPar6` 2, 3
-and 4, and $b$ changed by one every $|\beta|$ iterations for 1, always
-truncated and clipped to $[$`intBPar4`$,$ `intBPar3`$]$. These are
+and 4 (only when the upper estimate of $f$ at the current point is finite),
+and $b$ changed by one every $\max \{ [|\beta|] , 1 \}$ iterations for 1,
+always truncated and clipped to $[$`intBPar4`$,$ `intBPar3`$]$; nothing
+changes with $\beta = 0$. These are
 heuristic rules of our own, which with $\beta > 0$ request few
 linearizations early, when the model is usually far from $f$ anyway, and more
 of them near the optimum. The "extra" linearizations, i.e., those beyond the first
@@ -548,7 +1010,55 @@ more than `intBPar4` of them are requested only at the evaluations that
 follow a NS, i.e., when the model has been found inaccurate. A component
 whose `Solver` stops at one of its limits before reaching the required
 accuracy is evaluated again, at most `intMaxNrEvls` times per iteration
-(2 by default). Finally, bits 0-1 of `intBPar7` choose how
+(2 by default).
+
+The bundle does not store the linearizations: it refers to those in the
+global pool of each component ([§13.2](13-function-family.md#sec-13-2)). A
+new linearization takes a free slot of the pool if there is one, and
+otherwise one held by a linearization that is in the pool but not in the
+bundle. When the bundle of the component is full, the row to be freed is
+chosen before the new row is inserted, and it is the one that has been out of
+the optimal base for the longest time, a diagonal row before a vertical one,
+ties being broken by the largest linearization error (for a vertical row, by
+the largest distance $\alpha_h / \| g_h \|$ of $\bar x$ from its boundary,
+which does not change with the scale of $g_h$); failing that, a row of the
+base is freed and its multiplier passed to an aggregate linearization (a
+vertical row of the base being freed only when there are not two diagonal
+ones, one to free and one to receive the aggregate, since its multiplier is
+then lost from the dual solution). A diagonal aggregate takes the place of
+the previous diagonal aggregate of the component, if that row has not been
+freed since, and otherwise that of a row of the combination other than the
+one freed. If the combination has a single row (up to the tolerance of the
+`:Solver` of the MP), that row is kept as the aggregate of the iteration, and
+if it is the one chosen another row of the base is freed in its place, by the
+same rule (a diagonal one first); if no other row of the base exists, the new
+row is discarded. A later new row of the same iteration may find no row to
+free (e.g., when all the rows of the bundle have entered it in the
+iteration); it is then discarded, together with the further rows that the
+oracle has for the component in the iteration, and the method goes on, since
+`compute()` stops with `kError` only if this happens to the first one. The
+aggregate given back to the component is the combination of
+its diagonal rows divided by their mass, i.e., by $\lambda - \gamma_k$ up to
+the accuracy of the `:Solver` of the MP, or, when these have no mass, that of
+its vertical rows divided by theirs
+(`MasterProblemBlock::get_aggregate_combination()`,
+[§19.2](19-nondifferentiable.md#sec-19-2)), and the MP receives the same row,
+read back from the global pool. The combination that a caller reads instead
+([§19.1](19-nondifferentiable.md#sec-19-1)) divides the multipliers of all the
+rows of the component by the mass of the diagonal ones, $\lambda - \gamma_k$
+(since SMS++ 0.9.0), so that the diagonal coefficients are convex and the
+vertical ones conic on the same scale, the lower bounds being left out; next to
+the aggregate of the iteration it is the aggregate with coefficient 1 and the
+vertical rows of the base with those coefficients. The primal solutions
+recovered from it are not reliable with the doubly stabilized MP.
+`has_dual_solution()` returns `false` when a linearization with a positive
+multiplier has left the global pool of its component, whose primal information
+the caller could no longer retrieve, and when no diagonal linearization of a
+hard component has a positive multiplier (since SMS++ 0.9.0), i.e., when only
+vertical rows or the lower bounds are in the base, as also after a failed MP:
+there is then no point to combine.
+
+Finally, bits 0-1 of `intBPar7` choose how
 `BundleSolver` treats the global pool of each component, which other
 `Solver`s attached to the same function may share. With 0 it overwrites
 a slot only when the pool is full, oldest first, while with 1 a
@@ -560,17 +1070,73 @@ from the bundle is deleted from the pool at once, and a stronger copy of
 a linearization (same linear part, larger constant) replaces it in the
 pool as well as in the bundle. This frees the memory of the
 linearizations, and it is appropriate when `BundleSolver` is the only
-user of the pool (cf. the Doxygen of `intBPar7` for the higher bits). With
-`dblCmpAggr` in $(0, 1]$, the hard components are summed into about $1
-/$ `dblCmpAggr` groups, each a `C05SumFunction`
-([§13.5](13-function-family.md#sec-13-5)), which gives a smaller MP and
-a coarser model (i.e., typically cheaper iterations, but more of
-them). With `intCmpAggrRule` 0 the components are assigned to the
-groups at random (with the seed `intCmpAggrSeed`, 42 by default), and
-with 1 by the norm of their linearization at the starting point, so as
-to group components of similar scale. With 2 and 3 they are grouped by
+user of the pool. Bit 2 (+4) inserts in the bundle at once a linearization
+that another `Solver` has added to the pool (with 0 the `Modification` is
+ignored, save that with bits 0-1 below 3 the linearization is then left
+untouched as long as possible), and bit 3 (+8) inserts in the bundle all the
+linearizations found in the pool of a component when this is added.
+With `intPoolSep` $\neq 0$ (since SMS++ 0.9.0) the linearizations removed
+from the bundle stay in the pool whatever `intBPar7` says (2 and 3 then act
+as 0), and before any oracle is called the pool is separated at the trial
+point $x$: for each hard component $k$, the largest of these rows at $x$,
+say $\ell_k(x)$, enters the bundle if $\ell_k(x) - \check f_k(x) > \tau \mu
+/ h$, with $\check f_k(x)$ the model value, $\mu$ the distance of the lower
+estimate of $f(x)$ from the NS target, $\tau$ = `dblPoolSepTol` (0.5 by
+default) and $h$ the number of hard components, and the lower estimate of
+$f_k(x)$ becomes $\ell_k(x)$; a violated vertical row enters as well. The
+rows are read back from the pool by name, which gives the linearization that
+was stored there whatever the component computed afterwards (cf.
+[§14.3](14-lag-benders-bfunction.md#sec-14-3) for `BendersBFunction`). Every
+row of a pool is a linearization the oracle has computed at some earlier
+point, so this is the NS test of the incremental method with a lower oracle,
+and since rows only enter the bundle the $\beta$-strategy stays monotone.
+Bit 1 (+2) declares the NS with no oracle call when the rows that have
+entered prove it (or a vertical one has entered), as the "insubstantial
+iterations" of [Wolf et al. 2014](Z-bibliography.md#ref-wolf2014) do, and
+bit 2 (+4) values a group by the pools of its members, i.e., by the sum of
+the largest linearization of each member, which is a linearization of the
+group at least as large as each of its rows. With
+`dblCmpAggr` $= \xi \in (0, 1]$, the $K_H$ hard components are summed into $G
+= \min \{ K_H , [1 / \xi] \}$ groups, with $G \ge 1$ and $1 / \xi$ rounded to
+the nearest integer (halves upwards), as equal in size as the rounding allows,
+each a `C05SumFunction` ([§13.5](13-function-family.md#sec-13-5)); thus, $\xi$
+is about the fraction of the hard components in a group, any $\xi \le 1 / (K_H
+- 1/2)$ giving $G = K_H$, i.e., the disaggregate model, and any $\xi > 2/3$
+giving $G = 1$. This gives a smaller MP and a coarser model (i.e., typically
+cheaper iterations, but more of them). With `intCmpAggrRule` 0 the components
+are assigned to the groups at random (with the seed `intCmpAggrSeed`, 42 by
+default), and with 1 by the norm of their linearization at the starting point,
+so as to group components of similar scale. With 2 and 3 they are grouped by
 their sets of active variables, so that the components of a group share
-as many or as few variables as possible.
+as many or as few variables as possible. The grouping is done once, when the
+`Block` is set. A group asked for more than one row per evaluation queries
+each member for one more linearization, and its next row is the sum of the
+new row of each member that has one and of the current row of the others;
+when no member has anything new, each further row is the sum of one
+linearization per member, drawn at random among those it stores (the vertical
+ones excluded), with a generator per group seeded by `intCmpAggrSeed` plus
+the position of the group, and without repeating a sum within an evaluation;
+10 draws in a row that only give sums already given end the request. A member
+that gives no diagonal linearization at a point, as a convex `C05Function` may
+do at its minimum, takes part in the diagonal row of the group with the
+horizontal linearization at its finite global lower bound; one that knows no
+finite bound leaves the group with no diagonal row at that point, and none is
+given. A group
+is the `Observer` of its members, and it reports a `Modification` of a member
+as its own before passing it on to the former observer of the member, and
+`BundleSolver`, which may observe both, drops the copy of the member.
+An absolute accuracy asked of a group (`dblAbsAcc`, `dblAAccLin`,
+`dblAAccMlt`) is shared among its $|J|$ members in proportion to the absolute
+values of their last evaluation, each share being raised to at least $1 /
+(10 |J|)$ before the shares are normalized to sum to 1 (the normalization
+prevails, and a share may end below that floor, but not below $1 / (11 |J|)$,
+since the floors add at most $1/10$ to the sum); equal shares are used
+until every member has been evaluated, and whenever one of the values is not
+finite or all of them are 0. A relative accuracy is passed to each member as
+it is. The time limit `dblMaxTime` is not divided among the members but
+cascaded: a member evaluated after others is given what they have left, and
+the members evaluated together on different threads are each given all that
+is left, which they spend together.
 
 *Form of the master problem.* With `intMPV2Form` 0, the default, the
 MP is in the displacement form, i.e., in the variable $d = x - \bar x$,
@@ -581,7 +1147,39 @@ move of $\bar x$. With 1 the MP is in the iterate form, in the variable
 $x$, where the same cut reads $v \ge \langle g_i , x \rangle +
 f(\bar x) - \alpha_i - \langle g_i , \bar x \rangle$ and its constant does not
 depend on $\bar x$. Clearly, the two problems are equivalent, and the iterate
-form is required by `intIntVars` 1. In the displacement form of the
+form is required by `intIntVars` 1. The primal MP is written in either form as
+it is, with the bound and the level not shifted, and in the iterate form its
+rows are the cuts $f_k(x) \ge \langle g_i , x \rangle + a_i$ as the oracle has
+produced them, which is the representation of a `PolyhedralFunction`
+([§13.5](13-function-family.md#sec-13-5)); the constant $\| \bar x \|^2 / (2
+t)$ of the expanded proximal term $\| x - \bar x \|^2 / (2 t)$ does not affect
+the minimizer, and it is left out of the `Objective`, mattering only when the
+value of the MP is needed. The dual MP is instead written at a reference point
+$x_{ref}$, i.e., in the variable $y = x - x_{ref}$, with the value of each
+hard component measured from $f_k(\bar x)$ (rather than from $f_k(x_{ref})$,
+which need not be known): a cut then reads $\tilde v_k \ge \langle g_i , y
+\rangle - ( f_k(\bar x) - a_i - \langle g_i , x_{ref} \rangle )$, a vertical
+one $0 \ge \langle g_h , y \rangle + a_h + \langle g_h , x_{ref} \rangle$, the
+box $L - x_{ref} \le y \le U - x_{ref}$ (and similarly the rows of $X$), the
+bound of component $k$ $\tilde v_k \ge LB_k - f_k(\bar x)$, and the
+stabilizing term $D_t( y - ( \bar x - x_{ref} ) )$. The objectives of the
+duals of these problems differ by a constant, and hence all of them have the
+same optimal solutions and multipliers; the displacement form is $x_{ref} =
+\bar x$, and the iterate one is $x_{ref} = 0$, whose diagonal rows are stored
+with the constants $f_k(\bar x) - a_i$ and its vertical ones with the raw
+$a_h$. When the center moves from $\bar x$ to $\bar x'$, the dual MP in the
+iterate form changes (i) the constant of every diagonal row and the term
+$f_k(\bar x) - LB_k$ of the multiplier $\gamma_k$ of the bound, for each hard
+component $k$, all by the same $f_k(\bar x') - f_k(\bar x)$, (ii) the global
+bound and the level, by the opposite of the sum of these changes, and (iii)
+the coefficient $\bar x$ of $z$; the vertical rows, the box (save the sides of
+the trust region, which move with $\bar x$ in both forms), the rows of $X$ and
+the easy components are not touched. Thus, no product $\langle g_i , \bar x'
+- \bar x \rangle$ is computed, although a SS still changes one constant per
+row besides the objective. In the displacement form, instead, every constant
+is shifted by the move, and so are the coefficients $L - \bar x$ and $U -
+\bar x$ of the multipliers of the box and those of the multipliers of the rows
+of $X$. In the displacement form of the
 dual MP, `dblMPXRefTol` $> 0$ (since SMS++ 0.9.0) writes the cuts at a
 reference point $x_{ref}$ that follows $\bar x$ only when $\| \bar x -
 x_{ref} \|_\infty$ exceeds it. The rest of the shift goes in the
@@ -592,8 +1190,17 @@ cost of larger constants. This only holds, however, while the 0-th
 component has no linear part, since the MP has no place for the term
 that this would add on the mass of the lower model, and $x_{ref}$ then
 follows $\bar x$ at each move. Also, the dual MP of the trust region has
-$z$ fixed to 0, and there the parameter is always taken as 0. With
-`intMPFixQuad` 1 (since
+$z$ fixed to 0, and there the parameter is always taken as 0. At a move of
+the reference the constants of the rows are shifted, e.g., $\alpha_i' =
+\alpha_i + f(\bar x') - f(\bar x) - \langle g_i , \bar x' - \bar x
+\rangle$, by one `Modification` per component (since SMS++ 0.9.0), and
+the roundings of these shifts add up over the moves; `intMPAlphaRef` $=
+r > 0$ (since SMS++ 0.9.0) recomputes them instead at every $r$-th move
+from the raw constants of the cuts, $\alpha_i = f(\bar x) - a_i -
+\langle g_i , \bar x \rangle$ for the cut $f(x) \ge \langle g_i , x
+\rangle + a_i$, with a compensated scalar product and sum ([Ogita et al.
+2005](Z-bibliography.md#ref-ogita2005)), so that the error is that of the
+result alone. With `intMPFixQuad` 1 (since
 SMS++ 0.9.0), or with `MasterProblemBlock::set_fixed_curvature()` for
 any other user of the MP, the dual MP of the proximal stabilization has
 $z' = \sqrt t \, z$ in place of $z$; hence, the term $(t / 2) \| z \|^2$
@@ -611,7 +1218,73 @@ on the median of these measures over the rows (and recomputed only when
 the median moves by more than two orders of magnitude). Both scalings are our
 construction and leave the problem unchanged; the first typically has no
 measurable cost on well-conditioned instances, while it can rescue those
-whose rows differ by orders of magnitude.
+whose rows differ by orders of magnitude. The constant $b_i$ is the one the MP
+stores, vertical rows are scaled in the same way, and the multipliers that the
+`:Solver` gives for the scaled rows are multiplied by the factors to recover
+the $\theta_i$; the median, rather than the maximum, keeps a single row with a
+huge constant from pushing all the others below the tolerances of the
+`:Solver`. With no stabilization (`intMPStbl` 3), $t$ and all that moves it
+have no effect, $D^*_t$ is 0, and an unbounded MP ends the call with `kError`.
+BundleSolver 1.0 chose the solver of its MP by the bit-wise parameter
+`MPName` (bit 0 the QP solver of [Frangioni
+1996](Z-bibliography.md#ref-frangioni1996) or the OSI interface, bit 1 the
+solver behind the latter, bit 2 the boxstep or the quadratic stabilization of
+the OSI MP); in SMS++ the `:Solver` of the `MasterProblemBlock` is chosen by
+`strMPBSolverCfg`, and the boxstep is the trust region of `intMPStbl` 4, with
+either form of the MP.
+
+*Failures of the master problem.* A failure of the `:Solver` of the MP,
+including a solution that it reports but cannot hand over, or hands over
+infeasible (as may happen with `kLowPrecision`), is answered by removing rows
+and solving the MP again: first the row of the cutoff $f_c$, if there is one,
+then a row of the bundle, among the removable ones with a positive multiplier
+if any, and otherwise among all the removable ones, the one with the highest
+name. The rows of the current iteration (the new and the aggregate
+linearizations) are removed only when no older row can be, and, if $t$ is at
+`dbltEmpty`, only after the MP has been solved once more with the previous
+$t$, since at so small a $t$ the stabilizing term may be negligible against
+the data of the easy components; without them the model is still a model of
+$f$. The recovery looks at the time limit as the main loop does. A `:Solver`
+may fail on the MP as a whole rather than on some of its rows (e.g., an
+active-set one that cannot tell that the MP is empty): each removed row then
+comes back with the next trial point, and the method gives up with `kError` as
+soon as the MP has failed in more iterations, since the last SS or the start of
+the call, than the rows the bundle can hold. Under the pure level
+stabilization no row is dropped, since the failure may come from the
+normalization of the level MP: the row of the cutoff is removed, if any, and
+the iteration is restarted from a proximal MP with the same center and bundle
+and $t$ = `dbltInit`, the level stabilization being reset (its lower bound
+aside), at most twice while the MP does not change (the count starts over
+whenever new rows enter the bundle, and at a SS), after which the method
+stops with `kLowPrecision`. The same recovery answers two cases peculiar to
+the pure level MP: a solution in which the level row has a null multiplier,
+which gives no aggregate, and an aggregate error $\sigma^* < - \varepsilon$,
+for which the noise reduction of line 7 is not used.
+
+An empty or unbounded MP is not necessarily a failure. The vertical
+linearizations, or the constraints of $X$, may make it empty, and an easy
+component may make it unbounded (if its Lagrangian subproblem is infeasible,
+i.e., $f_k \equiv - \infty$) or empty (if its subproblem is unbounded along a
+direction that leaves the relaxed constraints unchanged, i.e., $f_k \equiv +
+\infty$). These two cases depend neither on $\bar x$ nor on the bundle; hence,
+the status is taken as the answer of the easy components only at the first MP
+solved after they have changed, or when the MP is not stabilized. With $t$ at
+`dbltEmpty` the MP is badly scaled, and an empty or unbounded status is
+believed only if it persists when the MP is solved once more with the previous
+$t$. At the other iterations an empty MP is taken as the answer of the domain,
+and `compute()` returns `kInfeasible`, if the bundle has vertical
+linearizations or $X$ has constraints, i.e., if something in the MP may cut
+the whole space (under the trust region only after the enlargements of the box
+and the solve without it described above). Any other empty or unbounded MP, as
+well as one that follows a failure of the `:Solver` in the same iteration, is
+taken as a numerical error in disguise, since some `:Solver`s report one of
+these statuses after failing on numerical difficulties, and a row is removed;
+the exception is an unbounded MP with no stabilization (or with the trust
+region at an infinite radius) that is not the answer of the easy components,
+which removing rows cannot bound, and on which the method stops with `kError`.
+Under the level stabilization, whose MP cannot be unbounded, an empty MP is
+first ascribed to the level, which is relaxed, and only if this does not help
+to the domain, by the same rule.
 
 <span id="tab-19-1"></span>**Table 19.1.** Main parameters of
 `BundleSolver`, with their default values.
@@ -621,20 +1294,49 @@ whose rows differ by orders of magnitude.
 | `intMPStbl` | 0 | stabilization: 0 proximal, 1 level, 2 doubly stabilized, 3 none, 4 trust region |
 | `intMPPrimal` | 0 | 1 for the primal MP, 0 for the dual one |
 | `strMPBSolverCfg` | empty | `BlockSolverConfig` of the `:Solver` of the MP |
+| `intMPV2Form` | 0 | form of the MP: 0 displacement, 1 iterate |
+| `intMPFixQuad` | 0 | 1 writes the proximal dual MP in $z' = \sqrt t \, z$ |
+| `intMPHScaling` | 1 | bit-wise scaling of the hard components: bit 0 rows, bit 1 epigraph variable |
 | `intDoEasy` | 1 | bit-wise: easy components, and which of their duals are kept |
+| `intRstAlg` | 10 | bit-wise: what a new `Block` resets, the starting point, a reset at each call, the bounds kept through a change in an interval (since SMS++ 0.9.0) |
+| `intFrcLstSS` | 0 | bit-wise: last evaluation at the returned point, untrusted values of a `State` |
 | `dblRelAcc`, `dblAbsAcc` | $10^{-6}$, $+\infty$ | accuracy $\varepsilon$ of the stopping test |
 | `dbltStar` | 100 | $t^*$ of the stopping test |
 | `dblNZEps`, `intWZNorm` | 0, 2 | when $z^*$ is "0": threshold, norm and scaling |
+| `intBoxLB` | 0 | bound over the box: 0 Hölder on $z^*$, 1 by sign on the rows, 2 also over an enclosure (since SMS++ 0.9.0) |
 | `dblm1`, `dblm2`, `dblm3` | 0.01, 0.99, 0.99 | NS, SS and noise reduction tests |
+| `intTrgtMng` | 0 | bit-wise: cutoffs and accuracy given to the components, Lipschitz constants |
 | `dbltInit`, `dbltMinor`, `dbltMaior` | 1, $10^{-6}$, $10^{6}$ | initial, minimum and maximum $t$ |
+| `dbltEmpty` | 0 | $t$ while some hard component has no subgradient: 0 `dbltMinor`, negative the current $t$ |
+| `dblmxIncr`, `dblmnIncr` | 10, 1.5 | largest and smallest factor of an increase of $t$ |
+| `dblmxDecr`, `dblmnDecr` | 0.1, 0.66 | largest and smallest factor of a decrease of $t$ |
+| `intTScale` | 0 | bit-wise: the five parameters of $t$ relative to $t_{ref}$, how $t_{ref}$ is computed, $t^*$ from the SS (since SMS++ 0.9.0) |
 | `inttSPar1` | 12 | bit-wise choice of the $t$-strategies |
+| `dbltSPar2`, `dbltSPar3`, `dbltSPar4` | $10^{-3}$, 0, 0.3 | long-term strategies, small heuristic changes of $t$, fifth heuristic |
+| `intTDisc` | 0 | doubly stabilized iterations that discover $t$ before going proximal |
+| `dblLStabM`, `dblLStabDlt` | 0.5, 0.1 | factor $m_l$ of the level, exogenous $\Delta$ |
+| `dblLStabIncr`, `dblLStabSmall` | 2, $10^{-2}$ | increase of $\Delta$ and threshold on the model error (pure level) |
+| `intMaxLevelNR` | 5 | consecutive level noise reductions before `kLowPrecision` |
+| `dbltSPar5` | 1 | factor of the test of Kiwiel's control at a NS (bit 11 of `inttSPar1`) (since SMS++ 0.9.0) |
 | `intMnSSC`, `intMnNSC` | 0, 3 | consecutive SS / NS before $t$ changes |
 | `intBPar1`, `intBPar2` | 10, 100 | age of removal, linearizations per component |
 | `intBPar3`, `intBPar4` | 1, 1 | maximum / minimum new linearizations per evaluation |
+| `intBPar6`, `dblBPar5` | 0, 30 | rule and parameter of the number of new linearizations |
+| `intBPar7` | 3 | bit-wise use of the global pools |
+| `intXtrLife`, `intXtrOnNS` | 0, 0 | age of removal of the extra linearizations, extra ones only after a NS |
+| `intMaxNrEvls` | 2 | evaluations of a component per iteration |
 | `dblMinNrEvls` | 0 | components evaluated before the SS/NS tests |
+| `dblIncrCost` | 0 | ratio of the costs of the remaining evaluations and of a MP below which they are done anyway |
+| `dblIncrPred`, `intIncrOrder` | 0, 0 | deferral of a NS on the predicted model error, order of the evaluations (since SMS++ 0.9.0) |
 | `dblCmpAggr` | 0 | aggregation of the hard components |
+| `intCmpAggrSeed`, `intCmpAggrRule` | 42, 0 | seed and rule (0 random) of the assignment to the groups |
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
+| `dblIntRad`, `dblIntFeasTol` | 0.1, 0 | growth of the trust region with integer `Variable`s, integrality tolerance of the MP |
+| `intMaxThread`, `intParFrm` | 1, 0 | threads and order of consumption of `ParallelBundleSolver` ([§19.4](19-nondifferentiable.md#sec-19-4)) |
 | `dblMPXRefTol` | 0 | how far the stability center moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
+| `intMPAlphaRef` | 0 | every how many moves of the reference the constants of the MP are recomputed from the raw ones, 0 never (since SMS++ 0.9.0) |
+| `intPoolSep`, `dblPoolSepTol` | 0, 0.5 | separation from the pools before the oracles, bit-wise, and the share of the NS margin a recovered row exceeds (since SMS++ 0.9.0) |
+| `dblRecMPThr` | 1 | share of the mass of the MP taken by its lower bounds above which the dual solution is read from the MP solved again without them, 1 never (since SMS++ 0.9.0) |
 | `intCertBound` | 0 | 1: no stop on the test with $t^*$ alone, only when the bound is certified (since SMS++ 0.9.0) |
 | `intMetricUpd` | 0 | serious steps at which the metric of the stabilizing term may be updated, 0 none; proximal stabilization only (since SMS++ 0.9.0) |
 | `dblMetricWorth`, `dblMetricStep` | 2, 0.5 | change of a weight that makes an update worth it, step of an update (since SMS++ 0.9.0) |
@@ -661,13 +1363,29 @@ and Solodov 2016](Z-bibliography.md#ref-deoliveira2016), [Lemaréchal et al.
 1995](Z-bibliography.md#ref-lemarechal1995)). It is worth noting that the
 parameters of `BundleSolver` allow choices outside these hypotheses (e.g.,
 `dbltSPar3` lets the heuristics increase $t$ at a null step), for which the
-theorem gives no guarantee.
+theorem gives no guarantee. In fact, during a sequence of NS $t$ is decreased
+by the rules above, never below `dbltMinor`, and it may be increased in four
+cases: (i) by the noise reduction of line 7, (ii) by the one that follows a
+$v^* \ge 0$ with an unchanged MP, both of which cannot happen in exact
+arithmetic, (iii) by the "hard" long-term strategy, which raises $t$ towards
+$t^*$ before the trial point is formed when $|v^*|$ is "small", and (iv) by
+the heuristics with `dbltSPar3` $> 1$; the last two are off by default (to
+these one may add the restorations of the value put aside by `dbltEmpty`,
+above).
 
 *Easy components, restarts and states.* With `intDoEasy` nonzero, the
 components that allow it (a `LagBFunction` whose inner `Block` is a
 Linear Program) enter the MP with their whole inner `Block`, as in
-[Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). Its
-bits choose what is kept of them. Bit 1 (+2) keeps the reduced costs of
+[Frangioni and Gorgone 2014](Z-bibliography.md#ref-frangioni2014). The
+weights of the `Objective`s of the inner `Block` and of its sub-`Block`s,
+which a recursive `LagrangianDualSolver` uses for the probability of the
+scenario of each unit, are applied by the `:Solver` of the MP and by the MP
+in the value of the component (since SMS++ 0.9.0; before, the MP read the
+`Objective`s without them). A component whose `Block` has a weight, which
+multiplies its Lagrangian term too, or whose `LagBFunction` has one of its
+own, is not easy (since SMS++ 0.9.0; before, the weight of the
+`LagBFunction` was ignored, and the value of such a dual with `intDoEasy` 1
+was wrong). The bits of `intDoEasy` choose what is kept of them. Bit 1 (+2) keeps the reduced costs of
 their `ColVariable`s at each MP, and bits 1 and 2 together (+6) also the dual
 values of their `RowConstraint`s, which are needed to read the dual
 solution of the easy components (`get_var_solution()` throws
@@ -691,16 +1409,53 @@ before, they lost it, and a `compute()` given a finite cutoff found its first
 MP unbounded, and returned `kUnbounded` with no evaluation).
 Hence, 1 uses the easy components without keeping their duals, 7 keeps
 them all, 9 and 15 are the same without the size `Variable`, and 17 and
-23 use the copies. With `intRstAlg` (2 by default) one chooses what a
-new `Block` resets. With bit 0 the algorithmic parameters are kept, with bit 1
-the starting point is read from the `Variable`s (otherwise it is 0), and with
-bit 2 each call of `compute()` after the first empties the bundle and
-starts as the first one, which is mostly useful for measuring the gain of
-the re-optimization. Bit 0 of `intFrcLstSS` ensures that
+23 use the copies; bit 2 without bit 1 is ignored, and the MP saves the dual
+values at each solve (a pass over the rows) only when they are needed. The
+master problems of BundleSolver 1.0 only allowed changes of the costs, of the
+bounds and of the sides of the easy components, declared in advance by three
+further bits of `intDoEasy`; with `MasterProblemBlock` any part of an easy
+component may change, its constraint matrix included, and those bits are gone,
+the others following bit 0 with no gap. When all the components are easy the
+MP carries the exact model of each of them and is the problem itself:
+`BundleSolver` then solves it with no stabilization, whatever `intMPStbl`
+says, i.e., as the cutting-plane MP, and returns its optimum and the dual
+values of the easy components, or `kUnbounded` or `kInfeasible` as the MP says
+(since SMS++ 0.9.0; before, only the trust region dropped its box, and the
+other stabilizations returned the proximal point at `dbltMaior`, optimal up to
+a term of the order of $1 / t$). With `intRstAlg` (10 by default) one chooses
+what a new `Block` resets. With bit 0 the algorithmic parameters are kept, with
+bit 1 the starting point is read from the `Variable`s (otherwise it is 0), and
+with bit 2 each call of `compute()` after the first empties the bundle and
+starts as the first one (with $t$ back to `dbltInit`, to which it also goes
+back whenever the whole bundle is emptied), which is mostly useful for
+measuring the gain of the re-optimization. With bit 3 (since SMS++ 0.9.0), a
+component whose change is only known to lie in an interval $[ lo , hi ]$
+([§13.3](13-function-family.md#sec-13-3)), as that of a `LagBFunction` whose
+linear costs change, keeps its lower estimates and the global lower bound
+moved by $lo$ instead of losing them, while its values at the points are
+dropped as with a NaN `shift()` and the level target is set anew; in the next
+call, a value at the stability centre within the accuracy of the bound so
+kept stops it at once. Bit 3 is on by default (since SMS++ 0.9.0), and
+without it only `shift()` is read, as by the previous default 2. The state
+of `BundleSolver` is a `BundleSolverState`, holding the stability
+center, the parameters of the stabilization and the global pools of the hard
+components; it is not stored, but built anew at each `get_State()`, which is
+not possible with groups (`dblCmpAggr` $> 0$), whose `C05SumFunction` has no
+`State`. Since the stability center at termination need not be the best point
+evaluated (a lower value may give a NS when the decrease is too small), with
+`intMaxSol` $> 1$ the point written in the `Block` by `get_var_solution()` is
+the best one found whenever it is better than the final stability center.
+Bit 0 of `intFrcLstSS` ensures that
 all the hard components have been evaluated last at the point returned
 by `get_var_solution()`, as needed to read other results of the
 components (e.g., the primal solution of a `LagBFunction`), possibly at
-the cost of a further evaluation of all of them. Bit 1 makes the
+the cost of a further evaluation of all of them. This happens after
+`kStopTime` as well, and with no time limit on that evaluation, which may
+therefore go beyond `dblMaxTime` by one evaluation of all the hard
+components (since SMS++ 0.9.0; before, the time limit stopped it), so that
+a dual solution taken from the components is at the point of the bound
+([§6.3](06-solver.md#sec-6-3)) with no further solve of them by
+`LagrangianDualSolver`. Bit 1 makes the
 function values of a `BundleSolverState` untrusted when it is put back,
 for a `Block` that may have changed while the `Solver` was not
 receiving its `Modification`s.
@@ -715,7 +1470,8 @@ the other two; a component for which all the applicable files are empty
 keeps the configuration it has. The components are numbered as the
 sub-`Block`s of the `Block` (or 0 if its `Objective` is the only
 `C05Function` and it has no sub-`Block`). With `intDoEasy` nonzero, the
-indices in `vintNoEasy` are treated as hard components even if they
+indices in `vintNoEasy` (increasing, hence without repetitions) are treated as
+hard components even if they
 could be easy. So are the components whose `Block` has a `classname()`
 in `vstrNoEasy` (for a `LagBFunction`, that of the inner `Block` it
 relaxes), a form that does not depend on how the components of an
@@ -730,17 +1486,33 @@ component (and per iteration).
 *Integer variables.* With `intIntVars` 1 the integer `ColVariable`s are kept
 integer, and what is minimized is $F(x) = f_0(x) + \sum_k f_k(x)$ over $X = [L,
 U]$ with $x_j \in \mathbb{Z}$ for $j \in J$. Then the MP must be primal, in the
-iterate form (`intMPV2Form` 1), and either proximal or level (a mixed-integer
-quadratic program) or with the trust region or no stabilization (a
-mixed-integer linear one). Its `:Solver` must keep the integrality, with the
+iterate form (`intMPV2Form` 1), since in the displacement form $d = x - \bar
+x$ is integer only if $\bar x$ is; the easy components, which need the dual
+MP, cannot be used. The MP is either proximal or level (a mixed-integer
+quadratic program, a linear one when all the variables are binary, since $x_j^2
+= x_j$ moves the quadratic coefficient of a binary coordinate into its linear
+one) or with the trust region or no stabilization (a mixed-integer linear one);
+any other choice makes `compute()` throw `std::logic_error`. The bundle is
+never cleaned, since without multipliers there is no base to keep, and
+`intBPar2` has to be large enough for all the linearizations of the call. Its
+`:Solver` must keep the integrality, with the
 tolerance `dblIntFeasTol` that `BundleSolver` passes to it at each call
 (since SMS++ 0.9.0; 0 by default, which the `:Solver` takes as the smallest
 value it allows), and a
-relative gap tighter than `dblRelAcc`. We are then in the stabilized
+relative gap tighter than `dblRelAcc`, since the point it returns is rounded
+before being evaluated, and the linearization there might otherwise not cut it
+away. The stabilized MP is also given a cutoff (since SMS++ 0.9.0; with the
+proximal term or the trust region, once the values at the center are known),
+so that its `:Solver`
+may stop at the first point whose predicted decrease is below $-\varepsilon$;
+only the cutting-plane MP, whose value is a bound, is solved to optimality.
+Having no dual solution, the MP gives only its point and the lower bound of its
+`:Solver` (`MasterProblemBlock::get_master_bound()`). We are then in the
+stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3199-3305`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3225-3331)).
+([`BundleSolver.h:3649-3755`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3649-3755)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -769,15 +1541,32 @@ cutting-plane method with integer variables).
 
 In `BundleSolver`, [Algorithm 19.2](19-nondifferentiable.md#alg-19-2) is
 implemented by `integer_direction()`, `integer_trial_point()` and
-`integer_step()`. At line 15, the linearization of a component cuts $x$ away
-when it is above the value $v^k$ that the MP gives to that component at $x$,
-which makes the step a null one whatever the other components return;
+`integer_step()`. At line 2, a starting point at which $F$ is not known is
+rounded and evaluated, and it becomes the center if $F$ is finite there. At
+line 5, the `:Solver` of the MP is given the cutoff $F(\bar x) -
+\varepsilon'$ with $\varepsilon' = (1 + 10^{-3}) \varepsilon$, so that a point
+where it stops has $v^* < - \varepsilon$ and is a step (since SMS++ 0.9.0;
+before, the cutoff was $F(\bar x) - \varepsilon$, and a point at it, with
+$v^* = - \varepsilon$, led to line 8 with no proof). At
+line 15, all the hard components are evaluated while there is no center or the
+MP has given no finite prediction; otherwise (since SMS++ 0.9.0), the
+linearization of a component cuts $x$ away when its value exceeds the value
+$v^k \ge \check f_k(x)$ that the
+MP gives to that component at $x$ by more than $\varepsilon / h$, $h$ being the
+number of hard components, which makes the step a null one whatever the other
+components return (if none does, $F(x)$ exceeds the value of the MP by at most
+$\varepsilon$);
 `dblMinNrEvls` and `dblIncrCost` may still require more evaluations, as in the
-continuous method. With the trust region, line 5 has the box $\| x - \bar x
+continuous method. At line 16 the center moves at every decrease of $F$, with
+no minimum decrease. With the trust region, line 5 has the box $\| x - \bar x
 \|_\infty \le t$ in place of the proximal term. Lines 8-9 then enlarge the
-region by the fraction $p$ = `dblIntRad` of the whole one (the binary variables
-by a local branching constraint, a variable with no finite bound by $t$,
-multiplied by `dblmxIncr` at each enlargement), so that after $\lceil 1 / p
+region by the fraction $p$ = `dblIntRad` (0.1 by default) of the whole one,
+i.e., after $k - 1$ enlargements a variable with a finite box may move by $\min
+\{ 1 , k p \}$ of its width (by at least 1 if it is integer), a variable with
+no finite bound by $t$, multiplied by `dblmxIncr` at each enlargement within
+[`dbltMinor`, `dbltMaior`], and the binary variables (the integer ones with box
+$[0, 1]$, $B$ being their set) are limited by a local branching constraint with
+$\kappa = \max \{ 1 , \lceil k p |B| \rceil \}$, so that after $\lceil 1 / p
 \rceil$ enlargements it is the whole one. With only binary variables, a region
 in which the center is optimal is then excluded by the reverse local branching
 constraint, and a stabilized MP that these constraints make empty is taken as a
@@ -788,16 +1577,50 @@ $\bar x$ (the local branching constraint of [Fischetti and Lodi
 2003](Z-bibliography.md#ref-fischetti2003), used in the stabilized Benders'
 method of [Baena et al. 2020](Z-bibliography.md#ref-baena2020)), and the
 reverse one is the same sum $\ge \kappa + 1$
-([`MasterProblemBlock.h:1847-1898`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L1847-1898)).
+([`MasterProblemBlock.h:1984-2035`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L1984-2035)).
 With the proximal term, $t_{max}$ is `dbltMaior` and $m_{incr}$ is `dblmxIncr`.
+Neither $t$ nor the fraction is ever decreased, as in the experiments of [Baena
+et al. 2020](Z-bibliography.md#ref-baena2020), where the radius is not reset
+after a move of the center; hence, once the stabilization has been removed, any
+later local optimum leads at once to the cutting-plane MP. There, however, the
+radius is enlarged only when the stabilized MP is empty, the center is moved
+only when it is optimal in its region, and then the unstabilized MP is solved;
+here the center moves at every decrease of $F$, a local optimum enlarges the
+region, and the cutting-plane MP is only solved when the region cannot grow
+further. With reverse local branching constraints, $\ell$ in the test of line
+13 is replaced by $\min \{ \ell , F(\bar x) \}$, the excluded regions being
+worse than $F(\bar x)$ by at most $\varepsilon$, and a cutting-plane MP that
+they make empty proves $\bar x$ $\varepsilon$-optimal. After a point of the
+cutting-plane MP that is not lower than $F(\bar x)$, that MP is solved again
+until the center moves; if the value at that point exceeds its prediction by at
+most $\varepsilon$, the gap left can only be that of the `:Solver` of the MP,
+and the method stops with `kLowPrecision`. An empty stabilized MP without
+reverse constraints is taken as a proof that the feasible set is empty, which
+with vertical linearizations may be wrong, since they may only empty the
+region; this case is not yet told apart.
 At line 12, $\ell$ is the value of the MP less the gap of its `:Solver`; if
 that MP is unbounded, $t$ is increased tenfold and the stabilization is kept
 from then on. All the parts of [Algorithm
 19.1](19-nondifferentiable.md#alg-19-1) that need the multipliers of a
 continuous MP (the noise reduction, the rules for $t$, the removal of
 linearizations) are skipped, and $t$ never decreases. With the level
-stabilization, a level variant of the same paper is used instead, which also
-solves the cutting-plane MP whenever a level set is empty.
+stabilization, the level method with binary variables of the same paper is
+used instead: the cutting-plane MP is solved until there are a center and a
+lower bound $\underline F$, and then the MP is $\min \{ \frac12 \| x - \bar x
+\|^2 : \check F(x) \le \ell ,\; x \in X ,\; x_J \in \mathbb{Z}^J \}$ with $\ell
+= F(\bar x) - \max \{ \varepsilon , (1 - m_l) ( F(\bar x) - \underline F )
+\}$, $m_l$ being `dblLStabM`, i.e., at the fraction $m_l$ of the gap above
+$\underline F$ as in the continuous level method, which is (19) of [van
+Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016) with their $\alpha$
+set to $1 - m_l$ (since SMS++ 0.9.0; before, $\max \{ \varepsilon , m_l (
+F(\bar x) - \underline F ) \}$, the same at the default 0.5). The level is
+moved only when $F(\bar x)$ has decreased
+by more than $\varepsilon$ or the last level set was empty. An empty level set
+makes $\ell$ a lower bound, but it only shrinks the gap by the factor $1 -
+m_l$, and the cutting-plane MP, whose bound is exact, is solved as well each
+time this happens; $\varepsilon$ has to be positive, since a level set can
+never prove that its level is the optimal value. No doubly stabilized MP is
+available with integer variables.
 
 <span id="prop-19-2"></span>**Proposition 19.2.** *Let all the
 variables be integer, $X$ bounded, the oracles exact and $F$ finite on $X$,
@@ -829,15 +1652,34 @@ not become exact in finitely many steps.
 ## 19.4 `ParallelBundleSolver` and `BundleSolverML` {#sec-19-4}
 
 [`ParallelBundleSolver`](https://smspp.gitlab.io/smspp-project/d8/df9/class_s_m_spp__di__unipi__it_1_1_parallel_bundle_solver.html)
-runs the same method, with the components evaluated concurrently on at most
-`intMaxThread` threads (a parameter that `BundleSolver` ignores). Its parameter
+runs the same method, deriving from `BundleSolver` and replacing only its inner
+loop, with the components evaluated concurrently on at most `intMaxThread`
+threads (a parameter that `BundleSolver` ignores): 1, the default, means that
+they are evaluated one after the other by the calling thread, and 0 one thread
+per core. The threads are started the first time they are needed and live as
+long as the solver, waiting between one evaluation and the next. Its parameter
 `intParFrm` chooses whether the results are consumed in the order in which they
-complete (0, the default, which is not reproducible) or in a fixed order (1),
-possibly processing exactly the components that the sequential method would (3)
-or all of them at each iteration (5); `dblPoolingInt` is accepted but has no
-effect. Since SMS++ 0.9.0, the thread that ends the evaluation of a component
-is given the next one before the linearizations of the former are gathered,
-and hence it does not wait for them. In completion order this is done whenever
+complete (0, the default, which is fast but makes the components evaluated, and
+hence the run, depend on the timing of the threads) or in a fixed round-robin
+order (1), which makes the run deterministic, possibly discarding the
+evaluations still in progress as soon as the MP is certain to change, so as to
+evaluate exactly the components of the sequential method in the same order (3),
+or evaluating all of them at each iteration, with the largest parallelism and
+no incremental evaluation (5); `dblPoolingInt` is accepted but has no
+effect. The members of the groups of `dblCmpAggr` are evaluated on the same
+threads: those that the inner loop does not use for the components are handed
+down to the groups, each of which is told once per pass of the inner loop how
+many of its members it may compute concurrently. Since starting a thread and
+waiting for it costs of the order of $10^{-4}$ seconds, while handing a member
+to a thread of the pool costs about two orders of magnitude less, a group
+evaluates its members concurrently only when the time per member measured so
+far (an exponential average over the evaluations of the group) exceeds
+$10^{-5}$ seconds, the first evaluation, at which this is not known, being
+sequential; a group whose driver gives it no pool starts its own threads, and
+then the threshold is $10^{-3}$ seconds. Since SMS++ 0.9.0, the thread that
+ends the evaluation of a component is given the next one before the
+linearizations of the former are gathered, and hence it does not wait for
+them. In completion order this is done whenever
 the round-robin order finds an eligible component before getting back to the
 one just ended, and a component launched in this way when the inner loop then
 stops is consumed together with the others still in flight. In a fixed order,
@@ -879,7 +1721,7 @@ untouched.
 
 ## 19.5 `BDMinQuadSolver` {#sec-19-5}
 
-`BDMinQuadSolver` is a `:CDASolver` for the primal MP of `BundleSolver`, i.e.,
+`BDMinQuadSolver` is a `:CDASolver` for the MP of `BundleSolver`, i.e.,
 a `:Solver` of a `MasterProblemBlock`, that solves it with the active-set
 method for the disaggregate bundle master of [Frangioni
 1996](Z-bibliography.md#ref-frangioni1996). It reads from the
@@ -890,21 +1732,36 @@ rows of the cuts and of the level. Its state is kept from one `compute()` to
 the next, and it only receives the rows that have been added, removed or
 changed, which lets it restart from the previous base, as
 [§19.2](19-nondifferentiable.md#sec-19-2) requires of the `:Solver` of the MP.
-It handles the proximal and the doubly stabilized MP with a linear 0-th
-component, and (since SMS++ 0.9.0) the diagonal metric of the proximal term,
-which it sees as the Euclidean term in the variables $\delta$ with
-$d = S \delta$ and $S = diag( \sqrt{w} )$: the rows and the linear part
-are multiplied by $S$, and the box is divided by it. A change of the metric
-only rebuilds the state of BDMinQuad, and the bundle of the MP is kept. It
-throws `std::invalid_argument` on the dual MP, easy components,
-linear constraints, a hosted `Block`, integer coordinates, a quadratic 0-th
-component, the scaling of the components, a concave component, a hard
-component that is not a `PolyhedralFunctionBlock`, a center out of the box,
-and every stabilization other than the proximal and the doubly stabilized one
-(i.e., the level alone, the trust region and none). Its tolerances are
-`dblRelAcc`, on the relative duality gap, and `dblFAccSol`, on the feasibility
-of the multipliers (since SMS++ 0.9.0), a value out of $(0, \infty)$ giving
-the built-in $10^{-6}$. Also since SMS++ 0.9.0, `intBDMQQMode` chooses how the
+It handles the MP in its primal form and, since SMS++ 0.9.0, in its dual one:
+the method solves the two problems at once, and the form only determines where
+the data is read and where the solution is written. It also takes, since
+SMS++ 0.9.0, the diagonal metric of the proximal term, which gives each
+coordinate $j$ its own $t w_j$ and which it handles as the scaling of the
+variables that it uses for a quadratic 0-th component; a change of the
+metric only scales the rows again, and the bundle of the MP is kept. It
+handles all the
+stabilizations: the proximal and the doubly stabilized one and, since SMS++
+0.9.0, the level alone, the trust region and none. With the trust region and
+with no stabilization the MP is a linear program, and all the variables must
+have finite bounds, which a finite trust region always gives; otherwise
+`compute()` returns `kError`, unless it can prove that the MP is empty or
+unbounded. Also since SMS++ 0.9.0 it handles the separable quadratic 0-th
+component of the primal MP; with the trust region and with no stabilization,
+only the variables with no quadratic term then need finite bounds. When the
+coefficients of that component are not all equal, all the scalar products
+between the subgradients are computed again each time that $t$ or the
+coefficients change. The solver throws `std::invalid_argument` on easy
+components, linear constraints, a hosted `Block`, integer coordinates, a
+quadratic 0-th component together with a global lower bound, the scaling of
+the components, a hard component that is not a `PolyhedralFunctionBlock`, a
+center out of the box, a concave component in the primal form, and an infinite
+$t$ of the proximal term in the dual one. With the level alone the MP has to be
+solved accurately, e.g., with `dblRelAcc` $10^{-10}$: close to the optimum the
+level is only slightly below the value at the center, and with a loose
+tolerance $d = 0$ is accepted as a solution, so that the method does not move.
+The tolerances of the solver are `dblRelAcc`, on the relative duality gap, and
+`dblFAccSol`, on the feasibility of the multipliers (since SMS++ 0.9.0), a
+value out of $(0, \infty)$ giving the built-in $10^{-6}$. Also since SMS++ 0.9.0, `intBDMQQMode` chooses how the
 entries of the matrix $Q$ of the method are computed (eagerly, a whole row
 when an item enters, or lazily, the default), and `intBDMQPricing` whether the
 reduced costs are computed by $Q$, by $z$ or, by default, by a choice made at
@@ -920,12 +1777,24 @@ built (they are measured at configure time into `bdmq_costs.h` of the
 build tree, or the shipped ones are used when the CMake option
 `BDMQ_CALIBRATE` is off), and no parameter of the `Solver` selects them.
 Since both ways compute the same reduced costs, the pricing mode only
-affects the cost of a pass. Since SMS++ 0.9.0, `dblLwCutOff` and
+affects the cost of a pass. Also since SMS++ 0.9.0, `intBDMQParanoia` activates additional safeguards of
+the method, coded bit-wise: +1 fully verifies the solution of every KKT
+system, rather than only of those that a cheap estimate of the conditioning
+does not predict to be safe, and +2 makes the line searches of the box layer
+finite by construction, by refusing to land twice on the same set of fixed
+variables between two consecutive changes of the bundle base. The default is
+0, i.e., none of them, and values outside of $[0, 3]$ throw
+`std::invalid_argument`. Both have a cost and neither is needed in ordinary
+use: the final answer is checked in any case, and the method switches to the
+full verification by itself when it detects numerical trouble. They are meant
+for instances on which the default settings fail. Since SMS++ 0.9.0, `dblLwCutOff` and
 `dblUpCutOff`, in the frame of the `Objective` of the MP, stop the solve
 with `kCutOff` at the first restricted optimum at which a point (whose
 value `get_ub()` then returns) or a bound (which `get_lb()` returns, and
-only with no box) reaches them, which is how the cutoff that
-`MasterProblemBlock::set_improvement_cutoff()` sets is honored.
+only with no box or with $t = +\infty$) reaches them, which is how the cutoff
+that `MasterProblemBlock::set_improvement_cutoff()` sets is honored. The
+cutoffs are ignored when the MP has a quadratic 0-th component, the
+stabilization has no quadratic term, and some variables have none either.
 A `kCutOff` with no point, which only the upper cutoff gives, is returned
 by `solve_master()` with no solution read.
 We remark that the module is private: its submodule is not checked out by
@@ -962,25 +1831,43 @@ the name under which they are registered.
 
 | Name | Factory | Rule | Source |
 |---|---|---|---|
-| `Polyak` | `Stepsize` | constant $\beta$, level at the best lower bound | [Polyak 1969](Z-bibliography.md#ref-polyak1969) |
+| `Polyak` | `Stepsize` | constant $\beta$ (or halved when the value does not improve), level at the target (lower bound or cutoff) | [Polyak 1969](Z-bibliography.md#ref-polyak1969), [Held et al. 1974](Z-bibliography.md#ref-held1974) |
 | `ColorTV` | `Stepsize` | $\beta$ changed by green, yellow and red iterations (default) | [Barahona and Anbil 2000](Z-bibliography.md#ref-barahona2000) |
-| `FumeroTV` | `Stepsize` | level moving from the lower bound to the best value | [Fumero 2001](Z-bibliography.md#ref-fumero2001) |
+| `FumeroTV` | `Stepsize` | level moving from the target to the best value | [Fumero 2001](Z-bibliography.md#ref-fumero2001) |
 | `Volume` | `Deflection` | the modified Volume algorithm (default) | [Bahiense et al. 2002](Z-bibliography.md#ref-bahiense2002) |
 | `PrimalDual` | both | simple or weighted averages | [Nesterov 2009](Z-bibliography.md#ref-nesterov2009) |
 
-`Polyak` and `FumeroTV` need a finite lower bound on $f$, given by the `Block`
-or by the components, and throw without one, while `ColorTV` does not. We
+`Polyak` and `FumeroTV` need a finite *target* for the level, and throw
+without one, while `ColorTV` does not. The target (`Stepsize::read_target()`,
+since SMS++ 0.9.0) is the best lower bound on $f$, given by the `Block` or by
+the components, or the cutoff on the value of a point (`dblLwCutOff` for a
+convex function, `dblUpCutOff` for a concave one) if it is larger. The cutoff
+is the value that the caller is content with, e.g., the value of the
+incumbent in a branch-and-bound, which bounds a Lagrangian dual: if it is
+below the optimal value the level is a valid one, and if it is above it the
+method stops with `kCutOff` once it reaches it. It is never a certified
+bound. We
 remark that the first three rules of the table are *target value* ones, i.e.,
 $\nu_i = \beta_i ( f(\bar\lambda_i) - f^{lev}_i ) / \| d_i \|^2$ with $\beta_i
 \in (0, 2)$, and they differ in the choice of $\beta_i$ and of the level
-$f^{lev}_i$. `PrimalDual` chooses the stepsize and the deflection together,
+$f^{lev}_i$; in the stepsize-restricted scheme, the only one without
+deflection, the safe rule (bit 0 of `intScheme`) also asks $\beta_i \le
+\alpha_i$, hence $\beta_i \le 1$ without deflection. `PrimalDual` chooses the stepsize and the deflection together,
 and it plays both roles when it is named in `strStepsize`. With
 `strDeflection` empty or `none` there is no deflection, i.e., $\alpha_i = 1$,
 and each step is serious; otherwise the `Deflection` decides whether
 $\bar\lambda$ moves (`do_SS()`).
 The parameters of the rules are as follows. `Polyak` has $\beta_i =$
-`dblPolyakBeta` ($10^{-2}$ by default) and the level at the best lower
-bound. `ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
+`dblPolyakBeta` ($10^{-2}$ by default) and the level at the target. With
+`intPolyakHalve` $N > 0$ (0 by default, since SMS++ 0.9.0), $\beta_i$
+starts from `dblPolyakBeta` and is halved whenever the best value has not
+decreased by a relative $10^{-6}$ for $N$ consecutive iterations, as in the
+rule of [Held, Wolfe and Crowder 1974](Z-bibliography.md#ref-held1974) in
+the form of [Fisher 1981](Z-bibliography.md#ref-fisher1981), which starts
+from $\beta = 2$; this is meant for a level below the optimal value (e.g.,
+the incumbent of a branch-and-bound), with which a constant $\beta$ makes
+the iterates wander in a band around the optimal set whose width grows with
+$\beta$. `ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
 has decreased by a relative $10^{-6}$ at least, yellow if $d_i^\top g_i
 < 10^{-6}$ but $f$ has decreased, and red otherwise. Starting from
 `dblColorBeta0` (1), it doubles $\beta$ after `intColorGreen` (1)
@@ -989,7 +1876,7 @@ by 1.1 after `intColorYellow` (400) yellow ones and by 0.67 after
 `intColorRed` (10) red ones (while $\beta > 5 \cdot 10^{-4}$). Its level
 starts 5% below the first value. Whenever the value comes within 5% of
 it, the level is lowered by 2.5% of its absolute value, and at least to 5%
-below the value, but never below the best lower bound. Near 0 the rule is
+below the value, but never below the target. Near 0 the rule is
 somewhat different: the level becomes $-10$ when the value is in $(-9.5,
 10)$, and a level in $[-10, 10]$ is reset to about 5% below the value as
 soon as this is below 10.
@@ -1017,10 +1904,17 @@ not decreased by 1%. A SS is declared when $f$ decreases by at least
 with $f_{rec}$ the best value found. `PrimalDual`
 uses simple averages with `intPDAverage` 1, the default, and weighted
 ones with 0, and the factor of its stepsize is `dblLipFactor`.
-Finally, `intResetAlg` (0 by default) chooses what is reset at each call
+Finally, `intResetAlg` (4 by default) chooses what is reset at each call
 of `compute()` after the first: bit 0 the rules, as after
 a change of the function, and bit 1 the stability center, which is then
-read from the `ColVariable`s. We can now state the method.
+read from the `ColVariable`s. With bit 2 (since SMS++ 0.9.0), a change of
+the components that is only known to lie in an interval $[ lo , hi ]$
+([§13.3](13-function-family.md#sec-13-3)) moves the certified lower bound
+by the sum of the lower ends, each times the weight of its component,
+instead of dropping it, so that a value within the accuracy of the bound so
+kept stops the next call; bit 2 is on by default (since SMS++ 0.9.0),
+while bit 0, which resets the rules, drops the bound all the same. We can
+now state the method.
 
 <span id="alg-19-3"></span>**Algorithm 19.3** (deflected projected
 subgradient method).
@@ -1063,7 +1957,11 @@ with the stepsize scaled by the Lipschitz constants (`dblLipFactor`), where
 $n$ is the number of components ($|K|$, plus 1 when there is a 0-th one).
 This variant cannot be deflected. When the stepsize is at most
 $10^{-8}\,t^*$ for more than 100 consecutive iterations ($100\,n$ in the
-incremental variant), `compute()` returns `kLowPrecision`.
+incremental variant) in which the best value does not decrease by a relative
+$10^{-6}$, `compute()` returns `kLowPrecision`; an improvement restarts the
+count (since SMS++ 0.9.0), so that a method whose first steps are tiny
+because its start is far from the optimum in scale (say, at value 0, with
+`ColorTV` putting its level 5% below) is not stopped while it improves.
 
 As an upper bound one has the best value found, while a lower bound is
 only available from the `Block` (`get_valid_lower_bound()`) or from the
@@ -1360,7 +2258,12 @@ default) of the master of the directions 1 to 3 sets it to the modulus
 of strong convexity of a quadratic $f$, bounded below by Gershgorin's
 theorem. This is the choice $t \approx \delta$ that the draft of
 Frangioni and Rinaldi suggests, without a proof. The step of `LSFixed` is
-`dblFWStep` (0.75 by default), and
+`dblFWStep` (0.75 by default). After a change of the `Function` of an
+`FRowConstraint` of a sub-`Block`, the atoms of the active set are checked
+again for feasibility only if the change may tighten the constraint, which
+the two ends of the interval of the change tell
+([§13.3](13-function-family.md#sec-13-3); since SMS++ 0.9.0, before only
+`shift()` was read, and a change by 0 checked them again), and
 [Table 19.3](19-nondifferentiable.md#tab-19-3) lists all the parameters.
 
 *`IntegralityBarrierSolver`.* The class
@@ -1516,7 +2419,8 @@ develops a complete example with `BundleSolver` on CFL.
 
 *`BDMinQuadSolver`.* In the core suite, the `BlockSolverConfig`
 [`SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt)
-registers it with its default parameters, and the list `MPBSolvers.txt` of the
+registers it with `dblRelAcc` $10^{-10}$, which the level stabilization needs,
+and the other parameters at their default, and the list `MPBSolvers.txt` of the
 suite `SMS++/MasterProblemBlock` has it beside the `GRBMILPSolver` of reference
 and nine other `:MILPSolver`s (among which `CPXMILPSolver`, `DAQPMILPSolver`
 and `OSQPMILPSolver`), which solve the same master problems.

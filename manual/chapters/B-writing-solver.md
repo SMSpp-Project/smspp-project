@@ -64,6 +64,13 @@ the following:
   call, and the `:Solver` may resume; with `true` it must assume that they may
   have changed (a one-shot heuristic can simply ignore the hint and
   recompute).
+- if it uses the estimate of the optimal value of `set_value_estimate()`
+  ([§6.4](06-solver.md#sec-6-4)), redefine `set_value_estimate()` to keep
+  only the end it uses, read it and reset it once at the start of
+  `compute()`, before any early return, so that it serves that call only,
+  and solve again without it if a wrong estimate leaves no answer (since
+  SMS++ 0.9.0); a `:Solver` that ignores it has nothing to do, and keeps
+  nothing.
 - protect itself against a second call made from the same thread while it
   runs, e.g., from an event handler, which the lock of the `:Solver` does not
   prevent; the documentation of `Solver::compute()` suggests returning an
@@ -104,6 +111,15 @@ configuration file. Note that an override of `get_int_par( idx_type )` hides
 the overload of the base that takes the name, which `using
 Solver::get_int_par;` keeps visible (as `DPBinaryKnapsackSolver` does, since
 SMS++ 0.9.0, for its `dblReopt`, which before could not be read by name).
+In the same way, an override of some of the `set_par()` hides all the others,
+by index and by name, when the `:Solver` is the static type of the call: then
+`set_par( "intMaxIter" , 5 )` does not compile, and a double given by index to
+a `:Solver` that only overrides the int version is converted to int. Hence, a
+class that redefines some of the `set_par()` or of the `get_*_par()` writes
+`using Base::set_par;` (and the same for each `get_*_par()` it redefines),
+with `Base` its direct base, as the classes of the modules do since SMS++
+0.9.0; the nightly build with Clang fails on any class that hides an overloaded
+virtual method of its base (`-Werror=overloaded-virtual`).
 
 ## B.4 Reacting to `Modification`s {#sec-B-4}
 
@@ -127,7 +143,11 @@ and the `Block` passes it only the `Modification`s of those kinds. A `:Solver` t
 `Modification::eModPhys` and is spared the abstract `Modification`s
 altogether; one that only reads the abstract representation, as the
 `MILPSolver` family, returns abstract kinds only and is spared the physical
-ones.
+ones. A `:Solver` that takes a `VariableGroupMod` whole, deleting the columns
+of the removed `Variable`s at once, adds `Modification::eVariableOp` (since
+SMS++ 0.9.0), and when all the listeners do so the `:Block` may leave out the
+removal of their coefficients from the `Constraint`s and the `Objective`
+([§8.7](08-modification-janus.md#sec-8-7)).
 
 ## B.5 Optional: `compute_async` and `State` {#sec-B-5}
 

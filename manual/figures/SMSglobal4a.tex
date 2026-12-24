@@ -1,0 +1,54 @@
+% Source of figure 3.3, the abstract representation of a Block.
+% Build:  pdflatex SMSglobal4a.tex  &&  pdftocairo -svg SMSglobal4a.pdf SMSglobal4a.svg
+\documentclass[border=4pt]{standalone}
+\input{SMSglobal-style}
+\begin{document}
+\begin{tikzpicture}
+  % the Block: its Objective, its Constraints and Variables (static and
+  % dynamic), its sub-Blocks and its Solvers
+  \draw[thick] (0,0) rectangle (88mm,-96mm);
+  \node[anchor=north west,font=\ttfamily\large] at (3mm,-3mm) {Block};
+  \node[cell] (of) at (72mm,-8mm) {OF};
+  \node[rotate=90,align=center,font=\sffamily\large] at (12mm,-38mm)
+       {abstract\\representation};
+  \foreach \r/\y in {C/-20, V/-44} {
+    \node[cell,anchor=north west] (S\r1) at (36mm,\y mm) {S\r$_1$};
+    \node[cell,right=0pt of S\r1] (S\r2) {S\r$_2$};
+    \node[cell,right=0pt of S\r2] (S\r3) {\dots};
+    \node[cell,below=0pt of S\r1] (D\r1) {D\r$_1$};
+    \node[cell,right=0pt of D\r1] (D\r2) {D\r$_2$};
+    \node[cell,right=0pt of D\r2] (D\r3) {\dots};
+  }
+  \draw[sep] (0,-64mm) -- (88mm,-64mm);
+  \node[cell,minimum width=20mm,anchor=west] (b1) at (8mm,-72mm)
+       {Block$_1$};
+  \node[cell,minimum width=20mm,right=0pt of b1] (b2) {Block$_2$};
+  \node[cell,minimum width=16mm,right=0pt of b2] (b3) {\dots};
+  \draw[sep] (0,-80mm) -- (88mm,-80mm);
+  \node[box,font=\ttfamily,anchor=west] (list) at (12mm,-88mm)
+       {\{ Solver$_i$ \}};
+  % the classes of the abstract representation
+  \node[box,font=\ttfamily\large,minimum width=30mm] (obj)
+       at (150mm,-8mm) {Objective};
+  \node[box,font=\ttfamily\large,minimum width=30mm] (con)
+       at (126mm,-27mm) {Constraint};
+  \node[box,font=\ttfamily\large,minimum width=30mm] (var)
+       at (150mm,-51mm) {Variable};
+  \node[box,minimum width=42mm,minimum height=24mm,align=center] (as)
+       at (142mm,-83mm) {``abstract''\\[0.5mm]\ttfamily\large Solver};
+  % each element of the Block is an object of its class, which refers
+  % back to the Block
+  \foreach \e/\c in {of.east/obj, SC3.south east/con, SV3.south east/var} {
+    \draw[arr] ([yshift=-1.5mm]\e) -- ([yshift=-1.5mm]\e -| \c.west);
+    \draw[arr] ([yshift=1.5mm]\e -| \c.west) -- ([yshift=1.5mm]\e -| 88mm,0);
+  }
+  % Constraints and the Objective are defined on the Variables
+  \draw[arr,<->] (con.south -| 138mm,0) -- (var.north -| 138mm,0);
+  \draw[arr,<->] (obj.south -| 158mm,0) -- (var.north -| 158mm,0);
+  % the abstract Solver reads the abstract representation and the
+  % sub-Blocks; it is one of the Solvers of the Block
+  \draw[arr] ([xshift=-8mm]as.north) -- (88mm,-59mm);
+  \draw[arr] (as.west |- b3.east) -- (b3.east);
+  \draw[arr] (list.east) -- (list.east -| as.west);
+\end{tikzpicture}
+\end{document}

@@ -55,7 +55,7 @@ attached to a `Block` and with which parameters (Chapters
 [6](06-solver.md#ch-6), [11](11-configuration.md#ch-11)).
 
 **BlockWeightMod.** The `Modification` issued when the weight of the
-`Objective` or of the `Variable`s of a `Block` changes; see *Weight*
+`Objective` or the constraints weight of a `Block` changes; see *Weight*
 ([§12.2](12-sub-block.md#sec-12-2)).
 
 **Branch-and-X.** The generic enumeration of `BranchAndXSolver`, whose
@@ -131,6 +131,14 @@ that an affine map $F x + g$ of its `ColVariable`s lies in a closed convex
 cone, and the dual of the four cones of the core (second-order, rotated
 second-order, exponential and power) is a vector of `VectorConeConstraint`
 ([§5.3](05-variable-constraint-objective.md#sec-5-3)).
+
+**Constraints weight.** The single weight of a `Block`
+(`set_constraints_weight()`, since SMS++ 0.9.0) by which its term is
+multiplied in every `Constraint` outside of it that is separable by
+`Block`, i.e., of the form $\sum_b g_b( x_b )$; it has no meaning in a
+`Constraint` that is not, where a `:Solver` refuses it. See *Weight (of
+a `Block`)*
+([§12.2](12-sub-block.md#sec-12-2)).
 
 **Core (of MaxSAT).** A set of soft clauses (or of the assumptions that
 satisfy them) that cannot be satisfied together with the hard clauses;
@@ -300,6 +308,14 @@ whose `concerns_Block()` is `false`, issued only if someone listens) and
 serialization; nested `Block`s map to nested netCDF groups, inspectable
 with `ncdump` / `ncview` / Panoply ([Chapter 18](18-factories-netcdf.md#ch-18)).
 
+**No-good cut.** A cut, valid where the outer `Variable`s of a
+`BendersBFunction` are binary, that forbids the current point alone (a
+feasibility cut), or bounds the value function below by its value there and
+by a global lower bound elsewhere (the optimality cut of the integer L-shaped
+method); it is given when the inner `:Solver` provides no dual information,
+e.g., for a mixed-integer inner `Block` (since SMS++ 0.9.0,
+[§14.3](14-lag-benders-bfunction.md#sec-14-3)).
+
 **Objective.** The primitive expressing what a `Block` optimizes;
 sub-`Block` objectives are summed into the father's ([Chapter 5](05-variable-constraint-objective.md#ch-5)).
 
@@ -427,14 +443,23 @@ forward `Modification`s from one `Block` to another, which keeps an R3
 Block in sync with its original as far as the mapping methods allow
 ([Lemma 10.4](10-r3block.md#lem-10-4), [Chapter 10](10-r3block.md#ch-10)).
 
+**Value estimate.** The range [ lo , up ] that
+`set_value_estimate()` of `ThinComputeInterface` gives the next
+`compute()` of a `Solver` or a `Function`, which the value it computes is
+known to be in; it serves that `compute()` only, and the object may use it
+as a cutoff or a bound, keeping only the end it uses, or ignore it, keeping
+nothing (since SMS++ 0.9.0, [§6.4](06-solver.md#sec-6-4)); `BundleSolver`
+gives each hard component the value of its model at the point, when it is
+one ([Chapter 19](19-nondifferentiable.md#ch-19)).
+
 **Variable.** The primitive representing a decision variable;
 `ColVariable` is the concrete single-variable form, and a `Function`
 references a `Variable` by its address, without copying it ([Chapter 5](05-variable-constraint-objective.md#ch-5)).
 
 **Weight (of a `Block`).** The factor by which the `Objective` of a
-`Block` (`set_objective_weight()`), or the coefficients of its
-`Variable`s in the `Constraint`s outside of it
-(`set_variable_weight()`), count in the problems of its ancestors
+`Block` (`set_objective_weight()`), or its term in the `Constraint`s
+outside of it that are separable by `Block` (the constraints weight,
+`set_constraints_weight()`), count in the problems of its ancestors
 (1 by default); the weight does not apply to a `:Solver` attached to
 the `Block` itself. A change issues a `BlockWeightMod`, refused if a `:Solver`
 of an ancestor does not handle it ([§12.2](12-sub-block.md#sec-12-2)).

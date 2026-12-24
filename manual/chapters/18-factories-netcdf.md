@@ -70,7 +70,7 @@ by name.
 ### Registering a class
 
 A concrete class joins its factory through two macros
-([`SMSFactory.h:59-149`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L59-149) and [`SMSFactory.h:282-551`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L282-551)):
+([`SMSFactory.h:60-150`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L60-150) and [`SMSFactory.h:337-606`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L337-606)):
 
 - in the class declaration (private part of the `.h`):
   `SMSpp_insert_in_factory_h;`
@@ -125,7 +125,7 @@ terminate called after throwing an instance of 'std::invalid_argument'
   what():  XXXX not present in YYYY factory
 ```
 
-even though the class is present in the source ([`SMSFactory.h:88-130`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L88-130)).
+even though the class is present in the source ([`SMSFactory.h:89-131`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L89-131)).
 If the class does carry the two macros, the cause is a translation unit
 that the linker has left out or, with shared libraries, a module that the
 program does not link and that no table of the plugins names
@@ -372,11 +372,12 @@ which determines how its child groups are organized: `eProbFile` (child groups
 `eStateFile` (`State_0`, ...). The `deserialize()` that takes a filename
 reads the object whose index is appended to the name in square brackets.
 Besides `"type"`, the group of a `Block` has the optional attributes
-`"name"`, `"ObjectiveWeight"` and `"VariableWeight"` (the weights of
+`"name"`, `"ObjectiveWeight"` and `"ConstraintsWeight"` (the weights of
 [§12.2](12-sub-block.md#sec-12-2), written only when they are not 1, and 1
-when absent), and whatever the specific `:Block` needs; the formats of the
-existing `:Block`s are described in the SMS++ File Format Manual in the `doc/`
-folder of the umbrella project.
+when absent; `"ConstraintsWeight"` since SMS++ 0.9.0), and whatever the
+specific `:Block` needs; the formats of the existing `:Block`s are
+described in the SMS++ File Format Manual in the `doc/` folder of the
+umbrella project.
 
 Finally, a `Block` can also be written to, and read from, an image of a
 netCDF-4 file in memory, with `void serialize( std::vector< unsigned char > &
@@ -390,7 +391,7 @@ the image as it was. Through a pointer to a `:Block` that redefines
 `serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
 called as `myBlock->Block::serialize( image )`
 ([`Block.h:1270-1298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1270-1298)
-and [`Block.h:7202-7222`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7208-7228)).
+and [`Block.h:7220-7240`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7226-7246)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -536,6 +537,37 @@ programs). The plugins of this kind are those of
 of their module) the classes of the other rows; hence, a program built
 where an external library is missing runs with the plugins that are there.
 
+A class may also open its external library only when it is used, instead
+of linking it (since SMS++ 0.9.0), so that it is built, and its plugin
+loaded, where the library is not there; this is what `GRBMILPSolver`
+and `CPXMILPSolver` do with `MILPSolver_GUROBI_RUNTIME` and
+`MILPSolver_CPLEX_RUNTIME` ([§2](02-installation.md)). The
+entry points are
+
+```cpp
+const void * SMSpp_load_library( const std::vector< std::string > & names ,
+                                 const std::vector< std::string > & dirs ,
+                                 std::string * tried = nullptr );
+SMSpp_library_function SMSpp_library_symbol( const void * library ,
+                                             const std::string & name );
+void SMSpp_set_usable( const std::string & classname ,
+                       bool ( * usable )( void ) );
+bool SMSpp_is_usable( const std::string & classname );
+```
+
+`SMSpp_load_library()` tries each of the names of the library, without
+the decorations of the system (e.g., `gurobi140` for `libgurobi140.so`,
+`libgurobi140.dylib` and `gurobi140.dll`), in each of the directories
+given and then where the system looks for libraries, and keeps the
+library loaded until the end; `SMSpp_library_symbol()` gives a function
+of it by its name. A class whose library may be missing tells the
+factories, from its `static_initialization()`, the function that says
+whether the library is there (`SMSpp_set_usable()`), and
+`Solver::has_Solver()` answers false for it when it is not, so that who
+picks the first `:Solver` of a configuration that can be used passes over
+it, while `new_Solver()` constructs it all the same and its constructor
+throws saying why.
+
 <span id="tab-18-1"></span>**Table 18.1.** The classes that wrap an
 optional external library, each in a plugin of its own when the libraries
 are shared.
@@ -618,9 +650,10 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:75-180`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L75-180)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
+([`SMSFactory.cpp:77-182`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L77-182)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
 and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
-whether $F$ is there, and `false` if LOAD-PLUGIN throws. The registration of
+whether $F$ is there and the class is usable (`SMSpp_is_usable()`, since
+SMS++ 0.9.0), and `false` if LOAD-PLUGIN throws. The registration of
 the classes happens at line 10, where loading the library runs its static
 initialization ([§18.1](18-factories-netcdf.md#sec-18-1)). A plugin is never
 unloaded, since its classes may be in use (in the factories and in the

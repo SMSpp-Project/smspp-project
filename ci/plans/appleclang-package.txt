@@ -1,0 +1,6 @@
+INSTALL.sh --dry-run: nothing is installed
+system:     macos (brew)
+toolchain:  appleclang
+method:     package
+package:    SMSpp-Project/smspp/smspp 
+exit code: 0

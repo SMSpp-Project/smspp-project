@@ -1,0 +1,2 @@
+INSTALL.sh: --without-<name> and --with-<name>: no options of --method=package, which installs the package of SMS++ as it is.
+exit code: 2

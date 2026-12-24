@@ -174,7 +174,11 @@ specific value only refining it within the range:
   `dblUpCutOff` and `dblLwCutOff` has been reached, as requested,
   which is not a certificate of optimality). After `kStopTime` or
   `kStopIter`, calling `compute()` again with a fresh budget lets the
-  search proceed from where it stopped;
+  search proceed from where it stopped. A `CDASolver` that has a dual
+  solution after `kStopTime` or `kStopIter` gives it at the dual point of
+  its bound (`get_lb()` for a minimization), as after `kOK`, and otherwise
+  says false in `has_dual_solution()` (since SMS++ 0.9.0), so that a
+  linearization made of the two is valid, if weaker than at the optimum;
 - a code $\ge$ `kError` means that the computation hit an error for
   which no recourse is readily available, and that calling `compute()`
   again is not expected to solve it. Such an error may be numerical (a
@@ -314,6 +318,30 @@ parameters of the dual solutions of `CDASolver` are defined in the same way
 `dbl_par_type_CDAS`). Since the dual of a minimization is a maximization,
 $lb$ is there the value of the dual solution and $ub$ an upper bound on the
 optimal dual value.
+
+Unlike the cutoffs, which say what the caller is interested in, remain until
+changed and may change the answer (`kCutOff`), the estimate given by
+`set_value_estimate( lo , up )` of `ThinComputeInterface` (since SMS++ 0.9.0)
+is information on the answer: the caller states that the optimal value $v$ of
+the next `compute()` satisfies $lo \le v \le up$, and the estimate serves
+that `compute()` only, $[ -\infty , +\infty ]$ meaning nothing known. For a
+minimization, $up$ says that solutions worse than it can be discarded (a
+cutoff that keeps the optimum), and $lo$ that a solution that reaches it is
+optimal (a global lower bound, the level of a level method); for a
+maximization the roles are exchanged. A `:Solver` may use it, or ignore it
+as the base class does: `Solver` keeps nothing, and only a `:Solver` that
+uses the estimate redefines `set_value_estimate()`, keeping only the end it
+uses until its next `compute()`, which forgets it (`MILPSolver` the end that
+the optimum is not worse than, `BundleSolver` the one below the function it
+minimizes). The caller is responsible for its validity, as for the bounds of a `Block` (`get_valid_lower_bound()`); a
+`:Solver` that uses it in a way that a wrong estimate would leave with no
+answer (a cutoff that leaves no solution) solves again without it, as
+`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)). The concept is somewhat
+slanted towards a `:ThinComputeInterface` whose `compute()` is expected to
+produce a single real-valued outcome, such as a real-valued function or a
+single-objective optimization problem; although a `:ThinComputeInterface`
+can be more general than that, these are important enough as to warrant this
+special treatment.
 
 A specific `:Solver` typically extends the enums with further parameters (for
 instance, `DPBinaryKnapsackSolver` adds `dblReopt`, `LagrangianDualSolver` a
@@ -565,27 +593,102 @@ relaxation, with status `kOK`, and `HPIPMMILPSolver`, `QPMADMILPSolver`,
 only with `intRelaxIntVars` nonzero; "rays" and "Farkas" indicate whether the
 class can give, respectively, a direction of unboundedness of the primal
 (`get_var_direction()`) and a certificate of its infeasibility
-(`get_dual_direction()`).
+(`get_dual_direction()`); "cones" says whether it takes the
+`ConeConstraint`s of the four cones of
+[§5.3](05-variable-constraint-objective.md#sec-5-3), i.e., whether
+`supports_cone()` is `true` for them (since SMS++ 0.9.0).
 
-| Class | Engine (minimum version) | Problem class | Integers | Rays | Farkas |
-|---------------------|------------------|-------------------------------|----------|----------|----------|
-| `CPXMILPSolver` | CPLEX (12.8) | MI-QCQP, within the convexity requirements of CPLEX | yes | yes | yes |
-| `GRBMILPSolver` | Gurobi (10.0), [reference manual](Z-bibliography.md#ref-gurobi) | MI-QCQP | yes | yes | yes |
-| `SCIPMILPSolver` | SCIP (7.0), [Achterberg 2007](Z-bibliography.md#ref-achterberg2007), [Bolusani et al. 2024](Z-bibliography.md#ref-bolusani2024) | MI-QCQP, also with non-convex quadratic rows | yes | yes | yes |
-| `HiGHSMILPSolver` | HiGHS (1.8), [Huangfu and Hall 2018](Z-bibliography.md#ref-huangfu2018) | LP, MILP, convex QP; no quadratic row, no MIQP | yes | yes | yes |
-| `MOSEKMILPSolver` | MOSEK (11.0.1), [reference manual](Z-bibliography.md#ref-mosek) | LP, convex QP and QCQP, and their mixed-integer versions | yes | yes | yes |
-| `PIPSMILPSolver` | PIPS-IPM++, [Rehfeldt et al. 2022](Z-bibliography.md#ref-rehfeldt2022) | LP, convex QP with a Hessian separable by sub-`Block`; at least one sub-`Block` | relaxed | no | no |
-| `DAQPMILPSolver` | DAQP (0.8.2), [Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022) | convex QP, dense | relaxed | no | no |
-| `QPOASESMILPSolver` | qpOASES (3.2), [Ferreau et al. 2014](Z-bibliography.md#ref-ferreau2014) | convex QP, dense | relaxed | no | no |
-| `ClarabelMILPSolver` | Clarabel.cpp (0.11.1), [Goulart and Chen 2026](Z-bibliography.md#ref-goulart2026) | convex QP, sparse | relaxed | yes | yes |
-| `ProxQPMILPSolver` | ProxQP of proxsuite (0.4), [Bambade et al. 2022](Z-bibliography.md#ref-bambade2022) | convex QP, dense or sparse | relaxed | yes | no |
-| `PIQPMILPSolver` | PIQP (0.6), [Schwan et al. 2023](Z-bibliography.md#ref-schwan2023) | convex QP, dense or sparse | relaxed | after PIQP 0.6.4 | after PIQP 0.6.4 |
-| `OSQPMILPSolver` | OSQP (1.0), [Stellato et al. 2020](Z-bibliography.md#ref-stellato2020) | convex QP, sparse | relaxed | yes | yes |
-| `QPMADMILPSolver` | qpmad (1.5), the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no |
-| `QuadProgMILPSolver` | quadprog, the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no |
-| `HPIPMMILPSolver` | HPIPM (0.1.2), [Frison and Diehl 2020](Z-bibliography.md#ref-frison2020) | convex QP, dense | relaxed | no | no |
-| `PERMONMILPSolver` | PermonQP on PETSc (3.22), [Hapla et al. 2016](Z-bibliography.md#ref-hapla2016) | convex QP, large and sparse, Hessian positive definite on the null space of the equalities | relaxed | no | no |
-| `FASTQPAMILPSolver` (since SMS++ 0.9.0) | none, the branch-and-bound of [Buchheim et al. 2016](Z-bibliography.md#ref-buchheim2016) | convex MIQP, linear rows, few of them; a singular Hessian by a shift on the bounded integer variables and proximal-point iterations on the continuous ones | yes | no | no |
+| Class | Engine (minimum version) | Problem class | Integers | Rays | Farkas | Cones |
+|---------------------|------------------|-------------------------------|----------|----------|----------|----------|
+| `CPXMILPSolver` | CPLEX (12.8) | MI-QCQP, within the convexity requirements of CPLEX | yes | yes | yes | no |
+| `GRBMILPSolver` | Gurobi (11.0), [reference manual](Z-bibliography.md#ref-gurobi) | MI-QCQP | yes | yes | yes | no |
+| `SCIPMILPSolver` | SCIP (7.0), [Achterberg 2007](Z-bibliography.md#ref-achterberg2007), [Bolusani et al. 2024](Z-bibliography.md#ref-bolusani2024) | MI-QCQP, also with non-convex quadratic rows | yes | yes | yes | no |
+| `HiGHSMILPSolver` | HiGHS (1.8), [Huangfu and Hall 2018](Z-bibliography.md#ref-huangfu2018) | LP, MILP, convex QP; no quadratic row, no MIQP | yes | yes | yes | no |
+| `MOSEKMILPSolver` | MOSEK (11.0.1), [reference manual](Z-bibliography.md#ref-mosek) | LP, convex QP and QCQP, and their mixed-integer versions | yes | yes | yes | yes |
+| `PIPSMILPSolver` | PIPS-IPM++, [Rehfeldt et al. 2022](Z-bibliography.md#ref-rehfeldt2022) | LP, convex QP with a Hessian separable by sub-`Block`; at least one sub-`Block` | relaxed | no | no | no |
+| `DAQPMILPSolver` | DAQP (0.8.2), [Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022) | convex QP, dense | relaxed | no | no | no |
+| `QPOASESMILPSolver` | qpOASES (3.2), [Ferreau et al. 2014](Z-bibliography.md#ref-ferreau2014) | convex QP, dense | relaxed | no | no | no |
+| `ClarabelMILPSolver` | Clarabel.cpp (0.11.1), [Goulart and Chen 2026](Z-bibliography.md#ref-goulart2026) | convex QP, sparse | relaxed | yes | yes | yes |
+| `ProxQPMILPSolver` | ProxQP of proxsuite (0.4), [Bambade et al. 2022](Z-bibliography.md#ref-bambade2022) | convex QP, dense or sparse | relaxed | yes | no | no |
+| `PIQPMILPSolver` | PIQP (0.6), [Schwan et al. 2023](Z-bibliography.md#ref-schwan2023) | convex QP, dense or sparse | relaxed | after PIQP 0.6.4 | after PIQP 0.6.4 | no |
+| `OSQPMILPSolver` | OSQP (1.0), [Stellato et al. 2020](Z-bibliography.md#ref-stellato2020) | convex QP, sparse | relaxed | yes | yes | no |
+| `QPMADMILPSolver` | qpmad (1.5), the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no | no |
+| `QuadProgMILPSolver` | quadprog, the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no | no |
+| `HPIPMMILPSolver` | HPIPM (0.1.2), [Frison and Diehl 2020](Z-bibliography.md#ref-frison2020) | convex QP, dense | relaxed | no | no | no |
+| `PERMONMILPSolver` | PermonQP on PETSc (3.22), [Hapla et al. 2016](Z-bibliography.md#ref-hapla2016) | convex QP, large and sparse, Hessian positive definite on the null space of the equalities | relaxed | no | no | no |
+| `FASTQPAMILPSolver` (since SMS++ 0.9.0) | none, the branch-and-bound of [Buchheim et al. 2016](Z-bibliography.md#ref-buchheim2016) | convex MIQP, linear rows, few of them; a singular Hessian by a shift on the bounded integer variables and proximal-point iterations on the continuous ones | yes | no | no | no |
+
+A class that does not take a cone refuses the `Block` holding it, or the cone
+when it is added to a dynamic group, with `std::invalid_argument` naming the
+cone, as every class does with a cone of a dimension not valid for it or with a
+constraints weight other than 1 (cf. [§12.2](12-sub-block.md#sec-12-2)), which
+has no meaning in a cone; the two that take the cones write the dual of each
+one in it, by `get_dual_solution()` and `get_dual_direction()` (since SMS++
+0.9.0). Since MOSEK takes no quadratic part of the objective together with
+cones, `MOSEKMILPSolver` writes a separable one as one more column $\tau$, with
+$\tau \ge \sum_j q_j x_j^2$ as one more rotated cone, and refuses a
+non-separable one, as it does the quadratic rows together with cones. The cone
+is written as $(\tau / r, r / 2, \sqrt{q_j} x_j)$, with $r$ an estimate of
+$\sqrt{2 \sum_j q_j x_j^2}$ from the current values of the variables, so that
+its two first entries have the same scale (otherwise the interior point of
+MOSEK may stall when $\tau$ is large); $r$ is changed only when the estimate
+moves by more than a factor 4.
+
+Columns and rows that a back-end needs for itself, and that the `Block`
+does not see, are numbered by `MILPSolver` together with those of the
+`Block` (since SMS++ 0.9.0): those asked by `reserved_slots()` when the
+problem is loaded form a block right after the static entries and before
+the dynamic ones, and those asked later by `add_fake_cols()` and
+`add_fake_rows()` are numbered as dynamic entries, and given back by
+`remove_fake_cols()` and `remove_fake_rows()`, the indices that follow
+shifting as when dynamic entries are removed. Neither kind has a
+`Variable` or a `Constraint` (`variable_with_index()` and
+`constraint_with_index()` give `nullptr`, `get_col_solution()` gives 0 on
+them, and the solutions, the duals and the KKT check skip them), and
+`get_numcols()` and `get_numrows()` count them, `get_num_reserved_cols()`
+and `get_num_fake_cols()` (and those of the rows) saying how many there
+are; hence the index of a column is the same for the base and for the
+back-end. `MOSEKMILPSolver` keeps $\tau$ in a reserved column, so that
+adding and removing dynamic columns does not load the problem again (a
+column entering the quadratic part takes a free position of the cone of
+$\tau$, or makes the cone one row larger, and a removed one leaves its
+position free), and `CPXMILPSolver` keeps there the auxiliary column of
+each quadratic row.
+
+HiGHS solves a continuous QP adding to every diagonal entry of the Hessian
+its parameter `qp_regularization_value` (by default $10^{-7}$), so that the
+Cholesky factor of the reduced Hessian exists also when the Hessian is
+singular; the value is absolute, hence on a QP whose Hessian is not much
+larger than $10^{-7}$ (e.g., the dual master problem of a bundle method with
+a proximal parameter $t = 10^{-6}$, whose Hessian is $-t I$ on the
+aggregated subgradient) the problem that HiGHS solves is a different one,
+and its "optimal" solution is not that of the given QP. Such a QP needs
+`qp_regularization_value` 0 in the configuration of `HiGHSMILPSolver`. When
+HiGHS does not solve a QP, `HiGHSMILPSolver` solves it again (while its
+compile-time constant `QPWorkaround` is `true`) with the regularizations
+`QPRegularization` and `QPRetryRegularization` multiplied by the smallest nonzero diagonal entry
+of the Hessian in absolute value when this is below 1, preceded by the
+default of HiGHS scaled in the same way when the configuration sets a
+smaller value (since SMS++ 0.9.0).
+
+The estimate of the optimal value of `set_value_estimate()`
+([§6.4](06-solver.md#sec-6-4)) is used by `MILPSolver::compute()` for a MIP
+(since SMS++ 0.9.0): its end that the optimum is not worse than (the upper one
+when minimizing, the lower one when maximizing), the only one that
+`MILPSolver::set_value_estimate()` keeps (the other is neither read nor
+kept), made weaker by the largest
+of $10^{-6}$ and `dblRelAcc` relative to $\max \{ 1 , |v| \}$ and of
+`dblAbsAcc`, if finite, is given to the back-end by the virtual
+`set_objective_limit()`, which `CPXMILPSolver` makes the cutoff of the search
+(UpperCutoff or LowerCutoff), `GRBMILPSolver` its Cutoff, `SCIPMILPSolver` its
+objective limit and `HiGHSMILPSolver` its `objective_bound` (only when
+minimizing); the other back-ends do not use it. If the solve then finds no
+solution, or its presolve says that the problem is infeasible or unbounded
+(`kUnbounded`, which the limit may cause while it cuts no ray), the estimate
+was wrong, or right but for the accuracy, and the problem is solved again
+without it;
+`get_num_estimate_limits()` and `get_num_estimate_retries()` count the two
+cases.
 
 All of them give dual solutions of a continuous problem, and
 `FASTQPAMILPSolver` those of the continuous relaxation at the node of its
@@ -741,7 +844,16 @@ bounds (up to the primal feasibility tolerance of HiGHS) `compute()` returns
 `kOK`, with the dual solution of the last solve; otherwise, it returns
 `kCutOff` if the value of the basic solution, which is a valid bound, reaches
 the cutoff, and else HiGHS solves the problem from that basis (the other
-back-ends ignore the parameter). A starting solution
+back-ends ignore the parameter). The time of a `:MILPSolver` is split by
+`get_phase_time()` (since SMS++ 0.9.0) into the wall-clock seconds spent in
+all of `compute()` (`ePhaseCompute`), in loading the problem and processing
+the `Modification`s (`ePhaseModel`), in `guts_of_compute()` (`ePhaseGuts`),
+in the calls of the library of the engine that set it up and factorize its
+data (`ePhaseSetup`, e.g., `osqp_setup()`) and that solve (`ePhaseSolve`,
+e.g., `GRBoptimize()`), and in reading the primal and dual solutions
+(`ePhaseSolution`); the time of the interface between the `Block` and the
+engine is then that of `ePhaseCompute` and `ePhaseSolution` less that of
+`ePhaseSetup` and `ePhaseSolve`. A starting solution
 of a mixed-integer problem is given by `add_mip_starts()`, with the indices
 of the columns (`HiGHSMILPSolver` and `MOSEKMILPSolver` take only the first
 one). The parameters `intConsModification`, `intHomogeneousDirection`,
@@ -890,6 +1002,48 @@ on a continuous (or relaxed) problem with linear rows, an `Objective` whose
 `Function` is a `C05Function`, and an engine that gives the dual solution.
 If a residual exceeds the tolerance, `compute()` returns `kError`, while the
 solution can still be read and `get_kkt_residuals()` gives the three values.
+
+With `intSafeBound` nonzero (since SMS++ 0.9.0; it is 0 by default) the
+same multipliers give, on a convex problem, a bound that does not depend on
+the tolerances of the engine: each $\pi_i$ whose sign points to an infinite
+side is set to 0, $z = \nabla f(\hat{x}) - A^\top \pi$, and the convexity
+of $f$ gives, for every feasible $x$,
+
+$$
+f(x) \geq f(\hat{x}) - \nabla f(\hat{x})^\top \hat{x} + \sum_i \min\{
+\pi_i l_i , \pi_i u_i \} + \sum_j \min\{ z_j \underline{x}_j , z_j
+\overline{x}_j \} ,
+$$
+
+whatever $\hat{x}$ and $\pi$ are, which `get_safe_bound()` gives (with the
+sign of the sense). The bounds $\underline{x}$ and $\overline{x}$ are those of
+the `Block` intersected with the ones written in the engine only by
+`write_col_bounds()` (e.g., by a branching), and $z$ is computed out of $\pi$,
+not read from the reduced costs of the engine: the bound is there also when
+these do not fit the `OneVarConstraint`s of the `Block`, e.g., a reduced cost
+that points to such a bound. Of course, it is $-\infty$ as soon as a
+$z_j \neq 0$ points to an infinite bound, i.e., on any variable unbounded on
+one side whose reduced cost is not exactly 0. A finite safe bound replaces the
+`get_lb()` of a minimization (the `get_ub()` of a maximization) of
+`GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver`, `SCIPMILPSolver` and
+`DAQPMILPSolver`, which is how `BranchAndXSolver` bounds a node with it.
+
+A `:MILPSolver` may also give the basis of its last solve as a `State`
+(`MILPSolverState`, since SMS++ 0.9.0), the status of each column and
+row together with the bounds written in the engine only by
+`write_col_bounds()`, and start its next solve from one given by
+`put_State()`:
+`GRBMILPSolver` and `CPXMILPSolver` give their basis, `DAQPMILPSolver` its
+working set, and `HiGHSMILPSolver` its basis for a Linear Program only, since
+HiGHS starts a QP from a basis only together with a primal point feasible for
+the new bounds; the others give none. GUROBI and CPLEX start a QP from a
+basis only with the simplex method, which has to be asked for (`Method` 1
+and `CPXPARAM_QPMethod` 2, the dual simplex), since their default method for
+a QP does not use it. `get_col_solution()` gives the primal solution by
+column, which these five engines read without writing it in the `Block`.
+Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
+nodes of `BranchAndXSolver`, which all the engines have from their common
+base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)).
 
 With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
 simplex of a continuous problem is stopped after $k$ iterations, and the

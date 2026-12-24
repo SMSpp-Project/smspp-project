@@ -58,8 +58,20 @@ theme:
   # the fonts of the PDF, served with the site [see extra.css]
   font: false
 
-# the displays set apart from their paragraphs and the names of the files
-# linked to their repositories [see hooks.py]
+# search is the default plugin, listed since the list replaces the default;
+# glightbox opens a figure enlarged on a click, in the variant of the theme
+# [see hooks.py]
+plugins:
+  - search
+  - glightbox:
+      auto_themed: true
+      zoomable: false
+      draggable: false
+      skip_classes: [no-zoom]
+
+# the displays set apart from their paragraphs, the names of the files
+# linked to their repositories and the figures written in their two
+# variants [see hooks.py]
 hooks:
   - hooks.py
 
@@ -80,6 +92,7 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js
   - https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js
   - build/figcaption.js
+  - build/figure-zoom.js
   - build/code-break.js
   - build/text-size.js
   - build/katex-init.js

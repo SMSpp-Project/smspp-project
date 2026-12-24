@@ -1,0 +1,40 @@
+% Source of figure 13.1, part of the Function hierarchy (an arrow goes
+% from a derived class to its base).
+% Build:  pdflatex Function-doxy.tex  &&  pdftocairo -svg Function-doxy.pdf Function-doxy.svg
+\documentclass[border=4pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\begin{document}
+\begin{tikzpicture}[
+    font=\ttfamily,
+    cls/.style={draw,thick,minimum height=7mm,inner xsep=2mm,
+               text height=1.6ex,text depth=0.4ex},
+    base/.style={-{Triangle[open,length=2.6mm,width=2.4mm]},thick},
+    node distance=9mm and 3mm
+  ]
+  % the leaves of C05Function, left to right
+  \node[cls] (lag) {LagBFunction};
+  \node[cls,left=of lag] (c15) {C15Function};
+  \node[cls,left=of c15] (ben) {BendersBFunction};
+  \node[cls,right=of lag] (luk) {LukFiFunction};
+  \node[cls,right=of luk] (pol) {PolyhedralFunction};
+  \node[cls,above=of lag] (c05) {C05Function};
+  \node[cls,above=of c05] (fun) {Function};
+  \node[cls,above=of fun,xshift=-25mm] (tci) {ThinComputeInterface};
+  \node[cls,above=of fun,xshift=25mm] (tvd) {ThinVarDepInterface};
+  \node[cls,below=of c15,xshift=-16mm] (dqf) {DQuadFunction};
+  \node[cls,below=of c15,xshift=16mm] (lin) {LinearFunction};
+  % a derived class points to its base; siblings share the last segment
+  \newcommand{\derive}[2]{%
+    \foreach \c in {#2} \draw[thick] (\c.north) |- ($(#1.south)+(0,-4.5mm)$);
+    \draw[base] ($(#1.south)+(0,-4.5mm)$) -- (#1.south);}
+  \derive{c05}{ben,c15,luk,pol}
+  \draw[base] (lag.north) -- (c05.south);
+  \derive{c15}{dqf,lin}
+  \draw[base] (c05.north) -- (fun.south);
+  % Function has two bases
+  \draw[thick] (fun.north) -- ++(0,4.5mm);
+  \foreach \b in {tci,tvd}
+    \draw[base] ($(fun.north)+(0,4.5mm)$) -| (\b.south);
+\end{tikzpicture}
+\end{document}

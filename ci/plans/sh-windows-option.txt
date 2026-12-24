@@ -1,0 +1,2 @@
+INSTALL.sh: --latest-build-tools: an option of INSTALL.ps1, for the toolchains of Windows.
+exit code: 2

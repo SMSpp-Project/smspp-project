@@ -45,10 +45,15 @@
 # Latest Ubuntu image
 FROM ubuntu:latest
 
-# Install required packages, run the INSTALL.sh script, and clean up
-RUN apt-get update && apt-get install -y wget sudo && \
+# Install required packages, run the INSTALL.sh script with the toolchain
+# gcc [see toolchains.tsv], and clean up; curl comes first since INSTALL.sh,
+# piped, downloads deps.tsv, toolchains.tsv and packages.tsv with it. clang,
+# with the OpenMP of LLVM, is installed too, since the jobs nightly:modules
+# and nightly:makefiles build with clang++ as well
+RUN apt-get update && apt-get install -y wget curl sudo && \
     wget -qO- https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh | \
-      bash -s -- --without-cplex --without-smspp && \
+      bash -s -- --toolchain=gcc --without-cplex --without-smspp && \
+    apt-get install -y clang libomp-dev && \
     rm -rf /var/lib/apt/lists/*
 
 # The programs that a Solver runs as a separate process are looked for on the

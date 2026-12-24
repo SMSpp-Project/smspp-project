@@ -79,8 +79,9 @@ makedepends=(
   scip
   ablemon>=1.9.0
 )
-# link-time optimization of a code base this large is a memory sink
-options=('!lto')
+# link-time optimization of a code base this large is a memory sink, and
+# so is the -g of the debug package, which no package of the AUR needs
+options=('!lto' '!debug')
 source=(
   "$_tarball::$_registry/$pkgver/$_tarball"
   "fastflow-$_ff.tar.gz::$_ffurl/$_ff.tar.gz"

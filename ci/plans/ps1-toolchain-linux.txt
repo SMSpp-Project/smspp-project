@@ -1,0 +1,2 @@
+INSTALL.ps1: gcc is a toolchain of linux: run INSTALL.sh --toolchain=gcc.
+exit code: 2

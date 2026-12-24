@@ -1,0 +1,2 @@
+INSTALL.sh: --bogus: no such option [see --help].
+exit code: 2

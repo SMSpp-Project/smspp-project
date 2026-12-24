@@ -168,6 +168,11 @@ For this to be safe, the `compute()` of a `:Solver` must be
 locking of [§17.1](17-parallel.md#sec-17-1), including the lent identity,
 makes this achievable when a `:Solver` delegates to inner `:Solver`s on
 sub-`Block`s.
+A const method of a `Function` can be called by several threads at once,
+while no one changes the `Function`, only if it changes nothing inside, as
+is the case of `LagBFunction::is_active()` (since SMS++ 0.9.0), which with
+more than 16 multipliers reads their positions in an index that the
+methods changing them keep.
 
 ## 17.3 Solver `State` and checkpointing {#sec-17-3}
 
@@ -274,10 +279,11 @@ is set by whoever drives it (`set_members_at_once()`).
   of `BundleSolver`;
 - `BranchAndXSolver` explores the tree with several workers, each on a
   private copy of the `Block`, when it searches depth-first and
-  `intMaxThread` is not 1, and with `intTreeExplorer` = `PBeFS` (since SMS++
-  0.9.0) the branch-and-bound of PBeFS explores it on `intMaxThread` workers
-  whatever the strategy. Besides, `intThreadForDifferentSolvers` runs the
-  `:Solver`s of one node concurrently ([§16.10](16-change.md#sec-16-10));
+  `intMaxThread` is not 1, and with `intTreeExplorer` = `SchemeExplorer`
+  (since SMS++ 0.9.0) a parallel branch-and-bound scheme explores it on
+  `intMaxThread` workers whatever the strategy. Besides,
+  `intThreadForDifferentSolvers` runs the `:Solver`s of one node
+  concurrently ([§16.10](16-change.md#sec-16-10));
 - `ThermalUnitDPSolver` of UCBlock solves the economic dispatches of the
   different on nodes of its graph, which are independent, on a pool of
   threads that it keeps (an executor). This happens when `intMaxThread` is not 1

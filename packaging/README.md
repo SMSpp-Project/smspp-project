@@ -186,7 +186,7 @@ not tried an upload, which needs an account; the steps are
     U="--user smspp --channel stable"
     conan create packaging/conan/netcdf-cxx4 --version 4.3.1 $U --build=missing
     conan create packaging/conan/stopt --version 7.1 $U --build=missing
-    conan create packaging/conan/ablemon --version 1.9.0 $U --build=missing
+    conan create packaging/conan/ablemon --version 1.10.0 $U --build=missing
     conan create packaging/conan/smspp --version X.Y.Z $U --build=missing \
         -s compiler.cppstd=20
     conan upload "netcdf-cxx4/*@smspp/stable" "stopt/*@smspp/stable" \
@@ -255,15 +255,18 @@ on Arch.
 The PKGBUILD goes to a fork of
 [msys2/MINGW-packages](https://github.com/msys2/MINGW-packages) as
 `mingw-w64-smspp/PKGBUILD`, in a pull request, whose CI builds it for the
-environments of `mingw_arch`. Two things have to hold in the sources first,
-since a build of the umbrella with MinGW stops on them: (i) the core uses
-`std::atomic_flag` (`Observer.h`, `Solver.h`) without including `<atomic>`,
-which the libc++ of the `clang64` and `clangarm64` environments does not
-include on its behalf; (ii) the Windows layer of FastFlow, which
-ThermalUnitDPSolver of UCBlock and SVMBlock include, is written for MSVC
-(`ff/platforms/liblfds.h` has no branch for MinGW, and `platform.h` redefines
-what MinGW already has). The Find module of the core looks for the library
-of netCDF-C++ of MSYS2 by both its names, `netcdf_c++4` and `netcdf-cxx4`.
+environments of `mingw_arch`. The sources build with MinGW: the core includes
+`<atomic>` where it uses `std::atomic_flag` (`Observer.h`, `Solver.h`), which
+the libc++ of the `clang64` and `clangarm64` environments does not include on
+its behalf, and `SMS++/cmake/FastFlow.cmake` patches the Windows layer of
+FastFlow, which ThermalUnitDPSolver of UCBlock and SVMBlock include and which
+is written for MSVC (`ff/platforms/liblfds.h` has no branch for MinGW, and
+`platform.h` redefines what MinGW already has), so that under MinGW it takes
+the branch of Linux (`FF_SMSPP_MINGW`). The job `windows-msys2` of
+`.github/workflows/platforms.yml` builds the umbrella, by CMake and by the
+makefiles, with the `ucrt64` and `clang64` environments on their packages. The
+Find module of the core looks for the library of netCDF-C++ of MSYS2 by both
+its names, `netcdf_c++4` and `netcdf-cxx4`.
 
 ### xmake
 
@@ -287,28 +290,30 @@ be proposed first, by themselves.
 left to the hand. An external is named in `modules.py` by an abstract name
 (e.g., `highs` or `stopt`), which goes into the required or the optional
 list of the row; a new one is mapped to its package in each channel, i.e.,
-in `ARCH` and `MSYS2` of `gen_recipes.py` and in the table of the externals
+in its record of `packages.tsv` of the umbrella, whose columns `aur` and
+`msys2` `gen_recipes.py` reads, and in the table of the externals
 of `conan/smspp/conanfile.py`, `spack/.../smspp/package.py`,
 `nix/package.nix` and `xmake/packages/s/smspp/xmake.lua` (and in
 `CMAKE_NAME` and `ROOT_VAR` of `modules.py` when a Find module of SMS++ looks
 for it).
 
-## The pins of the third parties
+## The third parties and their pins
 
-A source that the build or a recipe fetches is pinned at the latest release
-that works, or, if it has none, at a commit (the head of its default branch
-when the pin was last moved), and the same pin is written in all its
-places: `modules.py`, the `cmake/` of the modules that fetch it, the ports of
-the vcpkg registry and the default of `--version` of the installers in the
-`tools/` of the modules. `third_party.py` lists them, with the reason of each
-pin, and
+Every source that the build, a recipe or an installer fetches has a record
+in `deps.tsv` of the umbrella, whose fallback is the release (or, for a
+source with no release, the commit) at which the other places pin it:
+`modules.py`, the `cmake/` of the modules that fetch it, the ports of the
+vcpkg registry and `vcpkg.json`. `third_party.py` reads the sources from
+`deps.tsv` and knows their places, and
 
     third_party.py check
     third_party.py bump <source> [<ref>] [--dry-run]
+    third_party.py places
 
-the first compares them, with no network, and exits with 1 if two places
-of a source differ (the job `third_party` runs it); the second moves all
-the places of one source to `<ref>`, by default to the head of its branch
+the first checks, with no network, that the places of each source agree
+with its record of `deps.tsv`, and exits with 1 if they do not (the job
+`third_party` runs it); the second moves the record and all the places of
+one source to `<ref>`, by default to the head of its branch
 or to its latest release (an archive with no repository, as those of SCIP,
 MOSEK and Gurobi, only to the `<ref>` given), with the hashes of the new
 archives, the new version of a vcpkg port in the versions of the registry,
@@ -317,6 +322,8 @@ repositories (the umbrella, the submodules) have to; `--dry-run` reads
 only the refs and says what it would write. The commit of ADS is the one
 that PBeFS pins, which `check` reads from a clone of PBeFS (`--pbefs`, by
 default `../PBeFS` next to the umbrella) and which `bump pbefs` follows.
+`places` lists the places of each source, for the weekly `deps bump`,
+which moves by `bump` the sources whose places are all in the umbrella.
 
 ## How the recipes are tested
 
@@ -357,19 +364,20 @@ HiGHS, whose upper bound has to be the known one:
   tarball as its source, `brew install --build-from-source` and `brew test`
   (with every module, since the formula has no option).
 
-The dependencies come from the binaries of the channel where it has them
-(Nix, Arch, Homebrew); Conan, xmake and vcpkg build the others, which the
-cache of the job keeps for the next pipelines. The jobs run when a push or
-a merge request touches `packaging/`, the `CMakeLists.txt` of the umbrella or
-the gitlink of `vcpkg-registry`, and in any pipeline with the variable
-`PACKAGING` set to `1`. Hence, they are run by hand from Build > Pipelines >
-Run pipeline, on the branch to check, with `PACKAGING` and the value `1`
-(and periodically by a schedule with that variable); a branch with an open
-merge request is checked by the pipeline of the latter. MSYS2 is not built,
-since a MinGW build of the sources still stops on the three defects of its
-section above. Neither are the PPA and the conda-forge feedstock: the
-pipeline of the PPA makes the signed source package, which Launchpad then
-builds, and the feedstock is built by the CI of conda-forge.
+The dependencies come from the binaries of the channel where it has them (Nix,
+Arch, Homebrew); Conan, xmake and vcpkg build the others, which the cache of
+the job keeps for the next pipelines. The jobs run when a push or a merge
+request touches `packaging/`, the `CMakeLists.txt` of the umbrella or the
+gitlink of `vcpkg-registry`, and in any pipeline with the variable `PACKAGING`
+set to `1`. Hence, they are run by hand from Build > Pipelines > Run pipeline,
+on the branch to check, with `PACKAGING` and the value `1` (and periodically
+by a schedule with that variable); a branch with an open merge request is
+checked by the pipeline of the latter. MSYS2 is not built here, since its
+PKGBUILD is built by the CI of MINGW-packages, while the sources are built
+with MinGW by `platforms.yml` [see the section MSYS2]. Neither are the PPA and
+the conda-forge feedstock: the pipeline of the PPA makes the signed source
+package, which Launchpad then builds, and the feedstock is built by the CI of
+conda-forge.
 
 ## How the recipes were tried
 
@@ -389,7 +397,8 @@ all three, in Nix Gurobi from nixpkgs and MOSEK from its directory), and
 without them, where the build stops with the messages above. Of the MSYS2
 recipe, `makepkg --printsrcinfo` reads the PKGBUILD, and a cross build on Linux
 with its options (llvm-mingw, the `clang64` packages of MSYS2 as the sysroot,
-and wine to run the generators and the tools) gave the three defects above;
-with them worked around, the core and 21 of the 23 modules of the recipe built
+and wine to run the generators and the tools) stopped on the `<atomic>`
+and on the layer of FastFlow of the section MSYS2, since corrected; with
+them worked around, the core and 21 of the 23 modules of the recipe built
 (all but UCBlock and SVMBlock), and the min-cost flow tool solved its example
 under wine.

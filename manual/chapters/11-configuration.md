@@ -109,7 +109,7 @@ as the way to configure a *tree of `Block`s* at once:
 This map is also the one format of a `Configuration` that every
 `:Solver` understands in `get_var_solution()` and `get_dual_solution()`,
 which write the solution in the `Block` and accept a `Configuration` that
-selects a part of it ([`Solver.h:1528-1546`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1528-1546)). Since this map does not depend on how
+selects a part of it ([`Solver.h:1537-1555`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1537-1555)). Since this map does not depend on how
 the sub-`Block`s of an instance are numbered, a `:Solver` can read it
 without knowing the `:Block`s of the tree. Those `Block`s whose
 `classname()` is a key, or that the key `"*"` covers, are *chosen*, and
@@ -136,7 +136,7 @@ selection).
 ```
 
 It is implemented by `for_each_selected()`
-([`Block.h:10207-10250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10213-10256)). The visit is breadth-first, hence father-first,
+([`Block.h:10225-10268`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10231-10274)). The visit is breadth-first, hence father-first,
 and a chosen `Block` stops it on its branch (line 6 or 7), even when the
 `Configuration` it is mapped to is `nullptr`, while `has_selected()` returns
 whether the map chooses any `Block` at all. The latter is used by a
@@ -150,7 +150,7 @@ never less).
 A
 [`BlockConfig`](https://smspp.gitlab.io/smspp-project/d6/d34/class_s_m_spp__di__unipi__it_1_1_block_config.html)
 gathers, in one object, all the `Configuration` slots that a `Block`
-exposes. Its fields ([`Block.h:9965-9997`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9971-10003)), in the order in which they
+exposes. Its fields ([`Block.h:9983-10015`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9989-10021)), in the order in which they
 are declared and in which the text format lists them, are the
 following.
 
@@ -243,7 +243,8 @@ principle need specific parameters, i.e., a `ComputeConfig`
 none; however, the `Objective` of `InvestmentBlock` is an `InvestmentFunction`,
 whose evaluation requires solving an inner `Block`, and the tests give it its
 `ComputeConfig` (with the `BlockSolverConfig` of the inner `Block` in the extra
-`Configuration`) by an `OBlockConfig`, as in
+`Configuration`, and the `BlockConfig` of its `UCBlock`s, `UnitBCfg.txt`) by
+an `OBlockConfig`, as in
 [`IBOCfg.txt`](https://gitlab.com/smspp/tests/-/blob/develop/InvestmentBlock/IBOCfg.txt).
 The named slot `f_objective_Configuration` gates the *generation* of the
 `Objective`, while the `O` handler carries the *`ComputeConfig`* that the

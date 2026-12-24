@@ -1,0 +1,2 @@
+INSTALL.ps1: A parameter cannot be found that matches parameter name '-without-scip'.
+exit code: 1

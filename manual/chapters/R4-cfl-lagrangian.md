@@ -222,7 +222,13 @@ only the binaries at 1 fixed, and then with none fixed. Each of these
 problems is a restriction of the original one, and hence any of its
 solutions gives a valid upper bound. Also, a `:Solver` of `strRecoveryBSC`
 that returns `kLowPrecision` with a solution, as a heuristic does, counts
-as one that has found it (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
+as one that has found it (since SMS++ 0.9.0). An integral convexified
+solution that fails the feasibility check once its binary `Variable`s are
+rounded, because of the tiny values that the linearizations weighted next
+to nothing leave on the continuous ones, is passed to this recovery with
+the binaries fixed rather than discarded, and the `:Solver` of
+`strRecoveryBSC` may be any `:Solver`, since only its primal solution is
+read (since SMS++ 0.9.0). The default of `strRecoveryBSC` is
 `RecoveryCfg.txt`, installed with the module in
 `share/LagrangianDualSolver`, which attaches a `GRBMILPSolver`. With the
 empty string (written `-` in a configuration file, whose strings cannot be
@@ -241,6 +247,35 @@ recovery is skipped by `intNoRecoveryIfFeasible` when the point is already
 feasible, and it is given the best solution found as a MIP start by
 `intRecoveryMIPStart`. Also, `intPenConstrBins` penalizes the binaries that
 appear in the `Constraint`s of a sub-`Block` but not in its `Objective`.
+The restricted problems of the recovery are solved on a copy of the `Block`
+configured by the `BlockConfig` of `strRecoveryBCfg` (say, with the rows that
+the formulation of the Lagrangian dual leaves out), if it is not empty, rather
+than on the `Block` itself; the fixings are carried over to the copy by
+position, and its solution is mapped back. With `intRecoveryStart` the best
+solution found is written into the `Variable`s that a stage of the recovery
+does not fix before its `:Solver` is called (in the stage that fixes nothing
+whatever the `:Solver` is, in the other two only when it is not a
+`:MILPSolver`, which gets it by `intRecoveryMIPStart`), so that a heuristic
+that improves the point the `Variable`s hold starts from it; with
+`intRecoveryPrices` the current multipliers are written as the dual values of
+the relaxed `Constraint`s, where a `:Solver` that prices its moves by them
+finds them. Two more `:Solver`s start from the incumbent, i.e., the best
+solution found since `set_Block()`. The one of `strImproveBSC` (say, a local
+search), which is made once and kept until the next `set_Block()`, runs at the
+end of the first `compute()` that comes after more than `intImproveAfter`
+calls and `dblImproveAfter` seconds since `set_Block()`, so that a
+branch-and-bound that closes the instance fast spends no time on it at the
+root, and then at the end of each one where the incumbent has improved. The
+one of `strRINSBSC`, typically a `:MILPSolver` with a limit on the nodes,
+solves every `intRINSFreq` calls, and whenever the incumbent has improved,
+the restricted problem of RINS ([Danna et al.
+2005](Z-bibliography.md#ref-danna2005)), where the binaries whose value in
+the convexified solution is within `dblRINSAgreeTol` of the one in the
+incumbent are fixed to the latter and the incumbent is the MIP start. All of
+these are off by default (since SMS++ 0.9.0). On the Generalized Assignment
+Problem the recovery and the improvement may also be the
+`RepairGeneralizedAssignmentSolver` of its module, a greedy construction and a
+local search in place of a restricted MIP.
 Finally, `dblMaxTime` is the time given to the heuristic as a whole, out of
 which the iterations leave a reserve for the final recovery (the
 `dblMaxTime` of the `:Solver` of `strRecoveryBSC`, but at most half of the
@@ -269,6 +304,14 @@ R4.1](R4-cfl-lagrangian.md#tab-R4-1), while those of the
 | `dblFAccSol` | $10^{-6}$ | largest relative violation of a recorded solution, the relaxed rows included (since SMS++ 0.9.0) |
 | `strWarmStartBSC` | `""` | `BlockSolverConfig` of the warm start (none) |
 | `strRecoveryBSC` | `RecoveryCfg.txt` | `BlockSolverConfig` of the primal recovery (`""`, or `-` in a file, none) |
+| `strRecoveryBCfg` | `""` | `BlockConfig` of the copy the recovery is solved on (none: the `Block` itself) (since SMS++ 0.9.0) |
+| `intRecoveryStart` | 0 | 1 starts the stages of the recovery from the best solution (since SMS++ 0.9.0) |
+| `intRecoveryPrices` | 0 | 1 writes the multipliers as the duals of the relaxed rows before the recovery (since SMS++ 0.9.0) |
+| `strImproveBSC` | `""` | `BlockSolverConfig` of the improvement of the incumbent (none) (since SMS++ 0.9.0) |
+| `intImproveAfter`, `dblImproveAfter` | 0, 0 | calls and seconds since `set_Block()` before the first improvement (since SMS++ 0.9.0) |
+| `strRINSBSC` | `""` | `BlockSolverConfig` of the restricted problem of RINS (none) (since SMS++ 0.9.0) |
+| `intRINSFreq` | 0 | RINS every that many calls, and when the incumbent improves (0: never) (since SMS++ 0.9.0) |
+| `dblRINSAgreeTol` | $10^{-2}$ | the most a binary may differ from the incumbent and be fixed by RINS (since SMS++ 0.9.0) |
 
 ## Expected behavior
 

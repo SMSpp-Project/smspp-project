@@ -28,6 +28,13 @@ set -e
 
 jobs=$( (nproc || sysctl -n hw.ncpu) 2> /dev/null || echo 2 )
 
+# a submodule that is not checked out (a private one, for whom has no access
+# to it) is skipped, and so is every makefile that uses it
+for m in $(git config -f .gitmodules --get-regexp '\.path$' |
+           awk '{ print $2 }'); do
+  [ -n "$(ls -A "$m" 2> /dev/null)" ] || SKIP="$SKIP $m"
+done
+
 skipped() {
   for s in $SKIP; do
     case "$1" in

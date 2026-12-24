@@ -1,0 +1,20 @@
+Building with 4 parallel jobs (-jobs <n> to change it)
+INSTALL.ps1 -dryRun: nothing is installed
+system:     windows (vcpkg)
+toolchain:  msvc
+method:     build
+root:       C:
+jobs:       4
+programs:   git wget cmake[ADD_CMAKE_TO_PATH=System]
+packages:   boost-* eigen3 netcdf-cxx4 zlib bzip2 getopt pthreads msmpi highs daqp qpoases proxsuite piqp osqp qpmad quadprog minisat-master-keying stopt ablemon libsvm liblinear
+cplex:      by INSTALL.ps1
+torch:      by INSTALL.ps1
+msmpi:      by INSTALL.ps1
+installer:  gurobi by MILPSolver\tools\install_milp_backends.ps1 -Backend gurobi -Prefix C:\gurobi
+installer:  mosek by MILPSolver\tools\install_milp_backends.ps1 -Backend mosek -Prefix C:\Program Files\Mosek
+installer:  scip by MILPSolver\tools\install_milp_backends.ps1 -Backend scip -Prefix C:\Program Files\SCIPOptSuite
+installer:  clarabel by MILPSolver\tools\install_milp_backends.ps1 -Backend clarabel -Prefix C:\clarabel
+installer:  flatzinc by CSPBlock\tools\install_flatzinc_backends.ps1 -Prefix C:\minizinc
+installer:  fastdownward by PlanningBlock\tools\install_fast_downward.ps1 -Prefix C:\fast-downward
+SMS++:      C:\smspp-project, by cmake -S . -B build -G <the Visual Studio found> -DCMAKE_INSTALL_PREFIX=C:\smspp-project -Wno-dev -DSMSpp_BUILD_MODULE=OFF -DBUILD_experiments=OFF
+exit code: 0

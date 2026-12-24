@@ -22,6 +22,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   batteries of `MMCFBlock` on the relative residual of the rows in section
   19.8
 
+- `.github/workflows/translate.yml`, the translation of a suite of
+  downward-benchmarks into the tasks of the package `planning-sas` of
+  `PlanningBlock` on GitHub Actions, as its job `translate` of GitLab does,
+  the manifests (with the axioms and the conditional effects of each task)
+  as the artifacts of the run with the logs of the tasks not translated;
+  its inputs `domains` and `label` translate only some domains into files
+  of their own name
+
+- `--toolchain` (`-toolchain`), the toolchain of `toolchains.tsv` with
+  which `INSTALL.sh` and `INSTALL.ps1` build (by default the first of the
+  system, or the one of `SMSPP_TOOLCHAIN`, or the one chosen from a menu on
+  a terminal), `--method=package` (`-method package`), which installs the
+  package of SMS++ of the channel of the toolchain (the PPA on Ubuntu, the
+  tap of Homebrew on macOS) and builds nothing, and `--jobs` (`-jobs`), in
+  place of `MAX_JOBS`, which is still read; `INSTALL.ps1` has all the
+  `-without<Dependency>` of `INSTALL.sh` (`-withoutHighs`, `-withoutStopt`,
+  `-withoutAblemon` and so on, and `-withPermon`), since the ports of
+  vcpkg that a dependency needs are a feature of `vcpkg.json`, all on by
+  default, and a module that needs a dependency that is skipped is turned
+  off on Windows too; the job `windows-vs2022` of `platforms.yml` builds
+  without quadprog
+
+- `toolchains.tsv`, the toolchains with which the scripts build (the
+  compilers, the generator of CMake, whether the C++20 modules are built,
+  the package manager of the libraries and the programs installed first),
+  and `packages.tsv`, how each package manager gives each dependency (its
+  packages, the installer of the module that installs it, or none, and
+  then the modules that are turned off), which `INSTALL.sh`, `INSTALL.ps1`
+  and `packaging/gen_recipes.py` (for the AUR and MSYS2) read in place of
+  their own lists, by helpers that `./installers check` keeps the same in
+  the two scripts and checks against `vcpkg.json` and
+  `packaging/modules.py`; `--dry-run` (`-dryRun`) prints what a run would
+  install and how it would configure SMS++, `--help` (`-help`) the options,
+  and the job `installers-plan` compares the dry runs of every toolchain
+  with the plans of `ci/plans`
+
+- `deps.tsv`, the third-party sources of SMS++, one record each with its
+  repository, its files, how its latest version is found, the cap of its
+  version where a newer major one breaks SMS++ and a fallback: `INSTALL.sh`,
+  `INSTALL.ps1` and the installers of the modules read it by helpers that
+  all of them share (`dep_version`, `dep_url` and `dep_source`, in
+  PowerShell `Get-DepVersion`, `Get-DepUrl` and `Get-DepSource`, which
+  `./installers check` checks to be the same everywhere), and take each
+  dependency at its latest release at run time, at the fallback when the
+  latest cannot be read, and at a fixed commit where there is no release
+  (RECORD, Scorpion), so that no version is written in a script
+
+- `deps`, whose `bump` brings the fallbacks of `deps.tsv` (by
+  `packaging/third_party.py bump`, for a source whose places are all in
+  the umbrella; one pinned also in a submodule is listed with the command
+  that moves it) and the builtin-baseline of `vcpkg.json` up to date (with
+  `--caps`, the caps), and `.github/workflows/deps-bump.yml`, which runs it
+  every week and opens a merge request on GitLab for each of the two,
+  which the CI tries; the job `deps` of `platforms.yml` runs it with
+  `--dry-run`
+
 - `FASTQPAMILPSolver` of `MILPSolver`, the branch-and-bound of Buchheim
   et al. (2016) for the strictly convex MIQPs with few rows, which needs no
   library: it is in the list of the `:MILPSolver` of `README.md`, and the
@@ -29,6 +85,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (chapter 2), in Table 6.2 with its duals and its Hessian, among the
   `:MILPSolver` that do not solve a min-cost flow (R1), in the map of the
   concepts (appendix D), and its paper in the bibliography
+
+- `MILPRelaxationSolver` of `MILPSolver`, the base between `MILPSolver`
+  and every `:MILPSolver`, which makes each of them a `RelaxationSolver`
+  of `BranchAndXSolver` (a branch being a change of the bounds of an
+  integer variable, written in the engine only by `GRBMILPSolver`,
+  `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`), and the cones
+  of `ConeConstraint` taken by `MOSEKMILPSolver` and `ClarabelMILPSolver`
+  and refused by the other classes; the manual says so in chapters 6
+  and 16 and in appendix D
 
 - the submodule `PlanningBlock`, with the option `BUILD_PlanningBlock`
   (which needs `MCFBlock`), for the classical planning tasks in the
@@ -126,15 +191,130 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `intRowScaling` of `LagrangianDualSolver` is 1 by default, the
-  structural scaling of the relaxed constraints; together with the diagonal
+- the structural scaling of the relaxed constraints of
+  `LagrangianDualSolver` (`intRowScaling` 1), together with the diagonal
   metric of the proximal term updated at the serious steps (`intMetricUpd`
-  of `BundleSolver`), it gives the best results on the Lagrangian dual of
-  the fixed-charge network design problem, but the metric stays off by
-  default, since with the bundle kept across changing problems it can stall
-  the method, and with the stopping test of `dbltStar` in its norm it can
-  miss a stop at tight accuracy; sections 14.2 and 19.3 and Table 19.1 of
-  the manual say so
+  of `BundleSolver`), gives the best results on the Lagrangian dual of the
+  fixed-charge network design problem, but both stay off by default: the
+  scaling since on a generic `Block` it may make the master problem of the
+  bundle harder, the metric since with the bundle kept across changing
+  problems it can stall the method, and with the stopping test of
+  `dbltStar` in its norm it can miss a stop at tight accuracy; sections
+  14.2 and 19.3 and Table 19.1 of the manual say so
+
+- the installers of the modules (the `tools/install_*.sh` and `.ps1` of
+  `MILPSolver`, `SATBlock`, `CSPBlock`, `MCFLemonSolver`, `PlanningBlock`,
+  `SDDPBlock` and `BinaryKnapsackBlock`) take `--toolchain`
+  (`-Toolchain`), which `INSTALL.sh` and `INSTALL.ps1` give them: they
+  build with the compilers of the toolchain and install the packages they
+  need by its manager, as the records of role build of `packages.tsv` say,
+  through the toolchain helpers that they share with the two scripts, and
+  `./installers check` checks the helpers in all of them and that every
+  package they install is a record of `packages.tsv`
+
+- `INSTALL.sh` and `INSTALL.ps1` are made of the same sections in the
+  same order (the options, the helpers, the system and the toolchain, its
+  bootstrap, the packages of its manager, CPLEX and Torch, the clone of
+  SMS++, the dependencies that the modules install, SMS++, the
+  environment), with helpers paired by name and role; they install only the
+  programs and the libraries of the toolchain chosen, so that the toolchain
+  `gcc` no longer installs clang and the OpenMP of LLVM (the `Dockerfile`
+  installs them for the jobs that build with clang++); they refuse an
+  option that has no meaning for the toolchain or the method, as the
+  options of Windows in `INSTALL.sh`; `extlib/makefile-paths` holds the
+  prefixes that the run set, and every prefix that an installer of a module
+  writes is given to CMake; `INSTALL.sh` says at its end with which
+  compiler the makefiles build (`make CC=<compiler>`), and `INSTALL.ps1`
+  gives `-Jobs` to the installers of the modules
+
+- `INSTALL.sh` refuses an argument that is none of its options, and a
+  `--without-<name>` whose dependency `packages.tsv` does not have, which
+  it ignored; the option of abLEMON is `--without-ablemon`, its abstract
+  name, `--without-lemon` being still accepted; the comment-based help of
+  `INSTALL.ps1`, whose keywords `Get-Help` did not take, is read by it
+
+- the job `nightly:modules` builds with `-Werror=overloaded-virtual`, so
+  that it fails on a class that redefines some of the overloads of a virtual
+  method of its base, and hides the others, as the `set_par()` and the
+  `get_*_par()` of many `:Solver` did; §B.3 of the manual says that such a
+  class keeps them in view with a `using` of its direct base
+
+- `INSTALL.ps1` has vcpkg remove the build tree and the package of each
+  port once it is installed (`--clean-after-build`), so that the build of
+  the ports takes on the disk little more than the ports installed; the job
+  `windows-buildtools` of `platforms.yml`, whose runner has also the Build
+  Tools it installs, removes first the Android SDK and CodeQL of the runner
+
+- `packaging/third_party.py` holds no table of its own: it reads the
+  sources and their versions from `deps.tsv`, its `check` verifies that
+  every other place (the FetchContent of FastFlow and PBeFS, the commit of
+  ADS that PBeFS pins, the ports of the vcpkg registry, `vcpkg.json`,
+  `packaging/modules.py`) agrees with the fallback of the record, its
+  `bump` moves the record together with them, and `places` lists them; the
+  installers of the modules take the latest release in place of the
+  version that was written in each of them, as `INSTALL.sh` and
+  `INSTALL.ps1` do for LibTorch
+
+- `INSTALL.ps1` writes the commit of the vcpkg it pulls as the
+  builtin-baseline of `vcpkg.json` at every run (`-vcpkgBaseline` for
+  another one; `-updatevcpkg` did it on demand) and installs the MS-MPI of
+  the port `msmpi` of that vcpkg; the image of the CI is built again every
+  week (`.github/workflows/docker-image.yml`), so that the nightly pipeline
+  meets the latest dependencies
+
+- the recipes of `packaging/`, the vcpkg registry and `install_ablemon.sh` of
+  `MCFLemonSolver` take abLEMON 1.10.0, its new release, which `MCFLemonSolver`
+  still needs at least at 1.9.0; `third_party.py bump` keeps the table of the
+  README of the registry aligned
+
+- breaking: the weight of the Variable of a `Block` is renamed its
+  constraints weight, `Block::set_constraints_weight()` and the netCDF
+  attribute `ConstraintsWeight`, with no alias for the old names: one
+  weight that multiplies the term of the `Block` in every Constraint
+  outside of it that is separable by `Block`; the manual says so in
+  chapters 4, 5, 9, 10, 12 and 18 and in the glossary, and the SMS++ File
+  Format Manual describes `ConstraintsWeight`
+
+- `INSTALL.ps1` uses Visual Studio 2022 or later, or its Build Tools, with
+  the C++ tools, the latest if there are more (the Build Tools were not
+  looked for, and any older Visual Studio was taken), and, with none,
+  installs the Build Tools of the latest Visual Studio from the
+  bootstrapper of its Stable channel
+  (`https://aka.ms/vs/stable/vs_buildtools.exe`), unattended, with the
+  workload `Microsoft.VisualStudio.Workload.VCTools` and its recommended
+  components, in place of the installer of Visual Studio Community 2022,
+  which waited for the user; `-latestBuildTools` installs them, or brings
+  them up to date, and builds with them even when another Visual Studio is
+  there. The generator of CMake is read from those that CMake lists for
+  the major version found, with `CMAKE_GENERATOR_INSTANCE` set to that
+  installation, vcpkg builds its ports with the same one
+  (`VCPKG_VISUAL_STUDIO_PATH`) from the clone `C:\vcpkg` (the environment
+  of Visual Studio pointed `VCPKG_ROOT` to the vcpkg of Visual Studio), and
+  Python 3 is installed by Chocolatey where there is none, since Fast
+  Downward is built and run by it
+
+- `INSTALL.sh` and `INSTALL.ps1` install LibTorch 2.16.0, in place of
+  2.12.0, with which `BundleSolverML_test` passes with the same output;
+  `vcpkg.json` asks for HiGHS 1.16.1, the version that the installer of
+  `MILPSolver` builds elsewhere
+
+- the CP-SAT of `FlatZincCSPSolver` is asked for as `cp-sat`, its name in
+  the bundle of MiniZinc from 2.8.6 on, in `tests/CSPBlock` and in the
+  configuration of `cspblock_solver`, and the installer of `CSPBlock` pins
+  MiniZinc 2.11.1
+
+- `.github/workflows/platforms.yml`: `windows-plugins` and `linux-plugins`
+  install SMS++ with Gurobi, then run `smspp_block_solver` with Gurobi out
+  of reach (its directory renamed and off the `PATH`, or out of the cache
+  of `ldconfig`), which starts and solves an MCF with HiGHS, and with
+  Gurobi back check that asking for `GRBMILPSolver` loads its plugin;
+  `windows-buildtools` installs the latest Build Tools next to the Visual
+  Studio of the runner and builds with them, `windows-vs2022` builds with
+  the Visual Studio 2022 of Windows Server 2022, `windows-msvc` checks that
+  the Visual Studio of the runner is used, Ubuntu and Windows run the tests
+  of `MILPSolver` and of `CSPBlock` (with the MiniZinc installed on the
+  `PATH`), and `cspblock-old-minizinc` runs those of `CSPBlock` with the
+  MiniZinc 2.8.5 of the image of the CI
 
 - every directory with a `CMakeLists.txt` has its makefile too: the tools
   `bkblock_solver`, `cflblock_solver`, `cspblock_solver`, `dual_trace`,
@@ -212,6 +392,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler, as the makefiles do for CPLEX
 
 ### Fixed
+
+- a value given with `-D` (e.g., `-DBUILD_SHARED_LIBS=OFF`, which built
+  shared libraries all the same) wins over the one of `CMakeSettings.txt`,
+  whose settings (`BUILD_SHARED_LIBS`, `CMAKE_EXPORT_PACKAGE_REGISTRY`,
+  `Boost_NO_WARN_NEW_VERSIONS` and the output directories commented out)
+  are cache entries, written only when they are not there yet, instead of
+  plain variables, which hid the cache; the option `BUILD_SHARED_LIBS` of
+  the umbrella is on by default, as the file sets it, and the libraries are
+  still shared unless static ones are asked for; section 2.3 of the manual
+  and the page Customize the Configuration of the wiki say so
+
+- the umbrella always builds the core `SMS++`, also in a clone with no
+  other submodule checked out, where every option of a module is off and
+  the core was built by none of them (nor by `-DSMSPP_REQUIRED=ON`, which
+  the plain variable of the same name hid): such a tree configured and
+  built nothing; section 2.3 of the manual says so
+
+- the option of a module switches on the modules its dependencies need too,
+  since the umbrella repeats the pass over the dependencies until nothing
+  changes instead of making it once in a fixed order: with only `SMS++`
+  checked out, `-DBUILD_ScenarioReductionSolver=ON` switched on
+  `TwoStageStochasticBlock` but not `StochasticBlock`, which the former
+  did not then find; section 2.3 of the manual and the page Customize the
+  Configuration of the wiki say so, and the latter has the dependencies of
+  today (no more those of `InvestmentBlock` and `StochasticBlock`)
+
+- `ci/makefiles` leaves out a submodule that is not checked out, as the
+  private `BDMinQuadSolver` where the checkout has no access to it, and
+  every makefile that uses it, as that of `tests/CSPBlock`, which stopped
+  the makefiles of the platforms with no rule for the makefile-s of
+  `BDMinQuadSolver`
+
+- `INSTALL.ps1` refuses an argument that is none of its options, which
+  it took by position as the value of `-vcpkgBaseline` and then of
+  `-installRoot` and `-cplexInstaller`: `--without-scip` and
+  `--without-cplex`, the options of `INSTALL.sh`, made the commit
+  `--without-scip` the baseline of vcpkg and `--without-cplex` the
+  installation root
+
+- `INSTALL.sh` removes the `libgfortran.so.5` that libtorch ships, of an
+  old GCC and needed by none of its libraries, which from the paths of the
+  loader where `INSTALL.sh` puts Torch hid that of the system: on Ubuntu
+  26.04 PIPS-IPM++ did not link, since MUMPS 5.8 needs the newer one; the
+  `Dockerfile` installs curl before running `INSTALL.sh`, which needs it
+  to download `deps.tsv`
 
 - the image of the CI has the drivers of MiniZinc and Fast Downward on the
   `PATH`, so that the batteries of `tests/CSPBlock` and the tests of

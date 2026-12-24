@@ -1,0 +1,2 @@
+INSTALL.sh: --method=package: the PPA of SMS++ is for Ubuntu, not for debian.
+exit code: 2

@@ -6,6 +6,9 @@
 #                                                                             #
 #       cmake -DCMAKE_BUILD_TYPE=Debug ..                                     #
 #                                                                             #
+#    which wins over the value given here: each setting is a cache entry      #
+#    that is written only when it is not there yet.                           #
+#                                                                             #
 #                                Donato Meoli                                 #
 #                         Dipartimento di Informatica                         #
 #                             Universita' di Pisa                             #
@@ -26,20 +29,22 @@ if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
 endif ()
 
-# Shared or static libraries
-set(BUILD_SHARED_LIBS ON)
+# Shared or static libraries, e.g., static with -DBUILD_SHARED_LIBS=OFF
+set(BUILD_SHARED_LIBS ON CACHE BOOL "Build libraries as shared")
 
 # Export packages from build tree (so they are found without installing them)
-set(CMAKE_EXPORT_PACKAGE_REGISTRY ON)
+set(CMAKE_EXPORT_PACKAGE_REGISTRY ON CACHE BOOL
+    "Export the packages to the user package registry")
 
 # Enable verbose makefiles
-#set(CMAKE_VERBOSE_MAKEFILE ON)
+#set(CMAKE_VERBOSE_MAKEFILE ON CACHE BOOL "Verbose makefiles")
 
 # FindBoost.cmake contains:
 #if (Boost_VERSION_STRING VERSION_GREATER_EQUAL 1.79.0 AND NOT Boost_NO_WARN_NEW_VERSIONS)
 #  message(WARNING "New Boost version may have incorrect or missing dependencies and imported targets")
 #endif ()
-set(Boost_NO_WARN_NEW_VERSIONS 1)
+set(Boost_NO_WARN_NEW_VERSIONS ON CACHE BOOL
+    "No warning on a Boost newer than FindBoost.cmake")
 
 # Add compilation and linking flags
 # Note: add_compile_options() is recommended over CMAKE_<LANG>_FLAGS_<CONFIG>
@@ -181,6 +186,9 @@ if (SMSpp_LINKER_NO_MANIFEST)
 endif ()
 
 # Custom output directories
-#set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-#set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
-#set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+#set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib CACHE PATH
+#    "Directory of the static libraries")
+#set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib CACHE PATH
+#    "Directory of the shared libraries")
+#set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin CACHE PATH
+#    "Directory of the executables")

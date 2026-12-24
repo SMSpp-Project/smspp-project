@@ -1,0 +1,17 @@
+% Source of figure 3.2, Solvers attached to a Block.
+% Build:  pdflatex SMSglobal1a.tex  &&  pdftocairo -svg SMSglobal1a.pdf SMSglobal1a.svg
+\documentclass[border=4pt]{standalone}
+\input{SMSglobal-style}
+\begin{document}
+\begin{tikzpicture}
+  \draw[thick] (0,0) rectangle (88mm,-68mm);
+  \mcfblock
+  \draw[sep] (0,-52mm) -- (88mm,-52mm);
+  \node[box,font=\ttfamily,anchor=west] (list) at (12mm,-60mm)
+       {\{ Solver$_i$ \}};
+  \node[box,font=\ttfamily,minimum width=42mm,minimum height=24mm]
+       (solver) at (136mm,-56mm) {\large Solver};
+  \draw[arr] (list.east) -- (list.east -| solver.west);
+  \draw[arr] ([yshift=-8mm]solver.west) -- ([yshift=-8mm]solver.west -| 88mm,0);
+\end{tikzpicture}
+\end{document}

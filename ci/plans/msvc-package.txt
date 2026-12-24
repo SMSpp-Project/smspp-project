@@ -1,0 +1,2 @@
+INSTALL.ps1: -method package: no package of SMS++ for vcpkg: a project takes the port smspp of the SMS++ vcpkg registry in its vcpkg.json.
+exit code: 2

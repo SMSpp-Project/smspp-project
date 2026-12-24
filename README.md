@@ -124,11 +124,11 @@ Both forms are generated from the same Markdown sources in manual/chapters.
   generic enumerative `Solver` where "X" stands for Bound / Cut / Price. It
   supports depth-first, breadth-first and best-first exploration, cut
   separation, reoptimization of the enumeration tree and parallel exploration,
-  also by the branch-and-bound of [PBeFS](https://github.com/dmeoli/PBeFS),
-  building on the `ChangeSolver` and `RelaxationSolver` abstractions in the
-  `SMS++` core. It takes only the headers of PBeFS and of
-  [ADS](https://github.com/dmeoli/ADS), on which the parallel searches of
-  PBeFS run, and CMake downloads them when they are not installed.
+  also by several parallel branch-and-bound schemes, building on the
+  `ChangeSolver` and `RelaxationSolver` abstractions in the `SMS++` core. It
+  takes only the headers of [PBeFS](https://github.com/dmeoli/PBeFS) and of
+  [ADS](https://github.com/dmeoli/ADS), and CMake downloads them when they are
+  not installed.
 
 - [CapacitatedFacilityLocationBlock](https://gitlab.com/smspp/capacitatedfacilitylocationblock),
   an implementation of the `Block` concept for a "pretty basic version" the
@@ -474,16 +474,17 @@ Both forms are generated from the same Markdown sources in manual/chapters.
 
 The [installation guide](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++)
 of the wiki describes every way of installing SMS++: the ready-made packages
-(the PPA of the project for Ubuntu, conda-forge, the Homebrew tap and the
-vcpkg registry of SMS++, and the recipes of the AUR, Conan, Spack, Nix, MSYS2
-and xmake), the `INSTALL.sh` and `INSTALL.ps1` scripts, which install the
-dependencies and build SMS++ in one go, and the build of the sources by CMake,
-inside a CMake project and by the makefiles, on Linux, macOS and Windows. The
-options of the build, and the location of the external libraries, are in
-[Customize the Configuration](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration),
-and the [`CMakeLists.txt`](CMakeLists.txt) of the umbrella is a quick
-reference on the requirements of each module and on the dependencies among
-the modules.
+(the PPA of the project for Ubuntu, conda-forge, the Homebrew tap and the vcpkg
+registry of SMS++, and the recipes of the AUR, Conan, Spack, Nix, MSYS2 and
+xmake), the `INSTALL.sh` and `INSTALL.ps1` scripts, which install the
+dependencies and build SMS++ in one go with the toolchain chosen (the records
+of [`toolchains.tsv`](toolchains.tsv), and of [`packages.tsv`](packages.tsv)
+for the dependencies), and the build of the sources by CMake, inside a CMake
+project and by the makefiles, on Linux, macOS and Windows. The options of the
+build, and the location of the external libraries, are in [Customize the
+Configuration](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration),
+and the [`CMakeLists.txt`](CMakeLists.txt) of the umbrella is a quick reference
+on the requirements of each module and on the dependencies among the modules.
 
 ## First steps
 

@@ -1,0 +1,2 @@
+INSTALL.sh: --without-scipp: no such dependency [see --help].
+exit code: 2

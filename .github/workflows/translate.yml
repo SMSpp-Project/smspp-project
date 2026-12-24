@@ -1,0 +1,109 @@
+###############################################################################
+#                                translate.yml                                #
+#                                                                             #
+# Translates the PDDL tasks of a suite of downward-benchmarks into the        #
+# output.sas of Fast Downward by benchmarks/translate.sh of PlanningBlock,    #
+# as the job translate of the CI of PlanningBlock does, and uploads each      #
+# shard to the generic package planning-sas of PlanningBlock on GitLab, the   #
+# manifests (with the axioms and the conditional effects of each task)        #
+# staying as the artifacts of the run with the logs of the tasks not          #
+# translated. It runs only by hand, with five inputs:                         #
+#                                                                             #
+# - suite: the suite of suites.py of downward-benchmarks (e.g.,               #
+#   ipc23_opt_adl);                                                           #
+# - shards: the number of shards, at most 16, one job each;                   #
+# - branch: the branch of PlanningBlock whose translate.sh runs;              #
+# - domains: the domains kept, separated by blanks, all if empty;             #
+# - label: the name of the files in the package, <label>-<shard>.tar.xz, the  #
+#   suite if empty (a run on a few domains should not replace them).          #
+#                                                                             #
+# The upload needs the secret GITLAB_TOKEN (scope api), the one of            #
+# mirror-reconcile.yml.                                                       #
+###############################################################################
+
+name: Translate
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'suite of downward-benchmarks (suites.py)'
+        required: true
+        default: 'ipc23_opt_adl'
+      shards:
+        description: 'number of shards (at most 16)'
+        required: true
+        default: '6'
+      branch:
+        description: 'branch of PlanningBlock'
+        required: true
+        default: 'develop'
+      domains:
+        description: 'domains kept, separated by blanks (all if empty)'
+        required: false
+        default: ''
+      label:
+        description: 'name of the files in the package (the suite if empty)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  shards:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        run: |
+          n=${{ inputs.shards }}
+          [ "$n" -ge 1 ] && [ "$n" -le 16 ]
+          echo "list=$(seq 0 $(( n - 1 )) | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  translate:
+    needs: shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.shards.outputs.list) }}
+    env:
+      SUITE: ${{ inputs.suite }}
+      DOMAINS: ${{ inputs.domains }}
+      LABEL: ${{ inputs.label || inputs.suite }}
+      PKG: planning-sas/24.06.1-e21d49c
+      PROJECT: smspp%2Fplanningblock
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: PlanningBlock
+        run: >
+          git clone --quiet --depth 1 --branch "${{ inputs.branch }}"
+          https://github.com/SMSpp-Project/PlanningBlock.git pb
+      - name: the tasks of the shard
+        run: >
+          pb/benchmarks/translate.sh "${{ matrix.shard }}"
+          "${{ inputs.shards }}" out
+      - name: the upload to the package
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          f="$LABEL-${{ matrix.shard }}.tar.xz"
+          tar -C out -cJf "$f" .
+          api="https://gitlab.com/api/v4/projects/$PROJECT/packages"
+          curl --fail --silent --show-error \
+               --header "PRIVATE-TOKEN: $GITLAB_TOKEN" --upload-file "$f" \
+               "$api/generic/$PKG/$f"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manifest-${{ matrix.shard }}
+          path: |
+            out/manifest-*.txt
+            out/VERSION-*.txt
+            out/*/*.log
+
+###############################################################################

@@ -35,11 +35,13 @@ copy is given by `FETCHCONTENT_SOURCE_DIR_FASTFLOW`. A release
 tarball, instead, carries FastFlow in its `third-party/` directory,
 together with the RECORD code of `BinaryKnapsackBlock` and with the
 PBeFS and ADS described below, and hence its build fetches nothing.
-Each of these sources is pinned at the same commit, or release, in all
-the places that name it (the `cmake/` of the modules, the recipes of
-`packaging/`, the vcpkg registry, the installers of the modules), which
-`packaging/third_party.py check` compares and
-`packaging/third_party.py bump` moves together (since SMS++ 0.9.0; see
+Each of these sources, as every other that SMS++ downloads, has a record
+in [`deps.tsv`](https://gitlab.com/smspp/smspp-project/-/blob/develop/deps.tsv)
+of the umbrella (since SMS++ 0.9.0), whose fallback is the commit, or the
+release, at which all the places that name it (the `cmake/` of the
+modules, the recipes of `packaging/`, the vcpkg registry) pin it:
+`packaging/third_party.py check` checks that they agree with `deps.tsv`,
+and `packaging/third_party.py bump` moves them together with it (see
 `packaging/README.md`).
 
 Beyond the core, the individual modules require optional
@@ -56,7 +58,26 @@ functionality is not needed:
   `MILPSolver_USE_<X>` (e.g., `MILPSolver_USE_OSQP`) is on, as it is by
   default, while `FASTQPAMILPSolver` (since SMS++ 0.9.0), a
   native branch-and-bound for convex MIQPs, needs no library and is
-  always built;
+  always built. With `MILPSolver_GUROBI_RUNTIME` (off by default, since
+  SMS++ 0.9.0) `GRBMILPSolver` is built also where Gurobi is not there,
+  since it does not link Gurobi but opens the library of Gurobi 11 to 14
+  when the first one is constructed (as the packages that cannot depend
+  on Gurobi do), looking for it in the file of `SMSpp_GUROBI_LIBRARY`, in
+  `GUROBI_HOME` (the directory of the platform, e.g.,
+  `/opt/gurobi1400/linux64`, as Gurobi says), in `GUROBI_ROOT` (the one
+  that holds it, e.g., `/opt/gurobi`, as the find module of Gurobi and
+  the installer of MILPSolver say), in `CONDA_PREFIX` (where the package
+  `gurobi` of the channel of Gurobi puts it), in the directories of the
+  installers of Gurobi, in the `gurobi*` of the home directory (where the
+  installer of MILPSolver puts it when it cannot write in the system) and
+  in those of the system; where it is not found,
+  `Solver::has_Solver()` answers false for `GRBMILPSolver`, and
+  constructing one throws `std::runtime_error` with the files tried.
+  `MILPSolver_CPLEX_RUNTIME` does the same for `CPXMILPSolver` and CPLEX
+  12.10 to 22.2, whose library is also looked for in
+  `CPLEX_STUDIO_DIR<version>` and `CPLEX_ROOT` (and in `SMSpp_CPLEX_LIBRARY`
+  and `CONDA_PREFIX`, where the package `cplex` of the channel of IBM puts
+  it);
 - `MCFSolver` wraps the algorithms of the
   [MCFClass](https://github.com/frangio68/Min-Cost-Flow-Class)
   library, and `MCFLemonSolver` those of
@@ -101,6 +122,7 @@ functionality is not needed:
   [PBeFS](https://github.com/dmeoli/PBeFS),
   the `PlanningSearchSolver` of `PlanningBlock` searches the states of a
   task by its A* and HDA*, and the `ThermalUnitDPSolver` of `UCBlock`
+  searches its graph by its A* and its parallel best-first searches and
   solves its economic dispatches in parallel on a pool of threads of
   [ADS](https://github.com/dmeoli/ADS), on which the parallel searches of
   PBeFS run. The three modules take the headers of both, PBeFS at the
@@ -110,22 +132,77 @@ functionality is not needed:
   local copy is given, and links neither.
 
 For a first installation, the project provides two scripts that fetch
-and install the dependencies in default locations. The first is
+and install the dependencies in default locations, and then build and
+install SMS++:
 [`INSTALL.sh`](https://gitlab.com/smspp/smspp-project/-/blob/develop/INSTALL.sh)
-(Debian, Ubuntu and their derivatives, and macOS), which accepts
-`--without-<dependency>` flags (`--without-cplex`, `--without-gurobi`,
-`--without-mosek`, `--without-scip`, `--without-highs`,
-`--without-stopt`, `--without-torch`, `--without-lemon`,
-`--without-flatzinc`, `--without-fastdownward`, `--without-smspp`, and
-so on). The second is `INSTALL.ps1` (Windows), which accepts the
-corresponding `-without<Dependency>` switches (`-withoutCplex`,
-`-withoutGurobi`, `-withoutSCIP`, `-withoutSMSpp` and a few others).
-On Windows, most of the open-source dependencies come from vcpkg and
-have no switch, HiGHS among them, which vcpkg builds with its HiPO
-interior point solver (and hence with OpenBLAS), as the installer of
-`MILPSolver` does on Linux and macOS. When run again, the scripts
-install anew a dependency whose installed version differs from the one
-they require, and leave the others as they are.
+on Debian, Ubuntu and their derivatives and on macOS, and `INSTALL.ps1` on
+Windows. The two scripts have the same options, one to one (since SMS++
+0.9.0), in the GNU form in the first and in the PowerShell form in the
+second: the toolchain (`--toolchain`, `-toolchain`), the method
+(`--method=build`, the default, which builds the dependencies and SMS++,
+or `--method=package`, which installs the binary package of the channel of
+the toolchain and builds nothing), the root of the installation
+(`--install-root`, `-installRoot`), the parallel jobs of the builds
+(`--jobs`, `-jobs`), and one `--without-<dependency>` (`-without<Dependency>`)
+for each dependency that can be skipped (`--without-cplex`,
+`--without-gurobi`, `--without-highs`, `--without-stopt`,
+`--without-ablemon`, `--without-flatzinc`, `--without-fastdownward` and so
+on, and `--without-smspp` for the dependencies alone). Both refuse an
+argument that is none of their options, and an option that has no meaning
+for the toolchain or the method chosen (e.g., `--latest-build-tools` in
+`INSTALL.sh`, a `--without-<dependency>` with `--method=package`), print
+the options with `--help` (`-help`), and with `--dry-run` (`-dryRun`)
+print what they would install and how they would configure SMS++,
+installing nothing. A toolchain is the compilers, the generator of CMake
+and the package manager of the libraries, and only the programs and the
+libraries of the one chosen are installed:
+
+| toolchain | system | compilers | libraries | `--method=package` |
+|---|---|---|---|---|
+| `gcc` | Debian, Ubuntu | `gcc`, `g++` | apt | the PPA (Ubuntu) |
+| `appleclang` | macOS | the Clang of Xcode | Homebrew | the tap of Homebrew |
+| `msvc` | Windows | MSVC of Visual Studio | vcpkg, Chocolatey | none |
+
+(the first of a system is its default, and on a terminal, with no
+`--toolchain`, the scripts offer those of the system in a menu).
+What changes from a toolchain to another is a record of `toolchains.tsv`,
+and how each manager gives each dependency (its packages, the installer of
+the module that installs it, or none) is a record of `packages.tsv`, which
+also names the modules that are turned off when the dependency is not
+installed (e.g., `SDDPBlock` without StOpt), both in the umbrella. On
+Windows, the open-source dependencies that vcpkg builds are the features
+of `vcpkg.json`, one per dependency, all on by default, and a
+`-without<Dependency>` turns its feature off; HiGHS among them is built
+with its HiPO interior point solver (and hence with OpenBLAS), as the
+installer of `MILPSolver` does on Linux and macOS. The compiler of `msvc`
+is that of Visual Studio 2022 or later, or of its Build Tools, with the
+C++ tools: `INSTALL.ps1` uses the installation it finds (the latest, if
+there are more) and, when there is none, installs (since SMS++ 0.9.0)
+the Build Tools of the latest Visual Studio from the bootstrapper of its
+Stable channel, which always installs the latest release; with
+`-latestBuildTools` it installs them, or brings them up to date, and
+builds with them even when another Visual Studio is there. SMS++ is then
+configured by the generator of CMake for that Visual Studio, whatever
+its version, and vcpkg builds its ports with the same one.
+When run again, the scripts install anew a dependency whose installed
+version differs from the one they require, and leave the others as they
+are. No version is written in a script (since SMS++ 0.9.0): what the
+scripts and the installers of the modules download, its repository, its
+files and how its version is found are the records of `deps.tsv`, and
+each dependency is taken at its latest release at run time, within the
+cap of its record where a newer major version would break SMS++ (an API,
+or a license that holds for one major version), at the fallback of its
+record when the latest cannot be read, and at the commit of its record
+when it has no release (RECORD, Scorpion); `--version` (`-Version`) of an
+installer asks for another one. The minimum versions that SMS++ needs
+are those given below for each dependency (e.g., Gurobi 11.0.0). On
+Windows, the ports of vcpkg are those of the latest vcpkg, whose commit
+`INSTALL.ps1` writes as the builtin-baseline of `vcpkg.json`
+(`-vcpkgBaseline` names another one). A weekly job of the CI proposes
+the new fallbacks, the new caps and the new baseline, each by a merge
+request that the CI tries, so that no version is edited by hand (a
+source that is pinned also in a submodule, as a port of the vcpkg
+registry, is listed there with the command that moves it).
 
 A dependency that only one module needs may be installed (since SMS++
 0.9.0) by an installer in the `tools/` of that module
@@ -143,10 +220,12 @@ installed. The scripts take each installer from the submodule, at the
 commit that the umbrella pins, or, with no checkout, from the `develop`
 of the repository of the module. Every installer takes the same
 arguments (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`,
-and `--backend`, which chooses one of the back-ends of `MILPSolver` or
-of `SATBlock`), installs the release that it pins (or a fixed commit,
-for RECORD, which has none), the same as in the other places of that
-source, unless `--version` asks for another one, keeps the version it has
+`--backend`, which chooses one of the back-ends of `MILPSolver` or
+of `SATBlock`, and `--toolchain`, whose compilers build the dependency
+and whose package manager installs the packages that it needs, as
+`packages.tsv` says), installs the version of `deps.tsv` said above,
+unless
+`--version` asks for another one, keeps the version it has
 installed, and sets the old installation aside until the new one is in
 place. Installing the
 licenses of Gurobi and of MOSEK is left to the user, to whom the
@@ -164,9 +243,10 @@ plus the metapackage `smspp-project`), on conda-forge
 vcpkg port (with one feature per module) in the [SMS++ vcpkg
 registry](https://gitlab.com/smspp/vcpkg-registry). For Conan, Spack,
 Nix, the AUR, MSYS2 and xmake, the recipes are in the `packaging/`
-directory of the umbrella. The PPA, conda-forge, Homebrew and vcpkg
-packages carry the HiGHS, DAQP and qpOASES back-ends of `MILPSolver`
-(vcpkg also ProxQP, PIQP, OSQP and qpmad). Each of the other channels
+directory of the umbrella. The PPA, Homebrew and vcpkg packages carry the
+HiGHS, DAQP and qpOASES back-ends of `MILPSolver` (vcpkg also ProxQP, PIQP,
+OSQP and qpmad), and the conda-forge one HiGHS, qpOASES, ProxQP and OSQP
+(DAQP is not yet a conda-forge package). Each of the other channels
 carries those that it has, i.e., HiGHS always, SCIP in Nix, in the AUR and as
 an option in Conan, qpOASES in Conan, Nix and xmake, and ProxQP and OSQP
 in Nix (cf. the
@@ -221,17 +301,22 @@ a release build) as a menu, without editing any file. Each module is
 switched on and off by its `BUILD_<module>` option (e.g.,
 `BUILD_UCBlock` or `BUILD_MILPSolver`), which is on by default for the
 submodules that are checked out, and which also switches on the
-modules it requires. A module that is not checked out is fetched when
-its option is turned on. Unless one is given, the build type is
+modules it requires, as well as those that these require in turn
+(e.g., `BUILD_ScenarioReductionSolver` switches on
+`BUILD_TwoStageStochasticBlock`, and this one `BUILD_StochasticBlock`).
+A module that is not checked out is fetched when
+its option is turned on, while the core `SMS++` is always built (also
+in a clone with no other submodule checked out). Unless one is given, the build type is
 `Release`. Several options of the configuration are
 described in the [customization
 page](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration)
 of the Wiki, and we describe two of them here.
 
 - The umbrella builds each module as a shared library, as set in its
-  `CMakeSettings.txt`; a build with static libraries, obtained by changing
-  that setting, needs (since SMS++ 0.9.0) CMake 3.30, which links each archive
-  whole. With shared libraries, the library of each module is also a *plugin*
+  `CMakeSettings.txt`; a build with static libraries, obtained with
+  `-DBUILD_SHARED_LIBS=OFF` (which wins over that file, as any other `-D`
+  does) or by changing that setting, needs (since SMS++ 0.9.0) CMake 3.30,
+  which links each archive whole. With shared libraries, the library of each module is also a *plugin*
   (since SMS++ 0.9.0), i.e., a program linked only to the core can construct,
   through the factories, any `:Block` and any `:Solver` of the modules that
   are built or installed. In fact, the library that registers a class is
@@ -249,11 +334,15 @@ of the Wiki, and we describe two of them here.
   Unless it is given, the option is on wherever the generator and the compiler
   build a small module and a unit that imports it, as tried at configuration
   time, and off elsewhere. This is typically the case of Ninja with Clang 16
-  or later and of MSVC 19.34 or later (on by default with MSVC since SMS++
-  0.9.0, only with Clang in version 0.8.0), but not of GCC, up to version 15
-  at least. Where the modules cannot be built, the build goes on with the
-  headers. With the modules on, the option `SMSpp_TESTS_IMPORT` of the tests
-  (since SMS++ 0.9.0, off by default) builds the testers whose sources
+  or later, but not of GCC, up to version 15 at least. MSVC 19.34 or later
+  passes the check too, hence the option is on by default with it since
+  SMS++ 0.9.0 (only with Clang in version 0.8.0), but MSVC then stops with
+  an internal error (C1001) on the interfaces of the modules of SMS++, so
+  that `INSTALL.ps1` configures with `-DSMSpp_BUILD_MODULE=OFF`, and so has
+  to whoever configures with MSVC by hand. Where the modules cannot be
+  built, the build goes on with the headers. With the modules on, the
+  option `SMSpp_TESTS_IMPORT` of the tests (since SMS++ 0.9.0, off by
+  default) builds the testers whose sources
   provide for it importing the modules in place of the headers, and the
   suite runs on them as on the others. These are most of the testers,
   but not those of `CSPBlock`, `GeneralizedAssignmentBlock`, `HQPBlock`,
