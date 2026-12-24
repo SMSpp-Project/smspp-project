@@ -215,8 +215,11 @@ installed. The scripts take each installer from the submodule, at the
 commit that the umbrella pins, or, with no checkout, from the `develop`
 of the repository of the module. Every installer takes the same
 arguments (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`,
-and `--backend`, which chooses one of the back-ends of `MILPSolver` or
-of `SATBlock`), installs the version of `deps.tsv` said above, unless
+`--backend`, which chooses one of the back-ends of `MILPSolver` or
+of `SATBlock`, and `--toolchain`, whose compilers build the dependency
+and whose package manager installs the packages that it needs, as
+`packages.tsv` says), installs the version of `deps.tsv` said above,
+unless
 `--version` asks for another one, keeps the version it has
 installed, and sets the old installation aside until the new one is in
 place. Installing the

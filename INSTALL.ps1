@@ -819,8 +819,8 @@ function Select-Jobs
 # ----- 6. the bootstrap of the toolchain -------------------------------------
 
 # Visual Studio, or its Build Tools, of version 2022 or later with the C++
-# tools, which has the component $Requires: the latest installation of the
-# product $Product (any by default) in the range of versions $Range
+# tools: the latest installation of the product $Product (any by default)
+# in the range of versions $Range
 function Find-VisualStudio
 {
     param([string]$Product = "*", [string]$Range = "[17.0,")
@@ -1256,11 +1256,11 @@ function Sync-SMSpp
 # ----- 10. the dependencies that the modules install -------------------------
 
 # Run the installer $Script of the module $Module with the parameters $Extra:
-# the copy in the submodule of the checkout of SMS++ (at the commit it pins)
-# if there is one, that of $env:SMSPP_INSTALLERS_REF (develop by default) of
-# the repository of the module otherwise, downloaded into a file. Every
-# installer takes the same parameters [see its header]: -Prefix and -Backend
-# (in $Extra), -Jobs and -EnvFile. The env-file it writes says where the
+# the copy in the submodule of the checkout of SMS++ (at the commit it pins) if
+# there is one, that of $env:SMSPP_INSTALLERS_REF (develop by default) of the
+# repository of the module otherwise, downloaded into a file. Every installer
+# takes the same parameters [see its header]: -Prefix and -Backend (in $Extra),
+# -Toolchain, -Jobs and -EnvFile. The env-file it writes says where the
 # dependency is (<NAME>_ROOT, which is kept in $script:RootVars) and its
 # programs or DLLs (BINDIR), which go on the system Path.
 $script:RootVars = [ordered]@{}
@@ -1280,7 +1280,7 @@ function Invoke-ModuleInstaller
     }
     $envFile = Join-Path $env:TEMP "$Module-$Script.env"
     Remove-Item $envFile -ErrorAction SilentlyContinue
-    & $installer -Jobs $MAX_JOBS -EnvFile $envFile @Extra
+    & $installer -Toolchain $Toolchain -Jobs $MAX_JOBS -EnvFile $envFile @Extra
     if (Test-Path $envFile) {
         foreach ($line in Get-Content $envFile) {
             $key, $value = $line -split '=', 2
@@ -1349,7 +1349,11 @@ function Get-SMSppCmakeArgs
     if ((Get-TcField $Toolchain modules) -eq 'off') {
         $a += '-DSMSpp_BUILD_MODULE=OFF'
     }
-    $a += if ($withExperiments) { '-DBUILD_experiments=ON' } else { '-DBUILD_experiments=OFF' }
+    if ($withExperiments) {
+        $a += '-DBUILD_experiments=ON'
+    } else {
+        $a += '-DBUILD_experiments=OFF'
+    }
     $a += @(Get-VcpkgFeatures)
     foreach ($d in (Get-PkgNames dep, opt)) {
         if (Test-Installed $d) { continue }

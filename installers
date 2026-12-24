@@ -13,7 +13,8 @@
 # blocks between "BEGIN smspp deps helpers" and "END smspp deps helpers",     #
 # which reads deps.tsv, and between "BEGIN smspp toolchain helpers" and "END  #
 # smspp toolchain helpers", which reads toolchains.tsv and packages.tsv, in   #
-# them and in INSTALL.sh (INSTALL.ps1). The tables are checked too: the       #
+# them and in INSTALL.sh (INSTALL.ps1), and the packages that they install    #
+# have to be records of packages.tsv. The tables are checked too: the         #
 # programs of each toolchain are records of packages.tsv, every external of   #
 # packaging/modules.py has a record, the modules and the installers that the  #
 # records name exist, the ports of the vcpkg column are those of vcpkg.json,  #
@@ -43,7 +44,7 @@ DEPS_BEGIN = "BEGIN smspp deps helpers"
 DEPS_END = "END smspp deps helpers"
 TC_BEGIN = "BEGIN smspp toolchain helpers"
 TC_END = "END smspp toolchain helpers"
-# the managers whose installers are the .sh, and the one whose are the .ps1
+# the managers whose columns name the installers of the modules
 SH_MANAGERS = ("apt", "msys2", "brew")
 PS1_MANAGERS = ("vcpkg",)
 
@@ -80,10 +81,11 @@ def calls(packages):
     packages.tsv name (@<Module>/<what>[:<backend>])."""
     found = set()
     for r in packages:
-        for managers, ext in ((SH_MANAGERS, "sh"), (PS1_MANAGERS, "ps1")):
-            for m in managers:
-                g = re.match(r"^@(\w[\w+]*)/(\w+)(:\w+)?$", r[m])
-                if g:
+        for m in SH_MANAGERS + PS1_MANAGERS:
+            g = re.match(r"^@(\w[\w+]*)/(\w+)(:\w+)?$", r[m])
+            if g:
+                # each installer has both, the .sh and the .ps1
+                for ext in ("sh", "ps1"):
                     found.add((g.group(1), f"install_{g.group(2)}.{ext}"))
     return sorted(found)
 
@@ -219,10 +221,17 @@ def main():
         where = f"{module}/tools/{script} at {sha[:8]}"
         lang = script.rsplit(".", 1)[1]
         deps[lang].append((where, helpers(text, DEPS_BEGIN, DEPS_END)))
-        # an installer that has no block of the toolchain helpers yet
-        tc = helpers(text, TC_BEGIN, TC_END)
-        if tc is not None:
-            tcs[lang].append((where, tc))
+        tcs[lang].append((where, helpers(text, TC_BEGIN, TC_END)))
+        # the dependencies whose packages it installs [see sys_install and
+        # Install-SysPkg], which have to be records of packages.tsv
+        names = {r["name"] for r in packages}
+        for call in re.findall(r"^\s*(?:if\s+)?(?:sys_install|Install-SysPkg)"
+                               r"((?:[ \t]+[\w-]+)+)", text, re.M):
+            for n in call.split():
+                if n not in names:
+                    print(f"{where}: installs {n}, which is no record of "
+                          f"packages.tsv")
+                    ok = False
         if block is None:
             print(f"{where}: no block of helpers")
             ok = False
