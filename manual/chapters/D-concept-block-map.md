@@ -366,10 +366,13 @@ the constraint, and the `Objective` is $\min \sum_{v,d} c_{v,d}\,
 y_{v,d} + \sum_{k \in S} w_k (1 - b_k)$, $S$ being the active soft
 constraints, written as the coefficient $-w_k$ of $b_k$ (0 if $k$ is
 inactive or hard) and the constant $\sum_{k \in S} w_k$; $H_k$ is relaxed
-unless $k$ is active and soft, and a constraint that turns soft, or is
-added, after the abstract representation gets its $b_k$, $H_k$ and
-abstract `Constraint` in dynamic groups, which `chg_weights()`,
-`chg_active()` and `add_constraints()` keep in step (since SMS++ 0.9.0).
+unless $k$ is active and soft. After the generation, a constraint that
+turns soft, or is added soft, gets its $b_k$ and $H_k$ in the dynamic
+groups `b+` and `half+`, in the order it comes, and keeps them when it is
+hard again; a constraint added after the generation gets its abstract
+`Constraint` in the dynamic group of its kind; `chg_weights()`,
+`chg_active()` and `add_constraints()` keep them in step (since SMS++
+0.9.0).
 The current domains are the source of
 truth, and the boxes, the fixings and the relaxations are their abstract
 view, which hides values of a domain $B_v \supseteq D_v$ beneath it (since
@@ -421,13 +424,19 @@ groups are the slots, for instance, the rows of the father tie the two
 copies of each crossing, one row per letter of the alphabet. The copy of a
 `CSPBlock` is its R3 `Block` (since SMS++ 0.9.0): `get_R3_Block()` with no
 `Configuration` gives a `CSPBlock` with the same physical representation,
-the same structure and the indicators if the original has them, and it
-generates its abstract representation with each part in the group and in
-the position it has in the original (dynamic groups included), so that the
-`Solution`s are mapped by position; `map_forward_Modification()` replays
-each `CSPBlockMod` on the copy with the current data of the original, a
-value being found by its variable and itself even when the replay comes
-late, after an add of values that shifts the slots, so
+the same structure and the indicators if the original has them. If the
+original has generated its abstract representation, the copy generates
+its own with each part in the group and in the position that the original
+has when the copy generates, the dynamic groups included;
+`map_forward_Modification()` replays each `CSPBlockMod` on the copy with
+the current data of the original, a value being found by its variable and
+itself even when the replay comes late, after an add of values that
+shifts the slots, and after the replay the copy takes the $b_k$ and the
+$H_k$ of the dynamic groups of the original that it misses, in their
+order, those of the constraints hard again included. Hence, once both
+have generated, their abstract `Variable`s and `Constraint`s correspond
+group by group and position by position, and a `Solution` of one is one
+of the other, so
 that `LagrangianDualSolver` with `int_LDSlv_iBCopy` 1 works on copies of
 the sub-`CSPBlock`s and `BranchAndXSolver` explores in parallel. The
 annotations of the search in the solve item of FlatZinc (e.g.,
