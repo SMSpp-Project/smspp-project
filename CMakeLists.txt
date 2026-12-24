@@ -464,6 +464,37 @@ if (BUILD_BDMinQuadSolver)
     set(SMSPP_REQUIRED ON)
 endif ()
 
+# The modules that fetch PBeFS (BranchAndXSolver, PlanningBlock, UCBlock)
+# share one copy of it, the one of the first that is added, so that the
+# commit that each of the others pins in its cmake/PBeFS.cmake would be
+# ignored: they have to pin the same one, unless a source tree is given
+if (NOT FETCHCONTENT_SOURCE_DIR_PBEFS)
+    set(_smspp_pbefs_pins "")
+    foreach (_m BranchAndXSolver PlanningBlock UCBlock)
+        set(_f "${CMAKE_CURRENT_SOURCE_DIR}/${_m}/cmake/PBeFS.cmake")
+        if (BUILD_${_m} AND EXISTS "${_f}")
+            file(STRINGS "${_f}" _pin REGEX "^set\\([A-Z]+_PBEFS_COMMIT ")
+            string(REGEX MATCH "[0-9a-f]+$" _pin "${_pin}")
+            list(APPEND _smspp_pbefs_pins "${_m} ${_pin}")
+            list(APPEND _smspp_pbefs_commits "${_pin}")
+        endif ()
+    endforeach ()
+    list(REMOVE_DUPLICATES _smspp_pbefs_commits)
+    list(LENGTH _smspp_pbefs_commits _n)
+    if (_n GREATER 1)
+        string(REPLACE ";" ", " _smspp_pbefs_pins "${_smspp_pbefs_pins}")
+        message(FATAL_ERROR "the modules pin different commits of PBeFS "
+                "(${_smspp_pbefs_pins}), of which only the first would be "
+                "used: pin the same one, or give "
+                "FETCHCONTENT_SOURCE_DIR_PBEFS")
+    endif ()
+    unset(_smspp_pbefs_pins)
+    unset(_smspp_pbefs_commits)
+    unset(_n)
+    unset(_pin)
+    unset(_f)
+endif ()
+
 # ----- Tools --------------------------------------------------------------- #
 if (BUILD_tools)
     init_submodule(tools)

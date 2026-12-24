@@ -124,7 +124,9 @@ functionality is not needed:
   commit that all three pin in their `cmake/PBeFS.cmake` and ADS at the
   commit that this PBeFS pins in turn, and, as for
   FastFlow, the CMake build downloads them at configuration time when no
-  local copy is given, and links neither.
+  local copy is given, and links neither; since the three share one copy,
+  the CMake build of the umbrella stops if their pins differ, unless
+  `FETCHCONTENT_SOURCE_DIR_PBEFS` gives the source tree.
 
 For a first installation, the project provides two scripts that fetch
 and install the dependencies in default locations, and then build and

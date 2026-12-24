@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the CMake build stops when `BranchAndXSolver`, `PlanningBlock` and
+  `UCBlock` pin different commits of PBeFS in their `cmake/PBeFS.cmake`,
+  since they share the copy of the first one added and the pins of the
+  others would be ignored, unless `FETCHCONTENT_SOURCE_DIR_PBEFS` is given
+
 - `.github/workflows/translate.yml`, the translation of a suite of
   downward-benchmarks into the tasks of the package `planning-sas` of
   `PlanningBlock` on GitHub Actions, as its job `translate` of GitLab does,
