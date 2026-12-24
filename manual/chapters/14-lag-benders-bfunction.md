@@ -88,7 +88,10 @@ that of the inner `:Solver`. Hence, it gives the inner `:Solver` a cutoff $c$
 as $( c - y b ) /
 W$, anew at each `compute()` since $y b$ changes with $y$ (since SMS++ 0.9.0;
 before, as $c / W$), and the absolute accuracy divided by $W$; the inner
-`:Solver` gets none of them when $W$ is not positive. The estimate of the
+`:Solver` gets none of them when $W$ is zero. A NaN cutoff or accuracy means
+"not given", and given after a value it gives the inner `:Solver` back no
+cutoff and no absolute accuracy (since SMS++ 0.9.0; before, the inner
+`:Solver` kept the old ones). The estimate of the
 value of `set_value_estimate()` ([§6.4](06-solver.md#sec-6-4)) goes the same
 way to the inner `:Solver` of both, and of `InvestmentFunction`, at once and
 for its next `compute()` only (since SMS++ 0.9.0): the `Function` keeps
@@ -105,7 +108,10 @@ the `Objective` of the `Block` of $(B)$ that defines it, divided by the
 weight with which that `Objective` enters the value, and hence the Lagrangian
 term enters with no weight. With 0, all of it goes into the `Objective` of
 $(B)$, and those of the sub-`Block`s, which are then left untouched, may be
-of any kind. A change of the weights inside $(B)$ reaches the hybrid as a
+of any kind. The parameter can be changed at any time: the `Objective`s of
+$(B)$ are first given back their original costs, and the function, and with
+it the global pool, stay the same (since SMS++ 0.9.0; before, a change after
+a `compute()` took the Lagrangian costs as the original ones). A change of the weights inside $(B)$ reaches the hybrid as a
 `BlockWeightMod`, which a `LagBFunction` turns into new Lagrangian costs and
 an `AlphaChanged` `LagBFunctionMod`.
 
@@ -173,7 +179,7 @@ When $X$ is unbounded, $\varphi(y)$ may be $+\infty$. The inner `:Solver`
 then proves it by a direction $\chi$ of $X$ along which the objective of
 (14.1) grows indefinitely, its `has_var_direction()` returns true, and
 `LagBFunction` turns $\chi$ into a vertical linearization
-([`LagBFunction.cpp:1990-2012`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L1990-2012)).
+([`LagBFunction.cpp:2118-2139`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L2118-2139)).
 For a linear $c$ and $g(x) = b - A x$ (as in
 [§13.2](13-function-family.md#sec-13-2)), $\varphi(y) = +\infty$ wherever
 $c \chi > y (A \chi)$, hence $c \chi \le y (A \chi)$ holds on the domain of
@@ -232,7 +238,15 @@ same way.
 
 The other parameters of `LagBFunction`
 ([`LagBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h),
-`set_par()`) concern the solutions of $(B)$ and the Lagrangian costs. With
+`set_par()`) concern the solutions of $(B)$ and the Lagrangian costs, and
+the parameters of the inner `:Solver` can be given to the `LagBFunction` as
+well, by name or by index (shifted past its own, `int_par_is()` and the
+like). These are kept and given to the inner `:Solver` by `compute()`: all
+of them to a new one (another `intInnrSlvr`, a new `BlockSolverConfig`), and
+only those that have changed to the same one, while `get_*_par()` read the
+value given until it is passed (since SMS++ 0.9.0; before, a new inner
+`:Solver` got only those given after it, and those given by index when
+there was no inner `:Solver` were lost). With
 `intNoSol` 1 the solutions of $(B)$ are neither stored nor used, which is
 meant for a `Block` that cannot produce them. However, since then no
 linearization can be updated, almost any change of $(B)$ issues a
@@ -916,7 +930,7 @@ minimization), weighted as in
 [§14.1](14-lag-benders-bfunction.md#sec-14-1) and plus the constant of the
 Lagrangian term, and therefore it is valid only as far as the bound of the
 inner `:Solver` is
-([`LagBFunction.h:2041-2097`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2048-2111)).
+([`LagBFunction.h:2125-2188`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2125-2188)).
 
 ## 14.5 Idioms {#sec-14-5}
 
