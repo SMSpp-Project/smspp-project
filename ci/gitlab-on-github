@@ -870,6 +870,19 @@ def script_lines(x):
 
 PRELUDE = r"""
 (set -o pipefail) 2>/dev/null && set -o pipefail
+# a job tried again (retry) runs again only the tests that failed, in the
+# same build, e.g., those refused by the licence of Gurobi
+if [ -n "$GL_RERUN_FAILED" ]; then
+  ctest() {
+    d=.; p=
+    for a in "$@"; do [ "$p" = --test-dir ] && d=$a; p=$a; done
+    if [ -s "$d/Testing/Temporary/LastTestsFailed.log" ]; then
+      command ctest "$@" --rerun-failed
+    else
+      command ctest "$@"
+    fi
+  }
+fi
 if [ -n "$BASH_VERSION" ] && [ -z "$SMSPP_DEPLOY_KEY" ]; then
   eval 'ssh-add() { :; }'
 fi
@@ -963,7 +976,8 @@ def cmd_run(name):
     for t in range(tries):
         if t:
             log("again, attempt %d of %d" % (t + 1, tries))
-        rc = subprocess.run(base + [img, "sh", "-c",
+        run = base + (["-e", "GL_RERUN_FAILED=1"] if t else [])
+        rc = subprocess.run(run + [img, "sh", "-c",
                                     shell % (("/gl/script.sh",) * 2)]
                             ).returncode
         if rc == 0:
