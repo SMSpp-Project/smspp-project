@@ -697,6 +697,12 @@ jobs:
       run:
         shell: C:\msys64\usr\bin\bash.exe --login -eo pipefail {0}
     steps:
+      # the files with the ends of line of Unix, as the git of MSYS2 checks
+      # them out: the streams of MinGW in text mode miscount the positions
+      # of the files with those of Windows, which the git of the runner gives
+      - name: the ends of line of Unix
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -722,8 +728,8 @@ jobs:
           grep -qx 'CMAKE_GENERATOR:INTERNAL=Ninja' build/CMakeCache.txt
           grep -q '^CMAKE_CXX_COMPILER:[A-Z]*=.*/msys64/.*${{ matrix.cxx }}' \
                build/CMakeCache.txt
-          if grep -qi vcpkg build/CMakeCache.txt || [ -d build/vcpkg_installed ]
-          then
+          if grep -qi vcpkg build/CMakeCache.txt ||
+             [ -d build/vcpkg_installed ]; then
             echo "configured with vcpkg"
             exit 1
           fi

@@ -35,7 +35,15 @@ libClarabelBSCDIR = $(subst $\",,$(Clarabel_ROOT))
 
 libClarabelINC = $(call SMSppSYSINC,$(libClarabelBSCDIR)/include)
 
+# the system libraries that the library of Rust needs, which its DLL on
+# Windows (by its import library) already links
+ifeq ($(OS),Windows_NT)
+libClarabelSYS =
+else
+libClarabelSYS = -lpthread -ldl -lm
+endif
+
 libClarabelLIB = -L"$(libClarabelBSCDIR)/lib" \
-	-Wl,-rpath,"$(libClarabelBSCDIR)/lib" -lclarabel_c -lpthread -ldl -lm
+	-Wl,-rpath,"$(libClarabelBSCDIR)/lib" -lclarabel_c $(libClarabelSYS)
 
 ###################### End of makefile-libClarabel ###########################

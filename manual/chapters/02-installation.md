@@ -200,7 +200,11 @@ Windows, which the installers in PowerShell of their modules install, and
 `extlib/makefile-default-paths-mingw` gives their places to CMake and to
 the makefiles. CPLEX, Torch (whose library is built by MSVC), PIPS-IPM++,
 HPIPM, PERMON, StOpt (hence `SDDPBlock`), Fast Downward, CaDiCaL, MiniSat,
-LIBSVM and LIBLINEAR are not installed there.
+LIBSVM and LIBLINEAR are not installed there. The sources are to be
+checked out with the ends of line of Unix (as the git of MSYS2 does, or
+the one of Windows with `core.autocrlf` at `false`), since the streams of
+MinGW in text mode miscount the positions in the files of configuration
+with those of Windows.
 When run again, the scripts install anew a dependency whose installed
 version differs from the one they require, and leave the others as they
 are. No version is written in a script (since SMS++ 0.9.0): what the
