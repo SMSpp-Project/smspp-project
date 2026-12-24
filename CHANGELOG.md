@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `.github/workflows/translate.yml`, the translation of a suite of
+  downward-benchmarks into the tasks of the package `planning-sas` of
+  `PlanningBlock` on GitHub Actions, as its job `translate` of GitLab does,
+  the manifests (with the axioms and the conditional effects of each task)
+  as the artifacts of the run
+
 - `--toolchain` (`-toolchain`), the toolchain of `toolchains.tsv` with
   which `INSTALL.sh` and `INSTALL.ps1` build (by default the first of the
   system, or the one of `SMSPP_TOOLCHAIN`, or the one chosen from a menu on
