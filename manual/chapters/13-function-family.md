@@ -547,8 +547,13 @@ following concrete leaf classes.
   `dblUpCutOff` and `dblLwCutOff`, which are not, and for `dblMaxTime` and the
   absolute accuracies `dblAbsAcc`, `dblAAccLin` and `dblAAccMlt`, which the
   group keeps and shares out among them, and which `get_dbl_par()` returns as
-  they were given to the group (since SMS++ 0.9.0). `BundleSolver`
-  uses it to put several components of its function into one.
+  they were given to the group (since SMS++ 0.9.0). The share of a member is
+  proportional to the absolute value of its last evaluation, raised to at
+  least $1 / (10 |J|)$ before the shares are normalized, or the same for all
+  with `set_equal_shares()` (since SMS++ 0.9.0) and until each member has a
+  finite value. `BundleSolver` uses it to put several components of its
+  function into one, giving each group the tightest absolute accuracies of
+  its members ([§19.3](19-nondifferentiable.md#sec-19-3)).
 
 That the sum of linearizations is a linearization of the sum is the
 following elementary fact, stated for the convex case (the concave one

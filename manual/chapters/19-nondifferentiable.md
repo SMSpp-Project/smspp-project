@@ -1010,7 +1010,24 @@ row is discarded. A later new row of the same iteration may find no row to
 free (e.g., when all the rows of the bundle have entered it in the
 iteration); it is then discarded, together with the further rows that the
 oracle has for the component in the iteration, and the method goes on, since
-`compute()` stops with `kError` only if this happens to the first one. The
+`compute()` stops with `kError` only if this happens to the first one.
+The parameter `intVrtMng` (since SMS++ 0.9.0) says how the vertical rows
+are treated: with 0, the default, as described above; with 1 they are never
+removed for their age, under any stabilization (as under the trust region
+anyway), but they may still be freed and aggregated when the bundle is full;
+with 2 they are never removed, freed nor aggregated, i.e., they stay in the
+bundle as long as their component, and a full bundle with no diagonal row
+to free ends `compute()` with `kError`. A vertical row that leaves the
+bundle may well be generated again later, the oracle having no memory of
+it, and a bundle full of vertical rows leaves no room for the diagonal ones
+that make the model; `intVrtMng` 2 shows whether either happens. With
+`intLogVerb` $\geq 1$ the summary of a `compute()` that has met a vertical
+row or a full bundle says (since SMS++ 0.9.0) how many vertical rows have
+been generated, how many of them again after leaving the bundle, how many
+have been removed for age, freed and aggregated, the largest share of the
+slots they have held, how often a bundle has been full and in how many
+components, and the longest run of NSs with the vertical rows among the
+rows it has generated; `get_vertical_stats()` returns the same counts. The
 aggregate given back to the component is the combination of
 its diagonal rows divided by their mass, i.e., by $\lambda - \gamma_k$ up to
 the accuracy of the `:Solver` of the MP, or, when these have no mass, that of
@@ -1073,7 +1090,11 @@ group at least as large as each of its rows. With
 `dblCmpAggr` $= \xi \in (0, 1]$, the $K_H$ hard components are summed into $G
 = \min \{ K_H , [1 / \xi] \}$ groups, with $G \ge 1$ and $1 / \xi$ rounded to
 the nearest integer (halves upwards), as equal in size as the rounding allows,
-each a `C05SumFunction` ([§13.5](13-function-family.md#sec-13-5)); thus, $\xi$
+each a `C05SumFunction` ([§13.5](13-function-family.md#sec-13-5)), which
+receives the tightest of the absolute accuracies (`dblAbsAcc`, `dblAAccLin`,
+`dblAAccMlt`) of its members, the last one at most $10^{-7}$ as for a
+single component (since SMS++ 0.9.0; before, the groups kept the default
+accuracies of `C05SumFunction`); thus, $\xi$
 is about the fraction of the hard components in a group, any $\xi \le 1 / (K_H
 - 1/2)$ giving $G = K_H$, i.e., the disaggregate model, and any $\xi > 2/3$
 giving $G = 1$. This gives a smaller MP and a coarser model (i.e., typically
@@ -1082,8 +1103,11 @@ are assigned to the groups at random (with the seed `intCmpAggrSeed`, 42 by
 default), and with 1 by the norm of their linearization at the starting point,
 so as to group components of similar scale. With 2 and 3 they are grouped by
 their sets of active variables, so that the components of a group share
-as many or as few variables as possible. The grouping is done once, when the
-`Block` is set. A group asked for more than one row per evaluation queries
+as many or as few variables as possible. These are bits 0 and 1 of
+`intCmpAggrRule`; bit 2 (+4, since SMS++ 0.9.0) has the absolute accuracies
+of each group shared among its members in equal parts instead of in
+proportion to their values (`C05SumFunction::set_equal_shares()`). The
+grouping is done once, when the `Block` is set. A group asked for more than one row per evaluation queries
 each member for one more linearization, and its next row is the sum of the
 new row of each member that has one and of the current row of the others;
 when no member has anything new, each further row is the sum of one
@@ -1302,8 +1326,9 @@ to the domain, by the same rule.
 | `dblMinNrEvls` | 0 | components evaluated before the SS/NS tests |
 | `dblIncrCost` | 0 | ratio of the costs of the remaining evaluations and of a MP below which they are done anyway |
 | `dblIncrPred`, `intIncrOrder` | 0, 0 | deferral of a NS on the predicted model error (always, under the pure level stabilization, while the SS is possible), order of the evaluations (since SMS++ 0.9.0) |
+| `intVrtMng` | 0 | vertical rows: 0 as the diagonal ones, 1 never removed for age, 2 never removed, freed nor aggregated (since SMS++ 0.9.0) |
 | `dblCmpAggr` | 0 | aggregation of the hard components |
-| `intCmpAggrSeed`, `intCmpAggrRule` | 42, 0 | seed and rule (0 random) of the assignment to the groups |
+| `intCmpAggrSeed`, `intCmpAggrRule` | 42, 0 | seed and rule (0 random) of the assignment to the groups, bit 2 equal shares of the accuracies (since SMS++ 0.9.0) |
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |
 | `dblIntRad`, `dblIntFeasTol` | 0.1, 0 | growth of the trust region with integer `Variable`s, integrality tolerance of the MP |
 | `intMaxThread`, `intParFrm` | 1, 0 | threads and order of consumption of `ParallelBundleSolver` ([§19.4](19-nondifferentiable.md#sec-19-4)) |
