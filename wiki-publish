@@ -11,8 +11,9 @@
 # has not, i.e., if its pages are not those of docs/wiki at the commit it was #
 # last published from (or, before the first publication, at the commit that   #
 # moved the pages into docs/wiki): a page edited from the browser would be    #
-# lost, and has to be copied into docs/wiki first. The Wiki tab of the        #
-# GitHub mirror follows within the hour [see .github/workflows/wiki-sync.yml] #
+# lost, and has to be copied into docs/wiki first, by a commit whose message  #
+# ends with "Wiki-copied: <commit of the wiki>". The Wiki tab of the GitHub   #
+# mirror follows within the hour [see .github/workflows/wiki-sync.yml]        #
 #                                                                             #
 # Prerequisites:                                                              #
 #   - git, with a clone of the umbrella that has the history of docs/wiki     #
@@ -42,7 +43,7 @@ dry=0
 case "${1:-}" in
   --dry-run) dry=1 ;;
   "") ;;
-  -h|--help) sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//; s/ *#$//'; exit 0 ;;
+  -h|--help) sed -n '3,31p' "$0" | sed 's/^# \{0,1\}//; s/ *#$//'; exit 0 ;;
   *) echo "unknown argument: $1" >&2; exit 1 ;;
 esac
 
@@ -67,10 +68,15 @@ git cat-file -e "$base^{commit}" 2> /dev/null || {
 # the pages of the wiki, against docs/wiki at that commit
 mkdir "$tmp/base"
 git archive "$base" "$SRC" | tar -x -C "$tmp/base"
-if ! diff -r -q -x .git "$tmp/base/$SRC" "$tmp/wiki" > "$tmp/drift"; then
+# or a change copied into docs/wiki by a commit that says so
+wiki=$(git -C "$tmp/wiki" rev-parse HEAD)
+copied=$(git log --format=%B "$base..HEAD" -- "$SRC")
+if ! diff -r -q -x .git "$tmp/base/$SRC" "$tmp/wiki" > "$tmp/drift" &&
+   ! grep -q "^Wiki-copied: $wiki\$" <<< "$copied"; then
   echo "the wiki was changed outside $SRC since $base:" >&2
   sed 's/^/  /' "$tmp/drift" >&2
-  echo "copy those changes into $SRC, then publish again" >&2
+  echo "copy those changes into $SRC by a commit whose message ends with" >&2
+  echo "the line \"Wiki-copied: $wiki\", then publish again" >&2
   exit 1
 fi
 

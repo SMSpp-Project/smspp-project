@@ -168,8 +168,13 @@ manual/
     R1-mcf.md … R5-cfl-benders.md
     A-writing-block.md  B-writing-solver.md  C-writing-modification.md
     D-concept-block-map.md            # Appendix D (concept→Block table)
-    E-installing.md                   # Appendix E, docs/wiki/Installing-SMS++.md
+    E-installing.md                   # Appendix E, the pages of install/
     Y-glossary.md  Z-bibliography.md   # back matter
+  install/              # the installation guide, whose checked blocks the
+                        # CI runs [see ci/guide-check], and the dependencies
+                        # one by one: both in appendix E
+  guides/               # pages of the web site only: getting started,
+                        # Python, configuration, vcpkg, troubleshooting
   figures/              # .svg (web) + .pdf (LaTeX) for each figure,
                         # -dark.svg its dark variant (make dark,
                         # not committed)
@@ -177,7 +182,7 @@ manual/
     Function-doxy, block-lifecycle         # TikZ, .tex
   build/
     Makefile  pandoc.yaml  preamble.tex  mkdocs.yml
-    include-wiki.lua  figure-ext.lua  source-links.lua  break-code.lua
+    include.lua  figure-ext.lua  source-links.lua  break-code.lua
     katex-init.js
     hooks.py  extra.css  code-break.js  text-size.js  svg-dark.py  fonts/
 ```
@@ -222,12 +227,15 @@ cause):
   `breaklines` so code wraps), and a block of
   `\DeclareUnicodeCharacter` mappings (≤ ≥ ∞ ∈ → − … ●) so **pdflatex**
   can typeset those glyphs that appear in inline code / ASCII art.
-- `include-wiki.lua` (PDF) and `hooks.py` (MkDocs) — put the page
-  `docs/wiki/Installing-SMS++.md` of the umbrella in appendix E, in place
-  of its line `<!-- include: ... -->`, with its headings numbered E.1,
-  E.2, ... and given the ids `E-<anchor of GitLab>`, so that the
-  installation guide is written once, in `docs/wiki`, and is changed
-  there and never in the manual.
+- `include.lua` (PDF) and `hooks.py` (MkDocs) — put the pages of
+  `install/` in appendix E, in place of its lines
+  `<!-- include: ... -->`, with their headings numbered E.1, E.2, ...
+  and given the ids `E-<anchor of GitLab>`, and send a link to them to
+  the appendix; in the PDF, a link to a page of `guides/` goes to the web
+  site of the version `SMSPP_DOCS_VERSION` (`latest` by default, the
+  version at a release). The pages of `install/` and `guides/` are
+  written as on GitLab, with links between the files, and are changed
+  there and never in the chapters.
 - `crossref-link.lua` — for the PDF build only, rewrites inter-file
   cross-reference links `…<file>.md#anchor` to intra-document `#anchor`
   so Pandoc resolves them as internal hyperlinks (see §2 and §10.2).

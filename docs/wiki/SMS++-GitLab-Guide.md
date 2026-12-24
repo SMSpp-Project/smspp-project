@@ -29,15 +29,19 @@ ready-made, with the `-DBUILD_*` flags line as the only per-module bit (see
 
 The umbrella `.gitlab-ci.yml` adds these project-level jobs:
 
-- **pages** — builds the Doxygen [API reference](https://smspp.gitlab.io/smspp-project)
-  and the MkDocs [User Manual](https://smspp.gitlab.io/smspp-project/manual/) and
-  publishes them to GitLab Pages (manual trigger);
+- **pages** — builds the Doxygen [API reference](https://smspp.gitlab.io/smspp-project/latest/),
+  the MkDocs [User Manual](https://smspp.gitlab.io/smspp-project/latest/manual/)
+  and the Sphinx reference of a version, into `/latest/` on `develop` (on each
+  push that changes `manual/`, by hand otherwise) and into `/<version>/` on a
+  tag, and publishes them to GitLab Pages with those of the other versions,
+  which the generic package `smspp-docs` keeps (`ci/docs-versions`); an old
+  address without the version goes to `/latest/`;
 - **wiki** — publishes the pages of `docs/wiki` to the wiki of the project on
   each push to `develop` that changes them, with the token of the
   `WIKI_PUSH_TOKEN` variable, and stops if the wiki holds a change that
   `docs/wiki` has not (a page edited from the browser);
 - **wiki-check** — `ci/guide-check check`: the options of the installation
-  scripts against the table of [Installing SMS++](Installing-SMS++), the
+  scripts against the table of [Installing SMS++](https://smspp.gitlab.io/smspp-project/latest/manual/chapters/E-installing.html), the
   command blocks that the CI runs, and the links between the pages;
 - **release_job** — on tags, assembles a source archive of the whole project
   (submodules included) and publishes a GitLab Release, using `glab` and the
@@ -54,7 +58,7 @@ The umbrella `.gitlab-ci.yml` adds these project-level jobs:
   `vcpkg-registry`, and in a pipeline run with the variable `PACKAGING` set
   to `1` (Build > Pipelines > Run pipeline, or a schedule); the details are
   in the `README.md` of `packaging/`. The jobs of Spack and Conan install
-  by the commands of their sections of [Installing SMS++](Installing-SMS++),
+  by the commands of their sections of [Installing SMS++](https://smspp.gitlab.io/smspp-project/latest/manual/chapters/E-installing.html),
   as `ci/guide-check script` writes them.
 
 ## Mirroring to GitHub
@@ -81,8 +85,19 @@ published, `gh workflow run "Wiki sync" -R SMSpp-Project/smspp-project`
 copies it at once.
 
 The workflow `Platforms` of the GitHub umbrella runs the commands of
-[Installing SMS++](Installing-SMS++) for `INSTALL.sh`, `INSTALL.ps1`, the
+[Installing SMS++](https://smspp.gitlab.io/smspp-project/latest/manual/chapters/E-installing.html) for `INSTALL.sh`, `INSTALL.ps1`, the
 PPA, conda-forge and Homebrew, and `ci/guide-check check`, every night.
+
+When the group variable `CI_ON_GITHUB` is `1`, GitLab creates no pipeline
+(`ci/workflow.yml`, which `ci/changelog.yml` brings into every module, and
+the `workflow` of the umbrella) and the CI runs only on GitHub: every job
+of `ci.yml` in the modules and of `Platforms`, `Batteries` and `Docker
+image` in the umbrella calls the action `.github/actions/gitlab-status` of
+the umbrella as its first and its last step, which posts on the same commit
+of GitLab a status named after the workflow and the job, running and then
+success, failed or canceled, linked to the run. It reads the organization
+secret `GITLAB_STATUS_TOKEN`, a GitLab token with the `api` scope and at
+least the Developer role on the projects, and posts nothing without it.
 
 ## CI/CD variables
 
@@ -91,6 +106,7 @@ PPA, conda-forge and Homebrew, and `ci/guide-check check`, every night.
 | `SMSPP_DEPLOY_KEY`            | group   | cloning the umbrella in module builds |
 | `ANTONIO_PERSONAL_ACCESS_TOKEN` | group | `release_job` (GitLab releases via `glab`) |
 | `PACKAGING`                   | pipeline | set to `1` when running a pipeline by hand, it runs the `packaging:*` jobs |
+| `CI_ON_GITHUB`                | group   | set to `1`, no pipeline runs on GitLab and the jobs of GitHub post their state on the commits; a pipeline run by hand with it at `0` runs anyway |
 | `WIKI_PUSH_TOKEN`             | project | `wiki` (a token with `write_repository` that pushes to the wiki) |
 
 > **Note:** SMS++ support for GitLab CI/CD has historically been uneven across

@@ -82,11 +82,12 @@ installers-plan:
   script:
     - ci/installers-plan
 
-# The pages of docs/wiki against the umbrella [see ci/guide-check]: the
-# options of INSTALL.sh and INSTALL.ps1 against the table of the installation
-# guide, the files and the syntax of its checked blocks, which the jobs
-# packaging:* below and the workflow Platforms of the GitHub mirror run, and
-# the links between the pages and to their sections. It takes seconds.
+# The pages of docs/wiki, manual/install and manual/guides against the
+# umbrella [see ci/guide-check]: the options of INSTALL.sh and INSTALL.ps1
+# against the table of the installation guide, the files and the syntax of
+# its checked blocks, which the jobs packaging:* below and the workflow
+# Platforms of the GitHub mirror run, and the links between the pages and to
+# their sections. It takes seconds.
 wiki-check:
   stage: check
   image: alpine
@@ -605,7 +606,7 @@ integration:rest:
         - CMakeLists.txt
         - vcpkg-registry
         - .gitlab-ci.yml
-        - docs/wiki/Installing-SMS++.md
+        - manual/install/Installing-SMS++.md
         - ci/guide-check
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop"
       changes: *packaging-changes
@@ -979,17 +980,22 @@ wiki:
   script:
     - bash wiki-publish
 
+# The documentation of a version (the API reference, the User Manual and the
+# Sphinx reference) built into public/<version>, latest on develop and the
+# tag on a tag, and published with those of the other versions, which the
+# generic package smspp-docs keeps [see ci/docs-versions]: a version is
+# built once, and the old addresses, which had no version, go to latest/.
 pages:
   stage: deploy
   variables:
     GIT_DEPTH: 0                       # the tags, for the version of Sphinx
   script:
+    - V=${CI_COMMIT_TAG:-latest}
     - git submodule sync --recursive
     - git submodule update --init --recursive
-    - if [ "$CI_COMMIT_BRANCH" == "master" ]; then git submodule foreach --recursive "git checkout master || git checkout main"; fi
     - if [ "$CI_COMMIT_BRANCH" == "develop" ]; then git submodule foreach --recursive "git checkout develop || git checkout master || git checkout main"; fi
-    - apk add --no-cache python3 py3-pip
-    # --- Doxygen site served at /smspp-project/ ---
+    - apk add --no-cache python3 py3-pip curl tar
+    # --- Doxygen site served at /smspp-project/<version>/ ---
     # a first run writes the XML alone, from which sphinx/apiref.py (called
     # by pages.py) writes the pages of the Sphinx reference and the groups
     # of the Topics in doxygen/modules.dox, with the filters that put the
@@ -1007,16 +1013,17 @@ pages:
     - test "$(grep -c 'textContent = escapeHtml' doc/html/navtree.js)" = 0
     # the overloads in the outline with the types of their parameters
     - cat doxygen/outline-overloads.js >> doc/html/navtree.js
-    - mv doc/html/ public/
-    # --- User Manual (MkDocs) served at /smspp-project/manual/ ---
+    - mkdir public && mv doc/html/ "public/$V"
+    # --- User Manual (MkDocs) served at /smspp-project/<version>/manual/ ---
     - pip install --no-cache-dir --break-system-packages mkdocs-material
                   mkdocs-glightbox
     # the dark variant of each figure [see manual/build/svg-dark.py]
     - for f in manual/figures/*.svg; do case "$f" in *-dark.svg) ;;
         *) python3 manual/build/svg-dark.py "$f" "${f%.svg}-dark.svg";;
       esac; done
-    - mkdocs build -f manual/build/mkdocs.yml -d "$CI_PROJECT_DIR/public/manual"
-    # --- Sphinx site served at /smspp-project/sphinx/ ---
+    - mkdocs build -f manual/build/mkdocs.yml
+                   -d "$CI_PROJECT_DIR/public/$V/manual"
+    # --- Sphinx site served at /smspp-project/<version>/sphinx/ ---
     # the same reference, read by Breathe from the XML that the Doxyfile
     # writes into doc/xml in the tree of pages that sphinx/apiref.py writes,
     # with the pages from the Markdown files
@@ -1024,18 +1031,20 @@ pages:
                   -r sphinx/requirements.txt
     # the doctrees of Sphinx stay out of the site
     - sphinx-build -b html -d doc/doctrees sphinx
-                   "$CI_PROJECT_DIR/public/sphinx"
+                   "$CI_PROJECT_DIR/public/$V/sphinx"
+    # --- the other versions, the index and the redirects ---
+    - ci/docs-versions "$V"
   artifacts:
     paths:
       - public
-  # the site is published from develop (or master) only: by itself when a
-  # push changes the User Manual, by hand otherwise
+  # latest is published from develop, by itself when a push changes the User
+  # Manual and by hand otherwise, and each version from its tag
   rules:
+    - if: $CI_COMMIT_TAG
     - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
       changes:
         - manual/**/*
-        - docs/wiki/Installing-SMS++.md
-    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"
+    - if: $CI_COMMIT_BRANCH == "develop"
       when: manual
 
 release_job:

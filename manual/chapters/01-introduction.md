@@ -252,8 +252,8 @@ Part I (Chapters [1](01-introduction.md#ch-1) to
 [3](03-mental-model.md#ch-3)) gives what is needed before the
 concepts: besides this introduction, it comprises [Chapter
 2](02-installation.md#ch-2), which covers the installation and the
-first build only briefly, since the Wiki is their authoritative
-source (cf. [§1.5](01-introduction.md#sec-1-5)). [Chapter
+first build only briefly, since the installation guide is
+[Appendix E](E-installing.md#app-E) (cf. [§1.5](01-introduction.md#sec-1-5)). [Chapter
 3](03-mental-model.md#ch-3) then gives the *mental model* of the
 framework, i.e., `Block` and `Solver`, the two representations, the
 lifecycle of a `Block` and the three running examples. A reader of
@@ -318,16 +318,22 @@ and it gives the Doxygen page of each class where the class is
 introduced.
 
 The SMS++ Wiki, at
-<https://gitlab.com/smspp/smspp-project/-/wikis/home>, is the
-authoritative source of the instructions to install, build, customize
-and troubleshoot the framework. It describes how to fetch the umbrella
-project and its submodules, how to configure CMake, how to enable the
-optional interfaces to external solvers, and how to deal with the
-issues of each platform. [Chapter 2](02-installation.md#ch-2) gives an
-overview of the build system, and refers to the Wiki for the details,
-whose installation guide is also
-[Appendix E](E-installing.md#app-E) of this manual, made from the same
-file (since SMS++ 0.9.0).
+<https://gitlab.com/smspp/smspp-project/-/wikis/home>, holds what does
+not change from one version to the next, i.e., the conventions of the
+development, the process of the merge requests and of the releases, and
+the list of the releases. The instructions to install, build, customize
+and troubleshoot the framework change with it, and are published with
+the documentation of each release at
+`https://smspp.gitlab.io/smspp-project/<version>/` (since SMS++ 0.9.0):
+the installation guide, one section per channel, with the details of
+each dependency for a build by hand, is
+[Appendix E](E-installing.md#app-E) of this manual, while the guides to
+customize the configuration, to troubleshoot the build and to use SMS++
+from Python and with vcpkg are pages of the web site of the manual [see
+[Customize the configuration](../guides/Customize-the-Configuration.md)
+and [Troubleshooting](../guides/Troubleshooting.md)].
+[Chapter 2](02-installation.md#ch-2) gives an overview of the build
+system, and refers to them for the details.
 
 This manual covers the concepts and the idioms of SMS++, i.e., why the
 framework is made the way it is, how the abstractions fit together and
@@ -338,9 +344,8 @@ representative complete uses of the framework.
 The three are kept consistent with the development branch covered
 (cf. [§1.1](01-introduction.md#sec-1-1)), although discrepancies may of
 course survive. When they do, the source code is the ultimate
-authority, the Doxygen reference comes second and this manual third
-(except for the installation, of which the Wiki is the authoritative
-source), and the reader is invited to report the discrepancy as an
+authority, the Doxygen reference comes second and this manual third,
+and the reader is invited to report the discrepancy as an
 issue of the umbrella project.
 
 ## 1.6 A note on style {#sec-1-6}

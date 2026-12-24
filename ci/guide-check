@@ -3,9 +3,10 @@
 ###############################################################################
 #                                guide-check                                  #
 #                                                                             #
-# Keeps the pages of docs/wiki true to the umbrella. A fenced block of a page #
-# that follows a line "<!-- check: <name> -->" is a checked block, which a    #
-# CI job runs as it is written:                                               #
+# Keeps true to the umbrella the pages of docs/wiki, of manual/install and of #
+# manual/guides. A fenced block of a page that follows a line                 #
+# "<!-- check: <name> -->" is a checked block, which a CI job runs as it is   #
+# written:                                                                    #
 #                                                                             #
 #   ci/guide-check list                  the checked blocks, by name          #
 #   ci/guide-check script <name> [--set <key>=<value>] [--replace <a> <b>]    #
@@ -18,7 +19,7 @@
 #                                        job instead of being skipped         #
 #   ci/guide-check check                 what needs no runner: the options of #
 #                                        INSTALL.sh and INSTALL.ps1 against   #
-#                                        the table of Installing-SMS++.md     #
+#                                        the table of the installation guide  #
 #                                        and against packages.tsv, the files  #
 #                                        of the umbrella that the checked     #
 #                                        blocks name, the syntax of those of  #
@@ -38,7 +39,9 @@ import subprocess
 import sys
 
 WIKI = 'docs/wiki'
-GUIDE = os.path.join(WIKI, 'Installing-SMS++.md')
+MANUAL = ['manual/install', 'manual/guides']
+GUIDE = 'manual/install/Installing-SMS++.md'
+SITE = 'https://smspp.gitlab.io/smspp-project/latest/manual/'
 MARK = re.compile(r'^\s*<!--\s*check:\s*([\w-]+)\s*-->\s*$')
 FENCE = re.compile(r'^(\s*)(`{3,}|~{3,})\s*([\w+-]*)')
 LINK = re.compile(r'\]\(([^()\s]+)\)')
@@ -46,7 +49,38 @@ HOLE = re.compile(r'<([a-z][a-z0-9-]*)>')
 
 
 def pages():
-    return sorted(f[:-3] for f in os.listdir(WIKI) if f.endswith('.md'))
+    """the files of the pages: those of the wiki, and those of the manual
+    that are written as on GitLab"""
+    return sorted(os.path.join(d, f) for d in [WIKI] + MANUAL
+                  for f in os.listdir(d) if f.endswith('.md'))
+
+
+def appendix(path):
+    """the ids of the headings of the appendix in the chapter path, with
+    those that it takes from the pages it includes [see
+    manual/build/include.lua]"""
+    text = open(path).read()
+    out = set(re.findall(r'\{#([\w-]+)\}', text))
+    app = re.search(r'\{#app-([A-Z])\}', text)
+    for f in re.findall(r'<!--\s*include:\s*(\S+)\s*-->', text):
+        out |= {f'{app.group(1)}-{a}' for a in anchors(f)}
+    return out
+
+
+def target(page, link):
+    """the file and the anchor of the link of a page, or None for a link
+    out of the umbrella"""
+    if link.startswith(SITE):
+        path, _, anchor = link[len(SITE):].partition('#')
+        return os.path.join('manual', re.sub(r'\.html$', '.md', path)), anchor
+    if re.match(r'^([a-z]+:|/)', link):
+        return None
+    path, _, anchor = link.partition('#')
+    if not path:
+        return page, anchor
+    if page.startswith(WIKI + '/'):  # a page of the wiki, by its name
+        return os.path.join(WIKI, path + '.md'), anchor
+    return os.path.normpath(os.path.join(os.path.dirname(page), path)), anchor
 
 
 def blocks(path):
@@ -179,8 +213,7 @@ def check():
     for o in sorted(win - ps):
         errors.append(f'{GUIDE}: the table has -{o}, INSTALL.ps1 takes not')
     # the checked blocks: syntax, and the files of the umbrella they name
-    for p in pages():
-        path = os.path.join(WIKI, p + '.md')
+    for path in pages():
         for name, (lang, body, line) in blocks(path).items():
             if lang in ('sh', 'bash', 'shell'):
                 r = subprocess.run(['bash', '-n'], input=body, text=True,
@@ -196,10 +229,8 @@ def check():
                 if not os.path.exists(f):
                     errors.append(f'{path}:{line}: {name}: no {f}')
     # the links between the pages, and to their sections
-    names = set(pages())
-    marks = {p: anchors(os.path.join(WIKI, p + '.md')) for p in names}
-    for p in sorted(names):
-        path = os.path.join(WIKI, p + '.md')
+    marks = {}
+    for path in pages():
         fence = None
         for n, line in enumerate(open(path).read().split('\n'), 1):
             f = FENCE.match(line)
@@ -208,16 +239,22 @@ def check():
                 continue
             if fence:
                 continue
-            for target in LINK.findall(line):
-                if re.match(r'^(https?:|mailto:|/|\.\./|tutorial/)', target):
+            for link in LINK.findall(line):
+                t = target(path, link)
+                if t is None:
                     continue
-                page, _, anchor = target.partition('#')
-                page = page or p
-                if page not in names:
-                    errors.append(f'{path}:{n}: no page {page}')
-                elif anchor and anchor not in marks[page]:
+                file, anchor = t
+                if not os.path.exists(file):
+                    errors.append(f'{path}:{n}: no {file}')
+                    continue
+                if not anchor or not file.endswith('.md'):
+                    continue
+                if file not in marks:
+                    marks[file] = appendix(file) if file.startswith(
+                        'manual/chapters/') else anchors(file)
+                if anchor not in marks[file]:
                     errors.append(f'{path}:{n}: no section #{anchor} '
-                                  f'in {page}')
+                                  f'in {file}')
     for e in errors:
         print(e)
     return 1 if errors else 0

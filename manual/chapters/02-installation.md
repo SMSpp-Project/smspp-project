@@ -6,10 +6,10 @@
 
 We are concerned in this chapter with how one obtains SMS++ and builds
 it for the first time, and we keep it deliberately short, since the
-[SMS++ Wiki](https://gitlab.com/smspp/smspp-project/-/wikis/home) is
-the authoritative source of the detailed installation steps. We give
-here an orientation, together with the one idea that a newcomer most
-needs before consulting the Wiki, i.e., that two build systems coexist,
+detailed installation steps are those of the installation guide, i.e.,
+[Appendix E](E-installing.md#app-E). We give here an orientation,
+together with the one idea that a newcomer most needs before consulting
+the guide, i.e., that two build systems coexist,
 each made for a different use. We list the dependencies and the binary
 distributions ([§2.1](02-installation.md#sec-2-1)), and describe the
 umbrella project
@@ -159,11 +159,10 @@ Spack, Nix, the AUR, MSYS2 and xmake; the back-ends of `MILPSolver` that
 each channel carries are listed in
 [`packaging/README.md`](https://gitlab.com/smspp/smspp-project/-/blob/develop/packaging/README.md).
 The build from the source tree, the two scripts with all their options
-and each of these channels are the sections of the installation guide of
-the Wiki, which is [Appendix E](E-installing.md#app-E) of this manual
-(since SMS++ 0.9.0), and the details of each dependency are on the page
-[Building the dependencies](https://gitlab.com/smspp/smspp-project/-/wikis/Building-the-dependencies)
-of the Wiki.
+and each of these channels are the sections of the installation guide,
+i.e., [Appendix E](E-installing.md#app-E) (since SMS++ 0.9.0), which
+ends with the details of each dependency, for a build by hand [see
+[Building the dependencies](../install/Building-the-dependencies.md)].
 No package carries CPLEX, Gurobi or MOSEK, which cannot be
 redistributed. Yet, the recipes of Conan, Spack and Nix can build the
 back-ends against a local installation of each, while any other
@@ -221,9 +220,9 @@ A module that is not checked out is fetched when
 its option is turned on, while the core `SMS++` is always built (also
 in a clone with no other submodule checked out). Unless one is given, the build type is
 `Release`. Several options of the configuration are
-described in the [customization
-page](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration)
-of the Wiki, and we describe two of them here.
+described in the guide
+[Customize the configuration](../guides/Customize-the-Configuration.md),
+and we describe two of them here.
 
 - The umbrella builds each module as a shared library, as set in its
   `CMakeSettings.txt`; a build with static libraries, obtained with
@@ -354,7 +353,8 @@ directly.
 ## 2.5 Troubleshooting {#sec-2-5}
 
 Two failures are common enough to be mentioned here, both covered in
-detail elsewhere in this manual or in the Wiki. First, an error at run
+detail elsewhere in this manual or in the guide
+[Troubleshooting](../guides/Troubleshooting.md). First, an error at run
 time of the form "XXXX not present in YYYY factory", although the
 class is in the source tree, means that no library of the program
 has registered the class. With static libraries this is usually due to
@@ -370,5 +370,5 @@ by default nor in the environment variable `SMSpp_PLUGIN_PATH` (cf.
 the build cannot find is usually due to a wrong `*_ROOT` path, to be
 corrected as described in [§2.3](02-installation.md#sec-2-3).
 
-For anything else, see the
-[SMS++ Wiki](https://gitlab.com/smspp/smspp-project/-/wikis/home).
+For anything else, see the guide
+[Troubleshooting](../guides/Troubleshooting.md).

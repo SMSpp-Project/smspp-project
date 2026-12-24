@@ -49,7 +49,7 @@ resource-path:
   - ../figures
 
 filters:
-  - include-wiki.lua
+  - include.lua
   - figure-ext.lua
   - crossref-link.lua
   - source-links.lua

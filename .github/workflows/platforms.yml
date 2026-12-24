@@ -16,10 +16,10 @@
 # build it by CMake on the packages of MSYS2 and by the makefiles. The        #
 # commercial solvers and SCIP are left out, as are the modules whose          #
 # dependencies a platform does not have. The commands that install SMS++      #
-# are those of the installation guide, docs/wiki/Installing-SMS++.md [see     #
-# ci/guide-check], whose pages are checked, and whose commands for the PPA,   #
-# conda-forge and Homebrew are run as they are written. It runs every night,  #
-# by hand, and on the branches ci/*.                                          #
+# are those of the installation guide, manual/install/Installing-SMS++.md     #
+# [see ci/guide-check], whose pages are checked, and whose commands for the   #
+# PPA, conda-forge and Homebrew are run as they are written. It runs every    #
+# night, by hand, and on the branches ci/*.                                   #
 ###############################################################################
 
 name: Platforms
@@ -250,10 +250,8 @@ jobs:
           token: ${{ secrets.GITLAB_STATUS_TOKEN }}
           state: ${{ job.status }}
 
-  # the versions of deps.tsv that the weekly deps-bump.yml would propose,
-  # without writing them
-  # the pages of docs/wiki against the umbrella, which needs no build [see
-  # ci/guide-check]
+  # the pages of docs/wiki, manual/install and manual/guides against the
+  # umbrella, which needs no build [see ci/guide-check]
   guide-check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -299,6 +297,8 @@ jobs:
           cat "$RUNNER_TEMP/guide.sh"
           bash -ex "$RUNNER_TEMP/guide.sh" < <(yes '')
 
+  # the versions of deps.tsv that the weekly deps-bump.yml would propose,
+  # without writing them
   deps:
     runs-on: ubuntu-latest
     timeout-minutes: 30

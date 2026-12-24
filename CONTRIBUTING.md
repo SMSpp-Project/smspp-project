@@ -64,11 +64,15 @@ private `smspp-develop` group of the SMS++ developers): its
    alters (`grep -rn` on `manual/chapters` finds them), with the note
    "since SMS++ x.y.z" when it comes after the last release.
 
-   The pages of the wiki are written in `docs/wiki` of the umbrella, by a
-   merge request like the code, and the job `wiki` of the pipeline of
-   `develop` publishes them; a page edited from the browser of the wiki
-   stops the publication until the change is copied into `docs/wiki`
-   [see `wiki-publish`]. A command block of the installation guide marked
+   The pages of the wiki, which do not change with the version, are
+   written in `docs/wiki` of the umbrella, by a merge request like the
+   code, and the job `wiki` of the pipeline of `develop` publishes them; a
+   page edited from the browser of the wiki stops the publication until
+   the change is copied into `docs/wiki`, by a commit whose message ends
+   with `Wiki-copied: <commit of the wiki>` [see `wiki-publish`]. The
+   installation guide (`manual/install`) and the other guides
+   (`manual/guides`) change with the version, and are published with the
+   manual. A command block of the installation guide marked
    by a line `<!-- check: <name> -->` is run by the CI as it is written,
    and `ci/guide-check check` says whether the guide still agrees with
    the scripts, the files of the umbrella and the other pages.
@@ -150,7 +154,9 @@ private `smspp-develop` group of the SMS++ developers): its
 
 5. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:
-   cutting a release is just tagging the release commit, e.g. `git tag x.y.z`.
+   cutting a release is just tagging the release commit, e.g. `git tag x.y.z`,
+   whose pipeline publishes its documentation at `/x.y.z/` of GitLab Pages,
+   and adding its row to `docs/wiki/Releases.md`.
    This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 6. You may merge the Merge Request in once you have the sign-off of one 
