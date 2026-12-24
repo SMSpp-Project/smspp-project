@@ -539,7 +539,7 @@ has one package per module and per tool, on Ubuntu:
 ```sh
 sudo add-apt-repository ppa:smspp-project/smspp
 sudo apt install smspp-project
-ucblock_solver /usr/share/SMS++_tools/ucblock_solver/examples/Bus_Test.nc4
+smspp_ucblock_solver /usr/share/SMS++_tools/ucblock_solver/examples/Bus_Test.nc4
 ```
 
 On the PPA, and on [conda-forge](#conda-forge) once
@@ -562,7 +562,7 @@ The acronyms are the short names of the modules: `ucblock`, `mcf`, `milp`,
 `bundle`, `sddp`, `svm`, and so on.
 
 A tool of a package finds its configuration files next to its own executable,
-so `ucblock_solver` and its fellows work out of the box, with no `-S` or `-B`, as in the last line above.
+so `smspp_ucblock_solver` (also installed as `ucblock_solver`) and its fellows work out of the box, with no `-S` or `-B`, as in the last line above.
 
 ## conda-forge
 
