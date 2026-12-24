@@ -90,7 +90,7 @@ named in the configuration of the `:Solver` that uses them.
 | `MultiKnapsackAssignBlock` | `MultiKnapsackAssignBlock` | |
 | `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | `GeneralizedAssignmentBlock` | `RepairGeneralizedAssignmentSolver` |
 | `CapacitatedFacilityLocationBlock` | `CapacitatedFacilityLocationBlock` | |
-| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver` |
+| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver`, `BatteryUnitDPSolver` (since SMS++ 0.9.0) |
 | `InvestmentBlock` | `InvestmentBlock`, `InvestmentFunction` (also a `C05Function`) | |
 | `StochasticBlock` | `StochasticBlock`, `ScenarioReductionBlock` | |
 | `TwoStageStochasticBlock` | `TwoStageStochasticBlock` | |
@@ -1390,6 +1390,19 @@ travels in it, so that a convex combination of `Solution`s, as a
 `LagBFunction` makes, satisfies the rows and costs the combination of the
 costs. A deep decrease fixed to 1 is honored, keeping only the deep moves
 at that instant (since SMS++ 0.9.0).
+
+`BatteryUnitDPSolver` (since SMS++ 0.9.0) solves a `BatteryUnitBlock`
+without the binary variables of the charge exactly, by a dynamic program on
+the level: the cost of reaching each level is convex and piecewise linear,
+the infimal convolution of the cost of an instant (the value function of
+its LP in the energy it moves, with the reserves, the converter, the
+reference schedule and any price that a `LagBFunction` writes in the
+`Objective`) with that of the previous instant scaled by the standing loss.
+The cyclic level is handled by the dual of the row that closes the cycle,
+maximized by intersecting tangents, and a change of the coefficients of the
+`Objective` resumes the recursion at the first instant whose price changed.
+A unit with ramps, a design variable or the binary variables of the charge
+is refused with an exception.
 
 *`InvestmentBlock`.* Its `InvestmentFunction` is the value
 $$
