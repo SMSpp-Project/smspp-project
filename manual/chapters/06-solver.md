@@ -660,7 +660,15 @@ adding and removing dynamic columns does not load the problem again (a
 column entering the quadratic part takes a free position of the cone of
 $\tau$, or makes the cone one row larger, and a removed one leaves its
 position free), and `CPXMILPSolver` keeps there the auxiliary column of
-each quadratic row.
+each quadratic row. A dynamic quadratic row is added and removed by
+`CPXMILPSolver` without loading the problem again: its auxiliary column
+is a reserved one left free by a removed row, or a fake dynamic one, and
+when the last quadratic row is gone the problem is again an LP (or a QP, or
+their mixed-integer versions), as the load would make it; the other
+back-ends load the problem again whenever a dynamic row or column comes or
+goes in a problem with quadratic rows. A quadratic row that CPLEX refuses
+(e.g., a nonconvex one) makes the load or the `Modification` throw
+`std::invalid_argument`.
 
 HiGHS solves a continuous QP adding to every diagonal entry of the Hessian
 its parameter `qp_regularization_value` (by default $10^{-7}$), so that the
