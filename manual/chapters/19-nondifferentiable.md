@@ -374,12 +374,13 @@ its share of the mass. Otherwise, or with `use_easy_size_variables( false )`
 (bit 3 of `intDoEasy`), $\lambda$ is fixed to 1, and so are the $\lambda_k$
 through their rows; the constraints are then in their native form, and the
 global lower bound can only contribute together with the level row, since the
-row above gives $r = \omega$. This ties unscaled easy components to an MP whose
-objective has the model value, i.e., to the proximal and the doubly stabilized
-ones: under the pure level stabilization $\lambda = 1$ would force $\omega = 1
-+ r$, which is a different problem, and the two should not be requested
-together. Note that $\lambda_k$ is not fixed, since its row has to move it;
-hence, a copy of the inner `Block` solved on its own has to fix it to 1 in
+row above gives $r = \omega$. Under the pure level stabilization $\lambda = 1$
+forces $\omega = 1 + r$, whatever the level is: the MP is then the proximal one
+with the step scale $1 + r$, which no level makes empty, and `BundleSolver`
+stops by the tests of the proximal MP, valid there since the aggregate has a
+mass of at least 1 (since SMS++ 0.9.0; `MasterProblemBlock::is_lambda_fixed()`
+tells this case). Note that $\lambda_k$ is not fixed, since its row has to move
+it; hence, a copy of the inner `Block` solved on its own has to fix it to 1 in
 order to give back the original problem. Way (ii) binds the inner `Block` to
 one MP: $\lambda$ is not given to an inner `Block` that the MP of another
 `:Solver` has registered as well (which may still be scaled through a copy), an
@@ -512,8 +513,10 @@ $\varepsilon = \min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f(\bar x)|
 , 1 \} \}$, $t^*$ is `dbltStar`, and the norm and the threshold
 $\varepsilon_z$ come from `intWZNorm` and `dblNZEps`; a nonpositive `dbltStar`
 leaves only the second test. With the pure level stabilization neither test is
-used, and the method stops when the gap between $f(\bar x)$ and the lower
-bound given by an empty level set is within $\varepsilon$. A lower bound comes
+used (save with $\lambda$ fixed to 1, when the MP is a proximal one, see
+[§19.2](19-nondifferentiable.md#sec-19-2)), and the method stops when the gap
+between $f(\bar x)$ and the lower bound given by an empty level set is within
+$\varepsilon$. A lower bound comes
 from $z^*$ being "0" in this sense, from the model over the box of the
 variables, from an empty level set, or from a valid bound of the `Block`. The
 second is the minimum over the box of the linearization $f(\bar x) + \min \{
@@ -1240,7 +1243,7 @@ to the domain, by the same rule.
 | `intMPV2Form` | 0 | form of the MP: 0 displacement, 1 iterate |
 | `intMPFixQuad` | 0 | 1 writes the proximal dual MP in $z' = \sqrt t \, z$ |
 | `intMPHScaling` | 1 | bit-wise scaling of the hard components: bit 0 rows, bit 1 epigraph variable |
-| `intDoEasy` | 1 | bit-wise: easy components, and which of their duals are kept |
+| `intDoEasy` | 1 | bit-wise: easy components, and which of their duals are kept; with one not scaled, the pure level MP is a proximal one, stopped by its tests (since SMS++ 0.9.0) |
 | `intRstAlg` | 10 | bit-wise: what a new `Block` resets, the starting point, a reset at each call, the bounds kept through a change in an interval (since SMS++ 0.9.0) |
 | `intFrcLstSS` | 0 | bit-wise: last evaluation at the returned point, untrusted values of a `State` |
 | `dblRelAcc`, `dblAbsAcc` | $10^{-6}$, $+\infty$ | accuracy $\varepsilon$ of the stopping test |
