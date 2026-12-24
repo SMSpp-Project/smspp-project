@@ -338,8 +338,9 @@ and the specialized `Solver`s read directly; the counterpart of the
 **Plugin.** The shared library of a module, together with its table
 (a `.smspp` file naming the classes it registers), which the factories
 load when asked for a `:Block` or a `:Solver` that the program is not
-linked to; the tables are looked for in `SMSpp_PLUGIN_PATH` and in the
-directories of the build and of the installation (since SMS++ 0.9.0;
+linked to; the tables are looked for in `SMSpp_PLUGIN_PATH`, in the
+directory of the plugins of the build tree, by a core of that tree or of
+the installation that holds it only, and in those of the installation (since SMS++ 0.9.0;
 [§18.8](18-factories-netcdf.md#sec-18-8)).
 
 **Plugin table.** A file with extension `.smspp`, written by the build

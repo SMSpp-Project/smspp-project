@@ -615,7 +615,24 @@ looked for in a *search path* made of the directories of the environment
 variable `SMSpp_PLUGIN_PATH` (separated as in `PATH`), the directory of the
 plugins of the build tree, that of the library of SMS++ and (where this is a
 DLL among the programs) that of the libraries of its installation, in this
-order.
+order. The directory of the plugins of the build tree is in the search path
+only when the library of SMS++ that runs (or the program that a static one
+is linked into) is in the build tree, or in the prefix of an installation
+that holds the tree, as the one of `INSTALL.sh` does (its tree being the
+directory `build` of the prefix, so that a module built again there is
+found without installing it again), and only when no directory from it up
+to that tree or prefix is writable by anyone: the real paths of the file,
+taken at run time, are compared with those that the tree and the prefix
+have when the tree is configured, and the paths of the tree are never
+looked up again. Hence, a core installed elsewhere never reads that
+directory, whose path it keeps, whether the tree has been removed, is
+stale, or has been made again at the same path by another user; the last
+case is a real one where a package recipe builds in the directory of the
+temporary files (as Homebrew does, in `/private/tmp`), since a table put
+there would make the program load a library of whoever made the directory.
+Likewise, a directory of the search path that anyone may write in is
+skipped, where the permissions are those of POSIX (since SMS++ 0.9.0;
+`PluginBuildDir_test` checks both layouts).
 
 <span id="alg-18-1"></span>**Algorithm 18.1** (loading the plugin of a
 class).
@@ -650,7 +667,7 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:77-182`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L77-182)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
+([`SMSFactory.cpp:77-260`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L77-260)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
 and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there and the class is usable (`SMSpp_is_usable()`, since
 SMS++ 0.9.0), and `false` if LOAD-PLUGIN throws. The registration of
