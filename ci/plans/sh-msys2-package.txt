@@ -1,0 +1,2 @@
+INSTALL.sh: --method=package: no package of SMS++ for msys2.
+exit code: 2

@@ -672,51 +672,79 @@ jobs:
           # the error of Gurobi is the expected outcome, not a failed step
           $global:LASTEXITCODE = 0
 
-  # the compilers of MSYS2 on its packages, by CMake and by the makefiles;
-  # SDDPBlock (StOpt) and MCFLemonSolver (LEMON) have no package there
+  # INSTALL.ps1 with the toolchains of MSYS2, the g++ of UCRT64 and the
+  # clang++ of CLANG64, on the MSYS2 of the runner, which it brings up to date
+  # and hands over to INSTALL.sh in a shell of the environment: the packages
+  # of MSYS2, the dependencies that the installers of the modules build or
+  # take from their installers of Windows, and SMS++ by Ninja, without the
+  # Visual Studio, the Chocolatey and the vcpkg of the runner; then the tests
+  # by CMake and the makefiles of every module. SDDPBlock (StOpt) is left
+  # out, as INSTALL.sh does in MSYS2
   windows-msys2:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { msystem: UCRT64 , cc: gcc , cxx: g++ }
-          - { msystem: CLANG64 , cc: clang , cxx: clang++ }
+          - { toolchain: ucrt64 , msystem: UCRT64 , cxx: g++ }
+          - { toolchain: clang64 , msystem: CLANG64 , cxx: clang++ }
+    name: windows-msys2 (${{ matrix.msystem }})
     runs-on: windows-latest
     timeout-minutes: 360
+    env:
+      MSYSTEM: ${{ matrix.msystem }}
+      CHERE_INVOKING: '1'
     defaults:
       run:
-        shell: msys2 {0}
+        shell: C:\msys64\usr\bin\bash.exe --login -eo pipefail {0}
     steps:
       - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
         with:
-          msystem: ${{ matrix.msystem }}
-          install: make git
-          pacboy: >-
-            ${{ matrix.cc }}:p cmake:p ninja:p pkgconf:p boost:p eigen3:p
-            netcdf:p netcdf-cxx:p highs:p
+          path: smspp-project
       - name: the submodules, the private experiments left out
+        shell: pwsh
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      - name: INSTALL.ps1, MSYS2 and then INSTALL.sh in its shell
+        shell: pwsh
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -toolchain ${{ matrix.toolchain }}
+          -installRoot "${{ github.workspace }}"
+          -withoutGurobi -withoutMosek -withoutSCIP -withoutDefenderExclusions
+      # Ninja and the compilers of MSYS2, and nothing of vcpkg
+      - name: SMS++ configured with the toolchain of MSYS2
+        working-directory: smspp-project
         run: |
-          git -c submodule.experiments.update=none \
-              submodule update --init --recursive
-      - name: SMS++ and its tests by CMake, and the unit tests
+          grep -E '^CMAKE_(GENERATOR|CXX_COMPILER|TOOLCHAIN_FILE):' \
+               build/CMakeCache.txt || true
+          grep -qx 'CMAKE_GENERATOR:INTERNAL=Ninja' build/CMakeCache.txt
+          grep -q '^CMAKE_CXX_COMPILER:[A-Z]*=.*/msys64/.*${{ matrix.cxx }}' \
+               build/CMakeCache.txt
+          if grep -qi vcpkg build/CMakeCache.txt || [ -d build/vcpkg_installed ]
+          then
+            echo "configured with vcpkg"
+            exit 1
+          fi
+      # the DLLs of the dependencies under the root, on the PATH of the tests
+      - name: the tests by CMake, and the unit tests
         id: unit
+        working-directory: smspp-project
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DBUILD_tests=ON \
-                -DBUILD_experiments=OFF -DSMSpp_BUILD_MODULE=OFF \
-                -DBUILD_SDDPBlock=OFF -DBUILD_MCFLemonSolver=OFF \
-                -DUSE_MPI=OFF
+          root=$(cygpath -u "$GITHUB_WORKSPACE")
+          for d in $(find "$root" -path "$root/smspp-project" -prune -o \
+                       -name '*.dll' -printf '%h\n' | sort -u); do
+            PATH="$PATH:$d"
+          done
+          cmake -S . -B build -DBUILD_tests=ON
           cmake --build build --parallel 4
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
-      - name: the makefiles of every module, on the packages of MSYS2
+      # the paths of extlib/makefile-default-paths-mingw, and those that
+      # INSTALL.sh wrote into extlib/makefile-paths for the root
+      - name: the makefiles of every module
         if: success() || steps.unit.outcome == 'failure'
+        working-directory: smspp-project
         run: |
-          # the prefix as a path of Windows, as the compilers are programs of
-          # Windows and MSYS2 turns no POSIX path given by -isystem into one
-          for v in Boost_ROOT Eigen3_ROOT netCDF_ROOT netCDFCxx_ROOT \
-                   HiGHS_ROOT; do
-            echo "$v = $(cygpath -m "$MINGW_PREFIX")"
-          done > extlib/makefile-paths
-          SKIP="SDDPBlock MCFLemonSolver" \
-            bash ci/makefiles CC=${{ matrix.cxx }}
+          cat extlib/makefile-paths || true
+          SKIP="SDDPBlock" bash ci/makefiles CC=${{ matrix.cxx }}

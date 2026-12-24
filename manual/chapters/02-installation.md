@@ -135,9 +135,9 @@ For a first installation, the project provides two scripts that fetch
 and install the dependencies in default locations, and then build and
 install SMS++:
 [`INSTALL.sh`](https://gitlab.com/smspp/smspp-project/-/blob/develop/INSTALL.sh)
-on Debian, Ubuntu and their derivatives and on macOS, and `INSTALL.ps1` on
-Windows. The two scripts have the same options, one to one (since SMS++
-0.9.0), in the GNU form in the first and in the PowerShell form in the
+on Debian, Ubuntu and their derivatives, on macOS and in a shell of MSYS2,
+and `INSTALL.ps1` on Windows. The two scripts have the same options, one
+to one (since SMS++ 0.9.0), in the GNU form in the first and in the PowerShell form in the
 second: the toolchain (`--toolchain`, `-toolchain`), the method
 (`--method=build`, the default, which builds the dependencies and SMS++,
 or `--method=package`, which installs the binary package of the channel of
@@ -163,6 +163,8 @@ libraries of the one chosen are installed:
 | `clang` | Debian, Ubuntu | `clang`, `clang++`, by Ninja | apt | the PPA (Ubuntu) |
 | `appleclang` | macOS | the Clang of Xcode | Homebrew | the tap of Homebrew |
 | `msvc` | Windows | MSVC of Visual Studio | vcpkg, Chocolatey | none |
+| `ucrt64` | Windows (MSYS2) | the GCC of UCRT64, by Ninja | pacman | none |
+| `clang64` | Windows (MSYS2) | the Clang of CLANG64, by Ninja | pacman | none |
 
 (the first of a system is its default, and on a terminal, with no
 `--toolchain`, the scripts offer those of the system in a menu).
@@ -185,6 +187,20 @@ Stable channel, which always installs the latest release; with
 builds with them even when another Visual Studio is there. SMS++ is then
 configured by the generator of CMake for that Visual Studio, whatever
 its version, and vcpkg builds its ports with the same one.
+With `ucrt64` and `clang64` (since SMS++ 0.9.0), `INSTALL.ps1` installs
+MSYS2 in `C:\msys64` where it is not there, brings its packages up to
+date, and hands over to `INSTALL.sh`, which it runs in a shell of the
+environment of the toolchain with the same options (and which also runs by
+itself in such a shell); nothing of Visual Studio, Chocolatey, vcpkg or
+MS-MPI is installed. The compilers, Boost, Eigen, netCDF-C++ and HiGHS are
+packages of MSYS2, the open-source QP solvers, Clarabel, abLEMON and RECORD
+are built by the installers of their modules under `/opt` of MSYS2 by
+default, Gurobi, MOSEK, SCIP and the MiniZinc bundle are their builds of
+Windows, which the installers in PowerShell of their modules install, and
+`extlib/makefile-default-paths-mingw` gives their places to CMake and to
+the makefiles. CPLEX, Torch (whose library is built by MSVC), PIPS-IPM++,
+HPIPM, PERMON, StOpt (hence `SDDPBlock`), Fast Downward, CaDiCaL, MiniSat,
+LIBSVM and LIBLINEAR are not installed there.
 When run again, the scripts install anew a dependency whose installed
 version differs from the one they require, and leave the others as they
 are. No version is written in a script (since SMS++ 0.9.0): what the
@@ -335,8 +351,9 @@ of the Wiki, and we describe two of them here.
   Unless it is given, the option is on wherever the generator and the compiler
   build a small module and a unit that imports it, as tried at configuration
   time, and off elsewhere. This is typically the case of Ninja with Clang 16
-  or later and its `clang-scan-deps` (the toolchain `clang` of `INSTALL.sh`,
-  since SMS++ 0.9.0), but not of GCC, up to version 15 at least. MSVC
+  or later and its `clang-scan-deps` (the toolchains `clang` and `clang64`
+  of `INSTALL.sh`, since SMS++ 0.9.0), but not of GCC, up to version 15 at
+  least. MSVC
   19.34 or later passes the check too, hence the option is on by default
   with it since
   SMS++ 0.9.0 (only with Clang in version 0.8.0), but MSVC then stops with
