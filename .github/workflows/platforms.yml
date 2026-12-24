@@ -72,7 +72,8 @@ jobs:
             --replace "bash INSTALL.sh" \
                       "bash INSTALL.sh --install-root=$ROOT --without-cplex \
                        --without-gurobi --without-mosek --without-scip \
-                       --without-pips --without-torch" > "$RUNNER_TEMP/guide.sh"
+                       --without-pips --without-torch" \
+            > "$RUNNER_TEMP/guide.sh"
           cat "$RUNNER_TEMP/guide.sh"
           bash -ex "$RUNNER_TEMP/guide.sh"
       # run again on what the first run installed: each dependency is found
@@ -256,8 +257,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
       - run: python3 ci/guide-check check
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # the commands of the installation guide for the channels whose packages
   # are published, run as a user runs them, and the tool of the PPA solving
@@ -280,6 +288,10 @@ jobs:
       CONDA_ALWAYS_YES: 'true'
       HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Platforms / guide-packages (${{ matrix.channel }})
       - uses: actions/checkout@v4
       - if: matrix.channel == 'conda-forge'
         uses: conda-incubator/setup-miniconda@v3
@@ -296,6 +308,12 @@ jobs:
             > "$RUNNER_TEMP/guide.sh"
           cat "$RUNNER_TEMP/guide.sh"
           bash -ex "$RUNNER_TEMP/guide.sh" < <(yes '')
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: Platforms / guide-packages (${{ matrix.channel }})
 
   # the versions of deps.tsv that the weekly deps-bump.yml would propose,
   # without writing them
