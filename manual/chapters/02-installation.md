@@ -388,7 +388,10 @@ of SMS++, the line that precedes the error (since SMS++ 0.9.0) names the
 module and the external libraries that the class needs, saying which of
 them it needs at run time only (e.g., the bundle of MiniZinc of
 `FlatZincCSPSolver`, which the module is built without), and says how to
-build or install it. Second, a dependency that
+build or install it, and an error saying that the class is only in tables
+that are not read means that others may write in their directory, which
+the command given in the error closes (on Windows, running `INSTALL.ps1`
+again closes its root). Second, a dependency that
 the build cannot find is usually due to a wrong `*_ROOT` path, to be
 corrected as described in [§2.3](02-installation.md#sec-2-3).
 

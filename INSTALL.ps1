@@ -1204,6 +1204,75 @@ function Install-MsMpi
 
 # ----- 9. the clone of SMS++ -------------------------------------------------
 
+# The SIDs of the others to whom the access list of $Dir grants the right to
+# write in it, to append, to delete a child, or to change the list or the
+# owner, by an entry that applies to it (only those of its own with
+# -ExplicitOnly), "owner <SID>" if its owner is someone else: the others are
+# all but the user, the administrators, the system and the installer of
+# Windows, as for the loader of the plugins of SMS++, which does not read a
+# table where they may write [see SMSFactoryDir.h in SMS++]
+function Get-OtherWriters
+{
+    param([string]$Dir, [switch]$ExplicitOnly)
+
+    $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $trusted = @($me, 'S-1-5-32-544', 'S-1-5-18',
+                 ('S-1-5-80-956008885-3418522649-1831038044-1851230218-' +
+                  '1271336226'))
+    $write = 0x2 -bor 0x4 -bor 0x40 -bor 0x40000 -bor 0x80000 -bor
+             0x10000000 -bor 0x40000000
+    $sid = [System.Security.Principal.SecurityIdentifier]
+    $only = [System.Security.AccessControl.PropagationFlags]::InheritOnly
+    $acl = Get-Acl -LiteralPath $Dir
+    $others = @()
+    $owner = $acl.GetOwner($sid).Value
+    if ($trusted -notcontains $owner) { $others += "owner $owner" }
+    foreach ($r in $acl.GetAccessRules($true, -not $ExplicitOnly, $sid)) {
+        if (($r.AccessControlType -eq 'Allow') -and
+            (-not ($r.PropagationFlags -band $only)) -and
+            (([int64]$r.FileSystemRights -band $write) -ne 0) -and
+            ($trusted -notcontains $r.IdentityReference.Value)) {
+            $others += $r.IdentityReference.Value
+        }
+    }
+    return ($others | Select-Object -Unique)
+}
+
+# Closes $SMSPP_ROOT to the others [see Get-OtherWriters], which C:\ lets
+# create and change what is in it, so that the loader of the plugins reads
+# the tables of the build tree and of the installation: the entries
+# inherited and those of the others go, the user, the administrators and the
+# system get the full control and the Users the right to read, which what
+# is in it inherits; made so when it is new, closed again when it is not
+function Protect-SMSppRoot
+{
+    if (-not (Test-Path $SMSPP_ROOT)) {
+        New-Item -ItemType Directory -Path $SMSPP_ROOT | Out-Null
+    } elseif (-not (Get-OtherWriters $SMSPP_ROOT)) {
+        return
+    } else {
+        Write-Host "Others may write in ${SMSPP_ROOT}: it is closed to them."
+    }
+    $others = @(Get-OtherWriters $SMSPP_ROOT -ExplicitOnly)
+    $owner = $others | Where-Object { $_ -like 'owner *' }
+    if ($owner) {
+        Stop-With ("$SMSPP_ROOT has the $($owner): run takeown /F " +
+                   "`"$SMSPP_ROOT`" as an administrator, then INSTALL.ps1 " +
+                   "again.") 1
+    }
+    $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $remove = @()
+    foreach ($o in $others) { $remove += @('/remove:g', "*$o") }
+    & icacls $SMSPP_ROOT /inheritance:r @remove `
+        /grant:r "*${me}:(OI)(CI)F" '*S-1-5-32-544:(OI)(CI)F' `
+        '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+    $left = Get-OtherWriters $SMSPP_ROOT
+    if (($LASTEXITCODE -ne 0) -or $left) {
+        Stop-With ("icacls could not close $SMSPP_ROOT to the others " +
+                   "($($left -join ', ')).") 1
+    }
+}
+
 # Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
 # date, at most once per run: it is done before the dependencies that the
 # modules install themselves, so that their installers are taken from the
@@ -1223,7 +1292,9 @@ function Sync-SMSpp
     }
 
     # Check if the SMSpp repository already exists
-    if (Test-Path $SMSPP_ROOT) {
+    $exists = Test-Path $SMSPP_ROOT
+    Protect-SMSppRoot
+    if ($exists) {
         Set-Location $SMSPP_ROOT
         # a checkout that is on no branch, or on one with no upstream (say,
         # the one of a CI), is left at its commit

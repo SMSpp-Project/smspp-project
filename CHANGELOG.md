@@ -322,6 +322,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `INSTALL.ps1` closes the root of SMS++ (`C:\smspp-project` by default)
+  to the others when it makes it, and again when it finds it open: by
+  `icacls` it takes away the entries inherited from `C:\` (which let every
+  authenticated user change what is in it) and those of the others, and
+  grants the full control to the user, the administrators and the system
+  and the right to read to the Users; a root owned by someone else stops
+  it, telling to run `takeown` first; `INSTALL.sh` does the same by
+  `chmod o-w`, so that the loader of the plugins of SMS++ reads the tables
+  there [see `SMSpp_dir_open_to_others()` in `SMS++/include/SMSFactoryDir.h`];
+  the Platforms workflow of GitHub runs `PluginDirPerms_test` with the unit
+  tests, in `windows-plugins` too, and `PluginBuildDir_test` in
+  `windows-msvc`
+
 - the installers of the modules (the `tools/install_*.sh` and `.ps1` of
   `MILPSolver`, `SATBlock`, `CSPBlock`, `MCFLemonSolver`, `PlanningBlock`,
   `SDDPBlock` and `BinaryKnapsackBlock`) take `--toolchain`
@@ -638,6 +651,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warnings are not shown, but those of CPLEX, which MCFClass looks for among
   the `-I`, and `makefile-libStOpt` silences the deprecation of
   `std::is_pod` in geners, which a system header does not hide
+
+### Security
+
+- on Windows any local user could make the programs of SMS++ of the others
+  load a library of his, through a table of the plugins put in the root of
+  `INSTALL.ps1`, which inherited from `C:\` the right of every
+  authenticated user to change what is in it, and which the loader read as
+  it looked only at the permissions of POSIX: `INSTALL.ps1` closes the
+  root, and the loader of SMS++ reads the access list of each directory
+  [see Changed]
 
 ## [0.8.0] - 2026-11-16
 

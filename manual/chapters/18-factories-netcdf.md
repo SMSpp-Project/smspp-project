@@ -630,7 +630,7 @@ is linked into) is in the build tree, or in the prefix of an installation
 that holds the tree, as the one of `INSTALL.sh` does (its tree being the
 directory `build` of the prefix, so that a module built again there is
 found without installing it again), and only when no directory from it up
-to that tree or prefix is writable by anyone: the real paths of the file,
+to that tree or prefix is writable by others: the real paths of the file,
 taken at run time, are compared with those that the tree and the prefix
 have when the tree is configured, and the paths of the tree are never
 looked up again. Hence, a core installed elsewhere never reads that
@@ -639,9 +639,25 @@ stale, or has been made again at the same path by another user; the last
 case is a real one where a package recipe builds in the directory of the
 temporary files (as Homebrew does, in `/private/tmp`), since a table put
 there would make the program load a library of whoever made the directory.
-Likewise, a directory of the search path that anyone may write in is
-skipped, where the permissions are those of POSIX (since SMS++ 0.9.0;
-`PluginBuildDir_test` checks both layouts).
+Likewise, a directory of the search path that others may write in is not
+read. Who the others are depends on the system (`SMSpp_dir_open_to_others()`
+in `SMSFactoryDir.h`, whose two implementations the build chooses): under
+POSIX, anyone, if the permissions of the directory let anyone write in it;
+on Windows, anyone but the user that runs, the administrators, the system
+and the installer of Windows (TrustedInstaller), if he owns the directory or
+an entry of its access list grants him the right to write, to append, to
+delete a child, or to change the list or the owner. This matters on
+Windows, where `C:\` lets every authenticated user create a directory and
+change what is in those that he has not made: `INSTALL.ps1` closes the root
+that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
+full control to the user, the administrators and the system and the right
+to read to the Users, and closes again a root that it finds open, as
+`INSTALL.sh` does by `chmod o-w`. When a class is named only by tables that
+are not read for this reason, `SMSpp_load_plugin()` throws
+`std::runtime_error`, telling the directory and the command that closes it,
+rather than leaving the factory to say that the class is not there (since
+SMS++ 0.9.0; `PluginBuildDir_test` checks both layouts, and
+`PluginDirPerms_test` a directory of the search path).
 
 <span id="alg-18-1"></span>**Algorithm 18.1** (loading the plugin of a
 class).
@@ -653,12 +669,15 @@ class).
  4        for each directory d of the search path, in order do
  5           for each table t in d do
  6              for each line (name, file) of t do
- 7                 if name ∉ T then T[name] ← the file, as a path in d
- 8        mark the tables as read
- 9     if c ∉ T or T[c] has been loaded then return false
-10     load T[c], its symbols global and resolved at once
-11     if the loading fails then throw runtime_error
-12     record T[c] as loaded;  return true
+ 7                 if others may write in d (or above it) then
+ 8                    if name ∉ R then R[name] ← d
+ 9                 else if name ∉ T then T[name] ← the file, as a path in d
+10        mark the tables as read
+11     if c ∉ T and c ∈ R then throw runtime_error, telling R[c]
+12     if c ∉ T or T[c] has been loaded then return false
+13     load T[c], its symbols global and resolved at once
+14     if the loading fails then throw runtime_error
+15     record T[c] as loaded;  return true
 ```
 
 <span id="alg-18-2"></span>**Algorithm 18.2** (constructing a `:Block` or a
@@ -676,11 +695,11 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:184-303`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L184-303)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
+([`SMSFactory.cpp:175-322`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L175-322)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
 and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there and the class is usable (`SMSpp_is_usable()`, since
 SMS++ 0.9.0), and `false` if LOAD-PLUGIN throws. The registration of
-the classes happens at line 10, where loading the library runs its static
+the classes happens at line 13, where loading the library runs its static
 initialization ([§18.1](18-factories-netcdf.md#sec-18-1)). A plugin is never
 unloaded, since its classes may be in use (in the factories and in the
 static objects) until the end of the program. Only the factories of `Block`
@@ -757,7 +776,11 @@ which looks for $c$ in the *map of the classes*, the file
 subdirectory `smspp` of the directory of the plugins of the build tree (with
 the makefiles, in `SMS++/obj/smspp`) and installs in `<libdir>/smspp`, and
 which is looked for in the subdirectory `smspp` of each directory of the
-search path of the tables, the first one found being read. Each line of the
+search path of the tables, the first one found being read. On Windows,
+`smspp_copy_runtime()` copies the map of an installed core, together with
+the DLLs, into the subdirectory `smspp` of the directory of the program
+(since SMS++ 0.9.0), since the copy of the core next to the program looks
+for it there, and not in `<libdir>/smspp`. Each line of the
 map gives the name of a class, as the factories normalise it, the module
 that has it (whose option is `BUILD_<module>`), the target of its library
 (e.g., `HiGHSMILPSolver`, the plugin of the back-end, for

@@ -39,9 +39,11 @@ env:
   # the unit tests of the modules, which need no solver the platforms lack,
   # NetCDF_test, which writes and reads back every Block, Function and
   # State of the core and so meets the memory handling of each compiler,
-  # and ClassMap_test, the line of the core on a class of a module that is
-  # not there, whose paths each system writes its way
-  CTEST_UNIT: '_unit_test$|^NetCDF_test$|^ClassMap_test$'
+  # ClassMap_test, the line of the core on a class of a module that is not
+  # there, whose paths each system writes its way, and PluginDirPerms_test,
+  # by which the loader of the plugins does not read a table where others
+  # may write, as the permissions of the system tell
+  CTEST_UNIT: '_unit_test$|^NetCDF_test$|^ClassMap_test$|^PluginDirPerms_test$'
 
 # every job posts its state on the commit of GitLab, by its first and its
 # last step [see .github/actions/gitlab-status]
@@ -403,6 +405,19 @@ jobs:
           & $cmake --build build --config Release --parallel 4
           & $ctest --test-dir build -C Release -R "$env:CTEST_UNIT" `
                    --output-on-failure
+      # the loader of the plugins reads the table of the build tree of a core
+      # installed as INSTALL.ps1 does, and not where the Authenticated Users
+      # may write, with the dependencies of vcpkg of the tree
+      - name: the directory of the plugins of the build tree
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $ctest = Join-Path (Split-Path $m.Matches[0].Groups[1].Value) `
+                             'ctest.exe'
+          & $ctest --test-dir build -C Release -R '^PluginBuildDir_test$' `
+                   --output-on-failure
       # the tests of MILPSolver, among them those of DAQPMILPSolver and
       # PIQPMILPSolver on the DAQP and the PIQP of the vcpkg registry; those
       # that need the commercial solvers this job leaves out are skipped
@@ -716,6 +731,22 @@ jobs:
           ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
           -withoutCplex -withoutMosek -withoutSCIP
           -withoutDefenderExclusions
+      # INSTALL.ps1 has closed its root to the others, so that the loader
+      # reads the tables there, and does not read one where the
+      # Authenticated Users may write
+      - name: the tables where others may write
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $cmake = $m.Matches[0].Groups[1].Value
+          $ctest = Join-Path (Split-Path $cmake) 'ctest.exe'
+          icacls .
+          & $cmake -S . -B build -DBUILD_tests=ON
+          & $cmake --build build --config Release `
+                   --target PluginBuildDir_probe
+          & $ctest --test-dir build -C Release -R '^PluginDirPerms_test$' `
+                   --output-on-failure
       - name: the tool, the plugin of Gurobi and the configurations
         id: find
         working-directory: smspp-project
@@ -847,6 +878,16 @@ jobs:
         with:
           token: ${{ secrets.GITLAB_STATUS_TOKEN }}
           name: Platforms / windows-msys2 (${{ matrix.msystem }})
+      # the workspace closed to the others, as INSTALL.ps1 closes its root,
+      # since the loader of the plugins does not read the tables of a build
+      # tree where they may write, and the one of the runner lets the Users
+      - name: the workspace closed to the others
+        shell: pwsh
+        run: |
+          $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          icacls "${{ github.workspace }}" /inheritance:r `
+                 /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
+                 "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
