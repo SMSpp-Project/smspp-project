@@ -11,13 +11,15 @@
 #     ci/makefiles CC="ccache g++" FastFlow_ROOT=/tmp/fastflow                #
 #     MODULES_ONLY=1 ci/makefiles CC=clang++ SMSppMOD=1                       #
 #                                                                             #
-# from the directory of the umbrella. A module is one of .gitmodules that     #
-# has a makefile-c; those in $SKIP (separated by spaces), say the ones whose  #
-# dependencies a platform does not have, are left out, and so are the         #
-# makefiles of the tests and of the tools in their directories or that use    #
-# them. What needs a solver that is not there is left out by the makefile     #
-# itself; the two experiments left out here need sources from elsewhere [see  #
-# their README.md]. With $MODULES_ONLY not empty only the modules are built.  #
+# from the directory of the umbrella. A module is one of .gitmodules that has #
+# a makefile-c; those in $SKIP (separated by spaces), say the ones whose      #
+# dependencies a platform does not have, and the submodules that are not      #
+# checked out (e.g., the private ones in a public CI) are left out, and so    #
+# are the makefiles of the tests and of the tools in their directories or     #
+# that use them. What needs a solver that is not there is left out by the     #
+# makefile itself; the two experiments left out here need sources from        #
+# elsewhere [see their README.md]. With $MODULES_ONLY not empty only the      #
+# modules are built.                                                          #
 #                                                                             #
 #                              Antonio Frangioni                              #
 #                         Dipartimento di Informatica                         #
@@ -25,6 +27,15 @@
 ###############################################################################
 
 set -e
+
+# the submodules that are not checked out (e.g., the private ones, which a
+# public CI cannot fetch) are skipped too, with what uses them
+for m in $(git config -f .gitmodules --get-regexp '\.path$' |
+           awk '{ print $2 }'); do
+  if [ -z "$(ls -A "$m" 2> /dev/null)" ]; then
+    SKIP="${SKIP:-} $m"
+  fi
+done
 
 jobs=$( (nproc || sysctl -n hw.ncpu) 2> /dev/null || echo 2 )
 
