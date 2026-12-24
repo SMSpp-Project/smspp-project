@@ -162,6 +162,15 @@ the previous direction that gives the direction of `SubGradSolver`,
 chosen by one of the rules of its factory
 ([§19.6](19-nondifferentiable.md#sec-19-6)).
 
+**Derived variable.** A variable of a `PlanningBlock` that no operator
+sets, being a function of the others given by the axioms of the task: in
+each state it is reset to its default and the rules of its axiom layer
+are applied, layer by layer, until none changes anything, a rule asking
+the variables of lower layers also at their defaults (negation by
+failure); the stratified semantics of [Thiébaux et al.
+2005](Z-bibliography.md#ref-thiebaux2005) (since SMS++ 0.9.0, [Appendix
+D](D-concept-block-map.md)).
+
 **Direction (of a `Block`).** A ray of the feasible region along which
 the `Objective` is unbounded; by `is_direction( true )` the `Block` is
 declared to hold one in its `Variable`s instead of a solution, and

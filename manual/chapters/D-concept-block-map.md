@@ -545,6 +545,28 @@ mutexes, and `kTimeExpanded` and `kStar` refuse the task. On such a task
 operator a transition to every abstract state that its effects may lead
 to, and the Cartesian abstractions of 4 refuse the task.
 
+A task may also have axioms (since SMS++ 0.9.0): its derived variables,
+which no operator sets, are a function of the primary ones, each reset to
+its default in every state and set by the rules of its layer, the layers
+applied in order until no rule changes anything, a rule asking the
+variables of lower layers also at their defaults (negation by failure);
+this is the stratified semantics of [Thiébaux et al.
+2005](Z-bibliography.md#ref-thiebaux2005), who show that in general the
+axioms cannot be compiled away keeping the task of polynomial size and
+the plans of linear length.
+`applicable()`, `apply_op()`, `is_goal()` and `is_plan()` read the states
+extended by `evaluate_axioms()`, and `PlanningSASTask` evaluates the rules
+of a layer in time linear in their size, by a counter of the unsatisfied
+facts of each body. The flows of `kStatic` and `kGroups` are over the
+primary variables, the derived facts of the preconditions and of the
+goal being dropped, which is a relaxation; LM-cut takes the axioms as
+operators of cost 0, `prune_task()` skips the $h^2$ mutexes, and
+`kTimeExpanded` and `kStar` refuse a task that asks a derived variable.
+`PlanningSearchSolver` runs without strong stubborn sets, with its
+abstractions over the primary variables, and refuses those of
+`intPSSHeur` and `intPSSMaxSCP` 3 to 5 if a condition of a conditional
+effect asks a derived variable.
+
 In `kStatic` and `kGroups` the `AbstractBlock` of the counts may also
 hold dynamic rows that strengthen the relaxation. The landmark rows
 $\sum_{o \in L} Y_o \geq 1$ (`set_landmark_rows()`) are those of the
