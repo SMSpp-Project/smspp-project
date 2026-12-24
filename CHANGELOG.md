@@ -13,7 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   downward-benchmarks into the tasks of the package `planning-sas` of
   `PlanningBlock` on GitHub Actions, as its job `translate` of GitLab does,
   the manifests (with the axioms and the conditional effects of each task)
-  as the artifacts of the run
+  as the artifacts of the run with the logs of the tasks not translated;
+  its inputs `domains` and `label` translate only some domains into files
+  of their own name
 
 - `--toolchain` (`-toolchain`), the toolchain of `toolchains.tsv` with
   which `INSTALL.sh` and `INSTALL.ps1` build (by default the first of the
