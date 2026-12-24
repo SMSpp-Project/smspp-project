@@ -683,6 +683,36 @@ def rerun(project, pipe):
         log("dispatch %s %s@%s: HTTP %s" % (repo, ref, sha[:8], code))
 
 
+def missed(project, on, since):
+    """The workflow CI of the mirror started on the last commit of develop,
+    of master and, while the project is on GitHub, of every branch pushed
+    since since, if the push of the mirror started no run there (it happens
+    on some mirrors) once the mirror has the commit for ten minutes."""
+    repo = "%s/%s" % (GH_ORG, project.split("/")[1])
+    code, bs = gl("/projects/%s/repository/branches?per_page=100" %
+                  enc(project))
+    old = (datetime.datetime.now(datetime.timezone.utc) -
+           datetime.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M")
+    utc = datetime.timezone.utc
+    for b in bs if code == 200 else []:
+        ref, c = b["name"], b["commit"]
+        when = datetime.datetime.fromisoformat(c["committed_date"].replace(
+            "Z", "+00:00")).astimezone(utc).strftime("%Y-%m-%dT%H:%M")
+        if ref == PROBE_REF or (ref not in ("develop", "master") and
+                                not (on and when >= since)):
+            continue
+        code, g = gh("/repos/%s/branches/%s" % (repo, enc(ref)))
+        if code != 200 or g["commit"]["sha"] != c["id"]:
+            continue
+        code, runs = gh("/repos/%s/actions/workflows/ci.yml/runs?head_sha=%s"
+                        % (repo, c["id"]))
+        if code != 200 or runs.get("total_count") or when > old:
+            continue
+        code, _ = gh("/repos/%s/actions/workflows/ci.yml/dispatches" % repo,
+                     "POST", {"ref": ref})
+        log("missed push %s %s@%s: HTTP %s" % (repo, ref, c["id"][:8], code))
+
+
 def cmd_switch():
     if not os.environ.get("GITLAB_TOKEN"):
         log("no GITLAB_STATUS_TOKEN")
@@ -732,6 +762,10 @@ def cmd_switch():
                 if f["ref"] not in seen:
                     seen.add(f["ref"])
                     rerun(p, f)
+    # the pushes of the mirror that started no run on GitHub
+    if os.environ.get("GH_TOKEN"):
+        for p in ps:
+            missed(p, states[p] is not None or spent, since)
     return 0
 
 

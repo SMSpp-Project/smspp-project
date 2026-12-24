@@ -18,7 +18,12 @@
 #
 #   - the commits whose pipeline of GitLab failed for the minutes in the
 #     last 6 hours, and on which GitHub has posted nothing, get the workflow
-#     CI of their mirror run again, or started if it never ran.
+#     CI of their mirror run again, or started if it never ran;
+#
+#   - the last commit of develop, of master and, while the variable is set,
+#     of every branch pushed in the last 6 hours, if the push of the mirror
+#     started no run there (some mirrors miss it), gets the workflow CI
+#     started after ten minutes.
 #
 # A variable set by hand, i.e., with another description, is never touched.
 # The access token of GitLab is the secret GITLAB_STATUS_TOKEN, the one by

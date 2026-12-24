@@ -127,14 +127,16 @@ private `smspp-develop` group of the SMS++ developers): its
    link to the run; a branch with an open merge request runs the pipeline
    of the merge request, and the schedules of the umbrella (the nightly
    build and test, the CHANGELOG of every module) run on GitHub too. The
-   switch gives the minutes back to GitLab when they return: it tries a job
-   of one second every three hours, and deletes the variables it set in
-   the next month anyway; one set by hand is left alone, and a single
+   switch also starts the workflow on the last commit of a branch whose push
+   started no run on the mirror (develop and master always, every branch while
+   it is on). The switch gives the minutes back to GitLab when they return: it
+   tries a job of one second every three hours, and deletes the variables it
+   set in the next month anyway; one set by hand is left alone, and a single
    pipeline is run on GitLab anyway with `CI_ON_GITHUB` set to 0 among its
-   variables. The jobs that act on GitLab itself (releases, tags) and those
-   of a runner of their own do not run on GitHub, and Pages builds the
-   manual there only as a check, without publishing it. The jobs of GitHub read
-   the access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of each
+   variables. The jobs that act on GitLab itself (releases, tags) and those of
+   a runner of their own do not run on GitHub, and Pages builds the manual
+   there only as a check, without publishing it. The jobs of GitHub read the
+   access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of each
    mirror, and without it run only on develop and master.
 
 5. The version is derived automatically from the most recent git tag (see

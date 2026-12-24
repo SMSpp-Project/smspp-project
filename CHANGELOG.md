@@ -21,7 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the workflow `ci-quota-switch.yml`, which every quarter of an hour sets
   `CI_ON_GITHUB` to 1 in the umbrella and in every module when a job of
   GitLab fails because the minutes of CI of the group are spent, runs again
-  on GitHub the commits that their failure left red, and deletes the
+  on GitHub the commits that their failure left red and those whose push
+  started no run on the mirror (develop and master always, every branch
+  while the switch is on), and deletes the
   variables when a job of one second on the branch `ci-quota-probe` runs
   again, or in the next month; a `CI_ON_GITHUB` set by hand is left alone
 
