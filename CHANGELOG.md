@@ -369,6 +369,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- a value given with `-D` (e.g., `-DBUILD_SHARED_LIBS=OFF`, which built
+  shared libraries all the same) wins over the one of `CMakeSettings.txt`,
+  whose settings (`BUILD_SHARED_LIBS`, `CMAKE_EXPORT_PACKAGE_REGISTRY`,
+  `Boost_NO_WARN_NEW_VERSIONS` and the output directories commented out)
+  are cache entries, written only when they are not there yet, instead of
+  plain variables, which hid the cache; the option `BUILD_SHARED_LIBS` of
+  the umbrella is on by default, as the file sets it, and the libraries are
+  still shared unless static ones are asked for; section 2.3 of the manual
+  and the page Customize the Configuration of the wiki say so
+
+- the umbrella always builds the core `SMS++`, also in a clone with no
+  other submodule checked out, where every option of a module is off and
+  the core was built by none of them (nor by `-DSMSPP_REQUIRED=ON`, which
+  the plain variable of the same name hid): such a tree configured and
+  built nothing; section 2.3 of the manual says so
+
 - the option of a module switches on the modules its dependencies need too,
   since the umbrella repeats the pass over the dependencies until nothing
   changes instead of making it once in a fixed order: with only `SMS++`

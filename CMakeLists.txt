@@ -24,7 +24,7 @@ project(SMS++_project
 # Use it as an alternative to specify CMake variables manually with -D.
 include(CMakeSettings.txt OPTIONAL)
 
-option(BUILD_SHARED_LIBS "Build libraries as shared" OFF)
+option(BUILD_SHARED_LIBS "Build libraries as shared" ON)
 
 # ----- Third-party sources of a release tarball ---------------------------- #
 # The release tarball carries FastFlow, RECORD, PBeFS and ADS in
@@ -253,210 +253,177 @@ set(DART_TESTING_TIMEOUT 0 CACHE STRING "Default timeout of a test (s)")
 include(CTest)
 
 # ----- Subprojects --------------------------------------------------------- #
-# The core library is required by all other SMS++ modules, if any
+# The core library, required by all other SMS++ modules, is always built
+# (last, below), also when no other module is checked out.
 # Requires Boost (headers only), netCDF-C++ and Eigen3.
-set(SMSPP_REQUIRED OFF)
 
 # Blocks
 if (BUILD_BinaryKnapsackBlock)
     init_submodule(BinaryKnapsackBlock)
     add_subdirectory(BinaryKnapsackBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_UCBlock)
     init_submodule(UCBlock)
     add_subdirectory(UCBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_MCFBlock)
     init_submodule(MCFBlock)
     add_subdirectory(MCFBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_MMCFBlock)
     init_submodule(MMCFBlock)
     add_subdirectory(MMCFBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_LukFiBlock)
     init_submodule(LukFiBlock)
     add_subdirectory(LukFiBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_StochasticBlock)
     init_submodule(StochasticBlock)
     add_subdirectory(StochasticBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_SDDPBlock)
     init_submodule(SDDPBlock)
     add_subdirectory(SDDPBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_CapacitatedFacilityLocationBlock)
     init_submodule(CapacitatedFacilityLocationBlock)
     add_subdirectory(CapacitatedFacilityLocationBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_TwoStageStochasticBlock)
     init_submodule(TwoStageStochasticBlock)
     add_subdirectory(TwoStageStochasticBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_InvestmentBlock)
     init_submodule(InvestmentBlock)
     add_subdirectory(InvestmentBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_MultiStageStochasticBlock)
     init_submodule(MultiStageStochasticBlock)
     add_subdirectory(MultiStageStochasticBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_SVMBlock)
     init_submodule(SVMBlock)
     add_subdirectory(SVMBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_SingleFlowDCRBlock)
     init_submodule(SingleFlowDCRBlock)
     add_subdirectory(SingleFlowDCRBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_SATBlock)
     init_submodule(SATBlock)
     add_subdirectory(SATBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_SatellitesBlock)
     init_submodule(SatellitesBlock)
     add_subdirectory(SatellitesBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_MultiKnapsackAssignBlock)
     init_submodule(MultiKnapsackAssignBlock)
     add_subdirectory(MultiKnapsackAssignBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_GeneralizedAssignmentBlock)
     init_submodule(GeneralizedAssignmentBlock)
     add_subdirectory(GeneralizedAssignmentBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_HQPBlock)
     init_submodule(HQPBlock)
     add_subdirectory(HQPBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_CSPBlock)
     init_submodule(CSPBlock)
     add_subdirectory(CSPBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_PlanningBlock)
     init_submodule(PlanningBlock)
     add_subdirectory(PlanningBlock)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 # Solvers
 if (BUILD_MILPSolver)
     init_submodule(MILPSolver)
     add_subdirectory(MILPSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_BendersDecompositionSolver)
     init_submodule(BendersDecompositionSolver)
     add_subdirectory(BendersDecompositionSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_BranchAndXSolver)
     init_submodule(BranchAndXSolver)
     add_subdirectory(BranchAndXSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_FrankWolfeSolver)
     init_submodule(FrankWolfeSolver)
     add_subdirectory(FrankWolfeSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_BundleSolver)
     init_submodule(BundleSolver)
     add_subdirectory(BundleSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_SubGradSolver)
     init_submodule(SubGradSolver)
     add_subdirectory(SubGradSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_LagrangianDualSolver)
     init_submodule(LagrangianDualSolver)
     add_subdirectory(LagrangianDualSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_MCFClassSolver)
     init_submodule(MCFClassSolver)
     add_subdirectory(MCFClassSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_MCFLemonSolver)
     init_submodule(MCFLemonSolver)
     add_subdirectory(MCFLemonSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_ScenarioReductionSolver)
     init_submodule(ScenarioReductionSolver)
     add_subdirectory(ScenarioReductionSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 if (BUILD_BDMinQuadSolver)
     init_submodule(BDMinQuadSolver)
     add_subdirectory(BDMinQuadSolver)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 # ----- Tools --------------------------------------------------------------- #
 if (BUILD_tools)
     init_submodule(tools)
     add_subdirectory(tools)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 # ----- System tests -------------------------------------------------------- #
 if (BUILD_tests)
     init_submodule(tests)
     add_subdirectory(tests)
-    set(SMSPP_REQUIRED ON)
     enable_testing()
 endif ()
 
@@ -466,14 +433,10 @@ endif ()
 # it: it is built only when whoever has access has initialized it.
 if (BUILD_experiments AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/experiments/CMakeLists.txt")
     add_subdirectory(experiments)
-    set(SMSPP_REQUIRED ON)
 endif ()
 
 # ----- SMS++ --------------------------------------------------------------- #
-if (SMSPP_REQUIRED)
-    init_submodule(SMS++)
-    add_subdirectory(SMS++)
-endif ()
+add_subdirectory(SMS++)
 
 # ----- Binary packages ----------------------------------------------------- #
 # cpack packs what the build installs, i.e. the libraries, the headers and the

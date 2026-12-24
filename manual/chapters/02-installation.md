@@ -305,16 +305,18 @@ modules it requires, as well as those that these require in turn
 (e.g., `BUILD_ScenarioReductionSolver` switches on
 `BUILD_TwoStageStochasticBlock`, and this one `BUILD_StochasticBlock`).
 A module that is not checked out is fetched when
-its option is turned on. Unless one is given, the build type is
+its option is turned on, while the core `SMS++` is always built (also
+in a clone with no other submodule checked out). Unless one is given, the build type is
 `Release`. Several options of the configuration are
 described in the [customization
 page](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration)
 of the Wiki, and we describe two of them here.
 
 - The umbrella builds each module as a shared library, as set in its
-  `CMakeSettings.txt`; a build with static libraries, obtained by changing
-  that setting, needs (since SMS++ 0.9.0) CMake 3.30, which links each archive
-  whole. With shared libraries, the library of each module is also a *plugin*
+  `CMakeSettings.txt`; a build with static libraries, obtained with
+  `-DBUILD_SHARED_LIBS=OFF` (which wins over that file, as any other `-D`
+  does) or by changing that setting, needs (since SMS++ 0.9.0) CMake 3.30,
+  which links each archive whole. With shared libraries, the library of each module is also a *plugin*
   (since SMS++ 0.9.0), i.e., a program linked only to the core can construct,
   through the factories, any `:Block` and any `:Solver` of the modules that
   are built or installed. In fact, the library that registers a class is
