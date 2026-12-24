@@ -131,8 +131,9 @@ private `smspp-develop` group of the SMS++ developers): its
    of one second every three hours, and deletes the variables it set in
    the next month anyway; one set by hand is left alone, and a single
    pipeline is run on GitLab anyway with `CI_ON_GITHUB` set to 0 among its
-   variables. The jobs that act on GitLab itself (releases, Pages) and those
-   of a runner of their own do not run on GitHub. The jobs of GitHub read
+   variables. The jobs that act on GitLab itself (releases, tags) and those
+   of a runner of their own do not run on GitHub, and Pages builds the
+   manual there only as a check, without publishing it. The jobs of GitHub read
    the access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of each
    mirror, and without it run only on develop and master.
 
