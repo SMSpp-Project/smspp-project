@@ -557,9 +557,11 @@ the plans of linear length.
 `applicable()`, `apply_op()`, `is_goal()` and `is_plan()` read the states
 extended by `evaluate_axioms()`, and `PlanningSASTask` evaluates the rules
 of a layer in time linear in their size, by a counter of the unsatisfied
-facts of each body. The flows of `kStatic` and `kGroups` are over the
-primary variables, the derived facts of the preconditions and of the
-goal being dropped, which is a relaxation; LM-cut takes the axioms as
+facts of each body. In the flows of `kStatic` and `kGroups` only the
+primary variables move (`kStatic` keeps for a derived variable a graph
+with no arc of an operator, so that the flow of index $v$ stays that of
+variable $v$), the derived facts of the preconditions and of the goal
+being dropped, which is a relaxation; LM-cut takes the axioms as
 operators of cost 0, `prune_task()` skips the $h^2$ mutexes, and
 `kTimeExpanded` and `kStar` refuse a task that asks a derived variable.
 `PlanningSearchSolver` runs without strong stubborn sets, with its
