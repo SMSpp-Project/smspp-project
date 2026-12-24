@@ -421,9 +421,13 @@ groups are the slots, for instance, the rows of the father tie the two
 copies of each crossing, one row per letter of the alphabet. The copy of a
 `CSPBlock` is its R3 `Block` (since SMS++ 0.9.0): `get_R3_Block()` with no
 `Configuration` gives a `CSPBlock` with the same physical representation,
-the same structure and the indicators if the original has them, the
-`Solution`s are mapped by the index of the abstract `Variable`s, and
-`map_forward_Modification()` replays each `CSPBlockMod` on the copy, so
+the same structure and the indicators if the original has them, and it
+generates its abstract representation with each part in the group and in
+the position it has in the original (dynamic groups included), so that the
+`Solution`s are mapped by position; `map_forward_Modification()` replays
+each `CSPBlockMod` on the copy with the current data of the original, a
+value being found by its variable and itself even when the replay comes
+late, after an add of values that shifts the slots, so
 that `LagrangianDualSolver` with `int_LDSlv_iBCopy` 1 works on copies of
 the sub-`CSPBlock`s and `BranchAndXSolver` explores in parallel. The
 annotations of the search in the solve item of FlatZinc (e.g.,
