@@ -127,8 +127,15 @@ uniformly. Preserve them on every update.
   `origin/develop` and says which links have moved; `--apply` rewrites
   those whose lines are still there unchanged, and the labels that do
   not say the range of their link, the others are fixed by hand. A link
-  not yet committed is taken as written against `origin/develop`, so a
-  second run changes nothing; `--self-test` checks it.
+  is read on `develop` of the day it was committed and on the gitlink of
+  that commit, which may lag behind it; when the two disagree, the one
+  whose range holds the identifiers quoted in the sentence of the link
+  wins, and if none does the link is left as it is (SAME if one of them
+  finds it in place, AMBIGUOUS otherwise). A link not yet committed is
+  taken as written against `origin/develop`, so a second run changes
+  nothing; `--self-test` checks both. A MOVED faithfully follows a link
+  that was already wrong, so the output of `--apply` is reviewed by hand,
+  opening each target and checking that it holds what the sentence says.
 - **Every non-trivial claim and every code snippet must be checked
   against the real headers/sources.** Snippets are meant to compile
   against the real APIs. Concrete facts established this way that are
