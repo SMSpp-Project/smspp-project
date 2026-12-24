@@ -36,7 +36,7 @@
 # GCC, up to 15 at least, builds the C++20 modules but not the units that
 # import them
 gcc         linux    -        gcc  g++  -          off      -          \
-    gcc,clang,cmake,git,curl
+    gcc,cmake,git,curl
 # the Clang of Xcode has no clang-scan-deps, which the C++20 modules need
 appleclang  macos    brew     -    -    -          off      xcode      \
     bash,cmake,git

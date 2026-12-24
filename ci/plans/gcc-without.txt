@@ -1,10 +1,12 @@
-Building with 4 parallel jobs (set MAX_JOBS to change it)
+Building with 2 parallel jobs (--jobs=<n> to change it)
 INSTALL.sh --dry-run: nothing is installed
-system:     Linux (apt)
+system:     linux (apt)
 toolchain:  gcc
+method:     build
 root:       /opt/smspp-plan
-jobs:       4
-packages:   build-essential clang cmake cmake-curses-gui git curl libboost-dev libeigen3-dev libnetcdf-c++4-dev netcdf-bin libomp-dev libsvm-dev liblinear-dev 
+jobs:       2
+programs:   build-essential cmake cmake-curses-gui git curl 
+packages:   libboost-dev libeigen3-dev libnetcdf-c++4-dev netcdf-bin libsvm-dev liblinear-dev 
 torch:      by INSTALL.sh
 installer:  gurobi by MILPSolver/tools/install_milp_backends.sh --backend=gurobi --prefix=/opt/smspp-plan/gurobi
 installer:  mosek by MILPSolver/tools/install_milp_backends.sh --backend=mosek --prefix=/opt/smspp-plan/mosek

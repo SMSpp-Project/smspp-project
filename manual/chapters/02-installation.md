@@ -127,31 +127,51 @@ functionality is not needed:
   local copy is given, and links neither.
 
 For a first installation, the project provides two scripts that fetch
-and install the dependencies in default locations. The first is
+and install the dependencies in default locations, and then build and
+install SMS++:
 [`INSTALL.sh`](https://gitlab.com/smspp/smspp-project/-/blob/develop/INSTALL.sh)
-(Debian, Ubuntu and their derivatives, and macOS), which accepts
-`--without-<dependency>` flags (`--without-cplex`, `--without-gurobi`,
-`--without-mosek`, `--without-scip`, `--without-highs`,
-`--without-stopt`, `--without-torch`, `--without-ablemon`,
-`--without-flatzinc`, `--without-fastdownward`, `--without-smspp`, and
-so on). The second is `INSTALL.ps1` (Windows), which accepts the
-corresponding `-without<Dependency>` switches (`-withoutCplex`,
-`-withoutGurobi`, `-withoutSCIP`, `-withoutSMSpp` and a few others).
-Both refuse an argument that is none of their options, print them with
-`--help` (`-help`), and with `--dry-run` (`-dryRun`) print what they
-would install and how they would configure SMS++, installing nothing
-(since SMS++ 0.9.0). What changes from a toolchain to another (the
-compilers, the generator of CMake, the package manager of the libraries)
-is a record of `toolchains.tsv`, and how each manager gives each
-dependency (its packages, or the installer of the module that installs
-it) is a record of `packages.tsv`, which also names the modules that are
-turned off when the dependency is not installed, both in the umbrella.
-On Windows, most of the open-source dependencies come from vcpkg and
-have no switch, HiGHS among them, which vcpkg builds with its HiPO
-interior point solver (and hence with OpenBLAS), as the installer of
-`MILPSolver` does on Linux and macOS. The compiler on Windows is that
-of Visual Studio 2022 or later, or of its Build Tools, with the C++
-tools: `INSTALL.ps1` uses the installation it finds (the latest, if
+on Debian, Ubuntu and their derivatives and on macOS, and `INSTALL.ps1` on
+Windows. The two scripts have the same options, one to one (since SMS++
+0.9.0), in the GNU form in the first and in the PowerShell form in the
+second: the toolchain (`--toolchain`, `-toolchain`), the method
+(`--method=build`, the default, which builds the dependencies and SMS++,
+or `--method=package`, which installs the binary package of the channel of
+the toolchain and builds nothing), the root of the installation
+(`--install-root`, `-installRoot`), the parallel jobs of the builds
+(`--jobs`, `-jobs`), and one `--without-<dependency>` (`-without<Dependency>`)
+for each dependency that can be skipped (`--without-cplex`,
+`--without-gurobi`, `--without-highs`, `--without-stopt`,
+`--without-ablemon`, `--without-flatzinc`, `--without-fastdownward` and so
+on, and `--without-smspp` for the dependencies alone). Both refuse an
+argument that is none of their options, and an option that has no meaning
+for the toolchain or the method chosen (e.g., `--latest-build-tools` in
+`INSTALL.sh`, a `--without-<dependency>` with `--method=package`), print
+the options with `--help` (`-help`), and with `--dry-run` (`-dryRun`)
+print what they would install and how they would configure SMS++,
+installing nothing. A toolchain is the compilers, the generator of CMake
+and the package manager of the libraries, and only the programs and the
+libraries of the one chosen are installed:
+
+| toolchain | system | compilers | libraries | `--method=package` |
+|---|---|---|---|---|
+| `gcc` | Debian, Ubuntu | `gcc`, `g++` | apt | the PPA (Ubuntu) |
+| `appleclang` | macOS | the Clang of Xcode | Homebrew | the tap of Homebrew |
+| `msvc` | Windows | MSVC of Visual Studio | vcpkg, Chocolatey | none |
+
+(the first of a system is its default, and on a terminal, with no
+`--toolchain`, the scripts offer those of the system in a menu).
+What changes from a toolchain to another is a record of `toolchains.tsv`,
+and how each manager gives each dependency (its packages, the installer of
+the module that installs it, or none) is a record of `packages.tsv`, which
+also names the modules that are turned off when the dependency is not
+installed (e.g., `SDDPBlock` without StOpt), both in the umbrella. On
+Windows, the open-source dependencies that vcpkg builds are the features
+of `vcpkg.json`, one per dependency, all on by default, and a
+`-without<Dependency>` turns its feature off; HiGHS among them is built
+with its HiPO interior point solver (and hence with OpenBLAS), as the
+installer of `MILPSolver` does on Linux and macOS. The compiler of `msvc`
+is that of Visual Studio 2022 or later, or of its Build Tools, with the
+C++ tools: `INSTALL.ps1` uses the installation it finds (the latest, if
 there are more) and, when there is none, installs (since SMS++ 0.9.0)
 the Build Tools of the latest Visual Studio from the bootstrapper of its
 Stable channel, which always installs the latest release; with

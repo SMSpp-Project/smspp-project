@@ -368,7 +368,8 @@ jobs:
           -withoutSCIP -withoutTorch -withoutDefenderExclusions -withoutSMSpp
 
   # INSTALL.ps1 on the runner of Windows Server 2022, whose Visual Studio
-  # 2022 it finds and builds with, by the generator of CMake for it
+  # 2022 it finds and builds with, by the generator of CMake for it, and with
+  # quadprog left out, i.e., the feature quadprog of vcpkg.json off
   windows-vs2022:
     runs-on: windows-2022
     timeout-minutes: 360
@@ -387,10 +388,10 @@ jobs:
       - name: INSTALL.ps1, with the Visual Studio 2022 of the runner
         working-directory: smspp-project
         run: >
-          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
+          ./INSTALL.ps1 -toolchain msvc -installRoot "${{ github.workspace }}"
           -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
-          -withoutTorch -withoutDefenderExclusions
-      - name: SMS++ configured with Visual Studio 2022
+          -withoutTorch -withoutQuadprog -withoutDefenderExclusions
+      - name: SMS++ configured with Visual Studio 2022, without quadprog
         working-directory: smspp-project
         run: |
           $cache = Get-Content build/CMakeCache.txt
@@ -398,6 +399,14 @@ jobs:
           $gen = '^CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022$'
           if( -not ( $cache -match $gen ) ) {
            throw "not configured by the generator of Visual Studio 2022"
+           }
+          $cache | Select-String '^VCPKG_MANIFEST_'
+          $share = 'build/vcpkg_installed/x64-windows/share'
+          if( Test-Path "$share/quadprog" ) {
+           throw "quadprog installed, with its feature off"
+           }
+          if( -not ( Test-Path "$share/qpmad" ) ) {
+           throw "qpmad not installed, with its feature on"
            }
 
   # INSTALL.sh with Gurobi, then the tools run with Gurobi out of reach, as

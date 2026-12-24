@@ -54,16 +54,34 @@ sh_plan() {
       --install-root="$root" "${@:3}"
 }
 
+sh_package() {
+  env SMSPP_OS="$1" SMSPP_DISTRO="${2:-}" bash INSTALL.sh --dry-run \
+      --method=package "${@:3}"
+}
+
 ps1_plan() {
   env SMSPP_OS=windows pwsh -NoProfile -File INSTALL.ps1 -dryRun "$@"
 }
 
+# the toolchains, with all the dependencies and with some of them skipped
 plan gcc sh_plan linux ubuntu
 plan gcc-without sh_plan linux debian --without-stopt --without-lemon \
-     --without-cplex --with-permon --with-experiments
+     --without-cplex --with-permon --with-experiments --jobs=2
 plan appleclang sh_plan macos "" --without-torch --without-smspp
 plan msvc ps1_plan
-plan msvc-without ps1_plan -withoutCplex -withoutGurobi -withoutSMSpp
+plan msvc-without ps1_plan -withoutCplex -withoutGurobi -withoutStopt \
+     -withoutHighs -withExperiments -jobs 2
+# the packages of SMS++
+plan gcc-package sh_package linux ubuntu
+plan appleclang-package sh_package macos ""
+# what the scripts refuse
+plan gcc-package-debian sh_package linux debian
+plan gcc-package-without sh_package linux ubuntu --without-scip
+plan msvc-package ps1_plan -method package
+plan sh-toolchain-windows sh_plan linux ubuntu --toolchain=msvc
+plan ps1-toolchain-linux ps1_plan -toolchain gcc
+plan sh-windows-option sh_plan linux ubuntu --latest-build-tools
+plan ps1-not-available ps1_plan -withPermon
 plan sh-unknown sh_plan linux ubuntu --without-scipp
 plan sh-unknown-option sh_plan linux ubuntu --bogus
 plan ps1-unknown ps1_plan --without-scip
