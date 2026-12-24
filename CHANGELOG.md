@@ -199,8 +199,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PowerShell for Gurobi, MOSEK, SCIP and the MiniZinc bundle;
   `extlib/makefile-default-paths-mingw`, which CMake and the makefiles take
   in a shell of MSYS2 in place of `makefile-default-paths-win`; the jobs
-  `windows-msys2` of `platforms.yml` run `INSTALL.ps1` with both, and
-  `ci/installers-plan` has their plans; the record `msys2` of `deps.tsv`
+  `windows-msys2` of `platforms.yml` run `INSTALL.ps1` with both, then the
+  unit tests, the tests of MILPSolver, those of CSPBlock with MiniZinc and
+  the makefiles, as on Linux, with SDDPBlock left out (StOpt has no build
+  in MSYS2); `ci/installers-plan` has their plans, and the record `msys2`
+  of `deps.tsv` gives the archive of MSYS2 that `INSTALL.ps1` unpacks
 
 - the toolchain `clang` of `INSTALL.sh` on Debian, Ubuntu and their
   derivatives: Clang on the libstdc++ of GCC, by Ninja, with its
