@@ -683,7 +683,10 @@ of $10^{-6}$ and `dblRelAcc` relative to $\max \{ 1 , |v| \}$ and of
 (UpperCutoff or LowerCutoff), `GRBMILPSolver` its Cutoff, `SCIPMILPSolver` its
 objective limit and `HiGHSMILPSolver` its `objective_bound` (only when
 minimizing); the other back-ends do not use it. If the solve then finds no
-solution, the estimate was wrong, and the problem is solved again without it;
+solution, or its presolve says that the problem is infeasible or unbounded
+(`kUnbounded`, which the limit may cause while it cuts no ray), the estimate
+was wrong, or right but for the accuracy, and the problem is solved again
+without it;
 `get_num_estimate_limits()` and `get_num_estimate_retries()` count the two
 cases.
 

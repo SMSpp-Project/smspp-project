@@ -448,7 +448,9 @@ Block in sync with its original as far as the mapping methods allow
 `compute()` of a `Solver` or a `Function`, which the value it computes is
 known to be in; it serves that `compute()` only, and the object may use it
 as a cutoff or a bound, keeping only the end it uses, or ignore it, keeping
-nothing (since SMS++ 0.9.0, [§6.4](06-solver.md#sec-6-4)).
+nothing (since SMS++ 0.9.0, [§6.4](06-solver.md#sec-6-4)); `BundleSolver`
+gives each hard component the value of its model at the point, when it is
+one ([Chapter 19](19-nondifferentiable.md#ch-19)).
 
 **Variable.** The primitive representing a decision variable;
 `ColVariable` is the concrete single-variable form, and a `Function`

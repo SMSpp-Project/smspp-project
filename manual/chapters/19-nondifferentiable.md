@@ -660,14 +660,23 @@ loop evaluates first the component with the largest ratio between $r_k$ and
 its average time of evaluation, a component not evaluated for $h$ inner loops
 first. Neither the order nor the choice to go on affects convergence ([van
 Ackooij and Frangioni 2018](Z-bibliography.md#ref-vanackooij2018), section 3);
-both are off by default (since SMS++ 0.9.0). With `intModelEst` 1 (since
-SMS++ 0.9.0; 0 by default) each hard component is given, before it is
-evaluated, the value of its model at the point, at least its lower bound,
-as the estimate of its value of `set_value_estimate()`
-([§6.4](06-solver.md#sec-6-4)): the lower end for a convex component, the
-upper one for a concave one, the other infinite; since the model is made of
-linearizations of the component, the estimate is valid, and a component that
-computes through a `:Solver` (`LagBFunction`, `BendersBFunction`,
+both are off by default (since SMS++ 0.9.0). Each hard component is given,
+before it is evaluated, the value of its model at the point, at least its
+lower bound, as the estimate of its value of `set_value_estimate()`
+([§6.4](06-solver.md#sec-6-4)) (since SMS++ 0.9.0): the lower end for a
+convex component, the upper one for a concave one, the other infinite. The
+value is the one that the MP has already computed, and since the model is
+made of linearizations of the component (also of an inexact evaluation,
+whose linearization is not tight at its point but still below the
+component) the estimate is valid, save for the accuracy of the MP and of
+the oracle. It is given only when it is the model at the point that is
+evaluated, i.e., not when `Modification`s are waiting to be processed, when
+the component has no linearization in the bundle, when the MP has been
+solved with low precision or has no mass on the rows of each component (as
+the primal MP of the pure level may have, whose $v^k$ are then bound only
+by their sum), with integer `Variable`s, nor at a point other than that of
+the MP (scaled, clamped into the box or rounded). A component that computes
+through a `:Solver` (`LagBFunction`, `BendersBFunction`,
 `InvestmentFunction`) gives it to it. Conversely, the estimate given to the
 `BundleSolver` itself serves its next `compute()`: its end below the function
 that is minimized, the only one that `BundleSolver::set_value_estimate()`
@@ -1269,7 +1278,6 @@ to the domain, by the same rule.
 | `intMaxThread`, `intParFrm` | 1, 0 | threads and order of consumption of `ParallelBundleSolver` ([§19.4](19-nondifferentiable.md#sec-19-4)) |
 | `dblMPXRefTol` | 0 | how far the stability center moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
 | `intMPAlphaRef` | 0 | every how many moves of the reference the constants of the MP are recomputed from the raw ones, 0 never (since SMS++ 0.9.0) |
-| `intModelEst` | 0 | 1 gives each hard component the value of its model at the point as the estimate of its value (since SMS++ 0.9.0) |
 | `intPoolSep`, `dblPoolSepTol` | 0, 0.5 | separation from the pools before the oracles, bit-wise, and the share of the NS margin a recovered row exceeds (since SMS++ 0.9.0) |
 | `dblRecMPThr` | 1 | share of the mass of the MP taken by its lower bounds above which the dual solution is read from the MP solved again without them, 1 never (since SMS++ 0.9.0) |
 
