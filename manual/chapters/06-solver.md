@@ -633,6 +633,13 @@ $\sqrt{2 \sum_j q_j x_j^2}$ from the current values of the variables, so that
 its two first entries have the same scale (otherwise the interior point of
 MOSEK may stall when $\tau$ is large); $r$ is changed only when the estimate
 moves by more than a factor 4.
+When the interior point of MOSEK stops on a continuous problem without
+reaching its tolerances (on a stall, numerical problems or too many
+setbacks) and gives a solution of unknown status, `MOSEKMILPSolver`
+returns `kLowPrecision` with the primal solution if its largest violation
+is within the primal tolerance of MOSEK, relaxed by its factor `NEAR_REL`
+and relative to the largest side and bound, and `kError` otherwise; the
+dual solution is not given (since SMS++ 0.9.0).
 
 Columns and rows that a back-end needs for itself, and that the `Block`
 does not see, are numbered by `MILPSolver` together with those of the
