@@ -114,6 +114,12 @@ change made through the abstract face still has to be folded back into
 the physical data; the `:Block`'s `add_Modification()` resets it once
 done ([Chapter 8](08-modification-janus.md#ch-8)).
 
+**Conditional effect.** An effect of an operator of a `PlanningBlock`
+that sets its variable only in the states that satisfy its conditions, a
+partial assignment read before the operator changes anything; of the
+effects on one variable that fire, the last one in the order of the
+operator wins (since SMS++ 0.9.0, [Appendix D](D-concept-block-map.md)).
+
 **Configuration.** A tree-shaped object mirroring the `Block` tree that
 parameterizes generation, solving, and computation;
 `SimpleConfiguration< T >`, the `[C/O/R]BlockConfig` family,

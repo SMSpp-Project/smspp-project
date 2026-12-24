@@ -502,9 +502,11 @@ tool `smspp_cwgen`.
 the finite-domain (SAS+) representation
 ([`PlanningBlock.h`](https://gitlab.com/smspp/planningblock/-/blob/develop/include/PlanningBlock.h)):
 state variables with finite domains, an initial state, a partial goal and
-operators with prevail conditions, effects and costs, read from the file
-`output.sas` that the translator of Fast Downward writes out of a PDDL
-task, and the plan of least cost is sought. Its `set_structure()` gives
+operators with prevail conditions, effects, possibly conditional (since
+SMS++ 0.9.0), and costs, read from the file `output.sas` that the
+translator of Fast Downward writes out of a PDDL task ([Helmert
+2009](Z-bibliography.md#ref-helmert2009)), and the plan of least cost is
+sought. Its `set_structure()` gives
 it one of four trees of sub-`Block`s, all but the third with one
 `MCFBlock` per state variable, holding the unit flow from the initial
 value to the goal on its domain transition graph. In the first
@@ -528,7 +530,16 @@ in the graph of a factor share one set of arcs and one linking row, which
 keeps the value with fewer arcs, rows and multipliers. A fifth value
 (`kChoose`) picks `kGroups` or `kStatic` when the structure is set, the
 former when its graphs are small enough and its relaxation at the initial
-state is enough above that of the latter.
+state is enough above that of the latter. On a task with conditional
+effects, `kStatic` and `kGroups` give an operator an arc from each node of
+a graph to every node that its effects may lead to there (an effect being
+sure, false or open by its conditions on the factor), which keeps the
+relaxation a lower bound, weaker than with no conditions, with no
+compilation of the operators into one per set of firing effects, whose
+size is exponential ([Nebel 2000](Z-bibliography.md#ref-nebel2000)); LM-cut
+drops the conditions, a relaxation weaker than the version of [Röger et
+al. 2014](Z-bibliography.md#ref-roger2014), `prune_task()` skips the $h^2$
+mutexes, and `kTimeExpanded` and `kStar` refuse the task.
 
 In `kStatic` and `kGroups` the `AbstractBlock` of the counts may also
 hold dynamic rows that strengthen the relaxation. The landmark rows
