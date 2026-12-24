@@ -634,6 +634,27 @@ its two first entries have the same scale (otherwise the interior point of
 MOSEK may stall when $\tau$ is large); $r$ is changed only when the estimate
 moves by more than a factor 4.
 
+Columns and rows that a back-end needs for itself, and that the `Block`
+does not see, are numbered by `MILPSolver` together with those of the
+`Block` (since SMS++ 0.9.0): those asked by `reserved_slots()` when the
+problem is loaded form a block right after the static entries and before
+the dynamic ones, and those asked later by `add_fake_cols()` and
+`add_fake_rows()` are numbered as dynamic entries, and given back by
+`remove_fake_cols()` and `remove_fake_rows()`, the indices that follow
+shifting as when dynamic entries are removed. Neither kind has a
+`Variable` or a `Constraint` (`variable_with_index()` and
+`constraint_with_index()` give `nullptr`, `get_col_solution()` gives 0 on
+them, and the solutions, the duals and the KKT check skip them), and
+`get_numcols()` and `get_numrows()` count them, `get_num_reserved_cols()`
+and `get_num_fake_cols()` (and those of the rows) saying how many there
+are; hence the index of a column is the same for the base and for the
+back-end. `MOSEKMILPSolver` keeps $\tau$ in a reserved column, so that
+adding and removing dynamic columns does not load the problem again (a
+column entering the quadratic part takes a free position of the cone of
+$\tau$, or makes the cone one row larger, and a removed one leaves its
+position free), and `CPXMILPSolver` keeps there the auxiliary column of
+each quadratic row.
+
 HiGHS solves a continuous QP adding to every diagonal entry of the Hessian
 its parameter `qp_regularization_value` (by default $10^{-7}$), so that the
 Cholesky factor of the reduced Hessian exists also when the Hessian is
