@@ -14,7 +14,10 @@
 # submodules checked out, and (iii) each figure ![caption](x.svg) is written  #
 # twice, as x.svg#only-light and as its dark variant x-dark.svg#only-dark     #
 # [see svg-dark.py], of which Material shows the one of the theme (the id and #
-# the other attributes stay with the first one).                              #
+# the other attributes stay with the first one). Before all that, (iv) a     #
+# line <!-- include: docs/wiki/<Page>.md --> becomes that page of the Wiki,   #
+# as build/include-wiki.lua does in the PDF, where the comments of the filter #
+# say how it is fitted into its appendix.                                     #
 # --------------------------------------------------------------------------- #
 
 import os
@@ -29,6 +32,8 @@ SPAN = re.compile(r'(?<!`)`([A-Za-z0-9_.+][A-Za-z0-9_.+/-]*)`(?!`)')
 LINK = re.compile(r'\[(?:[^\[\]]|\[[^\]]*\])*\]\([^)]*\)')
 FIGURE = re.compile(r'!\[((?:[^\[\]]|\[[^\]]*\])*)\]\(((?!https?:)[^()\s]+)'
                     r'\.svg\)(\{[^{}]*\})?')
+INCLUDE = re.compile(r'^<!--\s*include:\s*(\S+)\s*-->$', re.M)
+WIKI = 'https://gitlab.com/smspp/smspp-project/-/wikis/'
 _tracked, _repos = None, None
 
 
@@ -105,7 +110,58 @@ def double_figure(m):
             + (f'{{{rest}}}' if rest else ''))
 
 
+def slug(title):
+    """the anchor of a heading on GitLab"""
+    s = re.sub(r'[^\w\- ]', '', title.strip().lower())
+    return re.sub(r'-+', '-', s.replace(' ', '-'))
+
+
+def wiki_page(path, letter, page):
+    """the page of the Wiki in the file path of the umbrella, as a part of
+    the appendix letter, in the file page [see build/include-wiki.lua]"""
+    text = open(os.path.join(ROOT, path)).read()
+    out, fence, seen, n = [], None, set(), 0
+    for line in text.split('\n'):
+        s = line.strip()
+        m = re.match(r'(`{3,}|~{3,})', s)
+        if fence or m:
+            if fence and m and s.startswith(fence):
+                fence = None
+            elif not fence:
+                fence = m.group(1)
+            out.append(line)
+            continue
+        if s == '[[_TOC_]]':
+            continue
+        h = re.match(r'^(#{1,6}) (.*)$', line)
+        if h:
+            a, k = slug(h.group(2)), 1
+            while (a if k == 1 else f'{a}-{k - 1}') in seen:
+                k += 1
+            a = a if k == 1 else f'{a}-{k - 1}'
+            seen.add(a)
+            title = h.group(2)
+            if len(h.group(1)) == 2:
+                n += 1
+                title = f'{letter}.{n} {title}'
+            line = f'{h.group(1)} {title} {{#{letter}-{a}}}'
+        line = re.sub(r'\]\((?![a-z]+:|/|#)([^()\s]+)\)',
+                      lambda m: f']({WIKI}{m.group(1)})', line)
+        line = re.sub(r'\]\(#([^()\s]+)\)',
+                      lambda m: f']({page}#{letter}-{m.group(1)})', line)
+        out.append(line)
+    return '\n'.join(out)
+
+
+def include_wiki(markdown, page):
+    app = re.search(r'^# .*\{#app-([A-Z])\}', markdown, re.M)
+    name = os.path.basename(page.file.src_uri) if page else ''
+    return INCLUDE.sub(lambda m: wiki_page(m.group(1), app.group(1), name),
+                       markdown) if app else markdown
+
+
 def on_page_markdown(markdown, **kwargs):
+    markdown = include_wiki(markdown, kwargs.get('page'))
     markdown = FIGURE.sub(double_figure, markdown)
     out, fence, disp = [], None, False
     for line in markdown.split('\n'):

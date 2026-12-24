@@ -171,5 +171,7 @@ SMS++ Wiki.
       a new `:Modification` / `:Change`.
     * [Appendix D](chapters/D-concept-block-map.md#app-D).
       Concept-to-Block map.
+    * [Appendix E](chapters/E-installing.md#app-E). Installing SMS++,
+      the installation guide of the Wiki.
 
 The glossary and the bibliography follow.

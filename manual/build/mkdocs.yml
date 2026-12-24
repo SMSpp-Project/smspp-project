@@ -135,6 +135,7 @@ nav:
       - B. Writing a new :Solver: chapters/B-writing-solver.md
       - C. Writing a new :Modification / :Change: chapters/C-writing-modification.md
       - D. Concept-to-Block map: chapters/D-concept-block-map.md
+      - E. Installing SMS++: chapters/E-installing.md
   - Back matter:
       - Glossary: chapters/Y-glossary.md
       - Bibliography: chapters/Z-bibliography.md

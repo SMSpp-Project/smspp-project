@@ -38,6 +38,7 @@ input-files:
   - ../chapters/B-writing-solver.md
   - ../chapters/C-writing-modification.md
   - ../chapters/D-concept-block-map.md
+  - ../chapters/E-installing.md
   - ../chapters/Y-glossary.md
   - ../chapters/Z-bibliography.md
 
@@ -48,6 +49,7 @@ resource-path:
   - ../figures
 
 filters:
+  - include-wiki.lua
   - figure-ext.lua
   - crossref-link.lua
   - source-links.lua

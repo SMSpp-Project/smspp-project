@@ -324,7 +324,10 @@ and troubleshoot the framework. It describes how to fetch the umbrella
 project and its submodules, how to configure CMake, how to enable the
 optional interfaces to external solvers, and how to deal with the
 issues of each platform. [Chapter 2](02-installation.md#ch-2) gives an
-overview of the build system, and refers to the Wiki for the details.
+overview of the build system, and refers to the Wiki for the details,
+whose installation guide is also
+[Appendix E](E-installing.md#app-E) of this manual, made from the same
+file (since SMS++ 0.9.0).
 
 This manual covers the concepts and the idioms of SMS++, i.e., why the
 framework is made the way it is, how the abstractions fit together and
