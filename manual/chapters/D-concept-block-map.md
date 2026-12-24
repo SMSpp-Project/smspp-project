@@ -826,6 +826,17 @@ changes only the value that the inner `Solver` sees, which is then about 1,
 and hence its tolerances (in practice often absolute) become relative to
 the level. For instance, a decomposition whose levels have values of the
 order of $10^{-6}$ would otherwise stop at a gap comparable to the value.
+With `intMergeZero` 1 or 2 (since SMS++ 0.9.0, 0 by default), a level that
+was zero at the previous `compute()`, i.e., ended with `kOK` and all of its
+slacks within `dblMergeTol` ($10^{-9}$), is not solved but merged into the
+next one, its slacks fixed at 0 and its rows enforced: if the solutions of
+the higher levels satisfy all of its tasks, the next level over them is the
+next level with those tasks as hard rows, which is infeasible if and only
+if the merged level is no longer zero. With 1 only the leading run of such
+levels is merged (e.g., the levels of the joint limits of a Model
+Predictive Control, zero at every step), with 2 every one but the last
+level; if the level solved after merged ones does not end with `kOK`, the
+cascade is solved anew without merging in the same `compute()`.
 
 `HQPStageSolver` is a primal active-set method for convex QPs (see, e.g.,
 [Nocedal and Wright 2006](Z-bibliography.md#ref-nocedal2006), chapter 16).
@@ -899,7 +910,16 @@ by `set_A()` or `set_hard_C()`), the `HQPBlock` issues a physical
 representation (as for the lazy hard rows not yet in the model). The next
 `compute()` then compares the rows with those in the workspace, and forms
 again only those that differ. With `intWarmStart` 1 (the default), each
-level also starts from its rows in the previous working set. Its tolerances
+level also starts from its rows in the previous working set. With
+`intEqReduction` 1 (since SMS++ 0.9.0, 0 by default), the equality rows of
+each level but the last, their slacks then fixed exactly, are eliminated
+before the next level together with the coordinates they fix, and so are
+the hard equality rows in the working set, by Householder reflections with
+column pivoting ([Businger and Golub
+1965](Z-bibliography.md#ref-businger1965)); a row implied by those before
+it is left out, so that the working set of the next levels carries no
+dependent rows, on which DAQP may cycle (e.g., the dynamics of a Model
+Predictive Control). Its tolerances
 are `dblFAccSol` ($10^{-6}$), the primal tolerance of DAQP relative to the
 norm of the rows, `dblDualTol` ($10^{-12}$), the most negative multiplier of
 a row of the working set that DAQP accepts, and `dblZeroReg` ($10^{-8}$).

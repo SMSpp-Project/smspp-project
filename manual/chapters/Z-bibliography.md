@@ -1040,10 +1040,19 @@ project that the text names in words (the last three sections).
      which `intMPAlphaRef` of `BundleSolver` recomputes the constants of
      the master problem ([§19.3](19-nondifferentiable.md#sec-19-3)).
 
+## Numerical linear algebra
+
+<span id="ref-businger1965"></span>
+175. P. Businger, G. H. Golub. *Linear least squares solutions by
+     Householder transformations.* Numerische Mathematik **7** (1965),
+     269–276, <https://doi.org/10.1007/BF01436084>. The rank-revealing QR
+     by which `HQPDAQPSolver` eliminates the equality rows of the levels
+     solved ([§D.2](D-concept-block-map.md#sec-D-2)).
+
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-175. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+176. RESILIENT, *Resilient Energy System Infrastructure Layouts for
      Industry, E-Fuels and Network Transition*, a project of the Clean
      Energy Transition Partnership (CETPartnership), which is co-funded by
      the European Union under the Horizon Europe research and innovation
