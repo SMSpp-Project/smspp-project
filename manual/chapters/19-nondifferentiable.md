@@ -1842,14 +1842,18 @@ $\nu_i = \beta_i ( f(\bar\lambda_i) - f^{lev}_i ) / \| d_i \|^2$ with $\beta_i
 \in (0, 2)$, and they differ in the choice of $\beta_i$ and of the level
 $f^{lev}_i$; in the stepsize-restricted scheme, the only one without
 deflection, the safe rule (bit 0 of `intScheme`) also asks $\beta_i \le
-\alpha_i$, hence $\beta_i \le 1$ without deflection. `PrimalDual` chooses the stepsize and the deflection together,
+\alpha_i$. Without deflection the bound is given by the rule
+(`Stepsize::get_max_beta_undeflected()`, since SMS++ 0.9.0): it is 1 for
+`ColorTV` and `FumeroTV`, and 2 for `Polyak`, which along the subgradient
+converges for any $\beta_i \in (0, 2)$ [Polyak
+1969](Z-bibliography.md#ref-polyak1969). `PrimalDual` chooses the stepsize and the deflection together,
 and it plays both roles when it is named in `strStepsize`. With
 `strDeflection` empty or `none` there is no deflection, i.e., $\alpha_i = 1$,
 and each step is serious; otherwise the `Deflection` decides whether
 $\bar\lambda$ moves (`do_SS()`).
 The parameters of the rules are as follows. `Polyak` has $\beta_i =$
-`dblPolyakBeta` ($10^{-2}$ by default) and the level at the target. With
-`intPolyakHalve` $N > 0$ (0 by default, since SMS++ 0.9.0), $\beta_i$
+`dblPolyakBeta` (1.99 by default) and the level at the target. With
+`intPolyakHalve` $N > 0$ (100 by default, since SMS++ 0.9.0), $\beta_i$
 starts from `dblPolyakBeta` and is halved whenever the best value has not
 decreased by a relative $10^{-6}$ for $N$ consecutive iterations, as in the
 rule of [Held, Wolfe and Crowder 1974](Z-bibliography.md#ref-held1974) in
@@ -1857,7 +1861,12 @@ the form of [Fisher 1981](Z-bibliography.md#ref-fisher1981), which starts
 from $\beta = 2$; this is meant for a level below the optimal value (e.g.,
 the incumbent of a branch-and-bound), with which a constant $\beta$ makes
 the iterates wander in a band around the optimal set whose width grows with
-$\beta$. `ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
+$\beta$. The default starts just below 2, since with a level equal to the
+optimal value a $\beta$ at 2 makes each step a reflection, which gets
+closer to the optimal set by a factor of only $\beta (2 - \beta)$ while
+the value keeps improving, so that no halving happens. With
+`intPolyakHalve` 0, $\beta_i$ stays at `dblPolyakBeta` (before SMS++
+0.9.0, a constant $10^{-2}$). `ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
 has decreased by a relative $10^{-6}$ at least, yellow if $d_i^\top g_i
 < 10^{-6}$ but $f$ has decreased, and red otherwise. Starting from
 `dblColorBeta0` (1), it doubles $\beta$ after `intColorGreen` (1)
