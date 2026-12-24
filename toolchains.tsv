@@ -28,7 +28,8 @@
 #              the Command Line Tools of Xcode; vs, the Visual Studio, or its #
 #              Build Tools, with the C++ tools; msys2, MSYS2 (by INSTALL.ps1, #
 #              which then runs INSTALL.sh in its shell) and its packages      #
-#              brought up to date                                             #
+#              brought up to date; wsl, the command of INSTALL.sh that        #
+#              installs SMS++ in the distribution of WSL, printed             #
 #   tools      the records of packages.tsv (of role tool) that are installed  #
 #              first, i.e., the compilers and the programs of the build       #
 ###############################################################################
@@ -60,3 +61,7 @@ ucrt64      windows  msys2    gcc  g++  Ninja      off      msys2      \
 # clang-scan-deps of clang-tools-extra and its OpenMP
 clang64     windows  msys2    clang  clang++  Ninja  auto   msys2      \
     clang,clang-extra,openmp-llvm,ninja,cmake,make,git,pkgconf
+# the distribution of the Windows Subsystem for Linux, where SMS++ installs
+# as on Linux: INSTALL.ps1 prints the command to run there, and builds
+# nothing
+wsl         windows  -        -    -    -          off      wsl        -
