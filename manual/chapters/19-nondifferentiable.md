@@ -376,13 +376,18 @@ through their rows; the constraints are then in their native form, and the
 global lower bound can only contribute together with the level row, since the
 row above gives $r = \omega$. Under the pure level stabilization $\lambda = 1$
 forces $\omega = 1 + r$, whatever the level is: the MP is then the proximal one
-with the step scale $1 + r$, which no level makes empty, and `BundleSolver`
-stops by the tests of the proximal MP, valid there since the aggregate has a
-mass of at least 1 (since SMS++ 0.9.0; `MasterProblemBlock::is_lambda_fixed()`
-tells this case). Note that $\lambda_k$ is not fixed, since its row has to move
-it; hence, a copy of the inner `Block` solved on its own has to fix it to 1 in
-order to give back the original problem. Way (ii) binds the inner `Block` to
-one MP: $\lambda$ is not given to an inner `Block` that the MP of another
+with the parameter $t$ of the method and the step scale $t (1 + r)$, which no
+level makes empty and whose solution the level does not change, and
+`BundleSolver` treats it as such (since SMS++ 0.9.0;
+`MasterProblemBlock::is_lambda_fixed()` tells this case). It stops by the
+tests of the proximal MP, valid there since the aggregate has a mass of at
+least 1; a NS after which the MP is unchanged is followed by the noise
+reduction of the proximal MP, which increases $t$, instead of the level one;
+and the level is set once and then left as it is. Note that $\lambda_k$ is not
+fixed, since its row has to move it; hence, a copy of the inner `Block` solved
+on its own has to fix it to 1 in order to give back the original problem. Way
+(ii) binds the inner `Block` to one MP: $\lambda$ is not given to an inner
+`Block` that the MP of another
 `:Solver` has registered as well (which may still be scaled through a copy), an
 MP that finds an inner `Block` sized by the $\lambda$ of another one throws
 `std::logic_error`, and, since `Block::set_size_variable()` has no general way
@@ -522,11 +527,13 @@ rounded, as before. At line 5,
 $\varepsilon = \min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f(\bar x)|
 , 1 \} \}$, $t^*$ is `dbltStar`, and the norm and the threshold
 $\varepsilon_z$ come from `intWZNorm` and `dblNZEps`; a nonpositive `dbltStar`
-leaves only the second test. With the pure level stabilization neither test is
-used (save with $\lambda$ fixed to 1, when the MP is a proximal one, see
-[§19.2](19-nondifferentiable.md#sec-19-2)), and the method stops when the gap
-between $f(\bar x)$ and the lower bound given by an empty level set is within
-$\varepsilon$. A lower bound comes
+leaves only the second test. With the pure level stabilization the first test
+is applied to the aggregate of the level MP, divided by the multiplier of the
+level row, when it is valid and the MP is not the initial proximal probe
+(since SMS++ 0.9.0), and both tests with $\lambda$ fixed to 1, when the MP is
+a proximal one (see [§19.2](19-nondifferentiable.md#sec-19-2)); besides, the
+method stops when the gap between $f(\bar x)$ and the lower bound given by an
+empty level set is within $\varepsilon$. A lower bound comes
 from $z^*$ being "0" in this sense, from the model over the box of the
 variables, from an empty level set, or from a valid bound of the `Block`. The
 second is the minimum over the box of the linearization $f(\bar x) + \min \{
@@ -847,7 +854,12 @@ unchanged, and the multiplier of the level row is at most 1, multiplies
 $\Delta$ by `dblLStabIncr` instead of shortening it (a level noise
 reduction, capped at the gap when a lower bound is known), and
 `intMaxLevelNR` (5 by default) consecutive ones stop the method with
-`kLowPrecision`.
+`kLowPrecision`. With $\lambda$ fixed to 1, when no level changes the MP (see
+[§19.2](19-nondifferentiable.md#sec-19-2)), such a NS is instead followed by
+the noise reduction that increases $t$ (since SMS++ 0.9.0), since the level
+one would give back the same iterates until `intMaxLevelNR` stops the method;
+with an inexact oracle this happens when the target of $m_1$ is below the
+model at the trial point, i.e., $v^* \ge 0$ because of a negative $\sigma^*$.
 
 Bits 0 and 1 of `inttSPar1` turn the heuristics on at a SS
 and at a NS, bits 6-7 and 8-9 choose which one is used at each, and bit
@@ -1314,7 +1326,7 @@ to the domain, by the same rule.
 | `intTDisc` | 0 | doubly stabilized iterations that discover $t$ before going proximal |
 | `dblLStabM`, `dblLStabDlt` | 0.5, 0.1 | factor $m_l$ of the level, exogenous $\Delta$ |
 | `dblLStabIncr`, `dblLStabSmall` | 2, $10^{-2}$ | increase of $\Delta$ and threshold on the model error (pure level) |
-| `intMaxLevelNR` | 5 | consecutive level noise reductions before `kLowPrecision` |
+| `intMaxLevelNR` | 5 | consecutive level noise reductions before `kLowPrecision` (none with $\lambda$ fixed to 1) |
 | `dbltSPar5` | 1 | factor of the test of Kiwiel's control at a NS (bit 11 of `inttSPar1`) (since SMS++ 0.9.0) |
 | `intMnSSC`, `intMnNSC` | 0, 3 | consecutive SS / NS before $t$ changes |
 | `intBPar1`, `intBPar2` | 10, 100 | age of removal, linearizations per component |
