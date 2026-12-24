@@ -819,6 +819,12 @@ while the integer parameters are passed to SCIP as they are. Note that before SM
 `dblRelAcc` onto the feasibility tolerances of SCIP (`numerics/feastol` and
 `numerics/dualfeastol`), `dblAbsAcc` onto its zero tolerance
 (`numerics/epsilon`), and `dblRAccSol` and `dblAAccSol` onto its gaps.
+When CPLEX cannot create the threads that `Threads` asks for (the process
+or its user being at its limit of threads or of address space, as it
+happens on a machine under heavy load), `CPXMILPSolver` solves the problem
+again on one thread and then restores `Threads` (since SMS++ 0.9.0; before,
+`compute()` returned an error at every solve for as long as the limit
+held).
 With all five engines, `dblUpCutOff` and `dblLwCutOff` stop a
 mixed-integer solve from a callback of the engine (an event handler, for
 SCIP) as soon as the bound or the incumbent of the search reaches them. On a Linear Program, instead,
