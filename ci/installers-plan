@@ -67,6 +67,7 @@ ps1_plan() {
 plan gcc sh_plan linux ubuntu
 plan gcc-without sh_plan linux debian --without-stopt --without-lemon \
      --without-cplex --with-permon --with-experiments --jobs=2
+plan clang sh_plan linux ubuntu --toolchain=clang --without-torch
 plan appleclang sh_plan macos "" --without-torch --without-smspp
 plan msvc ps1_plan
 plan msvc-without ps1_plan -withoutCplex -withoutGurobi -withoutStopt \
