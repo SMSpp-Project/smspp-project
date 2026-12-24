@@ -113,7 +113,8 @@ $(B)$ are first given back their original costs, and the function, and with
 it the global pool, stay the same (since SMS++ 0.9.0; before, a change after
 a `compute()` took the Lagrangian costs as the original ones). A change of the weights inside $(B)$ reaches the hybrid as a
 `BlockWeightMod`, which a `LagBFunction` turns into new Lagrangian costs and
-an `AlphaChanged` `LagBFunctionMod`.
+an `AlphaChanged` `LagBFunctionMod`, the constants of its global pool
+following the weights ([§14.2](14-lag-benders-bfunction.md#sec-14-2)).
 
 ## 14.2 `LagBFunction`: the Lagrangian function of a `Block` {#sec-14-2}
 
@@ -235,6 +236,20 @@ that `DQuadFunction` issues when `Variable`s are removed from it,
 carry the linear and the quadratic coefficients of the removed `Variable`s,
 and `LagBFunction` uses them to update the constants of the global pool in the
 same way.
+
+The constant of an entry is $\sum_h w_h c_h(x^*)$, $c_h$ being the `Objective`
+of the `Block` $h$ of $(B)$ and $w_h$ the weight with which it enters the
+value, hence a change of the weights ([§12.2](12-sub-block.md#sec-12-2))
+changes all the constants, which follow it with both values of `intPoolExtMem`
+(since SMS++ 0.9.0; before, with 0 they kept the old weights, and a
+`BundleSolver` that keeps its bundle from a call to the next one, as with its
+default `intRstAlg`, ended with a wrong bound). When all the $w_h$ change by
+the same ratio $r$, as when the weight of $(B)$ itself changes (e.g., a
+`UnitBlock` replicated under a `LagrangianDualSolver`), every stored value is
+multiplied by $r$; otherwise the constant of a solution is computed again at
+it, that of a convexified entry changes by $\sum_h \Delta w_h c_h$ at the
+combined point, with the $s_j$ of Lemma 14.2 for a quadratic $c_h$, and a
+convexified entry for which this cannot be done is deleted.
 
 The other parameters of `LagBFunction`
 ([`LagBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h),
