@@ -733,16 +733,19 @@ jobs:
             echo "configured with vcpkg"
             exit 1
           fi
-      # the DLLs of the dependencies under the root, on the PATH of the tests
+      # the directories of the DLLs of the dependencies under the root, which
+      # the tests and the tables of the plugins built by the makefiles load
+      - name: the DLLs of the dependencies
+        run: |
+          root=$(cygpath -u "$GITHUB_WORKSPACE")
+          find "$root" -path "$root/smspp-project" -prune -o -name '*.dll' \
+               -printf 'PATH="$PATH:%h"\n' | sort -u > "$root/dll-path.sh"
+          cat "$root/dll-path.sh"
       - name: the tests by CMake, and the unit tests
         id: unit
         working-directory: smspp-project
         run: |
-          root=$(cygpath -u "$GITHUB_WORKSPACE")
-          for d in $(find "$root" -path "$root/smspp-project" -prune -o \
-                       -name '*.dll' -printf '%h\n' | sort -u); do
-            PATH="$PATH:$d"
-          done
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
           cmake -S . -B build -DBUILD_tests=ON
           cmake --build build --parallel 4
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
@@ -753,4 +756,5 @@ jobs:
         working-directory: smspp-project
         run: |
           cat extlib/makefile-paths || true
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
           SKIP="SDDPBlock" bash ci/makefiles CC=${{ matrix.cxx }}
