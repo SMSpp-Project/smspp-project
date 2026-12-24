@@ -250,7 +250,10 @@ there was no inner `:Solver` were lost). With
 `intNoSol` 1 the solutions of $(B)$ are neither stored nor used, which is
 meant for a `Block` that cannot produce them. However, since then no
 linearization can be updated, almost any change of $(B)$ issues a
-`C05FunctionMod` that invalidates all of them; hence, the default is 0. With
+`C05FunctionMod` that invalidates all of them (since SMS++ 0.9.0 also a change
+that may shrink the feasible region of $(B)$, which before emptied the global
+pool with a `NothingChanged`, leaving the linearizations in the bundle of the
+`Solver` above); hence, the default is 0. With
 `intChkState` 1, `put_State()` checks that the solutions in the
 `LagBFunctionState` are still feasible for $(B)$, which allows a `State` to be
 reused (at the cost of the check) on a $(B)$ whose constraints may have

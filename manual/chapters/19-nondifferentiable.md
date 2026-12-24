@@ -732,7 +732,18 @@ back to its previous value as soon as every hard component has one. Within a
 sequence of NS this can only happen again if all the diagonal rows of some
 component are removed, e.g., when the lower bounds take all its mass ($r = 1$,
 or $\gamma_k = \lambda$), and each restoration of the previous value may then
-be an increase of $t$. The
+be an increase of $t$. With the proximal term, alone or with the level, the
+same $t$ is used by a later call of `compute()` as long as the value at the
+stability center is not known, which the
+`Modification`s since the previous call may have changed while the bundle is
+kept (e.g., a `GlobalPoolRemoved` of a `LagBFunction` whose inner `Block` has
+lost part of its feasible region, with `shift()` $\pm\infty$ or NaN): the
+first point at which $f$ is finite becomes the center whatever its value, and
+with the $t$ of the previous call and a model that has lost some of its
+linearizations that point may be very far (since SMS++ 0.9.0; before, a
+`GlobalPoolRemoved` with `shift()` NaN emptied the bundle of its component
+instead, while only the linearizations it names leave it now, whatever the
+`shift()`). The
 default 0 means `dbltMinor`; a positive value is used up to `dbltMaior`, also
 below `dbltMinor` (whence the exception above), and a negative one leaves $t$
 as it is, so that the first step is one of the current $t$, which may be
@@ -1253,7 +1264,7 @@ to the domain, by the same rule.
 | `dblm1`, `dblm2`, `dblm3` | 0.01, 0.99, 0.99 | NS, SS and noise reduction tests |
 | `intTrgtMng` | 0 | bit-wise: cutoffs and accuracy given to the components, Lipschitz constants |
 | `dbltInit`, `dbltMinor`, `dbltMaior` | 1, $10^{-6}$, $10^{6}$ | initial, minimum and maximum $t$ |
-| `dbltEmpty` | 0 | $t$ while some hard component has no subgradient: 0 `dbltMinor`, negative the current $t$ |
+| `dbltEmpty` | 0 | $t$ while some hard component has no subgradient, or the value at the center is not known in a later call: 0 `dbltMinor`, negative the current $t$ |
 | `dblmxIncr`, `dblmnIncr` | 10, 1.5 | largest and smallest factor of an increase of $t$ |
 | `dblmxDecr`, `dblmnDecr` | 0.1, 0.66 | largest and smallest factor of a decrease of $t$ |
 | `intTScale` | 0 | bit-wise: the five parameters of $t$ relative to $t_{ref}$, how $t_{ref}$ is computed, $t^*$ from the SS (since SMS++ 0.9.0) |
@@ -2340,8 +2351,12 @@ develops a complete example with `BundleSolver` on CFL.
 
 *`BDMinQuadSolver`.* In the core suite, the `BlockSolverConfig`
 [`SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt)
-registers it with `dblRelAcc` $10^{-10}$, which the level stabilization needs,
-and the other parameters at their default, and the list `MPBSolvers.txt` of the
+registers it with the `ComputeConfig` of `BDMQCfg.txt`, i.e., `dblRelAcc`
+$10^{-10}$, which the level stabilization needs, and the other parameters at
+their default; `MPBCfg-BDMQ-prox.txt` includes the same `ComputeConfig` with
+`*BDMQCfg.txt +` and changes only `dblRelAcc` to $10^{-6}$, which is enough
+for the proximal bundles of the suites `MMCFBlock` and `CSPBlock` and keeps
+them in time (since SMS++ 0.9.0). The list `MPBSolvers.txt` of the
 suite `SMS++/MasterProblemBlock` has it beside the `GRBMILPSolver` of reference
 and nine other `:MILPSolver`s (among which `CPXMILPSolver`, `DAQPMILPSolver`
 and `OSQPMILPSolver`), which solve the same master problems.
