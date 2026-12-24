@@ -539,7 +539,11 @@ compilation of the operators into one per set of firing effects, whose
 size is exponential ([Nebel 2000](Z-bibliography.md#ref-nebel2000)); LM-cut
 drops the conditions, a relaxation weaker than the version of [Röger et
 al. 2014](Z-bibliography.md#ref-roger2014), `prune_task()` skips the $h^2$
-mutexes, and `kTimeExpanded` and `kStar` refuse the task.
+mutexes, and `kTimeExpanded` and `kStar` refuse the task. On such a task
+`PlanningSearchSolver` runs without strong stubborn sets, its projections
+(`intPSSHeur` and `intPSSMaxSCP` 3, and 5, which keeps them alone) give an
+operator a transition to every abstract state that its effects may lead
+to, and the Cartesian abstractions of 4 refuse the task.
 
 In `kStatic` and `kGroups` the `AbstractBlock` of the counts may also
 hold dynamic rows that strengthen the relaxation. The landmark rows
