@@ -394,6 +394,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Configuration of the wiki say so, and the latter has the dependencies of
   today (no more those of `InvestmentBlock` and `StochasticBlock`)
 
+- `ci/makefiles` leaves out a submodule that is not checked out, as the
+  private `BDMinQuadSolver` where the checkout has no access to it, and
+  every makefile that uses it, as that of `tests/CSPBlock`, which stopped
+  the makefiles of the platforms with no rule for the makefile-s of
+  `BDMinQuadSolver`
+
 - `INSTALL.ps1` refuses an argument that is none of its options, which
   it took by position as the value of `-vcpkgBaseline` and then of
   `-installRoot` and `-cplexInstaller`: `--without-scip` and
