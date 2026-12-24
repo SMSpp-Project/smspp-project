@@ -439,8 +439,8 @@ generates after the original and after the replay of all the changes of
 the original (or with neither changed since the copy was made), their
 abstract `Variable`s, `Constraint`s and `Objective` correspond group by
 group and position by position, and a `Solution` of one is one of the
-other; a copy that has generated otherwise is told by a
-`std::logic_error` of the replay and of the mapping of the solutions. With
+other; a copy whose layout cannot match the one of the original is told
+by a `std::logic_error` of the replay and of the mapping of the solutions. With
 the copy, `LagrangianDualSolver` with `int_LDSlv_iBCopy` 1 works on copies
 of the sub-`CSPBlock`s and `BranchAndXSolver` explores in parallel. The
 annotations of the search in the solve item of FlatZinc (e.g.,
