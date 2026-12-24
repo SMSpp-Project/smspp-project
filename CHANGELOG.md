@@ -40,6 +40,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   umbrella, the nightly and the CHANGELOG of every module, run with
   `CI_ON_GITHUB` on
 
+- `docs/wiki`, the pages of the wiki of the project that do not change
+  with the version (the conventions of the development, the process of the
+  merge requests and of the releases, and the new pages Releases, Roadmap
+  and Installing SMS++, the channels with the guide of each version),
+  moved there from its wiki repository, which the job `wiki` of the CI
+  makes their copy on each push to `develop` that changes them
+  (`wiki-publish`, which stops if the wiki holds a change that `docs/wiki`
+  has not), so that a page is changed by a merge request with the code it
+  describes
+
+- the documentation of each version on GitLab Pages, at
+  `https://smspp.gitlab.io/smspp-project/<version>/` from the tag and at
+  `/latest/` from `develop`, kept in the generic package `smspp-docs` so
+  that a version is built once (`ci/docs-versions`), the old addresses
+  without the version going to `/latest/`; the pages of the wiki that
+  change with the version are pages of the web site of the manual
+  (`manual/guides`: getting started, Python, the configuration, vcpkg,
+  troubleshooting)
+
+- appendix E of the manual, the installation guide, one section per
+  channel (the source tree by CMake and by the makefiles, `INSTALL.sh`,
+  `INSTALL.ps1`, the PPA, conda-forge, Homebrew, vcpkg, Conan, Spack, Nix,
+  the AUR, MSYS2 and xmake), followed by the tools and the dependencies one
+  by one, which the build takes from `manual/install` (`include.lua` for
+  the PDF, `hooks.py` for the site)
+
+- `ci/guide-check`, which keeps the installation guide true: the options
+  of `INSTALL.sh` and `INSTALL.ps1` against its table and `packages.tsv`,
+  the files and the syntax of its command blocks and the links between the
+  pages of the wiki and of the manual (job `wiki-check`, and `guide-check` of the workflow
+  Platforms of the GitHub mirror), while the commands of the guide are run
+  by the jobs that install by them (`packaging:spack` and `packaging:conan`,
+  `INSTALL.sh` and `INSTALL.ps1` in Platforms, and the new `guide-packages`
+  of Platforms, which installs from the PPA, conda-forge and Homebrew as a
+  user does)
+
 - the CMake build stops when `BranchAndXSolver`, `PlanningBlock` and
   `UCBlock` pin different commits of PBeFS in their `cmake/PBeFS.cmake`,
   since they share the copy of the first one added and the pins of the
@@ -403,7 +439,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler; `NOMINMAX` and the macros of CPLEX are defined for every
   compiler, as the makefiles do for CPLEX
 
+### Removed
+
+- `wiki-push`, which pushed a clone of the wiki: the wiki is published from
+  `docs/wiki` by the CI
+
 ### Fixed
+
+- the installation guide runs `INSTALL.sh` by `bash`, since the script is
+  not executable in a clone, and two links of the page Using SMS++ with
+  vcpkg have the anchor that GitLab gives to their section
 
 - a value given with `-D` (e.g., `-DBUILD_SHARED_LIBS=OFF`, which built
   shared libraries all the same) wins over the one of `CMakeSettings.txt`,

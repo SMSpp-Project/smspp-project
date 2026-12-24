@@ -2,9 +2,9 @@
 
 [![Pipeline](https://gitlab.com/smspp/smspp-project/badges/develop/pipeline.svg)](https://gitlab.com/smspp/smspp-project/-/pipelines?ref=develop)
 [![Release](https://gitlab.com/smspp/smspp-project/-/badges/release.svg)](https://gitlab.com/smspp/smspp-project/-/releases)
-[![Doxygen](https://img.shields.io/badge/docs-Doxygen-blue)](https://smspp.gitlab.io/smspp-project/)
-[![Sphinx](https://img.shields.io/badge/docs-Sphinx-blue)](https://smspp.gitlab.io/smspp-project/sphinx/)
-[![Manual](https://img.shields.io/badge/docs-Manual-blue)](https://smspp.gitlab.io/smspp-project/manual/)
+[![Doxygen](https://img.shields.io/badge/docs-Doxygen-blue)](https://smspp.gitlab.io/smspp-project/latest/)
+[![Sphinx](https://img.shields.io/badge/docs-Sphinx-blue)](https://smspp.gitlab.io/smspp-project/latest/sphinx/)
+[![Manual](https://img.shields.io/badge/docs-Manual-blue)](https://smspp.gitlab.io/smspp-project/latest/manual/)
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
 [![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](https://github.com/SMSpp-Project/smspp-project/actions/workflows/platforms.yml)
@@ -82,8 +82,11 @@ Watch this space for more details and news as they become available.
   library and all its modules.
 
 - The [SMS++ Project Wiki](https://gitlab.com/smspp/smspp-project/-/wikis/home)
-  contains detailed installation instructions, troubleshooting information
-  and additional guides for developers and maintainers.
+  contains the guides for developers and maintainers and the list of the
+  releases; its pages are written in [`docs/wiki`](docs/wiki), from which
+  the CI publishes them. The installation guide, troubleshooting and the
+  other guides of each version are part of its documentation, at
+  `https://smspp.gitlab.io/smspp-project/<version>/manual/`.
 
 ## User Manual
 
@@ -93,7 +96,7 @@ in two forms:
 
 - **PDF** - single, print-ready file: **[SMS++ - A User Manual (PDF)](manual/SMS++-manual.pdf)**
 
-- **Web**: <https://smspp.gitlab.io/smspp-project/manual/>
+- **Web**: <https://smspp.gitlab.io/smspp-project/latest/manual/>
 
 Both forms are generated from the same Markdown sources in manual/chapters.
 
