@@ -11,12 +11,17 @@
 # origin/develop with a line diff: SAME if it has not moved, MOVED with the   #
 # new range if its lines are still there unchanged, CHECK if they have        #
 # changed and the new range is a guess, GONE if the file or the lines are no  #
-# more. With --apply the MOVED links are rewritten in place; the CHECK and    #
-# GONE ones are left to be fixed by hand. Run it from the root of the         #
-# umbrella, after a fetch of the submodules. It exits with 1 if a link is not #
-# SAME.                                                                       #
+# more. A link that HEAD does not hold, as one rewritten by --apply and not  #
+# committed yet, is taken as written against origin/develop, so that a second #
+# run changes nothing. With --apply the MOVED links are rewritten in place,   #
+# and so is a label whose range is not that of its link; the CHECK and GONE   #
+# ones are left to be fixed by hand. Run it from the root of the umbrella,    #
+# after a fetch of the submodules. It exits with 1 if a link is not SAME.     #
+# --self-test checks on a repository of its own that two runs with --apply    #
+# give one change.                                                            #
 #                                                                             #
 # Usage: python3 manual/build/check-linerefs.py [--apply] [chapter.md ...]    #
+#        python3 manual/build/check-linerefs.py --self-test                   #
 # --------------------------------------------------------------------------- #
 
 import difflib
@@ -25,9 +30,11 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 LINK = re.compile(r'\[`([^`]*)`\]\((https://gitlab\.com/smspp/([a-z0-9]+)/'
                   r'-/blob/develop/([^#)]+)#L(\d+)(?:-(\d+))?)\)')
+LABEL = re.compile(r':(\d+(?:-\d+)?)$')
 IDENT = re.compile(r'`"?(?:[\w~<>]*::)*(~?[A-Za-z_]\w*)')
 
 
@@ -60,6 +67,15 @@ def lines(sub, rev, path):
     return CACHE[(sub, rev, path)]
 
 
+def head_line(md, n, link):
+    """The line of HEAD:md that holds link, the nearest to n, if any."""
+    if ('HEAD', md) not in CACHE:
+        out = git('.', 'show', f'HEAD:./{md}')
+        CACHE[('HEAD', md)] = [] if out is None else out.split('\n')
+    at = [i for i, x in enumerate(CACHE[('HEAD', md)], 1) if link in x]
+    return min(at, key=lambda i: abs(i - n)) if at else None
+
+
 def linemap(old, new):
     """old line -> new line, for the lines that the diff leaves equal."""
     mp = {}
@@ -89,8 +105,13 @@ def check(subs, md, n, m, ctx):
     if new is None:
         return 'GONE', None
     names = {i.group(1) for i in IDENT.finditer(ctx)}
+    # a link that HEAD does not hold has been written on the file as it is
+    # on origin/develop, by hand or by --apply
+    h = head_line(md, n, m.group(0))
+    if h is None:
+        return ('SAME', None) if b <= len(new) else ('GONE', None)
     # the last commit of the umbrella that wrote the line of the link
-    log = (git('.', 'blame', '--porcelain', '-L', f'{n},{n}', 'HEAD', '--',
+    log = (git('.', 'blame', '--porcelain', '-L', f'{h},{h}', 'HEAD', '--',
                md) or '').split()[:1]
     if not log:
         return 'CHECK', None
@@ -129,6 +150,8 @@ def check(subs, md, n, m, ctx):
 
 
 def main(argv):
+    if '--self-test' in argv:
+        return self_test()
     apply = '--apply' in argv
     files = [f for f in argv if f != '--apply'] or \
         sorted(glob.glob('manual/chapters/*.md'))
@@ -140,19 +163,23 @@ def main(argv):
 
             def fix(m):
                 status, new = check(subs, md, n, m, ctx)
-                counts[status] = counts.get(status, 0) + 1
                 a, b = m.group(5), m.group(6) or m.group(5)
+                old = f'{a}-{b}' if m.group(6) else a
+                lab = LABEL.search(m.group(1))
+                if status == 'SAME' and lab and lab.group(1) != old:
+                    # the label does not say the range of its link
+                    status, new = 'LABEL', (int(a), int(b))
+                counts[status] = counts.get(status, 0) + 1
                 if status != 'SAME':
                     print(f'{status:5} {md}:{n} {m.group(4)}:{a}-{b}'
                           + (f' -> {new[0]}-{new[1]}' if new else ''))
-                if not (apply and status == 'MOVED'):
+                if not (apply and status in ('MOVED', 'LABEL')):
                     return m.group(0)
-                old = f'{a}-{b}' if m.group(6) else a
                 rng = f'{new[0]}-{new[1]}' if new[0] != new[1] \
                     else f'{new[0]}'
                 label = m.group(1)
-                if label.endswith(':' + old):
-                    label = label[:-len(old)] + rng
+                if lab:
+                    label = label[:lab.start(1)] + rng
                 url = m.group(2).rsplit('#L', 1)[0] + '#L' + rng
                 return f'[`{label}`]({url})'
 
@@ -161,6 +188,58 @@ def main(argv):
             open(md, 'w', encoding='utf-8').write('\n'.join(text))
     print(', '.join(f'{k} {v}' for k, v in sorted(counts.items())))
     return 0 if set(counts) <= {'SAME'} else 1
+
+
+def self_test():
+    """Two runs with --apply on a repository of its own: the first moves
+    the link onto the lines of develop, the second changes nothing."""
+    root = tempfile.mkdtemp()
+    env = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@t',
+               GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@t')
+
+    def run(cwd, date, *args):
+        e = dict(env, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+        subprocess.run(['git', '-C', cwd] + list(args), env=e, check=True,
+                       capture_output=True)
+
+    sub = os.path.join(root, 'foo')
+    os.makedirs(os.path.join(sub, 'include'))
+    body = [f'line {i}' for i in range(1, 21)]
+    run(sub, '2026-01-01T00:00:00', 'init', '-q', '-b', 'develop')
+    for date, text in (('2026-01-01T00:00:00', body),
+                       ('2026-01-03T00:00:00', ['new'] * 5 + body)):
+        with open(os.path.join(sub, 'include', 'F.h'), 'w') as f:
+            f.write('\n'.join(text) + '\n')
+        run(sub, date, 'add', '.')
+        run(sub, date, 'commit', '-q', '-m', 'F.h')
+    run(sub, '2026-01-03T00:00:00', 'update-ref',
+        'refs/remotes/origin/develop', 'develop')
+    md = os.path.join('manual', 'chapters', 'x.md')
+    os.makedirs(os.path.join(root, 'manual', 'chapters'))
+    with open(os.path.join(root, '.gitmodules'), 'w') as f:
+        f.write('[submodule "foo"]\n\tpath = foo\n'
+                '\turl = ../foo.git\n')
+    with open(os.path.join(root, md), 'w') as f:
+        f.write('`line` is in ([`F.h:3-4`](https://gitlab.com/smspp/foo/'
+                '-/blob/develop/include/F.h#L3-4)).\n')
+    run(root, '2026-01-02T00:00:00', 'init', '-q', '-b', 'develop')
+    run(root, '2026-01-02T00:00:00', 'add', '.gitmodules', md)
+    run(root, '2026-01-02T00:00:00', 'commit', '-q', '-m', 'x')
+    here = os.getcwd()
+    os.chdir(root)
+    try:
+        texts = []
+        for _ in range(2):
+            CACHE.clear()
+            main(['--apply', md])
+            texts.append(open(md, encoding='utf-8').read())
+    finally:
+        os.chdir(here)
+        subprocess.run(['rm', '-rf', root])
+    ok = '#L8-9' in texts[0] and 'F.h:8-9' in texts[0] \
+        and texts[1] == texts[0]
+    print('self-test', 'OK' if ok else 'KO')
+    return 0 if ok else 1
 
 
 if __name__ == '__main__':

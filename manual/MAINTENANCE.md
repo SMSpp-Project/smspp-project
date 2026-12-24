@@ -125,8 +125,10 @@ uniformly. Preserve them on every update.
   drift as the code moves: `python3 manual/build/check-linerefs.py`, run
   from the umbrella after a fetch of the submodules, maps each range onto
   `origin/develop` and says which links have moved; `--apply` rewrites
-  those whose lines are still there unchanged, the others are fixed by
-  hand.
+  those whose lines are still there unchanged, and the labels that do
+  not say the range of their link, the others are fixed by hand. A link
+  not yet committed is taken as written against `origin/develop`, so a
+  second run changes nothing; `--self-test` checks it.
 - **Every non-trivial claim and every code snippet must be checked
   against the real headers/sources.** Snippets are meant to compile
   against the real APIs. Concrete facts established this way that are
