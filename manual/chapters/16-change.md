@@ -1731,7 +1731,15 @@ evaluated last; strong branching starts each child from the `State` of the
 node. A node where every integer variable is within
 `dblIntFeasTol` of an integer gives the solution rounded as a true one, and
 the bound is that of the engine, i.e., the safe one of `intSafeBound` when
-it is finite.
+it is finite. At any other node, with `intRoundRelaxation` 1 (the default,
+since SMS++ 0.9.0) the solution of a solve that ended with `kOK` is rounded
+into a true one: the fractional integer variables go to the nearest integer
+within their bounds (those of the branchings included), and the point is
+kept if every row is satisfied within `dblFAccSol` (an absolute tolerance)
+and its value is not better than the bound of the node; the node is solved
+all the same, the rounded point only being an incumbent for
+`BranchAndXSolver`. `intRoundRelaxation` 0 turns it off, e.g., when a bound
+is already known or the rounding is known to fail on the problem.
 
 ### `SATSolver`
 
@@ -1841,6 +1849,7 @@ catalog and their parameters, with their defaults.
 | `:MILPSolver` (`MILPRelaxationSolver`) | `intBranchStrategy` | `eMostFractional` (0); `eStrongBranching` (1), `eLearned` (2) |
 | | `intStrongCands` | 10 |
 | | `intBranchEstimate` | 0 |
+| | `intRoundRelaxation` | 1 |
 | | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
 | `SATSolver` | `strBranchRule`, `strBranchRuleFile` | `""` |
 | `PlanningRelaxationSolver` | `intPRSTransp` | 0 |
