@@ -56,7 +56,9 @@ separable quadratic `DQuadFunction` (in `BundleSolver`, a quadratic $f_0$ has
 to be convex, and it requires the primal MP with the proximal, the trust region
 or no stabilization, [§19.2](19-nondifferentiable.md#sec-19-2)). If the
 components are all concave, (19.1) is instead a maximization, which both
-solvers turn internally into the minimization of the opposite. Either the
+solvers turn internally into the minimization of the opposite; a quadratic
+$f_0$ is then concave, with coefficients $q_j \le 0$, and the MP gets the
+convex quadratic part of $-f_0$ (since SMS++ 0.9.0). Either the
 `Block` has no sub-`Block` and an `FRealObjective` with a `C05Function` inside,
 or its `Objective` holds the 0-th component (possibly empty) and each component
 is in a sub-`Block` with no `Variable` or `Constraint`, whose `FRealObjective`
