@@ -228,6 +228,8 @@ In short:
   [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A project maintainer signs off and merges; the changelog feeds straight into
   the release notes.
+- The pages of this wiki are changed in the same way, in `docs/wiki` of the
+  umbrella, and the pipeline of `develop` publishes them here.
 
 Please read the full [CONTRIBUTING.md](https://gitlab.com/smspp/smspp-project/-/blob/develop/CONTRIBUTING.md)
 (it also contains the Code of Conduct) before submitting changes.

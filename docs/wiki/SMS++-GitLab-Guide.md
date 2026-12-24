@@ -32,6 +32,13 @@ The umbrella `.gitlab-ci.yml` adds these project-level jobs:
 - **pages** — builds the Doxygen [API reference](https://smspp.gitlab.io/smspp-project)
   and the MkDocs [User Manual](https://smspp.gitlab.io/smspp-project/manual/) and
   publishes them to GitLab Pages (manual trigger);
+- **wiki** — publishes the pages of `docs/wiki` to the wiki of the project on
+  each push to `develop` that changes them, with the token of the
+  `WIKI_PUSH_TOKEN` variable, and stops if the wiki holds a change that
+  `docs/wiki` has not (a page edited from the browser);
+- **wiki-check** — `ci/guide-check check`: the options of the installation
+  scripts against the table of [Installing SMS++](Installing-SMS++), the
+  command blocks that the CI runs, and the links between the pages;
 - **release_job** — on tags, assembles a source archive of the whole project
   (submodules included) and publishes a GitLab Release, using `glab` and the
   `ANTONIO_PERSONAL_ACCESS_TOKEN` variable.
@@ -46,7 +53,9 @@ The umbrella `.gitlab-ci.yml` adds these project-level jobs:
   `packaging/`, the `CMakeLists.txt` of the umbrella or the gitlink of
   `vcpkg-registry`, and in a pipeline run with the variable `PACKAGING` set
   to `1` (Build > Pipelines > Run pipeline, or a schedule); the details are
-  in the `README.md` of `packaging/`.
+  in the `README.md` of `packaging/`. The jobs of Spack and Conan install
+  by the commands of their sections of [Installing SMS++](Installing-SMS++),
+  as `ci/guide-check script` writes them.
 
 ## Mirroring to GitHub
 
@@ -67,9 +76,13 @@ umbrella run it: `Mirror reconcile` once a day, so that a new project of the
 group shows up on GitHub by itself, and `Wiki sync` every hour, on the wiki
 alone. Both read the repository secrets `GITLAB_TOKEN` (a GitLab token with
 the `api` scope, which expires within a year) and `MIRROR_PAT` (a GitHub
-token with the `repo` and `workflow` scopes); after a push to the wiki
-repository, `gh workflow run "Wiki sync" -R SMSpp-Project/smspp-project`
-publishes it at once.
+token with the `repo` and `workflow` scopes); after the job `wiki` has
+published, `gh workflow run "Wiki sync" -R SMSpp-Project/smspp-project`
+copies it at once.
+
+The workflow `Platforms` of the GitHub umbrella runs the commands of
+[Installing SMS++](Installing-SMS++) for `INSTALL.sh`, `INSTALL.ps1`, the
+PPA, conda-forge and Homebrew, and `ci/guide-check check`, every night.
 
 ## CI/CD variables
 
@@ -78,6 +91,7 @@ publishes it at once.
 | `SMSPP_DEPLOY_KEY`            | group   | cloning the umbrella in module builds |
 | `ANTONIO_PERSONAL_ACCESS_TOKEN` | group | `release_job` (GitLab releases via `glab`) |
 | `PACKAGING`                   | pipeline | set to `1` when running a pipeline by hand, it runs the `packaging:*` jobs |
+| `WIKI_PUSH_TOKEN`             | project | `wiki` (a token with `write_repository` that pushes to the wiki) |
 
 > **Note:** SMS++ support for GitLab CI/CD has historically been uneven across
 > modules, and the `build`/`test` coverage of some of them is still a work in

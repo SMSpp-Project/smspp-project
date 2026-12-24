@@ -64,6 +64,15 @@ private `smspp-develop` group of the SMS++ developers): its
    alters (`grep -rn` on `manual/chapters` finds them), with the note
    "since SMS++ x.y.z" when it comes after the last release.
 
+   The pages of the wiki are written in `docs/wiki` of the umbrella, by a
+   merge request like the code, and the job `wiki` of the pipeline of
+   `develop` publishes them; a page edited from the browser of the wiki
+   stops the publication until the change is copied into `docs/wiki`
+   [see `wiki-publish`]. A command block of the installation guide marked
+   by a line `<!-- check: <name> -->` is run by the CI as it is written,
+   and `ci/guide-check check` says whether the guide still agrees with
+   the scripts, the files of the umbrella and the other pages.
+
 3. Write the code and the configurations in the style of SMS++, which the
    pipeline of a merge request checks, failing until they are in it.
    From the umbrella,

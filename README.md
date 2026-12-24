@@ -83,7 +83,8 @@ Watch this space for more details and news as they become available.
 
 - The [SMS++ Project Wiki](https://gitlab.com/smspp/smspp-project/-/wikis/home)
   contains detailed installation instructions, troubleshooting information
-  and additional guides for developers and maintainers.
+  and additional guides for developers and maintainers; its pages are
+  written in [`docs/wiki`](docs/wiki), from which the CI publishes them.
 
 ## User Manual
 

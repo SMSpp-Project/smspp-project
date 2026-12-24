@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+
+###############################################################################
+#                                guide-check                                  #
+#                                                                             #
+# Keeps the pages of docs/wiki true to the umbrella. A fenced block of a page #
+# that follows a line "<!-- check: <name> -->" is a checked block, which a    #
+# CI job runs as it is written:                                               #
+#                                                                             #
+#   ci/guide-check list                  the checked blocks, by name          #
+#   ci/guide-check script <name> [--set <key>=<value>] [--replace <a> <b>]    #
+#                                        the block, with each <key> of it     #
+#                                        set to <value> and each <a> replaced #
+#                                        by <b>, as a job adapts it to its    #
+#                                        runner; a <key> left unset, or an    #
+#                                        <a> that is not there, is an error,  #
+#                                        so that a changed block stops the    #
+#                                        job instead of being skipped         #
+#   ci/guide-check check                 what needs no runner: the options of #
+#                                        INSTALL.sh and INSTALL.ps1 against   #
+#                                        the table of Installing-SMS++.md     #
+#                                        and against packages.tsv, the files  #
+#                                        of the umbrella that the checked     #
+#                                        blocks name, the syntax of those of  #
+#                                        the shell, and the links between the #
+#                                        pages and to their sections          #
+#                                                                             #
+# from the directory of the umbrella.                                         #
+#                                                                             #
+#                                 Donato Meoli                                #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+###############################################################################
+
+import os
+import re
+import subprocess
+import sys
+
+WIKI = 'docs/wiki'
+GUIDE = os.path.join(WIKI, 'Installing-SMS++.md')
+MARK = re.compile(r'^\s*<!--\s*check:\s*([\w-]+)\s*-->\s*$')
+FENCE = re.compile(r'^(\s*)(`{3,}|~{3,})\s*([\w+-]*)')
+LINK = re.compile(r'\]\(([^()\s]+)\)')
+HOLE = re.compile(r'<([a-z][a-z0-9-]*)>')
+
+
+def pages():
+    return sorted(f[:-3] for f in os.listdir(WIKI) if f.endswith('.md'))
+
+
+def blocks(path):
+    """the checked blocks of a page: name -> (language, text, line)"""
+    out, lines = {}, open(path).read().split('\n')
+    i = 0
+    while i < len(lines):
+        m = MARK.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        name, j = m.group(1), i + 1
+        f = FENCE.match(lines[j]) if j < len(lines) else None
+        if not f:
+            sys.exit(f'{path}:{i + 1}: no fenced block after check: {name}')
+        ind, fence, lang = f.groups()
+        body, j = [], j + 1
+        while j < len(lines) and not lines[j].strip().startswith(fence):
+            body.append(lines[j][len(ind):] if lines[j].startswith(ind)
+                        else lines[j])
+            j += 1
+        if name in out:
+            sys.exit(f'{path}:{i + 1}: check: {name} given twice')
+        out[name] = (lang, '\n'.join(body) + '\n', i + 1)
+        i = j + 1
+    return out
+
+
+def slug(title):
+    """the anchor of a heading on GitLab"""
+    s = re.sub(r'[^\w\- ]', '', title.strip().lower())
+    return re.sub(r'-+', '-', s.replace(' ', '-'))
+
+
+def anchors(path):
+    out, fence = set(), None
+    for line in open(path).read().split('\n'):
+        f = FENCE.match(line)
+        if f and (fence is None or f.group(2).startswith(fence)):
+            fence = None if fence else f.group(2)
+            continue
+        if fence is None and re.match(r'^#{1,6} ', line):
+            a, n = slug(line.lstrip('#')), 1
+            while (a if n == 1 else f'{a}-{n - 1}') in out:
+                n += 1
+            out.add(a if n == 1 else f'{a}-{n - 1}')
+    return out
+
+
+def script(name, sets, replaces):
+    found = blocks(GUIDE)
+    if name not in found:
+        sys.exit(f'no checked block {name} in {GUIDE}')
+    text = found[name][1]
+    for a, b in replaces:
+        if a not in text:
+            sys.exit(f'{name}: "{a}" is not in the block any more')
+        text = text.replace(a, b)
+    for k, v in sets:
+        if f'<{k}>' not in text:
+            sys.exit(f'{name}: <{k}> is not in the block any more')
+        text = text.replace(f'<{k}>', v)
+    left = HOLE.findall(text)
+    if left:
+        sys.exit(f'{name}: <{left[0]}> is not set [see --set]')
+    return text
+
+
+def options_sh():
+    """the options of INSTALL.sh: those of its case, and one --without- per
+    dependency (--with- per optional one) of packages.tsv"""
+    text = open('INSTALL.sh').read()
+    loop = text[text.index('for arg in "$@"'):]
+    loop = loop[:loop.index('\ndone')]
+    out = set()
+    for pat in re.findall(r'^\s*([-|=*\w\s]+)\)', loop, re.M):
+        for p in pat.split('|'):
+            p = p.strip().rstrip('*').rstrip('=')
+            if p.startswith('--') and '?' not in p:
+                out.add(p)
+    deps = open('packages.tsv').read().replace('\\\n', ' ')
+    for line in deps.split('\n'):
+        f = line.split()
+        if len(f) > 1 and not f[0].startswith('#'):
+            if f[1] == 'dep':
+                out.add('--without-' + f[0])
+            elif f[1] == 'opt':
+                out.add('--with-' + f[0])
+    return out
+
+
+def options_ps1():
+    """the parameters of INSTALL.ps1 and their aliases, in lower case"""
+    text = open('INSTALL.ps1').read()
+    head = text[text.index('param('):]
+    head = head[:head.index('\n)')]
+    out = set(n.lower() for n in re.findall(r'\]\s*\$(\w+)', head))
+    out |= set(a.lower() for a in re.findall(r'Alias\("(\w+)"\)', head))
+    return out
+
+
+def check():
+    errors = []
+    # the table of the options
+    text = open(GUIDE).read()
+    rows = [r for r in text.split('\n') if re.match(r'^\| (`|\*\(refused)', r)]
+    unix, win = set(), set()
+    for r in rows:
+        cells = re.split(r'(?<!\\)\|', r.strip().strip('|'))
+        for code in re.findall(r'`(--[\w-]+)', cells[0]):
+            unix.add(code)
+        for code in re.findall(r'`(-[a-zA-Z]\w*)', cells[1]):
+            win.add(code[1:].lower())
+        for code in re.findall(r'`(--[\w-]+)', cells[-1]):
+            unix.add(code)
+        for code in re.findall(r'`(-[a-zA-Z]\w*)', cells[-1]):
+            win.add(code[1:].lower())
+    sh, ps = options_sh(), options_ps1()
+    # kept for the scripts that pass them, and said to do nothing
+    sh -= {'--with-quadprog', '--without-coinor', '-h'}
+    ps -= {'updatevcpkg'}
+    refused = {'--vcpkg-baseline', '--latest-build-tools',
+               '--without-defender-exclusions'}
+    for o in sorted(sh - refused - unix):
+        errors.append(f'{GUIDE}: INSTALL.sh takes {o}, the table has not')
+    for o in sorted(unix - sh):
+        errors.append(f'{GUIDE}: the table has {o}, INSTALL.sh takes not')
+    for o in sorted(ps - win):
+        errors.append(f'{GUIDE}: INSTALL.ps1 takes -{o}, the table has not')
+    for o in sorted(win - ps):
+        errors.append(f'{GUIDE}: the table has -{o}, INSTALL.ps1 takes not')
+    # the checked blocks: syntax, and the files of the umbrella they name
+    for p in pages():
+        path = os.path.join(WIKI, p + '.md')
+        for name, (lang, body, line) in blocks(path).items():
+            if lang in ('sh', 'bash', 'shell'):
+                r = subprocess.run(['bash', '-n'], input=body, text=True,
+                                   capture_output=True)
+                if r.returncode:
+                    errors.append(f'{path}:{line}: {name}: {r.stderr.strip()}')
+            for f in re.findall(r'(?:<smspp-project>/|\bdir=)([\w./+-]+)',
+                                body):
+                if not os.path.exists(f.rstrip('"')):
+                    errors.append(f'{path}:{line}: {name}: no {f}')
+            for f in re.findall(r'(?:\bbash\s+|\.\\)([\w./-]+\.(?:sh|ps1))\b',
+                                body):
+                if not os.path.exists(f):
+                    errors.append(f'{path}:{line}: {name}: no {f}')
+    # the links between the pages, and to their sections
+    names = set(pages())
+    marks = {p: anchors(os.path.join(WIKI, p + '.md')) for p in names}
+    for p in sorted(names):
+        path = os.path.join(WIKI, p + '.md')
+        fence = None
+        for n, line in enumerate(open(path).read().split('\n'), 1):
+            f = FENCE.match(line)
+            if f and (fence is None or f.group(2).startswith(fence)):
+                fence = None if fence else f.group(2)
+                continue
+            if fence:
+                continue
+            for target in LINK.findall(line):
+                if re.match(r'^(https?:|mailto:|/|\.\./|tutorial/)', target):
+                    continue
+                page, _, anchor = target.partition('#')
+                page = page or p
+                if page not in names:
+                    errors.append(f'{path}:{n}: no page {page}')
+                elif anchor and anchor not in marks[page]:
+                    errors.append(f'{path}:{n}: no section #{anchor} '
+                                  f'in {page}')
+    for e in errors:
+        print(e)
+    return 1 if errors else 0
+
+
+def main(argv):
+    if len(argv) < 1 or argv[0] in ('-h', '--help'):
+        print(''.join(l[2:-2].rstrip() + '\n' for l in
+                      open(__file__).read().split('\n')[4:30]), end='')
+        return 0
+    if argv[0] == 'list':
+        for name, (lang, body, line) in blocks(GUIDE).items():
+            print(f'{name:20} {lang:12} {GUIDE}:{line}')
+        return 0
+    if argv[0] == 'check':
+        return check()
+    if argv[0] == 'script' and len(argv) > 1:
+        sets, replaces, rest = [], [], argv[2:]
+        while rest:
+            if rest[0] == '--set' and len(rest) > 1 and '=' in rest[1]:
+                sets.append(tuple(rest[1].split('=', 1)))
+                rest = rest[2:]
+            elif rest[0] == '--replace' and len(rest) > 2:
+                replaces.append((rest[1], rest[2]))
+                rest = rest[3:]
+            else:
+                sys.exit(f'bad argument {rest[0]}')
+        sys.stdout.write(script(argv[1], sets, replaces))
+        return 0
+    sys.exit(f'unknown command {argv[0]} [see ci/guide-check --help]')
+
+
+if __name__ == '__main__':
+    os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    sys.exit(main(sys.argv[1:]))
