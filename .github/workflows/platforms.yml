@@ -973,8 +973,33 @@ jobs:
           cmake -S . -B build -DBUILD_tests=ON
           cmake --build build --parallel 4
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
+      # the tests of MILPSolver, as on Linux; those that need the commercial
+      # solvers this job leaves out are skipped
+      - name: the tests of MILPSolver
+        if: success() || steps.unit.outcome == 'failure'
+        working-directory: smspp-project
+        run: |
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
+          ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
+                --output-on-failure
+      # the unit test and the battery of CSPBlock with the MiniZinc of
+      # Windows that the installer in PowerShell of CSPBlock installed
+      - name: CSPBlock with MiniZinc
+        if: success() || steps.unit.outcome == 'failure'
+        working-directory: smspp-project
+        run: |
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
+          mzn=$(find "$(cygpath -u "$GITHUB_WORKSPACE")" /c/minizinc \
+                     -iname 'minizinc.exe' -type f 2> /dev/null | head -1)
+          [ -n "$mzn" ] || { echo "no minizinc.exe"; exit 1; }
+          PATH="$(dirname "$mzn"):$PATH"
+          minizinc --version
+          minizinc --solvers
+          ctest --test-dir build -L '^CSPBlock$' --output-on-failure
       # the paths of extlib/makefile-default-paths-mingw, and those that
-      # INSTALL.sh wrote into extlib/makefile-paths for the root
+      # INSTALL.sh wrote into extlib/makefile-paths for the root; SDDPBlock
+      # is left out, as StOpt has no build in MSYS2 and INSTALL.sh turns it
+      # off there (see CHANGELOG)
       - name: the makefiles of every module
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
