@@ -55,7 +55,7 @@ ninja         tool  ninja-build  -  ninja  ninja  -  -  -  -  -
 # the clang-scan-deps of the C++20 modules and the OpenMP of LLVM, which
 # the Clang of MSYS2 has in packages of their own
 clang-extra   tool  -  -  clang-tools-extra  -  -  -  -  -  -
-openmp-llvm   tool  -  -  openmp  -  -  -  -  -  -
+openmp-llvm   tool  -  -  llvm-openmp  -  -  -  -  -  -
 # make and pkg-config, which MSYS2 does not have by default
 make          tool  -  -  msys:make  -  -  -  -  -  -
 pkgconf       tool  -  -  pkgconf  -  -  -  -  -  -
