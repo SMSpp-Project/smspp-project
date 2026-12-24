@@ -834,7 +834,11 @@ empty, the problem is written there before each solve, in the format that
 the engine infers from the extension, and hence the file holds the last
 one. With `intSingleBound` (0 by default) `load_problem()` throws
 `std::logic_error` on a column with more than one active
-`OneVarConstraint`, whose intersection otherwise gives its bound, while
+`OneVarConstraint`, whose intersection otherwise gives its bound; a
+relaxed `OneVarConstraint` is out of it, i.e., it counts as
+$-\infty \le x_j \le +\infty$, as a relaxed `FRowConstraint` is a row with
+both sides infinite, and enforcing it brings it back in (since SMS++ 0.9.0;
+before, every engine kept enforcing the relaxed bound). Then,
 `dblIntFeasTol` is the integrality tolerance of the engine, with its
 default. The parameter `dblObjRemovalTol` ($10^{-12}$ by default) rounds to
 zero a cost coefficient that the removal of a `Variable` from a
