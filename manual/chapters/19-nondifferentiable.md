@@ -222,7 +222,14 @@ quadratic 0-th component: inside the stabilizing term with the proximal
 stabilization, and as it is in the `Objective` with the trust region or with
 no stabilization (these two since SMS++ 0.9.0). With the dual form, and with
 the level or the doubly stabilized one, the construction of the MP throws
-`std::logic_error`.
+`std::logic_error`. The row of the value then has the model of $f$ without the
+quadratic part $Q(x) = \sum_j (\rho_j / 2) x_j^2$ of $f_0$, which would make
+it not convex; hence, with such an $f_0$, the valid lower bound that the
+`Block` declares by `set_valid_lower_bound()` has to be one of $f - Q$ (i.e.,
+of the linear part of $f_0$ plus the other components), which is also one of
+$f$ since $Q \ge 0$, while a bound of $f$ alone may cut off the optimum and is
+not to be set. The row translates it with $f(\bar x) - Q(\bar x)$, and the
+cutoff $f_c$ below, a value of $f$, never enters it (since SMS++ 0.9.0).
 
 We remark that more than an optimal value is required of the `:Solver` of
 the MP ([`MasterProblemBlock.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h),
@@ -572,7 +579,8 @@ certified global bound proves that no point can be. The former cutoff, $f_c$
 in the convex frame of the method, is also the global lower bound of the MP, or
 the larger of it and the true one, with either form of the MP (save the primal
 one with easy components, whose row of the value has the hard components only,
-and which `BundleSolver` never builds). In a branch-and-bound $f_c$ is the
+and which `BundleSolver` never builds, and save a quadratic 0-th component,
+whose row of the value lacks the quadratic part, see above). In a branch-and-bound $f_c$ is the
 value of the incumbent, which then stabilizes the dual of the node. Yet $f_c$
 is not a bound: what the MP proves is a bound on $\max \{ f , f_c \}$, which is
 recorded as the global lower bound only when it is above $f_c$, the level is
