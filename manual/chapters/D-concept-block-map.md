@@ -359,7 +359,18 @@ out of the current domain being fixed to 0, the rows $\sum_d y_{v,d} = 1$
 and $x_v = \sum_d d\, y_{v,d}$, and the `Objective` $\min \sum_{v,d}
 c_{v,d}\, y_{v,d}$; without the indicators there is no abstract
 `Objective`, a hole of a domain has no abstract view, and a soft
-constraint is never enforced in it. The current domains are the source of
+constraint is never enforced in it. With the indicators, each constraint
+$k$ that is soft has also a binary `ColVariable` $b_k$ and the
+`HalfReifiedConstraint` $H_k$, i.e., $b_k = 1 \Rightarrow T_k$ with $T_k$
+the constraint, and the `Objective` is $\min \sum_{v,d} c_{v,d}\,
+y_{v,d} + \sum_{k \in S} w_k (1 - b_k)$, $S$ being the active soft
+constraints, written as the coefficient $-w_k$ of $b_k$ (0 if $k$ is
+inactive or hard) and the constant $\sum_{k \in S} w_k$; $H_k$ is relaxed
+unless $k$ is active and soft, and a constraint that turns soft, or is
+added, after the abstract representation gets its $b_k$, $H_k$ and
+abstract `Constraint` in dynamic groups, which `chg_weights()`,
+`chg_active()` and `add_constraints()` keep in step (since SMS++ 0.9.0).
+The current domains are the source of
 truth, and the boxes, the fixings and the relaxations are their abstract
 view, which hides values of a domain $B_v \supseteq D_v$ beneath it (since
 SMS++ 0.9.0). The invariant, which every method keeps, is that $D_v$ is
@@ -386,17 +397,18 @@ change of the `Objective`
 a coefficient $\kappa_v$ of $x_v$ adding $\kappa_v d$ to the cost of each
 value $d$ of $v$, exact since $x_v = \sum_d d\, y_{v,d}$ and $\sum_d
 y_{v,d} = 1$; any other change of the abstract representation from outside
-throws, the change being made by then. Once the abstract `Objective` is
-there, a change that would make an active soft constraint is refused, and
-once the abstract variables are there so is `add_variables()`. `is_sol_feasible()` reads a
+throws, the change being made by then; a relaxation or an enforcement of
+$H_k$ from outside is a change of the activity of $k$, and the coefficient
+of $b_k$ may only be rewritten with its own value. Once the abstract
+variables are there, `add_variables()` is refused. `is_sol_feasible()` reads a
 `ColVariableSolution` and checks its values, each within a tolerance of an
 integer, against the physical
 representation, without touching the variables, so that a `LagBFunction`
 purges by it the columns that a removal of values makes infeasible. As for
 `SATBlock`, the variables may be dealt out to groups, out of which
-`set_structure()` builds one sub-`CSPBlock` per group with `kDecomposition`;
-this requires that no soft constraint be active, since its weight would have
-no place in the `Objective` of a sub-`Block`. A
+`set_structure()` builds one sub-`CSPBlock` per group with `kDecomposition`,
+the weight of a soft constraint going into the `Objective` of the
+sub-`Block` that gets it (since SMS++ 0.9.0). A
 constraint over more groups goes to the group having most of its
 variables (the one of the first such variable of the scope in a tie),
 which gets a copy of the variables of the others, and the rows of the
@@ -406,7 +418,14 @@ decomposition, whose bound is the optimum over the intersection of the
 convex hulls of the sub-`Block`s, each of which gives its `Solution` as a
 `ColVariableSolution` of its abstract representation. In a crossword whose
 groups are the slots, for instance, the rows of the father tie the two
-copies of each crossing, one row per letter of the alphabet. The
+copies of each crossing, one row per letter of the alphabet. The copy of a
+`CSPBlock` is its R3 `Block` (since SMS++ 0.9.0): `get_R3_Block()` with no
+`Configuration` gives a `CSPBlock` with the same physical representation,
+the same structure and the indicators if the original has them, the
+`Solution`s are mapped by the index of the abstract `Variable`s, and
+`map_forward_Modification()` replays each `CSPBlockMod` on the copy, so
+that `LagrangianDualSolver` with `int_LDSlv_iBCopy` 1 works on copies of
+the sub-`CSPBlock`s and `BranchAndXSolver` explores in parallel. The
 annotations of the search in the solve item of FlatZinc (e.g.,
 `int_search`) are kept, in netCDF too, and written back, so that a backend
 explores the problem in the order given by the instance. Also, a
@@ -446,12 +465,19 @@ itself and
 prints its last assignment and its statistics, the process group being
 terminated only $\max\{1, T/10\}$ seconds after the limit $T$, if it is
 still running.
-`FlatZincCSPSolver` solves exactly the hard problems, minimizing the
-costs of the values through an objective that it adds to the model.
-Since the backends minimize integers, the costs are multiplied by a
-factor $s$ and rounded. Let $M = \sum_v \max_d |c_{v,d}|$ be the largest
-value that the objective can take; then $s = 1$ if the costs are integers
-and $M \le 2^{30}$ (the width of the integers of the backends), and $s =
+`FlatZincCSPSolver` minimizes the costs of the values through an
+objective that it adds to the model; an active soft constraint $T_k$ is
+half reified, by a variable `csp_b`$k$ of type `bool` and the constraint
+`csp_b`$k$ `->` $T_k$, with the term $w_k (1 - b_k)$ in the objective
+(since SMS++ 0.9.0), so that the solver is exact on soft constraints too
+and `kInfeasible` means that the active hard constraints have no solution.
+Since the backends minimize integers, the costs and the weights are
+multiplied by a factor $s$ and rounded, a weight counting as one more
+variable with its own rounding error in what follows. Let $M = \sum_v
+\max_d |c_{v,d}| + \sum_{k \in S} w_k$ be the largest value that the
+objective can take; then $s = 1$ if the costs and the weights are
+integers and $M \le 2^{30}$ (the width of the integers of the backends),
+and $s =
 \min\{ 10^6, 2^{30} / M \}$ otherwise. Let $e_v = \max_d | s\, c_{v,d} -
 \mathrm{rnd}(s\, c_{v,d}) | \le 1/2$ be the largest rounding error of
 $v$, and $\bar x$ the assignment returned, of value $\bar z$; after
@@ -463,10 +489,10 @@ $$
 which is a lower bound whatever the rounding (for any feasible $x$ one
 has $s \sum_v c_{v,x_v} \ge \sum_v \mathrm{rnd}(s\, c_{v,x_v}) -
 \sum_v e_v$, and $\bar x$ minimizes the rounded costs). This bound is at
-most $2 \sum_v e_v / s \le n / s$ below $\bar z$, and equal to it with
-integer costs. For a solution that it cannot prove optimal, e.g., with
-soft constraints (which the backend enforces as hard ones), the solver
-returns `kLowPrecision`, and `get_lb()` is then $-\infty$.
+most $2 \sum_v e_v / s \le (n + |S|) / s$ below $\bar z$, and equal to
+it with integer costs and weights. For a solution that the backend cannot
+prove optimal the solver returns `kLowPrecision`, and `get_lb()` is then
+$-\infty$.
 After `kInfeasible`, `get_lb()` is $+\infty$, in this solver and in
 `TableCSPSolver` (since SMS++ 0.9.0). With $E = \sum_v e_v$, a finite
 `dblUpCutOff` $U$ is the constraint $\sum_v \mathrm{rnd}(s\,
@@ -477,8 +503,8 @@ that the solver returns `kCutOff` with `get_lb()` $= U$ rather than
 unbounded; a finite `dblLwCutOff` stops the backend at the first
 assignment of value at most it, with `kCutOff`. After `kStopTime`, the
 bound $\eta$ that the backend prints as `objectiveBound` gives `get_lb()`
-$= \min\{ (\eta - E)/s , U \}$ when all the constraints are hard, and
-$-\infty$ otherwise. If every `Modification` since the last solve is a
+$= \min\{ (\eta - E)/s , U \}$, and $-\infty$ without the statistic. If
+every `Modification` since the last solve is a
 change of the costs, the last assignment is still feasible: it is
 returned after a refutation or an empty `kStopTime`, at the new costs,
 and with the int parameter `intFZWarmStart` of value 1 it is the
@@ -496,8 +522,8 @@ netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, graph coloring,
 Golomb and quasigroup benchmarks is in the suite `tests/CSPBlock`,
 together with the battery `batch-structure`, which compares the
-Lagrangian decomposition with the optimum on the random crosswords of the
-tool `smspp_cwgen`.
+Lagrangian decomposition, also on copies of the sub-`CSPBlock`s, with the
+optimum on the random crosswords of the tool `smspp_cwgen`.
 
 *`PlanningBlock`.* This `Block` represents a classical planning task in
 the finite-domain (SAS+) representation

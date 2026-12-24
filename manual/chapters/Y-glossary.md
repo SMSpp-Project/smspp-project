@@ -228,6 +228,13 @@ related `Modification`s, as collected by a *channel*; its
 master by its linearizations, or one whose compact convex description is
 put directly in the master ([§19.2](19-nondifferentiable.md#sec-19-2)).
 
+**Half reification.** The constraint $b \Rightarrow T$ between a binary
+variable $b$ and a constraint $T$, which forces $T$ when $b = 1$ and leaves
+it free when $b = 0$; with the term $w (1 - b)$ in the objective, it makes
+$T$ a soft constraint of weight $w$, as in the abstract representation of
+`CSPBlock` and the model that `FlatZincCSPSolver` writes (since SMS++
+0.9.0; [Appendix D](D-concept-block-map.md)).
+
 **Janus discipline.** The rule that a `:Block`'s two faces (physical
 and abstract) be kept consistent: a `chg_*()` mutator updates the
 physical data and mirrors the change into the abstract one, while a
