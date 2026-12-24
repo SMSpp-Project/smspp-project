@@ -802,19 +802,27 @@ larger (at least $10^{-14}$), and so on until the rows hold or the
 tolerance reaches $10^{-6}$. With `intWarmStart` 1 (the default), a `compute()` first
 solves the subproblem with the rows of the working set and the violated
 tasks of the previous one, recognized by their index in the `HQPBlock`. It
-starts from the solution of this subproblem if it satisfies all the rows
-(e.g., for the same level in the next step of a Model Predictive Control).
+starts from the solution of this subproblem (e.g., for the same level in the
+next step of a Model Predictive Control) if it satisfies all the rows and,
+since SMS++ 0.9.0, if its objective is not above that at the starting point
+(by more than $10^{-12}$ relative), unless the starting point violates some
+row: the method only descends, and the rows of a working set that keeps it
+above are not active at the optimum, each costing a step and a subproblem to
+leave the working set (e.g., a level whose tasks hold at the solution of the
+previous one, which with `intProxCenter` 1 is the center of the
+regularization and hence solves the level too).
 With 0, it starts from the rows active at its starting point only. With 2
 (since SMS++ 0.9.0), it first tries them shifted by one stage, since stage $k$
 of a step of a Model Predictive Control is stage $k + 1$ of the previous one:
 the $\pi$-th inequality row of a level at stage $k$ takes the state of the
 $\pi$-th one at stage $k + 1$ if the two stages have as many rows of that
 level, and keeps its own otherwise (e.g., at the last stage); if the solution
-of this subproblem violates some row, it tries them by index as with 1. With
+of this subproblem is not taken, it tries them by index as with 1. With
 `intWarmRepair` $k > 0$ (since SMS++ 0.9.0, 0 by default), the rows that the
 solution of the subproblem by index violates enter its working set, and the
 subproblem is solved again, up to $k$ times, before the warm start is given
-up; with `intWarmStart` 2 the shifted subproblem is taken only if it needs no
+up, the repaired solution being taken under the same test of its objective;
+with `intWarmStart` 2 the shifted subproblem is taken only if it needs no
 repair.
 
 `HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
