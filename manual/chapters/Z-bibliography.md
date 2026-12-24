@@ -14,6 +14,7 @@ project that the text names in words (the last three sections).
 <span id="ref-smspp-paper"></span>
 1. A. Frangioni, N. Iardella, R. Lobato. *A Structured Modelling System for
    Large-Scale Optimization.* Optimization Methods and Software, to appear.
+   <!-- not yet on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-smspp-project"></span>
 2. The SMS++ project: source repository
@@ -49,7 +50,7 @@ project that the text names in words (the last three sections).
 
 <span id="ref-benders1962"></span>
 7. J. F. Benders. *Partitioning procedures for solving mixed-variables
-   programming problems.* Numerische Mathematik **4** (1962), 238–252,
+   programming problems.* Numerische Mathematik **4**(1) (1962), 238–252,
    <https://doi.org/10.1007/BF01386316>. The original Benders decomposition,
    the scheme underlying `BendersBFunction` ([Chapter
    14](14-lag-benders-bfunction.md#ch-14)) and [Recipe
@@ -74,7 +75,7 @@ project that the text names in words (the last three sections).
 
 <span id="ref-daniilidis2005"></span>
 10. A. Daniilidis, C. Lemaréchal. *On a primal-proximal heuristic in
-    discrete optimization.* Mathematical Programming **104** (2005),
+    discrete optimization.* Mathematical Programming **104**(1) (2005),
     105–128, <https://doi.org/10.1007/s10107-004-0571-2>. The heuristic
     implemented by `PrimalProximalHeur` ([Recipe
     R4](R4-cfl-lagrangian.md#rec-R4)).
@@ -82,7 +83,8 @@ project that the text names in words (the last three sections).
 <span id="ref-danna2012"></span>
 11. E. Danna, S. Mandal, A. Singh. *A practical algorithm for balancing the
     max-min fairness and throughput objectives in traffic engineering.*
-    Proceedings of IEEE INFOCOM 2012, 846–854. The exact sequence of linear
+    Proceedings of IEEE INFOCOM 2012, 846–854,
+    <https://doi.org/10.1109/INFCOM.2012.6195833>. The exact sequence of linear
     programs of `MMCFMaxMinSolver` (since SMS++ 0.9.0).
 
 <span id="ref-dantzig1960"></span>
@@ -97,6 +99,7 @@ project that the text names in words (the last three sections).
 13. F. Demelas, J. Le Roux, A. Frangioni, M. Lacroix, E. Traversi, R.
     Wolfler Calvo. *Bundle Network: a machine learning-based bundle method.*
     arXiv:2509.24736 (2025), <https://doi.org/10.48550/arXiv.2509.24736>.
+    <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-deoliveira2016"></span>
 14. W. de Oliveira, M. Solodov. *A doubly stabilized bundle method for
@@ -123,7 +126,7 @@ project that the text names in words (the last three sections).
 
 <span id="ref-frangioni2005"></span>
 19. A. Frangioni. *About Lagrangian methods in integer optimization.* Annals
-    of Operations Research **139** (2005), 163–193,
+    of Operations Research **139**(1) (2005), 163–193,
     <https://doi.org/10.1007/s10479-005-3447-9>. Background for the
     Lagrangian dual computed by `LagBFunction` and `LagrangianDualSolver`
     ([Chapter 14](14-lag-benders-bfunction.md#ch-14), [Recipe
@@ -202,8 +205,8 @@ project that the text names in words (the last three sections).
 
 <span id="ref-kiwiel1990"></span>
 32. K. C. Kiwiel. *Proximity control in bundle methods for convex
-    nondifferentiable minimization.* Mathematical Programming **46** (1990),
-    105–122, <https://doi.org/10.1007/BF01585731>.
+    nondifferentiable minimization.* Mathematical Programming **46**(1–3)
+    (1990), 105–122, <https://doi.org/10.1007/BF01585731>.
 
 <span id="ref-lacostejulien2015"></span>
 33. S. Lacoste-Julien, M. Jaggi. *On the global linear convergence of
@@ -238,6 +241,7 @@ project that the text names in words (the last three sections).
     linearly constrained optimization.* Technical Report V-798, Institute of
     Computer Science, Academy of Sciences of the Czech Republic, Prague,
     2000, <https://invenio.nusl.cz/record/33912>.
+    <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-magnanti1981"></span>
 39. T. L. Magnanti, R. T. Wong. *Accelerating Benders decomposition:
@@ -263,7 +267,7 @@ project that the text names in words (the last three sections).
 
 <span id="ref-held1974"></span>
 43. M. Held, P. Wolfe, H. P. Crowder. *Validation of subgradient
-    optimization.* Mathematical Programming **6** (1974), 62–88,
+    optimization.* Mathematical Programming **6**(1) (1974), 62–88,
     <https://doi.org/10.1007/BF01580223>.
 
 <span id="ref-fisher1981"></span>
@@ -411,6 +415,7 @@ project that the text names in words (the last three sections).
     instances from knapsack and bounded knapsack problems: a new
     state-of-the-art solver.* arXiv:2604.05232 (2026),
     <https://doi.org/10.48550/arXiv.2604.05232>.
+    <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-jooken2022"></span>
 68. J. Jooken, P. Leyman, P. De Causmaecker. *A new class of hard problem
@@ -466,7 +471,7 @@ project that the text names in words (the last three sections).
 77. B. Andres, B. Kaufmann, O. Matheis, T. Schaub. *Unsatisfiability-based
     optimization in clasp.* Technical Communications of the 28th
     International Conference on Logic Programming (ICLP 2012), LIPIcs **17**
-    (2012), 211–221, <https://doi.org/10.4230/LIPIcs.ICLP.2012.211>.
+    (2012), 212–221, <https://doi.org/10.4230/LIPIcs.ICLP.2012.211>.
 
 <span id="ref-ansotegui2012"></span>
 78. C. Ansótegui, M. L. Bonet, J. Gabàs, J. Levy. *Improving SAT-based
@@ -551,9 +556,12 @@ project that the text names in words (the last three sections).
     <https://doi.org/10.1007/978-3-540-74970-7_38>.
 
 <span id="ref-platt1998"></span>
-92. J. C. Platt. *Sequential minimal optimization: a fast algorithm for
-    training support vector machines.* Technical Report MSR-TR-98-14,
-    Microsoft Research, 1998.
+92. J. C. Platt. *Fast training of support vector machines using
+    sequential minimal optimization.* In B. Schölkopf, C. J. C. Burges, A.
+    J. Smola (eds.), *Advances in Kernel Methods: Support Vector Learning*,
+    MIT Press, Cambridge, MA (1998), 185–208,
+    <https://doi.org/10.7551/mitpress/1130.003.0016>. Also Technical Report
+    MSR-TR-98-14, Microsoft Research, 1998.
 
 <span id="ref-shevade2000"></span>
 93. S. K. Shevade, S. S. Keerthi, C. Bhattacharyya, K. R. K. Murthy.
@@ -603,7 +611,8 @@ project that the text names in words (the last three sections).
 <span id="ref-nielsen2018"></span>
 100. I. Nielsen, D. Axehill. *Low-rank modifications of Riccati
     factorizations for model predictive control.* IEEE Transactions on
-    Automatic Control **63**(3) (2018), 872–879.
+    Automatic Control **63**(3) (2018), 872–879,
+    <https://doi.org/10.1109/TAC.2017.2737228>.
 
 <span id="ref-nocedal2006"></span>
 101. J. Nocedal, S. J. Wright. *Numerical Optimization*, 2nd edition.
@@ -626,6 +635,7 @@ project that the text names in words (the last three sections).
 <span id="ref-bolusani2024"></span>
 104. S. Bolusani et al. *The SCIP Optimization Suite 9.0.* Technical report,
      arXiv:2402.17702 (2024), <https://arxiv.org/abs/2402.17702>.
+     <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-ferreau2014"></span>
 105. H. J. Ferreau, C. Kirches, A. Potschka, H. G. Bock, M. Diehl. *qpOASES:
@@ -699,6 +709,7 @@ project that the text names in words (the last three sections).
      code for solving minimum cost flow problems.* Technical Report
      LIDS-P-2276, Laboratory for Information and Decision Systems, MIT
      (1994), <https://hdl.handle.net/1721.1/3392>.
+     <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-crainic2001"></span>
 118. T. G. Crainic, A. Frangioni, B. Gendron. *Bundle-based relaxation
@@ -785,6 +796,7 @@ project that the text names in words (the last three sections).
      a network simplex method.* Preprint SC-96-07, Konrad-Zuse-Zentrum für
      Informationstechnik Berlin (ZIB) (1996),
      <https://nbn-resolving.org/urn:nbn:de:0297-zib-2184>.
+     <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-mencarelli2023"></span>
 133. L. Mencarelli, J. Floquet, F. Georges, D. Grenier. *Mixed integer
@@ -929,6 +941,7 @@ project that the text names in words (the last three sections).
 156. D. Rajan, S. Takriti. *Minimum up/down polytopes of the unit commitment
      problem with start-up costs.* IBM Research Report RC23628 (W0506-050),
      IBM T. J. Watson Research Center (2005).
+     <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-wuijts2021"></span>
 157. R. H. Wuijts, M. van den Akker, M. van den Broek. *An improved
@@ -988,7 +1001,7 @@ project that the text names in words (the last three sections).
 <span id="ref-pereira1991"></span>
 166. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
      optimization applied to energy planning.* Mathematical Programming
-     **52** (1991), 359–375, <https://doi.org/10.1007/BF01582895>.
+     **52**(1–3) (1991), 359–375, <https://doi.org/10.1007/BF01582895>.
      Stochastic Dual Dynamic Programming, the archetype application of the
      polyhedral and Benders machinery, and the method that `SDDPSolver`
      runs, cited in [Chapter 1](01-introduction.md#ch-1) and in [Appendix
@@ -1055,7 +1068,7 @@ project that the text names in words (the last three sections).
 
 <span id="ref-businger1965"></span>
 175. P. Businger, G. H. Golub. *Linear least squares solutions by
-     Householder transformations.* Numerische Mathematik **7** (1965),
+     Householder transformations.* Numerische Mathematik **7**(3) (1965),
      269–276, <https://doi.org/10.1007/BF01436084>. The rank-revealing QR
      by which `HQPDAQPSolver` eliminates the equality rows of the levels
      solved ([§D.2](D-concept-block-map.md#sec-D-2)).
