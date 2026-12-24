@@ -1758,11 +1758,15 @@ over a `SubGradSolver`). That of `GeneralizedAssignmentBlock` also runs, as
 heuristics, three `RepairGeneralizedAssignmentSolver`s (the local search only,
 with the ejection chains, and with the ejection chains, the prices and the
 path relinking from the given start) and a `PrimalProximalHeur` whose primal
-recovery is a `RepairGeneralizedAssignmentSolver`. It also runs four
+recovery is a `RepairGeneralizedAssignmentSolver`. It also runs five
 `BranchAndXSolver`s, stopped after 10 nodes, whose nodes are solved by the
 `LagrangianDualRelaxationSolver`: the serial best-first exploration, the same
 with `intReoptimize` 1, and a parallel branch-and-bound scheme on 4 workers,
-with and without `intBnXIncremental`. That of `MultiKnapsackAssignBlock` has
+with and without `intBnXIncremental`, and a fifth like the first, whose
+heuristic starts the primal recovery from the best assignment and prices it by
+the multipliers (`intRecoveryStart` and `intRecoveryPrices` of
+`PrimalProximalHeur`, `intStart` and `intPrices` of the repair heuristic,
+since SMS++ 0.9.0). That of `MultiKnapsackAssignBlock` has
 instead two `BranchAndXSolver`s (since SMS++ 0.9.0), held to the interval of
 the `GRBMILPSolver`, which solve the problem themselves by a depth-first
 exploration whose nodes are solved by the `LagrangianDualRelaxationSolver` (in
