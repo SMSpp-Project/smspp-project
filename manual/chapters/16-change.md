@@ -959,7 +959,16 @@ selects the next node in $\mathcal{O}$ at line 8 of [Algorithm
 for depth-first (`DFS`), a queue for breadth-first (`BFS`) and a priority
 queue on the bounds for best-first (`BestFS`, the default). `BestFSDive` adds
 dives to best-first, the search following the first child of the node just
-branched down to a leaf and leaving its siblings to the priority queue.
+branched down to a leaf and leaving its siblings to the priority queue. With
+a finite `dblPlungeQuot` $\gamma \geq 0$ ($+\infty$ by default, since SMS++
+0.9.0) the dive stops earlier, as the plunging of SCIP ([Achterberg
+2007](Z-bibliography.md#ref-achterberg2007)): for a maximization with
+incumbent value $\bar{z}$, it goes on to the child it would follow, of bound
+$D$, only if $D \geq D^{\max} - \gamma ( D^{\max} - \bar{z} )$, with
+$D^{\max}$ the best bound of the open nodes, the children included, and
+otherwise the children go to the priority queue and the next node is the one
+of best bound. While there is no incumbent the dive always goes on. The same
+$\gamma$ is the gap of the plunging of the schemes.
 Finally, best-estimate (`BestEstimate`) uses a priority queue on the
 estimates. Each node has as estimate the one that the brancher of its father
 gives of it, if it derives from `BranchEstimator` (cf.
@@ -1354,6 +1363,7 @@ solve from scratch; the testers of `BinaryKnapsackBlock` and of
 | Parameter | Default | Meaning |
 |---|---|---|
 | `intSolveMethod` | `BestFS` (2) | `DFS` (0), `BFS` (1), `BestFS` (2), `BestFSDive` (3), `BestEstimate` (4) |
+| `dblPlungeQuot` | $+\infty$ | $\gamma$: a dive of `BestFSDive` goes on to a child within $\gamma$ times the gap from the best bound (since SMS++ 0.9.0) |
 | `intBoundingProtocol` | `Eager` (0) | `Eager`: a node is evaluated when created; `Lazy` (1): when extracted |
 | `intThreadForDifferentSolvers` | 1 | threads over the inner `:Solver`s of a node (positive) |
 | `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations); 2: the frontier is bounded again by `shifted_bound()` first (since SMS++ 0.9.0) |
