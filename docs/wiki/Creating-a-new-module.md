@@ -58,7 +58,7 @@ beyond the `git submodule add` and the `BUILD_<module>` option that
   classes reach the API documentation;
 - the `BUILD_*` table in [Customize the configuration](Customize-the-Configuration)
   and the module lists in the [Developer's Guide](SMS++-Project-Developer's-Guide);
-- [Installing SMS++](Installing-SMS++), but only if the module brings in an
+- [Building the dependencies](Building-the-dependencies), but only if the module brings in an
   external dependency of its own;
 - the test suite in `tests/`, with its entry in `tests/CMakeLists.txt`, its
   label in `tests/cmake/TestLabels.cmake` and its description in

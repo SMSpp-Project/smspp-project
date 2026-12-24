@@ -189,7 +189,7 @@ Key points:
   registry; if you omit them, vcpkg will fail to find them when resolving
   `smspp`'s dependencies.
 * **`baseline`** (inside the registry entry) — the **full commit SHA** of the
-  SMS++ registry repository to pin to (see [Step 2](#step-2--pick-the-registry-baseline)).
+  SMS++ registry repository to pin to (see [Step 2](#step-2-pick-the-registry-baseline)).
 * **`builtin-baseline`** — the commit SHA of *your vcpkg checkout* used to pin
   all packages that come from the default vcpkg registry (Boost, Eigen, etc.).
   See [Updating baselines](#updating-baselines).
@@ -310,7 +310,7 @@ There are two independent baselines to keep current:
 
 * **The SMS++ registry baseline** (the `baseline` inside the
   `configuration.registries` entry). Re-run the `git ls-remote` from
-  [Step 2](#step-2--pick-the-registry-baseline) and update the SHA whenever you
+  [Step 2](#step-2-pick-the-registry-baseline) and update the SHA whenever you
   want to pick up a new SMS++/StOpt port version published by the registry.
 
 * **The vcpkg builtin baseline** (`builtin-baseline`). This pins the versions of

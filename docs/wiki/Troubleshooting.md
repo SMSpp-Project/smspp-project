@@ -30,8 +30,9 @@ for the full setup, see the [installation guide](Installing-SMS++).
 
 - **A required package (Eigen3, netCDF, …) is not found.**
 
-  Install the missing dependency (the [installation guide](Installing-SMS++)
-  and the INSTALL scripts do this for you), or override its `*_ROOT` path as
+  Install the missing dependency (as
+  [Building the dependencies](Building-the-dependencies) says, or by the
+  INSTALL scripts, which do it for you), or override its `*_ROOT` path as
   above.
 
 - **No MILP solver is available / a Block cannot be solved.**
@@ -123,7 +124,7 @@ for the full setup, see the [installation guide](Installing-SMS++).
   ```
 
   Dependencies are resolved from the `vcpkg.json` manifest in *manifest mode*.
-  See the [installation guide](Installing-SMS++#windows).
+  See the [installation guide](Building-the-dependencies#windows).
 
 - **`Cannot copy output executable ... Permission denied` or `file INSTALL cannot find ... .exe: File exists`.**
 

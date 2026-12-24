@@ -1,6 +1,6 @@
 This guide covers how to **customize the configuration** of SMS++ when building it with [CMake]. It applies both to the umbrella [SMS++ Project] — which fetches, configures and builds all the modules at once — and to the individual modules, which can be fetched, configured and built one by one. Some modules expose additional configuration options of their own, documented in their `README`.
 
-If you just want to get SMS++ up and running with sane defaults, follow the [installation guide](Installing-SMS++) and the [INSTALL scripts](Installing-SMS++#one-shot-install-scripts) instead — in most cases you don't need to touch any of the settings below.
+If you just want to get SMS++ up and running with sane defaults, follow the [installation guide](Installing-SMS++) and the [INSTALL scripts](Installing-SMS++#installsh) instead — in most cases you don't need to touch any of the settings below.
 
 [[_TOC_]]
 
@@ -150,7 +150,7 @@ Each module flag automatically pulls in the modules it depends on, so you never 
 
 Whenever any module is enabled, the [SMS++ core library] is built as well, since every module depends on it.
 
-> **MILP back-ends:** enabling `BUILD_MILPSolver` builds whichever of the interchangeable solver back-ends are found on your system — `HiGHSMILPSolver` ([HiGHS](https://highs.dev)), `SCIPMILPSolver` ([SCIP](https://scipopt.org)), `CPXMILPSolver` ([CPLEX](https://www.ibm.com/products/ilog-cplex-optimization-studio)), `GRBMILPSolver` ([Gurobi](https://www.gurobi.com)), `MOSEKMILPSolver` ([MOSEK](https://www.mosek.com)), `DAQPMILPSolver` ([DAQP](https://github.com/darnstrom/daqp), convex QP and LP problems with linear constraints, dense), the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM and PermonQP; see the [README of MILPSolver](https://gitlab.com/smspp/milpsolver)) and, on Linux only, `PIPSMILPSolver` ([PIPS-IPM++](https://gitlab.com/pips-ipmpp/pips-ipmpp), LP problems only). At least one of them must be installed, since `FASTQPAMILPSolver`, which needs no library and is always built, only solves convex MIQPs; see the [installation guide](Installing-SMS++#cplex) for how to install them.
+> **MILP back-ends:** enabling `BUILD_MILPSolver` builds whichever of the interchangeable solver back-ends are found on your system — `HiGHSMILPSolver` ([HiGHS](https://highs.dev)), `SCIPMILPSolver` ([SCIP](https://scipopt.org)), `CPXMILPSolver` ([CPLEX](https://www.ibm.com/products/ilog-cplex-optimization-studio)), `GRBMILPSolver` ([Gurobi](https://www.gurobi.com)), `MOSEKMILPSolver` ([MOSEK](https://www.mosek.com)), `DAQPMILPSolver` ([DAQP](https://github.com/darnstrom/daqp), convex QP and LP problems with linear constraints, dense), the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM and PermonQP; see the [README of MILPSolver](https://gitlab.com/smspp/milpsolver)) and, on Linux only, `PIPSMILPSolver` ([PIPS-IPM++](https://gitlab.com/pips-ipmpp/pips-ipmpp), LP problems only). At least one of them must be installed, since `FASTQPAMILPSolver`, which needs no library and is always built, only solves convex MIQPs; see the [installation guide](Building-the-dependencies#cplex) for how to install them.
 
 ## Build the system tests
 
@@ -178,11 +178,11 @@ cmake <source-tree> -DBUILD_SHARED_LIBS=ON    # shared
 
 On Windows, when building shared libraries the umbrella automatically sets `CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON` so that all symbols are exported from the DLLs.
 
-The makefiles build shared libraries too, one for each module, and link the objects as they are with `make SMSppSTATIC=1` [see [Build with the makefiles](Installing-SMS++#build-with-the-makefiles)].
+The makefiles build shared libraries too, one for each module, and link the objects as they are with `make SMSppSTATIC=1` [see [the makefiles](Installing-SMS++#from-the-source-tree-with-the-makefiles)].
 
 ## Location of external libraries
 
-CMake automatically finds the required libraries when they are installed in standard system locations (e.g. via `apt` on Debian-based systems, `homebrew` on macOS, or `vcpkg` on Windows). If you installed them with our [installation guide](Installing-SMS++) or the [INSTALL scripts](Installing-SMS++#one-shot-install-scripts), they should be picked up out of the box.
+CMake automatically finds the required libraries when they are installed in standard system locations (e.g. via `apt` on Debian-based systems, `homebrew` on macOS, or `vcpkg` on Windows). If you installed them with our [installation guide](Installing-SMS++) or the [INSTALL scripts](Installing-SMS++#installsh), they should be picked up out of the box.
 
 The default search locations are defined, per operating system, in:
 
@@ -246,13 +246,13 @@ StOpt_ROOT     = /opt/StOpt
 Torch_ROOT     = /opt/torch
 ```
 
-The same override mechanism applies to the makefile-only sub-projects shipped inside some modules, namely `MCFClassSolver/MCFClass/extlib/makefile-paths`. The [INSTALL scripts](Installing-SMS++#one-shot-install-scripts) generate all of these automatically when run with a non-default `--install-root`.
+The same override mechanism applies to the makefile-only sub-projects shipped inside some modules, namely `MCFClassSolver/MCFClass/extlib/makefile-paths`. The [INSTALL scripts](Installing-SMS++#installsh) generate all of these automatically when run with a non-default `--install-root`.
 
 ### Leaving the default paths out
 
 With CMake, `-DSMSPP_EXTLIB_DEFAULTS=OFF` leaves the default paths of `extlib/makefile-default-paths-*` out (`extlib/makefile-paths` is still read), so that the `*_ROOT` variables are only those given on the command line: this is what a package is built with, lest it take in whatever the building machine has under, e.g., `/opt`. A few Find modules look in `/opt` by themselves (those of CPLEX, Gurobi, MOSEK and SCIP, and BinaryKnapsackBlock for the RECORD and COMBO sources), and a package turns them off one by one (`CMAKE_DISABLE_FIND_PACKAGE_<name>`, `RECORD_ROOT=OFF`, `COMBO_ROOT=OFF`).
 
-> **Windows / vcpkg:** on Windows the dependencies listed in the `vcpkg.json` manifest (Boost, HiGHS, StOpt, abLEMON, netCDF-C++, MS-MPI, …) are resolved by vcpkg in *manifest mode* at configure time. Point CMake at the vcpkg toolchain with `-DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake`; the `*_ROOT` defaults in `makefile-default-paths-win` then point inside `C:/vcpkg/installed/x64-windows`. See the [installation guide](Installing-SMS++#windows) for the full Windows setup.
+> **Windows / vcpkg:** on Windows the dependencies listed in the `vcpkg.json` manifest (Boost, HiGHS, StOpt, abLEMON, netCDF-C++, MS-MPI, …) are resolved by vcpkg in *manifest mode* at configure time. Point CMake at the vcpkg toolchain with `-DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake`; the `*_ROOT` defaults in `makefile-default-paths-win` then point inside `C:/vcpkg/installed/x64-windows`. See the [installation guide](Building-the-dependencies#windows) for the full Windows setup.
 
 ## Using the User Package Registry
 

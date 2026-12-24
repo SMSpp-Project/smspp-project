@@ -17,8 +17,11 @@ for a complete, narrative guide.
 - **[Using SMS++ from Python](Using-SMS++-from-Python)** — build and run SMS++
   models from Python with pySMSpp, or convert PyPSA energy-system networks with
   pypsa2smspp.
-- **[Installation guide](Installing-SMS++)** — detailed instructions on how to
-  install the SMS++ project and all its dependencies on Linux, macOS and Windows.
+- **[Installation guide](Installing-SMS++)** — one section per channel: the
+  source tree with CMake or the makefiles, the INSTALL scripts and the eleven
+  channels of packages, on Linux, macOS and Windows.
+- **[Building the dependencies](Building-the-dependencies)** — the tools and
+  each dependency with its commands, for a build by hand.
 - **[Customize the configuration](Customize-the-Configuration)** — choose the
   build type, enable/disable modules and point external libraries to custom
   locations.
@@ -39,6 +42,11 @@ for a complete, narrative guide.
   the IDE.
 - **[GitLab CI/CD guide](SMS++-GitLab-Guide)** — how the pipelines, the GitLab
   Pages docs and the GitHub mirror are organized.
+
+The sources of these pages are in
+[`docs/wiki`](https://gitlab.com/smspp/smspp-project/-/tree/develop/docs/wiki)
+of the umbrella, from which the CI publishes them here: a page is changed
+there, by a merge request, and never from this wiki.
 
 Developers and maintainers should also read the
 [CONTRIBUTING guide](https://gitlab.com/smspp/smspp-project/-/blob/develop/CONTRIBUTING.md)
