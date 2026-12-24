@@ -101,7 +101,7 @@ jobs:
             echo "::endgroup::"
           done
       - name: the makefiles of every module
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: bash ci/makefiles CC=${{ matrix.cxx }}
 
@@ -171,7 +171,7 @@ jobs:
       # the tests of MILPSolver; those that need the commercial solvers this
       # job leaves out are skipped
       - name: the tests of MILPSolver
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: |
           ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
@@ -179,7 +179,7 @@ jobs:
       # the unit test and the battery of CSPBlock with the MiniZinc that
       # INSTALL.sh installed on the PATH, so that FlatZincCSPSolver solves
       - name: CSPBlock with MiniZinc
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: |
           mzn=$(find "$ROOT" -path '*/bin/minizinc' -type f | head -1)
@@ -189,7 +189,7 @@ jobs:
           minizinc --solvers
           ctest --test-dir build -L '^CSPBlock$' --output-on-failure
       - name: the makefiles of every module
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: bash ci/makefiles CC=${{ matrix.cxx }}
 
@@ -752,7 +752,7 @@ jobs:
       # the tests of MILPSolver, as on Linux; those that need the commercial
       # solvers this job leaves out are skipped
       - name: the tests of MILPSolver
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: |
           . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
@@ -761,12 +761,12 @@ jobs:
       # the unit test and the battery of CSPBlock with the MiniZinc of
       # Windows that the installer in PowerShell of CSPBlock installed
       - name: CSPBlock with MiniZinc
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: |
           . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
-          mzn=$(find "$(cygpath -u "$GITHUB_WORKSPACE")" /c/minizinc \
-                     -iname 'minizinc.exe' -type f 2> /dev/null | head -1)
+          mzn=$(find "$(cygpath -u "$GITHUB_WORKSPACE")" \
+                     -iname 'minizinc.exe' -type f | head -1)
           [ -n "$mzn" ] || { echo "no minizinc.exe"; exit 1; }
           PATH="$(dirname "$mzn"):$PATH"
           minizinc --version
@@ -777,7 +777,7 @@ jobs:
       # is left out, as StOpt has no build in MSYS2 and INSTALL.sh turns it
       # off there (see CHANGELOG)
       - name: the makefiles of every module
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: |
           cat extlib/makefile-paths || true
