@@ -46,6 +46,8 @@ permissions:
   actions: read
   contents: read
 
+# every job posts its state on the commit of GitLab, by its first and its
+# last step [see .github/actions/gitlab-status]
 jobs:
   batteries:
     runs-on: ubuntu-latest
@@ -55,6 +57,8 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 2G
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
       - name: the submodules, the private experiments left out
         run: |
@@ -140,3 +144,8 @@ jobs:
           name: tests-log
           path: build/Testing/Temporary/LastTest.log
           retention-days: 7
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- the variable `CI_ON_GITHUB` of the group: set to 1, no pipeline of GitLab
+  is created, in the umbrella and in every module (`ci/workflow.yml`,
+  included by `ci/changelog.yml`), and the CI runs on the mirrors of
+  GitHub, whose jobs post their state on the commit of GitLab as running
+  at their start and with their outcome at their end, linked to the run
+  (`.github/actions/gitlab-status`, called by `platforms.yml`,
+  `batteries.yml`, `docker-image.yml` and the `ci.yml` of the modules,
+  with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN`)
+
 - the CMake build stops when `BranchAndXSolver`, `PlanningBlock` and
   `UCBlock` pin different commits of PBeFS in their `cmake/PBeFS.cmake`,
   since they share the copy of the first one added and the pins of the

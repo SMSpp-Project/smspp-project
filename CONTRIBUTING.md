@@ -111,12 +111,25 @@ private `smspp-develop` group of the SMS++ developers): its
    request that has to keep a layout of its own says so with
    `[skip style]` in its title.
 
-4. The version is derived automatically from the most recent git tag (see
+4. The pipelines run on GitLab, and the workflows of the mirrors on GitHub
+   (`.github/workflows` of the umbrella and `ci.yml` of each module) run
+   the same builds and tests. When GitLab cannot run them, e.g., when the
+   minutes of CI of the group are spent, an Owner of the group sets its
+   variable `CI_ON_GITHUB` to 1 (Settings > CI/CD > Variables): GitLab
+   creates no pipeline, and each job of GitHub posts its state on the
+   commit of GitLab, so that the commit and the merge request show the
+   outcome with a link to the run. Deleting the variable brings the
+   pipelines back; a single pipeline is run anyway with `CI_ON_GITHUB` set
+   to 0 among its variables. The jobs of GitHub post with the access token
+   of GitLab in the secret `GITLAB_STATUS_TOKEN` of the organization, and
+   post nothing without it.
+
+5. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:
    cutting a release is just tagging the release commit, e.g. `git tag x.y.z`.
    This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-5. You may merge the Merge Request in once you have the sign-off of one 
+6. You may merge the Merge Request in once you have the sign-off of one 
    of the project maintainers, or if you do not have permission to do that,
    you may request the maintainer to merge it for you.
 

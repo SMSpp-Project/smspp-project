@@ -25,6 +25,8 @@ on:
       - .github/workflows/docker-image.yml
   workflow_dispatch:
 
+# every job posts its state on the commit of GitLab, by its first and its
+# last step [see .github/actions/gitlab-status]
 jobs:
   build-push:
     runs-on: ubuntu-latest
@@ -32,6 +34,8 @@ jobs:
       contents: read
       packages: write
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - name: Check out the repository
         uses: actions/checkout@v5
 
@@ -51,3 +55,8 @@ jobs:
           no-cache: true
           pull: true
           tags: ghcr.io/smspp-project/smspp-project:latest
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}

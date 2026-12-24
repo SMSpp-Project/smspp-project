@@ -29,7 +29,13 @@
 # the test of a module are skipped by their `changes`, would get no pipeline  #
 # at all, and a broken CHANGELOG would show only at the next commit to the    #
 # code.                                                                       #
+#                                                                             #
+# It brings along the workflow of every module [see ci/workflow.yml], read    #
+# from the same commit of the umbrella.                                       #
 # --------------------------------------------------------------------------- #
+
+include:
+  - local: /ci/workflow.yml
 
 changelog:
   stage: build                         # not .pre [see above]

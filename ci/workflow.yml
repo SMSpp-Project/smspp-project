@@ -1,0 +1,17 @@
+# --------------------------------------------------------------------------- #
+# Whether GitLab runs the pipelines of a module, included by                  #
+# ci/changelog.yml, which every module includes.                              #
+#                                                                             #
+# With the variable CI_ON_GITHUB of the group set to 1, no pipeline is        #
+# created: the CI runs on the mirrors of GitHub, whose jobs post their        #
+# outcome on the commit of GitLab [see .github/actions/gitlab-status of the   #
+# umbrella]. With the variable unset, or a pipeline run by hand with          #
+# CI_ON_GITHUB=0, everything runs as before. The umbrella has the same rule   #
+# in its own workflow.                                                        #
+# --------------------------------------------------------------------------- #
+
+workflow:
+  rules:
+    - if: $CI_ON_GITHUB == "1"
+      when: never
+    - when: always

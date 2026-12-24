@@ -38,6 +38,8 @@ env:
   # State of the core and so meets the memory handling of each compiler
   CTEST_UNIT: '_unit_test$|^NetCDF_test$'
 
+# every job posts its state on the commit of GitLab, by its first and its
+# last step [see .github/actions/gitlab-status]
 jobs:
   # INSTALL.sh with the umbrella already checked out where it looks for it,
   # i.e., in smspp-project under the root of the installation
@@ -48,6 +50,8 @@ jobs:
       ROOT: ${{ github.workspace }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -96,6 +100,11 @@ jobs:
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
         run: bash ci/makefiles CC=clang++
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.sh on the Ubuntu LTS of the runner, as root as on Linux it is
   # run, with the packages of the distribution, which are older than those
@@ -107,6 +116,8 @@ jobs:
     env:
       ROOT: ${{ github.workspace }}
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       # the runner has some 14 GB free, fewer than the build of everything
       - name: room on the disk
         run: |
@@ -174,6 +185,11 @@ jobs:
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
         run: bash ci/makefiles CC=g++
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # the tests of CSPBlock in the image of the nightly, whose MiniZinc (2.8.5)
   # names CP-SAT com.google.ortools.sat, while the configurations name it
@@ -183,6 +199,8 @@ jobs:
     timeout-minutes: 300
     container: ghcr.io/smspp-project/smspp-project:latest
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
       - name: the submodules, the private experiments left out
         run: |
@@ -210,6 +228,11 @@ jobs:
                 -DCMAKE_DISABLE_FIND_PACKAGE_MOSEK=ON > /dev/null
           cmake --build build --parallel 4
           ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # the versions of deps.tsv that the weekly deps-bump.yml would propose,
   # without writing them
@@ -217,11 +240,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
       - name: deps bump, and with --caps, in a dry run
         run: |
           ./deps bump --dry-run
           ./deps bump --caps --dry-run
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.ps1, with MSVC and the packages of vcpkg
   windows-msvc:
@@ -231,6 +261,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -309,6 +341,11 @@ jobs:
           minizinc --solvers
           & $ctest --test-dir build -C Release -L '^CSPBlock$' `
                    --output-on-failure
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.ps1 with the compiler that it installs: with -latestBuildTools
   # it installs the Build Tools of the latest Visual Studio next to the one
@@ -321,6 +358,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       # the Build Tools installed next to the Visual Studio of the runner
       # leave too little room on C: for the ports of vcpkg
       - name: room on the disk
@@ -366,6 +405,11 @@ jobs:
           ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
           -latestBuildTools -withoutCplex -withoutGurobi -withoutMosek
           -withoutSCIP -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.ps1 on the runner of Windows Server 2022, whose Visual Studio
   # 2022 it finds and builds with, by the generator of CMake for it, and with
@@ -377,6 +421,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -408,6 +454,11 @@ jobs:
           if( -not ( Test-Path "$share/qpmad" ) ) {
            throw "qpmad not installed, with its feature on"
            }
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.sh with Gurobi, then the tools run with Gurobi out of reach, as
   # windows-plugins does on Windows: each back-end of MILPSolver is a plugin
@@ -421,6 +472,8 @@ jobs:
     env:
       ROOT: ${{ github.workspace }}
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       # the runner has some 14 GB free, fewer than the build of everything
       - name: room on the disk
         run: |
@@ -517,6 +570,11 @@ jobs:
             echo "GRBMILPSolver: neither a solution nor an error of Gurobi"
             exit 1
           }
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.ps1 with Gurobi, then the tools run with Gurobi out of reach:
   # each back-end of MILPSolver is a plugin that no tool links, loaded only
@@ -530,6 +588,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -652,6 +712,11 @@ jobs:
            }
           # the error of Gurobi is the expected outcome, not a failed step
           $global:LASTEXITCODE = 0
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # the compilers of MSYS2 on its packages, by CMake and by the makefiles;
   # SDDPBlock (StOpt) and MCFLemonSolver (LEMON) have no package there
@@ -668,6 +733,10 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Platforms / windows-msys2 (${{ matrix.msystem }})
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
@@ -701,3 +770,9 @@ jobs:
           done > extlib/makefile-paths
           SKIP="SDDPBlock MCFLemonSolver" \
             bash ci/makefiles CC=${{ matrix.cxx }}
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: Platforms / windows-msys2 (${{ matrix.msystem }})
