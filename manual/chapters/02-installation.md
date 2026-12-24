@@ -155,6 +155,7 @@ libraries of the one chosen are installed:
 | toolchain | system | compilers | libraries | `--method=package` |
 |---|---|---|---|---|
 | `gcc` | Debian, Ubuntu | `gcc`, `g++` | apt | the PPA (Ubuntu) |
+| `clang` | Debian, Ubuntu | `clang`, `clang++`, by Ninja | apt | the PPA (Ubuntu) |
 | `appleclang` | macOS | the Clang of Xcode | Homebrew | the tap of Homebrew |
 | `msvc` | Windows | MSVC of Visual Studio | vcpkg, Chocolatey | none |
 
@@ -324,8 +325,10 @@ of the Wiki, and we describe two of them here.
   Unless it is given, the option is on wherever the generator and the compiler
   build a small module and a unit that imports it, as tried at configuration
   time, and off elsewhere. This is typically the case of Ninja with Clang 16
-  or later, but not of GCC, up to version 15 at least. MSVC 19.34 or later
-  passes the check too, hence the option is on by default with it since
+  or later and its `clang-scan-deps` (the toolchain `clang` of `INSTALL.sh`,
+  since SMS++ 0.9.0), but not of GCC, up to version 15 at least. MSVC
+  19.34 or later passes the check too, hence the option is on by default
+  with it since
   SMS++ 0.9.0 (only with Clang in version 0.8.0), but MSVC then stops with
   an internal error (C1001) on the interfaces of the modules of SMS++, so
   that `INSTALL.ps1` configures with `-DSMSpp_BUILD_MODULE=OFF`, and so has

@@ -13,8 +13,9 @@
 #
 # OPTIONS
 #     --toolchain=<toolchain>  the toolchain, a record of toolchains.tsv for
-#                              this system (gcc on Linux, appleclang on
-#                              macOS); without it, SMSPP_TOOLCHAIN in the
+#                              this system (gcc or clang on Linux,
+#                              appleclang on macOS, the first being the
+#                              default); without it, SMSPP_TOOLCHAIN in the
 #                              environment, else, on a terminal, the one
 #                              chosen from a menu of those of the system,
 #                              else the first of them
@@ -65,7 +66,11 @@
 #     MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock, MCFLemonSolver)
 #     the others [see run_module_installer], taken from the clone of SMS++,
 #     which is made before them, or from the develop of the modules with
-#     --without-smspp; CPLEX and Torch are installed by this script.
+#     --without-smspp; CPLEX and Torch are installed by this script. With
+#     clang, SMS++ and the dependencies that the installers build are built
+#     by Ninja with Clang, on the libstdc++ of GCC, and the C++20 modules of
+#     SMS++ are built where the check of SMS++/cmake/CheckModule.cmake says
+#     they can be.
 #
 #     Skipping a dependency that an SMS++ module needs disables that module,
 #     as packages.tsv says, so that its configuration does not fail looking
@@ -1389,10 +1394,21 @@ build_smspp() {
 
   smspp_cmake_args
 
+  # a build tree made by another generator than that of the toolchain
+  # (e.g., by the default of CMake, with gcc, before a run with clang, whose
+  # generator is Ninja), which CMake refuses to configure again, is
+  # configured afresh
+  local gen fresh=()
+  gen=$(tc_field "$TOOLCHAIN" generator)
+  if [ -n "$gen" ] && [ -f build/CMakeCache.txt ] &&
+     ! grep -qx "CMAKE_GENERATOR:INTERNAL=${gen}" build/CMakeCache.txt; then
+    fresh=( --fresh )
+  fi
+
   # Build SMSpp, optimized: a build with no CMAKE_BUILD_TYPE, or a Debug one,
   # has no optimization at all, and building the Blocks of a large instance
   # becomes several times slower than solving it
-  cmake -S . -B build "${smspp_cmake_flags[@]}"
+  cmake -S . -B build "${fresh[@]}" "${smspp_cmake_flags[@]}"
   # Check if the script is not being executed on a server without display or interactive terminal
   if [ -t 1 ] && [ -z "${CI:-}" ]; then
     cd build

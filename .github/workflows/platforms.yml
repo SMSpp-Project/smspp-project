@@ -8,7 +8,8 @@
 # installs SMS++, after which the tests are built and the unit tests run, and #
 # the makefiles of every module build it again with the clang++ of Xcode; on  #
 # the Ubuntu LTS of the runner INSTALL.sh does the same with the packages of  #
-# the distribution (e.g., Boost 1.83, older than the image's) and g++; on     #
+# the distribution (e.g., Boost 1.83, older than the image's), once for each  #
+# toolchain of Linux (gcc, and clang by Ninja with the C++20 modules); on     #
 # Windows INSTALL.ps1 does the same with MSVC and vcpkg (with the Visual      #
 # Studio of the runner, with the Visual Studio 2022 of Windows Server 2022,   #
 # and with the Build Tools of the latest Visual Studio, which it installs),   #
@@ -42,11 +43,18 @@ jobs:
   # INSTALL.sh with the umbrella already checked out where it looks for it,
   # i.e., in smspp-project under the root of the installation
   macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { toolchain: appleclang , cxx: clang++ }
+    name: macos (${{ matrix.toolchain }})
     runs-on: macos-latest
     timeout-minutes: 360
     env:
       ROOT: ${{ github.workspace }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      SMSPP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,17 +103,27 @@ jobs:
       - name: the makefiles of every module
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
-        run: bash ci/makefiles CC=clang++
+        run: bash ci/makefiles CC=${{ matrix.cxx }}
 
   # INSTALL.sh on the Ubuntu LTS of the runner, as root as on Linux it is
   # run, with the packages of the distribution, which are older than those
   # of the image of the nightly pipeline (e.g., Boost 1.83, for which
-  # CSPBlock writes the shim of Boost.Process v1 [see CSPBlock/shim])
+  # CSPBlock writes the shim of Boost.Process v1 [see CSPBlock/shim]), with
+  # each toolchain of Linux: gcc, and clang, by Ninja and with the C++20
+  # modules where the check of the core says they can be built
   ubuntu-lts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { toolchain: gcc , cxx: g++ }
+          - { toolchain: clang , cxx: clang++ }
+    name: ubuntu-lts (${{ matrix.toolchain }})
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
       ROOT: ${{ github.workspace }}
+      SMSPP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       # the runner has some 14 GB free, fewer than the build of everything
       - name: room on the disk
@@ -173,7 +191,7 @@ jobs:
       - name: the makefiles of every module
         if: success() || steps.unit.outcome == 'failure'
         working-directory: smspp-project
-        run: bash ci/makefiles CC=g++
+        run: bash ci/makefiles CC=${{ matrix.cxx }}
 
   # the tests of CSPBlock in the image of the nightly, whose MiniZinc (2.8.5)
   # names CP-SAT com.google.ortools.sat, while the configurations name it
@@ -420,6 +438,7 @@ jobs:
     timeout-minutes: 360
     env:
       ROOT: ${{ github.workspace }}
+      SMSPP_TOOLCHAIN: gcc
     steps:
       # the runner has some 14 GB free, fewer than the build of everything
       - name: room on the disk
