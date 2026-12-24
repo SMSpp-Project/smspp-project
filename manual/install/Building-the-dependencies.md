@@ -345,6 +345,7 @@ On Windows the MSVC toolchain provides OpenMP natively.
 Install CPLEX using IBM's installer, which you provide yourself. The INSTALL
 scripts can run it for you when pointed at it with `--cplex-installer=<path>`
 (`-cplexInstaller <path>` on Windows). Recommended default paths:
+
 - macOS: `/Applications/CPLEX_Studio<ver>` (the script moves it under
   `${INSTALL_ROOT}/CPLEX_Studio`);
 - Linux: `/opt/ibm/ILOG/CPLEX_Studio<ver>`;
@@ -383,6 +384,7 @@ or by `MILPSolver/tools/install_milp_backends.sh --backend=gurobi` (which
 `pkgutil --expand-full`, with no `sudo`); its license, free for academic
 use, is yours to put in `~/gurobi.lic` or wherever `GRB_LICENSE_FILE`
 says. Recommended default paths:
+
 - macOS: `/Library/gurobi<ver>` (`${INSTALL_ROOT}/gurobi` by the script);
 - Linux: `/opt/gurobi<ver>` (renamed to `/opt/gurobi`);
 - Windows: `C:\gurobi<ver>` (renamed to `C:\gurobi`).
@@ -417,6 +419,7 @@ says. Recommended default paths:
 
 Install the SCIP Optimization Suite from <https://www.scipopt.org/index.php#download>.
 Recommended default paths:
+
 - macOS: `/Library/scip`;
 - Linux: `/opt/scip`;
 - Windows: `C:\Program Files\SCIPOptSuite <ver>` (renamed to
@@ -476,6 +479,7 @@ sudo cmake --install scip-<ver>/build
 ### HiGHS
 
 Build from source. Recommended default paths:
+
 - macOS: `/Library/HiGHS`;
 - Linux: `/opt/HiGHS`;
 - Windows: `C:\HiGHS`.
@@ -512,6 +516,7 @@ cmake --install build
 
 Build from source, from its latest release, as the installer of
 MILPSolver does. Recommended default paths:
+
 - macOS: `/Library/daqp`;
 - Linux: `/opt/daqp`;
 - Windows: `C:\vcpkg\installed\x64-windows` (from vcpkg, see below).
@@ -541,6 +546,7 @@ through `vcpkg.json`, as it does with HiGHS.
 
 Build from source: <https://gitlab.com/pips-ipmpp/pips-ipmpp>.
 Recommended default paths:
+
 - Linux: `/opt/pips-ipmpp` (Linux only, not available on macOS/Windows).
 
 PIPS-IPM++ is the optional back-end of `PIPSMILPSolver` (LP problems
@@ -811,6 +817,7 @@ found. The INSTALL scripts take its latest CPU distribution [see
 `deps.tsv`]; `<version>` below is the one you want.
 Recommended default paths (the archive unpacks as `libtorch`, renamed
 to the version-less `torch` by the scripts):
+
 - macOS: `/Library/torch` (Apple Silicon only, see below);
 - Linux: `/opt/torch`;
 - Windows: `C:\torch`.
