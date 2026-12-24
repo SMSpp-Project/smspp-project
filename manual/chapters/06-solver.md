@@ -319,6 +319,24 @@ parameters of the dual solutions of `CDASolver` are defined in the same way
 $lb$ is there the value of the dual solution and $ub$ an upper bound on the
 optimal dual value.
 
+Unlike the cutoffs, which say what the caller is interested in, remain until
+changed and may change the answer (`kCutOff`), the estimate given by
+`set_value_estimate( lo , up )` of `ThinComputeInterface` (since SMS++ 0.9.0)
+is information on the answer: the caller states that the optimal value $v$ of
+the next `compute()` satisfies $lo \le v \le up$, and the estimate serves
+that `compute()` only, $[ -\infty , +\infty ]$ meaning nothing known. For a
+minimization, $up$ says that solutions worse than it can be discarded (a
+cutoff that keeps the optimum), and $lo$ that a solution that reaches it is
+optimal (a global lower bound, the level of a level method); for a
+maximization the roles are exchanged. A `:Solver` may use it, or ignore it as
+the base class does: `Solver` keeps it, `get_value_estimate()` gives it, and
+a derived class reads it in its `compute()` with the protected
+`take_value_estimate()`, which forgets it. The caller is responsible for its
+validity, as for the bounds of a `Block` (`get_valid_lower_bound()`); a
+`:Solver` that uses it in a way that a wrong estimate would leave with no
+answer (a cutoff that leaves no solution) solves again without it, as
+`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)).
+
 A specific `:Solver` typically extends the enums with further parameters (for
 instance, `DPBinaryKnapsackSolver` adds `dblReopt`, `LagrangianDualSolver` a
 number of parameters that control the inner method, and `MILPSolver` those of
@@ -625,6 +643,20 @@ compile-time constant `QPWorkaround` is `true`) with the regularizations
 of the Hessian in absolute value when this is below 1, preceded by the
 default of HiGHS scaled in the same way when the configuration sets a
 smaller value (since SMS++ 0.9.0).
+
+The estimate of the optimal value of `set_value_estimate()`
+([§6.4](06-solver.md#sec-6-4)) is used by `MILPSolver::compute()` for a MIP
+(since SMS++ 0.9.0): its end that the optimum is not worse than (the upper one
+when minimizing, the lower one when maximizing), made weaker by the largest
+of $10^{-6}$ and `dblRelAcc` relative to $\max \{ 1 , |v| \}$ and of
+`dblAbsAcc`, if finite, is given to the back-end by the virtual
+`set_objective_limit()`, which `CPXMILPSolver` makes the cutoff of the search
+(UpperCutoff or LowerCutoff), `GRBMILPSolver` its Cutoff, `SCIPMILPSolver` its
+objective limit and `HiGHSMILPSolver` its `objective_bound` (only when
+minimizing); the other back-ends do not use it. If the solve then finds no
+solution, the estimate was wrong, and the problem is solved again without it;
+`get_num_estimate_limits()` and `get_num_estimate_retries()` count the two
+cases.
 
 All of them give dual solutions of a continuous problem, and
 `FASTQPAMILPSolver` those of the continuous relaxation at the node of its

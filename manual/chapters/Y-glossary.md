@@ -443,6 +443,13 @@ forward `Modification`s from one `Block` to another, which keeps an R3
 Block in sync with its original as far as the mapping methods allow
 ([Lemma 10.4](10-r3block.md#lem-10-4), [Chapter 10](10-r3block.md#ch-10)).
 
+**Value estimate.** The range [ lo , up ] that
+`set_value_estimate()` of `ThinComputeInterface` gives the next
+`compute()` of a `Solver` or a `Function`, which the value it computes is
+known to be in; it serves that `compute()` only, and the object may use it
+as a cutoff or a bound, or ignore it (since SMS++ 0.9.0,
+[§6.4](06-solver.md#sec-6-4)).
+
 **Variable.** The primitive representing a decision variable;
 `ColVariable` is the concrete single-variable form, and a `Function`
 references a `Variable` by its address, without copying it ([Chapter 5](05-variable-constraint-objective.md#ch-5)).

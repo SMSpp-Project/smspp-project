@@ -88,7 +88,10 @@ that of the inner `:Solver`. Hence, it gives the inner `:Solver` a cutoff $c$
 as $( c - y b ) /
 W$, anew at each `compute()` since $y b$ changes with $y$ (since SMS++ 0.9.0;
 before, as $c / W$), and the absolute accuracy divided by $W$; the inner
-`:Solver` gets none of them when $W$ is not positive. With no inner
+`:Solver` gets none of them when $W$ is not positive. The estimate of the
+value of `set_value_estimate()` ([§6.4](06-solver.md#sec-6-4)) goes the same
+way to the inner `:Solver` of both, and of `InvestmentFunction`, at the next
+`compute()` only (since SMS++ 0.9.0). With no inner
 `:Solver`, nothing being known of the value, the lower estimate of a
 `LagBFunction` is $-\infty$ and the upper one $+\infty$ (the latter since
 SMS++ 0.9.0; before, it was $-\infty$ as well). With the default

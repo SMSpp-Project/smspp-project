@@ -650,7 +650,19 @@ loop evaluates first the component with the largest ratio between $r_k$ and
 its average time of evaluation, a component not evaluated for $h$ inner loops
 first. Neither the order nor the choice to go on affects convergence ([van
 Ackooij and Frangioni 2018](Z-bibliography.md#ref-vanackooij2018), section 3);
-both are off by default (since SMS++ 0.9.0). For the NS, the target of $m_1$
+both are off by default (since SMS++ 0.9.0). With `intModelEst` 1 (since
+SMS++ 0.9.0; 0 by default) each hard component is given, before it is
+evaluated, the value of its model at the point, at least its lower bound,
+as the estimate of its value of `set_value_estimate()`
+([§6.4](06-solver.md#sec-6-4)): the lower end for a convex component, the
+upper one for a concave one, the other infinite; since the model is made of
+linearizations of the component, the estimate is valid, and a component that
+computes through a `:Solver` (`LagBFunction`, `BendersBFunction`,
+`InvestmentFunction`) gives it to it. Conversely, the estimate given to the
+`BundleSolver` itself serves its next `compute()`: its end below the function
+that is minimized is a global lower bound, as that of the `Block`, and the
+larger of the two is the one that the MP, the level and the stopping test
+use. For the NS, the target of $m_1$
 (`dblm1`) is $f(\bar x) + (1 + m_1) v^*$ when $m_1 \le 0$, as in the shipped
 configurations (e.g., $m_1 = -0.30$), and $f(\bar x) + v^* + m_1 \Delta^*$
 when $m_1 > 0$ (the default 0.01), with the $\Delta^*$ defined above. Note that
@@ -1243,6 +1255,7 @@ to the domain, by the same rule.
 | `intMaxThread`, `intParFrm` | 1, 0 | threads and order of consumption of `ParallelBundleSolver` ([§19.4](19-nondifferentiable.md#sec-19-4)) |
 | `dblMPXRefTol` | 0 | how far the stability center moves before the cuts of the dual MP are moved with it, 0 at each move (since SMS++ 0.9.0) |
 | `intMPAlphaRef` | 0 | every how many moves of the reference the constants of the MP are recomputed from the raw ones, 0 never (since SMS++ 0.9.0) |
+| `intModelEst` | 0 | 1 gives each hard component the value of its model at the point as the estimate of its value (since SMS++ 0.9.0) |
 | `intPoolSep`, `dblPoolSepTol` | 0, 0.5 | separation from the pools before the oracles, bit-wise, and the share of the NS margin a recovered row exceeds (since SMS++ 0.9.0) |
 | `dblRecMPThr` | 1 | share of the mass of the MP taken by its lower bounds above which the dual solution is read from the MP solved again without them, 1 never (since SMS++ 0.9.0) |
 
