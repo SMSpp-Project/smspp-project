@@ -63,9 +63,14 @@ functionality is not needed:
   since it does not link Gurobi but opens the library of Gurobi 11 to 14
   when the first one is constructed (as the packages that cannot depend
   on Gurobi do), looking for it in the file of `SMSpp_GUROBI_LIBRARY`, in
-  `GUROBI_HOME`, in `CONDA_PREFIX` (where the package `gurobi` of the
-  channel of Gurobi puts it), in the directories of the installers of
-  Gurobi and in those of the system; where it is not found,
+  `GUROBI_HOME` (the directory of the platform, e.g.,
+  `/opt/gurobi1400/linux64`, as Gurobi says), in `GUROBI_ROOT` (the one
+  that holds it, e.g., `/opt/gurobi`, as the find module of Gurobi and
+  the installer of MILPSolver say), in `CONDA_PREFIX` (where the package
+  `gurobi` of the channel of Gurobi puts it), in the directories of the
+  installers of Gurobi, in the `gurobi*` of the home directory (where the
+  installer of MILPSolver puts it when it cannot write in the system) and
+  in those of the system; where it is not found,
   `Solver::has_Solver()` answers false for `GRBMILPSolver`, and
   constructing one throws `std::runtime_error` with the files tried.
   `MILPSolver_CPLEX_RUNTIME` does the same for `CPXMILPSolver` and CPLEX
