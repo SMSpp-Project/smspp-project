@@ -541,13 +541,37 @@ operators that consume $u = b$ with $v \in S$ by those that produce it
 with $v \in S$, the entries of $v$ into $S$ and the indicator that $u = b$
 and $v \in S$ hold in the initial state. Only their right-hand side
 follows the initial state, and the most violated of each pair is found by
-a minimum cut in the domain transition graph of $v$. `prune_task()`
-removes beforehand the operators that the $h^2$ mutexes of the task prove
-dead. These options are given by the extra `Configuration` of the
-`BlockConfig`, either a `SimpleConfiguration<std::pair<int,int>>` for the
-groups only or a map from the name of each option (`groups`, `landmarks`,
-`h2`, `h2_time`, `h2_memory`, `choice_solver`, `choice_ratio`,
-`choice_arcs`, `choice_time`) to its `Configuration`. In these three
+a minimum cut in the domain transition graph of $v$. The pair rows
+$\sum_o c'_o Y_o \geq d_g^{c'}( n_g( s ) )$ (option `pairs`) are written
+for a default group $g$ of `kGroups` that is not a factor and a cost
+function $c'$ of the operators, $d_g^{c'}( n )$ being the distance from
+the node $n$ to the sink in the graph of $g$ under $c'$ and $n_g( s )$
+the node of the initial state. `generate_dynamic_constraints()` finds the
+most violated row of each group by a linear program, solved by the
+`Solver` of the `BlockSolverConfig` of the `dynamic_constraints` slot of
+the `BlockConfig`, and adds those violated by more than `pairs_eps`; a
+`:MILPSolver` with `intRelaxIntVars` 2 calls it after each solve, and the
+rows separated until none is violated give the value of `kGroups` with
+the groups as factors, as the column generation of Pommerening et al.
+does over the cost functions of the projections. Only their left-hand
+sides follow the initial state. `prune_task()` removes beforehand the
+operators that the $h^2$ mutexes of the task prove dead. With the option
+`h2_disambiguation`, which implies the pruning, the graphs of `kStatic`
+and `kGroups` also lose the arcs that the same mutexes prove of no use to
+any plan from a reachable state, as Fišer, Horčík and Komenda do for the
+potential heuristics: the relaxation is still a lower bound, at least as
+high as without them. With the option `bisimulation`, each of these graphs
+is shrunk to the coarsest bisimulation of its nodes, which keeps the
+distances to the sink under every cost function (Helmert, Haslum,
+Hoffmann and Nissim), hence the value of the relaxation in every state,
+with fewer nodes and arcs. Once the structure is built with either of the
+two, `chg_goal()` throws. These options are given by the extra
+`Configuration` of the `BlockConfig`, either a
+`SimpleConfiguration<std::pair<int,int>>` for the groups only or a map
+from the name of each option (`groups`, `landmarks`, `h2`, `h2_time`,
+`h2_memory`, `h2_disambiguation`, `bisimulation`, `pairs`, `pairs_eps`,
+`choice_solver`, `choice_ratio`, `choice_arcs`, `choice_time`) to its
+`Configuration`. In these three
 structures the father has the shape that `LagrangianDualSolver`
 decomposes, with each `MCFBlock` solved by an `MCFSolver` or an
 `MCFLemonSolver`. The fourth (`kStar`) takes the second to the star
