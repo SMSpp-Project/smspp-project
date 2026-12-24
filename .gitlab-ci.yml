@@ -290,8 +290,9 @@ nightly:modules:
   timeout: 2h
   script:
     - set -o pipefail
-    - apt-get update && apt-get install -y --no-install-recommends
-                         clang clang-tools ninja-build
+    # Clang, its clang-scan-deps and Ninja are the programs of the toolchain
+    # clang, which the image has [see Dockerfile]
+    - command -v clang++ ninja
     - git submodule sync --recursive
     - git submodule update --init --recursive
     # abLEMON again with its module, which smspp.mcflemonsolver re-exports

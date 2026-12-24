@@ -37,6 +37,10 @@
 # import them
 gcc         linux    -        gcc  g++  -          off      -          \
     gcc,cmake,git,curl
+# Clang on the libstdc++ of GCC, by Ninja, with the clang-scan-deps of
+# clang-tools that the C++20 modules need, and the OpenMP of LLVM
+clang       linux    -        clang  clang++  Ninja  auto     -          \
+    gcc,clang,ninja,cmake,git,curl
 # the Clang of Xcode has no clang-scan-deps, which the C++20 modules need
 appleclang  macos    brew     -    -    -          off      xcode      \
     bash,cmake,git

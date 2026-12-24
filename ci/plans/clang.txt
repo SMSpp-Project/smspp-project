@@ -1,0 +1,33 @@
+Building with 4 parallel jobs (--jobs=<n> to change it)
+INSTALL.sh --dry-run: nothing is installed
+system:     linux (apt)
+toolchain:  clang
+method:     build
+root:       /opt/smspp-plan
+jobs:       4
+programs:   build-essential clang clang-tools libomp-dev ninja-build cmake cmake-curses-gui git curl 
+packages:   libboost-dev libeigen3-dev libnetcdf-c++4-dev netcdf-bin libsvm-dev liblinear-dev 
+cplex:      by INSTALL.sh
+installer:  gurobi by MILPSolver/tools/install_milp_backends.sh --backend=gurobi --prefix=/opt/smspp-plan/gurobi
+installer:  mosek by MILPSolver/tools/install_milp_backends.sh --backend=mosek --prefix=/opt/smspp-plan/mosek
+installer:  scip by MILPSolver/tools/install_milp_backends.sh --backend=scip --prefix=/opt/smspp-plan/scip
+installer:  highs by MILPSolver/tools/install_milp_backends.sh --backend=highs --prefix=/opt/smspp-plan/HiGHS
+installer:  daqp by MILPSolver/tools/install_milp_backends.sh --backend=daqp --prefix=/opt/smspp-plan/daqp
+installer:  qpoases by MILPSolver/tools/install_milp_backends.sh --backend=qpoases --prefix=/opt/smspp-plan/qpOASES
+installer:  proxsuite by MILPSolver/tools/install_milp_backends.sh --backend=proxsuite --prefix=/opt/smspp-plan/proxsuite
+installer:  piqp by MILPSolver/tools/install_milp_backends.sh --backend=piqp --prefix=/opt/smspp-plan/piqp
+installer:  osqp by MILPSolver/tools/install_milp_backends.sh --backend=osqp --prefix=/opt/smspp-plan/osqp
+installer:  qpmad by MILPSolver/tools/install_milp_backends.sh --backend=qpmad --prefix=/opt/smspp-plan/qpmad
+installer:  hpipm by MILPSolver/tools/install_milp_backends.sh --backend=hpipm --prefix=/opt/smspp-plan/hpipm
+installer:  quadprog by MILPSolver/tools/install_milp_backends.sh --backend=quadprog --prefix=/opt/smspp-plan/quadprog
+installer:  clarabel by MILPSolver/tools/install_milp_backends.sh --backend=clarabel --prefix=/opt/smspp-plan/clarabel
+installer:  pips by MILPSolver/tools/install_milp_backends.sh --backend=pips --prefix=/opt/smspp-plan/pips-ipmpp
+installer:  cadical by SATBlock/tools/install_sat_solvers.sh --backend=cadical --prefix=/opt/smspp-plan/cadical
+installer:  minisat by SATBlock/tools/install_sat_solvers.sh --backend=minisat --prefix=/opt/smspp-plan/minisat
+installer:  record by BinaryKnapsackBlock/tools/install_record.sh --prefix=/opt/smspp-plan/record
+installer:  stopt by SDDPBlock/tools/install_stopt.sh --prefix=/opt/smspp-plan/StOpt
+installer:  ablemon by MCFLemonSolver/tools/install_ablemon.sh --prefix=/opt/smspp-plan/abLEMON
+installer:  flatzinc by CSPBlock/tools/install_flatzinc_backends.sh --prefix=/opt/smspp-plan/minizinc
+installer:  fastdownward by PlanningBlock/tools/install_fast_downward.sh --prefix=/opt/smspp-plan/fast-downward
+SMS++:      /opt/smspp-plan/smspp-project, by cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/smspp-plan/smspp-project -Wno-dev -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_experiments=OFF
+exit code: 0
