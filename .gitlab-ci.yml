@@ -1,0 +1,10 @@
+# The probe of the CI quota switch [see ci-quota-switch.yml and `switch` in
+# ci/gitlab-on-github of the umbrella]: while CI_ON_GITHUB is on, the switch
+# starts this pipeline once every three hours, and if its job runs, instead
+# of failing with ci_quota_exceeded, the minutes of CI of GitLab are back.
+# This branch holds nothing else, and nothing else runs it.
+
+probe:
+  image: alpine
+  script:
+    - echo "the minutes of CI of GitLab are there"
