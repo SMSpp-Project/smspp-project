@@ -508,7 +508,17 @@ bundle method).
 
 [Algorithm 19.1](19-nondifferentiable.md#alg-19-1) is implemented by
 `BundleSolver::compute()`, with the trial point and the inner loop in
-`continuous_trial_point()` and the step in `continuous_step()`. At line 5,
+`continuous_trial_point()` and the step in `continuous_step()`. At line 9, the
+coordinate $i$ of $x = \bar x + d^*$ that lies within the rounding of the sum
+from a finite bound of the box, i.e., not farther than
+$4 \epsilon (|\bar x_i| + |d^*_i|)$ from it, with $\epsilon$ the machine
+precision, is put exactly on that bound (since SMS++ 0.9.0): the MP puts
+$d^*_i = - \bar x_i$ when the bound is active, and the sum in floating point
+then gave, e.g., $2^{-50}$ instead of 0, which a `LagBFunction` wrote into the
+Lagrangian costs of its inner `Block`
+([§14.2](14-lag-benders-bfunction.md#sec-14-2)). The coordinates beyond the
+box are then brought back on it, and the integer ones (with `intIntVars` 1)
+rounded, as before. At line 5,
 $\varepsilon = \min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f(\bar x)|
 , 1 \} \}$, $t^*$ is `dbltStar`, and the norm and the threshold
 $\varepsilon_z$ come from `intWZNorm` and `dblNZEps`; a nonpositive `dbltStar`
@@ -663,7 +673,14 @@ loop evaluates first the component with the largest ratio between $r_k$ and
 its average time of evaluation, a component not evaluated for $h$ inner loops
 first. Neither the order nor the choice to go on affects convergence ([van
 Ackooij and Frangioni 2018](Z-bibliography.md#ref-vanackooij2018), section 3);
-both are off by default (since SMS++ 0.9.0). Each hard component is given,
+both are off by default (since SMS++ 0.9.0). Under the pure level
+stabilization the loop goes on whenever $\underline f(x) < \bar\tau$, whatever
+`dblIncrPred` is (since SMS++ 0.9.0): each NS raises the level by $v^l
+\leftarrow m_l v^l$ ([de Oliveira and Solodov
+2016](Z-bibliography.md#ref-deoliveira2016)), which assumes that the SS test
+has failed, and NSs shown on part of the components while the SS is still
+possible would take the level, one after the other, below the accuracy of the
+MP. Each hard component is given,
 before it is evaluated, the value of its model at the point, at least its
 lower bound, as the estimate of its value of `set_value_estimate()`
 ([§6.4](06-solver.md#sec-6-4)) (since SMS++ 0.9.0): the lower end for a
@@ -1284,7 +1301,7 @@ to the domain, by the same rule.
 | `intMaxNrEvls` | 2 | evaluations of a component per iteration |
 | `dblMinNrEvls` | 0 | components evaluated before the SS/NS tests |
 | `dblIncrCost` | 0 | ratio of the costs of the remaining evaluations and of a MP below which they are done anyway |
-| `dblIncrPred`, `intIncrOrder` | 0, 0 | deferral of a NS on the predicted model error, order of the evaluations (since SMS++ 0.9.0) |
+| `dblIncrPred`, `intIncrOrder` | 0, 0 | deferral of a NS on the predicted model error (always, under the pure level stabilization, while the SS is possible), order of the evaluations (since SMS++ 0.9.0) |
 | `dblCmpAggr` | 0 | aggregation of the hard components |
 | `intCmpAggrSeed`, `intCmpAggrRule` | 42, 0 | seed and rule (0 random) of the assignment to the groups |
 | `intIntVars` | 0 | 1 keeps the integer `Variable`s integer |

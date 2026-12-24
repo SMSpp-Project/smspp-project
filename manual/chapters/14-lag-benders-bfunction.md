@@ -289,6 +289,25 @@ the multipliers does not cost a `Modification` of $(B)$. Note that the
 comparison is with the cost that is currently loaded, and therefore changes
 below $\tau$ add up until they cross it; for this reason, $\tau$ should
 usually be well below the relative accuracy asked of the inner `:Solver`.
+Before this comparison, a new cost within the rounding of its own terms is
+taken as 0 (since SMS++ 0.9.0): if the `Variable` appears in $n$ rows of $A$,
+then $c^{new}_j = c_j + \sum_k y_k a_{kj} / w$, with $w$ the weight of the
+`Objective` of $(B)$, is written as 0 when
+
+$$
+| c^{new}_j | \le (n + 1) \, \epsilon \, \Big( |c_j| + \sum_k | y_k a_{kj} |
+/ |w| \Big) ,
+$$
+
+where $\epsilon$ is the machine precision, and a cost that becomes 0 in this
+way replaces a nonzero loaded one even if the difference is below $\tau$. Such
+a value is what is left of a cancellation, e.g., $c_j = 1$ and
+$y_k a_{kj} = - 1$ computed in floating point, and it is not a cost: written
+as such, a coefficient of the order of $10^{-13}$ reached the `Objective` of
+$(B)$, and
+the master problem of a bundle method with easy components
+([§19.2](19-nondifferentiable.md#sec-19-2)) took it as a cost of the inner
+`Block`.
 
 ### Reoptimization: mapping inner `Modification`s to `FunctionMod*`
 
