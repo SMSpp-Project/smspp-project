@@ -65,10 +65,12 @@ the following:
   have changed (a one-shot heuristic can simply ignore the hint and
   recompute).
 - if it uses the estimate of the optimal value of `set_value_estimate()`
-  ([§6.4](06-solver.md#sec-6-4)), read it once at the start with
-  `take_value_estimate()`, before any early return, so that it serves that
-  call only, and solve again without it if a wrong estimate leaves no
-  answer (since SMS++ 0.9.0); a `:Solver` that ignores it has nothing to do.
+  ([§6.4](06-solver.md#sec-6-4)), redefine `set_value_estimate()` to keep
+  only the end it uses, read it and reset it once at the start of
+  `compute()`, before any early return, so that it serves that call only,
+  and solve again without it if a wrong estimate leaves no answer (since
+  SMS++ 0.9.0); a `:Solver` that ignores it has nothing to do, and keeps
+  nothing.
 - protect itself against a second call made from the same thread while it
   runs, e.g., from an event handler, which the lock of the `:Solver` does not
   prevent; the documentation of `Solver::compute()` suggests returning an

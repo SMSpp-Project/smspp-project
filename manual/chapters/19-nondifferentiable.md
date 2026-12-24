@@ -662,7 +662,8 @@ linearizations of the component, the estimate is valid, and a component that
 computes through a `:Solver` (`LagBFunction`, `BendersBFunction`,
 `InvestmentFunction`) gives it to it. Conversely, the estimate given to the
 `BundleSolver` itself serves its next `compute()`: its end below the function
-that is minimized is a global lower bound, as that of the `Block`, and the
+that is minimized, the only one that `BundleSolver::set_value_estimate()`
+keeps, is a global lower bound, as that of the `Block`, and the
 larger of the two is the one that the MP, the level and the stopping test
 use, in that `compute()` only: what the MP proves with the estimate $L$ in
 it is a bound on $\max \{ f , L \}$, hence one on $f$ when it is clearly

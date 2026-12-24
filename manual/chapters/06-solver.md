@@ -328,14 +328,20 @@ that `compute()` only, $[ -\infty , +\infty ]$ meaning nothing known. For a
 minimization, $up$ says that solutions worse than it can be discarded (a
 cutoff that keeps the optimum), and $lo$ that a solution that reaches it is
 optimal (a global lower bound, the level of a level method); for a
-maximization the roles are exchanged. A `:Solver` may use it, or ignore it as
-the base class does: `Solver` keeps it, `get_value_estimate()` gives it, and
-a derived class reads it in its `compute()` with the protected
-`take_value_estimate()`, which forgets it. The caller is responsible for its
-validity, as for the bounds of a `Block` (`get_valid_lower_bound()`); a
+maximization the roles are exchanged. A `:Solver` may use it, or ignore it
+as the base class does: `Solver` keeps nothing, and only a `:Solver` that
+uses the estimate redefines `set_value_estimate()`, keeping only the end it
+uses until its next `compute()`, which forgets it (`MILPSolver` the end that
+the optimum is not worse than, `BundleSolver` the one below the function it
+minimizes). The caller is responsible for its validity, as for the bounds of a `Block` (`get_valid_lower_bound()`); a
 `:Solver` that uses it in a way that a wrong estimate would leave with no
 answer (a cutoff that leaves no solution) solves again without it, as
-`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)).
+`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)). The concept is somewhat
+slanted towards a `:ThinComputeInterface` whose `compute()` is expected to
+produce a single real-valued outcome, such as a real-valued function or a
+single-objective optimization problem; although a `:ThinComputeInterface`
+can be more general than that, these are important enough as to warrant this
+special treatment.
 
 A specific `:Solver` typically extends the enums with further parameters (for
 instance, `DPBinaryKnapsackSolver` adds `dblReopt`, `LagrangianDualSolver` a
@@ -647,7 +653,9 @@ smaller value (since SMS++ 0.9.0).
 The estimate of the optimal value of `set_value_estimate()`
 ([§6.4](06-solver.md#sec-6-4)) is used by `MILPSolver::compute()` for a MIP
 (since SMS++ 0.9.0): its end that the optimum is not worse than (the upper one
-when minimizing, the lower one when maximizing), made weaker by the largest
+when minimizing, the lower one when maximizing), the only one that
+`MILPSolver::set_value_estimate()` keeps (the other is neither read nor
+kept), made weaker by the largest
 of $10^{-6}$ and `dblRelAcc` relative to $\max \{ 1 , |v| \}$ and of
 `dblAbsAcc`, if finite, is given to the back-end by the virtual
 `set_objective_limit()`, which `CPXMILPSolver` makes the cutoff of the search
