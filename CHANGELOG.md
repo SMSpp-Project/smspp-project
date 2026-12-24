@@ -188,6 +188,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the job `installers-plan` compares the dry runs of every toolchain
   with the plans of `ci/plans`
 
+- `INSTALL.ps1 -toolchain wsl`, which builds nothing: it says whether WSL
+  is there, and prints the command of `INSTALL.sh`, with the options given,
+  that installs SMS++ in the distribution of WSL
+
 - the toolchains `ucrt64` and `clang64` of MSYS2 (the GCC of UCRT64 and the
   Clang of CLANG64, by Ninja, on the packages of MSYS2): `INSTALL.ps1
   -toolchain ucrt64` installs MSYS2 where it is not there, brings its

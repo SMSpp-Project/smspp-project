@@ -68,9 +68,11 @@
 
     .PARAMETER toolchain
     The toolchain, a record of toolchains.tsv for Windows (msvc, the
-    default, ucrt64 or clang64); without it, SMSPP_TOOLCHAIN in the
-    environment, else, on a terminal, the one chosen from a menu of those of
-    Windows, else the first of them.
+    default, ucrt64 or clang64, or wsl, with which the script only says
+    whether WSL is there and prints the command that installs SMS++ in its
+    distribution, with the options given, for the user to run there);
+    without it, SMSPP_TOOLCHAIN in the environment, else, on a terminal, the
+    one chosen from a menu of those of Windows, else the first of them.
 
     .PARAMETER method
     build (the default) builds the dependencies and SMS++; package installs
@@ -978,10 +980,12 @@ function Initialize-Msys2
 }
 
 # The options of this run in the form of INSTALL.sh, which has the same ones,
-# one to one, for a toolchain of MSYS2
+# one to one: for a toolchain of MSYS2 with it, and for WSL without it, the
+# distribution taking its default
 function Get-ShOptions
 {
-    $o = @("--toolchain=$Toolchain")
+    $o = @()
+    if ($Manager -eq "msys2") { $o += "--toolchain=$Toolchain" }
     foreach ($k in $BoundOptions.Keys) {
         $v = $BoundOptions[$k]
         switch -regex ($k) {
@@ -1035,6 +1039,33 @@ function Invoke-InstallSh
     Write-Host "INSTALL.sh in a shell of $($env:MSYSTEM): $cmd"
     & (Join-Path $Msys2Root "usr\bin\bash.exe") -lc $cmd
     exit $LASTEXITCODE
+}
+
+# With the toolchain wsl, which is only a pointer: whether WSL is there (by
+# wsl --status), and the command that installs SMS++ in its distribution
+# with the options of this run, which the user runs there, as sudo asks for
+# a password and the distribution is the user's choice; the options of the
+# toolchains of Visual Studio and of vcpkg are refused
+function Show-WslPointer
+{
+    if ($latestBuildTools -or $vcpkgBaseline -or $withoutDefenderExclusions) {
+        Stop-With ("-latestBuildTools, -vcpkgBaseline and " +
+                   "-withoutDefenderExclusions: no options of wsl.") 2
+    }
+    $wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
+    $ok = $false
+    if ($wsl) {
+        & $wsl.Source --status *> $null
+        $ok = ($LASTEXITCODE -eq 0)
+    }
+    if (-not $ok) {
+        Write-Host ("WSL is not installed: install it, with a distribution " +
+                    "such as Ubuntu, by 'wsl --install' as administrator.")
+    }
+    $url = "https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh"
+    Write-Host "In the distribution of WSL (e.g., by 'wsl'), run:"
+    Write-Host ("    curl -s $url | sudo bash -s -- " +
+                "$((Get-ShOptions) -join ' ')")
 }
 
 # The Windows Defender exclusions, the steps of the bootstrap of the
@@ -1781,6 +1812,10 @@ $env:VCPKG_ROOT = $VcpkgHome
 $SMSPP_ROOT = "$installRoot\smspp-project"
 
 Select-Toolchain
+if ((Get-TcField $Toolchain bootstrap) -eq "wsl") {
+    Show-WslPointer
+    exit 0
+}
 Test-Options
 Select-Jobs
 if ($method -eq "build") {

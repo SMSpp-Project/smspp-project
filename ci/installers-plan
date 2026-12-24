@@ -78,6 +78,8 @@ plan ucrt64 sh_msys2 UCRT64 mingw-w64-ucrt-x86_64 --install-root="$root" \
      --without-gurobi
 plan clang64 sh_msys2 CLANG64 mingw-w64-clang-x86_64 --install-root="$root"
 plan msvc ps1_plan
+plan wsl-ps1 ps1_plan -toolchain wsl -withoutGurobi -withPermon -jobs 2
+plan ps1-wsl-option ps1_plan -toolchain wsl -latestBuildTools
 plan ucrt64-ps1 ps1_plan -toolchain ucrt64 -installRoot 'D:\smspp' \
      -withoutGurobi -withoutLemon -jobs 2
 plan msvc-without ps1_plan -withoutCplex -withoutGurobi -withoutStopt \

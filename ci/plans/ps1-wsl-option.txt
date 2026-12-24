@@ -1,0 +1,2 @@
+INSTALL.ps1: -latestBuildTools, -vcpkgBaseline and -withoutDefenderExclusions: no options of wsl.
+exit code: 2

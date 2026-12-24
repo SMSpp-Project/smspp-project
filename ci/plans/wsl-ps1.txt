@@ -1,0 +1,4 @@
+WSL is not installed: install it, with a distribution such as Ubuntu, by 'wsl --install' as administrator.
+In the distribution of WSL (e.g., by 'wsl'), run:
+    curl -s https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh | sudo bash -s -- --dry-run --without-gurobi --with-permon --jobs=2
+exit code: 0
