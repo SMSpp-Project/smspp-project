@@ -369,6 +369,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the option of a module switches on the modules its dependencies need too,
+  since the umbrella repeats the pass over the dependencies until nothing
+  changes instead of making it once in a fixed order: with only `SMS++`
+  checked out, `-DBUILD_ScenarioReductionSolver=ON` switched on
+  `TwoStageStochasticBlock` but not `StochasticBlock`, which the former
+  did not then find; section 2.3 of the manual and the page Customize the
+  Configuration of the wiki say so, and the latter has the dependencies of
+  today (no more those of `InvestmentBlock` and `StochasticBlock`)
+
 - `INSTALL.ps1` refuses an argument that is none of its options, which
   it took by position as the value of `-vcpkgBaseline` and then of
   `-installRoot` and `-cplexInstaller`: `--without-scip` and

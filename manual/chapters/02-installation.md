@@ -296,7 +296,10 @@ a release build) as a menu, without editing any file. Each module is
 switched on and off by its `BUILD_<module>` option (e.g.,
 `BUILD_UCBlock` or `BUILD_MILPSolver`), which is on by default for the
 submodules that are checked out, and which also switches on the
-modules it requires. A module that is not checked out is fetched when
+modules it requires, as well as those that these require in turn
+(e.g., `BUILD_ScenarioReductionSolver` switches on
+`BUILD_TwoStageStochasticBlock`, and this one `BUILD_StochasticBlock`).
+A module that is not checked out is fetched when
 its option is turned on. Unless one is given, the build type is
 `Release`. Several options of the configuration are
 described in the [customization

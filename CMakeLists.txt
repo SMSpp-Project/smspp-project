@@ -183,64 +183,45 @@ if (SMSPP_EXTLIB_DEFAULTS)
 endif ()
 
 # ----- Handle dependencies ------------------------------------------------- #
-# Resolve dependencies before adding subdirectories
+# Resolve dependencies before adding subdirectories: each line is a module
+# followed by the modules it needs directly, which its option switches on;
+# the pass is repeated until nothing changes, so that a module also switches
+# on what its dependencies need (e.g., ScenarioReductionSolver turns on
+# TwoStageStochasticBlock, and this one StochasticBlock), whatever the order
+# of the lines
+set(SMSPP_MODULE_DEPENDENCIES
+        # Blocks
+        "MMCFBlock MCFBlock BinaryKnapsackBlock"
+        "TwoStageStochasticBlock StochasticBlock"
+        "MultiStageStochasticBlock TwoStageStochasticBlock"
+        "SDDPBlock StochasticBlock"
+        "CapacitatedFacilityLocationBlock MCFBlock BinaryKnapsackBlock"
+        "MultiKnapsackAssignBlock BinaryKnapsackBlock"
+        "GeneralizedAssignmentBlock BinaryKnapsackBlock"
+        "PlanningBlock MCFBlock"
+        # Solvers
+        "BundleSolver MILPSolver"
+        "LagrangianDualSolver MILPSolver"
+        "MCFClassSolver MCFBlock"
+        "MCFLemonSolver MCFBlock"
+        "ScenarioReductionSolver TwoStageStochasticBlock")
 
-# Blocks
-if (BUILD_MMCFBlock)
-    set(BUILD_MCFBlock ON) # Requires MCFBlock
-    set(BUILD_BinaryKnapsackBlock ON) # Requires BinaryKnapsackBlock
-endif ()
-
-if (BUILD_TwoStageStochasticBlock)
-    set(BUILD_StochasticBlock ON) # Requires StochasticBlock
-endif ()
-
-if (BUILD_MultiStageStochasticBlock)
-    set(BUILD_TwoStageStochasticBlock ON) # Requires TwoStageStochasticBlock
-    set(BUILD_StochasticBlock ON) # Requires StochasticBlock
-endif ()
-
-if (BUILD_SDDPBlock)
-    set(BUILD_StochasticBlock ON) # Requires StochasticBlock
-endif ()
-
-if (BUILD_CapacitatedFacilityLocationBlock)
-    set(BUILD_MCFBlock ON) # Requires MCFBlock
-    set(BUILD_BinaryKnapsackBlock ON) # Requires BinaryKnapsackBlock
-endif ()
-
-if (BUILD_MultiKnapsackAssignBlock)
-    set(BUILD_BinaryKnapsackBlock ON) # Requires BinaryKnapsackBlock
-endif ()
-
-if (BUILD_GeneralizedAssignmentBlock)
-    set(BUILD_BinaryKnapsackBlock ON) # Requires BinaryKnapsackBlock
-endif ()
-
-if (BUILD_PlanningBlock)
-    set(BUILD_MCFBlock ON) # Requires MCFBlock
-endif ()
-
-# Solvers
-if (BUILD_BundleSolver)
-    set(BUILD_MILPSolver ON) # Requires MILPSolver
-endif ()
-
-if (BUILD_LagrangianDualSolver)
-    set(BUILD_MILPSolver ON) # Requires MILPSolver
-endif ()
-
-if (BUILD_MCFClassSolver)
-    set(BUILD_MCFBlock ON) # Requires MCFBlock
-endif ()
-
-if (BUILD_MCFLemonSolver)
-    set(BUILD_MCFBlock ON) # Requires MCFBlock
-endif ()
-
-if (BUILD_ScenarioReductionSolver)
-    set(BUILD_TwoStageStochasticBlock ON) # Requires TwoStageStochasticBlock
-endif ()
+set(_smspp_changed ON)
+while (_smspp_changed)
+    set(_smspp_changed OFF)
+    foreach (_smspp_line IN LISTS SMSPP_MODULE_DEPENDENCIES)
+        string(REPLACE " " ";" _smspp_needs "${_smspp_line}")
+        list(POP_FRONT _smspp_needs _smspp_module)
+        if (BUILD_${_smspp_module})
+            foreach (_smspp_dep IN LISTS _smspp_needs)
+                if (NOT BUILD_${_smspp_dep})
+                    set(BUILD_${_smspp_dep} ON)
+                    set(_smspp_changed ON)
+                endif ()
+            endforeach ()
+        endif ()
+    endforeach ()
+endwhile ()
 
 # ----- Initialize submodules ----------------------------------------------- #
 macro(init_submodule name)
