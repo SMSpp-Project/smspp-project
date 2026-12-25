@@ -84,6 +84,24 @@ class-map-tables:
     - git submodule update --init --depth 1 SMS++
     - python3 packaging/gen_class_map.py --tables --check
 
+# The map of the classes in SMS++ brought up to date with the modules that
+# develop pins, and proposed by a merge request when a module has added or
+# removed a class [see ci/class-map], as the workflow Class map of GitHub
+# does. It needs the variable GITLAB_TOKEN (scope api), without which it
+# does not run, nor does it where the pipeline runs on GitHub, which keeps
+# the token out of the jobs and runs the workflow instead.
+class-map:
+  stage: check
+  image: alpine
+  rules:
+    - if: >-
+        $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push" &&
+        $GITLAB_TOKEN && $CI_PIPELINE_URL !~ /github\.com/
+  before_script:
+    - apk add --no-cache bash git python3
+  script:
+    - ci/class-map
+
 # What INSTALL.sh and INSTALL.ps1 would install, and how they would
 # configure SMS++, for each toolchain of toolchains.tsv on the system it
 # names, by their dry runs, which have to give the plans of ci/plans [see

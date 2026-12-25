@@ -25,7 +25,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   skips is not in the map; `--tables --check` checks the copies alone, on
   every push by the workflow `Tables` and by the job `class-map-tables`,
   and `Deps bump` brings the copy in SMS++ up to date on a branch and a
-  merge request of SMS++ that the one of the umbrella pins
+  merge request of SMS++ that the one of the umbrella pins; an external
+  that a class needs at run time only is written `<name>:run`, i.e., one
+  that a branch of the `CMakeLists.txt` of the module builds the target
+  without, under an option `*_RUNTIME` (`cplex:run` of `CPXMILPSolver` and
+  `gurobi:run` of `GRBMILPSolver`, which open the library when they are
+  used, while `MOSEKMILPSolver`, which links MOSEK, keeps `mosek`), and a
+  record of `packages.tsv` that the installer of the module installs and
+  its `CMakeLists.txt` does not name, given to the class whose name begins
+  with it (`flatzinc:run` of `FlatZincCSPSolver`, the bundle of MiniZinc,
+  and `fastdownward:run` of `FastDownwardSolver`, Fast Downward or
+  Scorpion); the externals named by the condition of the `if()` that adds
+  a source are those of its classes, whence `record` of
+  `RECORDBinaryKnapsackSolver`
+
+- the workflow `Class map` (`class-map.yml`), which on every push to
+  `develop` writes the map of the classes out of the modules pinned, on
+  the `develop` of SMS++, and, when a module has added or removed a class,
+  proposes it by a merge request of SMS++ and one of the umbrella that pins
+  it, an open one with the same map being left alone and one with another
+  map closed (`ci/class-map`), by `ci/gitlab-mr`, which also makes the
+  merge requests of `Deps bump`; the job `class-map` of GitLab does the
+  same when GitLab runs the pipeline and has the variable `GITLAB_TOKEN`
 
 - the variable `CI_ON_GITHUB` of the group: set to 1, no pipeline of GitLab
   is created, in the umbrella and in every module (`ci/workflow.yml`,

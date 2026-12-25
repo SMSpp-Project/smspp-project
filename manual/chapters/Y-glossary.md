@@ -267,8 +267,11 @@ drive bundle methods and Benders/Lagrangian schemes (Chapters [13](13-function-f
 by `packaging/gen_class_map.py` of the umbrella out of the sources of the
 modules, each line of which gives a class, its module, the target of its
 library, the acronym of the packages of the module, the modules it needs
-and its external libraries; by it, `SMSpp_resolve_class()` says how to get
-a class of a module that is not there (since SMS++ 0.9.0;
+and its external libraries (`<name>:run` for those that it needs at run
+time only, e.g., `gurobi:run`), and which the workflow `Class map` brings
+up to date when a module adds or removes a class; by it,
+`SMSpp_resolve_class()` says how to get a class of a module that is not
+there (since SMS++ 0.9.0;
 [§18.8](18-factories-netcdf.md#sec-18-8)).
 
 **Master problem.** The problem whose solution gives the next trial

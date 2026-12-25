@@ -13,11 +13,18 @@ file, and only where the #ifdef of a macro that the CMakeLists.txt of the
 module defines keeps it), the target of a class is the backend of
 SMSppModule.cmake that its source goes in (or the library that the
 CMakeLists.txt of the module gives it), its externals are those that
-packaging/modules.py requires for the module and the record of
-packages.tsv that the condition of the backend names, the modules it needs
-those of SMSPP_MODULE_DEPENDENCIES in CMakeLists.txt, and a module is
-private if .gitmodules does not clone it. A module whose sources are not
-there (a private one) keeps its lines.
+packaging/modules.py requires for the module and the records of
+packages.tsv that the conditions of its backend or of its source name, the
+modules it needs those of SMSPP_MODULE_DEPENDENCIES in CMakeLists.txt, and a
+module is private if .gitmodules does not clone it. An external is needed
+at run time only (<name>:run) when a branch of the CMakeLists.txt builds the
+target without it, under an option *_RUNTIME by which the class opens the
+library when it is used (e.g., GRBMILPSolver with MILPSolver_GUROBI_RUNTIME),
+or when it is a record of packages.tsv that the installer of the module
+installs and that its CMakeLists.txt does not name (a program that the class
+runs), which goes to the class whose name begins with it (e.g., flatzinc to
+FlatZincCSPSolver). A module whose sources are not there (a private one)
+keeps its lines.
 
     ./gen_class_map.py                  writes the map and the copies
     ./gen_class_map.py --check [<dir>]  fails if the map or a copy is not
@@ -56,7 +63,8 @@ HEADER = r"""
 # when its factories do not hold a class, which module has it and how to get  #
 # it [see SMSpp_resolve_class() in SMSFactory.h]. Written by                  #
 # packaging/gen_class_map.py of the umbrella out of the sources of the        #
-# modules, which also checks it: do not edit it. A record is a line, which    #
+# modules, which also checks it, and proposed by its workflow Class map when  #
+# a module adds or removes a class: do not edit it. A record is a line, which #
 # goes on in the next one when it ends with "\", with the fields separated    #
 # by blanks ("-" for an empty one, "," between the items of a list):          #
 #                                                                             #
@@ -68,7 +76,9 @@ HEADER = r"""
 #              [see packaging/modules.py], - if it has no package             #
 #   needs      the modules that the module needs                              #
 #   externals  the dependencies that the class needs, by the names of         #
-#              packages.tsv                                                   #
+#              packages.tsv, as <name>:run if it needs it only at run time    #
+#              (its target is built without it, and the class finds it when   #
+#              it is used)                                                    #
 #   access     private if the repository of the module is not public          #
 ###############################################################################
 """.lstrip("\n")
@@ -179,15 +189,25 @@ def definitions(text):
     return found
 
 
+def run_time(conds):
+    """Whether the conditions hold under an option *_RUNTIME, by which the
+    target opens the library of its externals when it is used instead of
+    linking it."""
+    return any(re.search(r"(?<!NOT )\b\w+_RUNTIME\b", c) for c in conds)
+
+
 def targets(module, text, externals):
-    """The target of each source of the module, and the externals of each
-    backend, which the condition of its if() names."""
+    """The target of each source of the module, the externals of each
+    backend, which the condition of its if() names, those of each source,
+    which the conditions of the if() that add it name, and those that a
+    target or a source needs at run time only."""
     wrappers = {}  # macro(<name> <param>) that calls smspp_backend()
     for m in re.finditer(r"macro\s*\(\s*(\w+)\s+(\w+)\s*\)(.*?)endmacro",
                          text, re.S | re.I):
         if "smspp_backend" in m.group(3):
             wrappers[m.group(1).lower()] = True
     of, needs, conds, current = {}, {}, [], module
+    of_src, runtime = {}, {}
     for cmd, arg in cmake_commands(text):
         words = arg.split()
         if cmd in ("if", "elseif"):
@@ -199,6 +219,8 @@ def targets(module, text, externals):
         elif cmd == "smspp_backend" or cmd in wrappers:
             current = words[1] if cmd == "smspp_backend" else words[0]
             needs[current] = set(names(externals, conds))
+            if run_time(conds):
+                runtime.setdefault(current, set()).update(needs[current])
         elif cmd in ("target_sources", "add_library",
                      "target_link_libraries") and words:
             tgt = words[0]
@@ -216,19 +238,48 @@ def targets(module, text, externals):
                 continue
             for w in words[1:]:
                 if w.endswith(".cpp"):
-                    of[pathlib.PurePosixPath(w).as_posix()] = tgt
-    return of, needs
+                    w = pathlib.PurePosixPath(w).as_posix()
+                    of[w] = tgt
+                    of_src.setdefault(w, set()).update(
+                        names(externals, conds))
+                    if run_time(conds):
+                        runtime.setdefault(w, set()).update(
+                            names(externals, conds))
+    return of, needs, of_src, runtime
 
 
 def externals_of_packages():
-    """The names of the records of packages.tsv of the dependencies (not
-    the tools, nor what their installers build with)."""
-    found = set()
-    for line in (ROOT / "packages.tsv").read_text().splitlines():
+    """The records of packages.tsv of the dependencies (not the tools, nor
+    what their installers build with), by name, each with the modules whose
+    installers install it."""
+    found = {}
+    text = re.sub(r"\\\n", " ", (ROOT / "packages.tsv").read_text())
+    for line in text.splitlines():
         f = line.split()
         if line[:1].strip() and not line.startswith("#") and len(f) > 1 \
            and f[1] in ("dep", "opt"):
-            found.add(f[0])
+            found[f[0]] = {m.group(1) for w in f[2:8]
+                           for m in [re.match(r"@(\w+)/", w)] if m}
+    return found
+
+
+def run_time_programs(mod, text, records, names_of):
+    """The records of packages.tsv that the installer of the module mod
+    installs and that its CMakeLists.txt (text) does not name, i.e., the
+    programs that a class runs, by the class whose name begins with each."""
+    code = re.sub(r"#[^\n]*", "", text)
+    named = set(names(records, re.findall(r"[\w.:-]+", code)))
+    found = {}
+    for e, mods in records.items():
+        if mod not in mods or e in named:
+            continue
+        cls = [n for n in names_of if n.lower().startswith(e)]
+        if not cls:
+            sys.exit(f"gen_class_map.py: {e} of packages.tsv, installed by "
+                     f"{mod}, is no external of its build, and no class of "
+                     f"{mod} begins with it")
+        for n in cls:
+            found.setdefault(n, set()).add(e)
     return found
 
 
@@ -282,7 +333,8 @@ def read_map(text):
 def generate(old):
     modules, deps, private = umbrella()
     acronyms = {d: (a, req) for d, a, _, req, _, _ in MODULES}
-    known = externals_of_packages()
+    records = externals_of_packages()
+    known = set(records)
     recs, missing = {}, []
     for mod in modules:
         src = ROOT / mod / "src"
@@ -294,8 +346,9 @@ def generate(old):
                 continue
             sys.exit(f"gen_class_map.py: the sources of {mod} are not there")
         acr, req = acronyms.get(mod, ("-", []))
-        of, backend = targets(mod, cml.read_text(), known)
+        of, backend, of_src, runtime = targets(mod, cml.read_text(), known)
         defined = definitions(cml.read_text())
+        found = {}
         for f in sorted(src.rglob("*.cpp")):
             rel = f.relative_to(ROOT / mod).as_posix()
             names = registered(f.read_text(errors="replace"), defined)
@@ -305,12 +358,19 @@ def generate(old):
                 missing.append(f"{mod}/{rel}")
                 continue
             tgt = of[rel]
-            ext = sorted(set(req) | set(backend.get(tgt, [])))
+            ext = set(req) | backend.get(tgt, set()) | of_src.get(rel, set())
+            run = runtime.get(tgt, set()) | runtime.get(rel, set())
             for n in names:
-                recs[n] = [n, mod, tgt, acr,
-                           ",".join(deps.get(mod, [])) or "-",
-                           ",".join(ext) or "-",
-                           "private" if mod in private else "-"]
+                found[n] = (tgt, ext, run)
+        programs = run_time_programs(mod, cml.read_text(), records, found)
+        for n, (tgt, ext, run) in found.items():
+            run = run | programs.get(n, set())
+            ext = sorted(ext | run)
+            recs[n] = [n, mod, tgt, acr,
+                       ",".join(deps.get(mod, [])) or "-",
+                       ",".join(e + ":run" if e in run else e
+                                for e in ext) or "-",
+                       "private" if mod in private else "-"]
     if missing:
         sys.exit("gen_class_map.py: no target has " + ", ".join(missing))
     return HEADER + "".join(record(recs[k]) + "\n" for k in sorted(recs))

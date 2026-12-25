@@ -9,8 +9,9 @@
 # versions by hand. SMS++ carries a copy of the tables in lib/ [see           #
 # packaging/gen_class_map.py]: the copy goes on a branch of the same name of  #
 # SMS++, with its own merge request, which the branch of the umbrella pins,   #
-# so that the one of SMS++ is merged first. It needs the secret GITLAB_TOKEN  #
-# (scope api), which mirror-reconcile.yml uses too.                           #
+# so that the one of SMS++ is merged first; the commits and the merge         #
+# requests are made by ci/gitlab-mr, which class-map.yml shares. It needs the #
+# secret GITLAB_TOKEN (scope api), as mirror-reconcile.yml does.              #
 ###############################################################################
 
 name: Deps bump
@@ -45,65 +46,13 @@ jobs:
             echo "changed=1" >> "$GITHUB_OUTPUT"
           fi
       # a commit of the files changed on a new branch of develop, by the API
-      # of GitLab, and the merge request from it
+      # of GitLab, and the merge request from it [see ci/gitlab-mr]
       - name: the merge request on GitLab
         if: steps.bump.outputs.changed == '1'
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           WHAT: ${{ matrix.what }}
         run: |
-          python3 - <<'EOF'
-          import json, os, subprocess, urllib.parse, urllib.request
-          api = "https://gitlab.com/api/v4/projects/smspp%2F"
-          head = {"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"],
-                  "Content-Type": "application/json"}
-          what = os.environ["WHAT"]
-          branch = (f"ci/deps-{what}-"
-                    f"{os.environ['GITHUB_RUN_ID']}")
-          changes = open(os.environ["RUNNER_TEMP"] + "/changes.txt").read()
-          def actions(repo):
-              files = subprocess.run(["git", "-C", repo, "diff",
-                                      "--name-only", "--ignore-submodules"],
-                                     capture_output=True, text=True).stdout
-              return [{"action": "update", "file_path": f,
-                       "content": open(os.path.join(repo, f)).read()}
-                      for f in files.split()]
-          def call(project, url, data, method="POST"):
-              req = urllib.request.Request(
-                  api + project + url, data=json.dumps(data).encode(),
-                  headers=head, method=method)
-              with urllib.request.urlopen(req) as r:
-                  return json.load(r)
-          title = f"deps.tsv: the {what} brought up to date [skip changelog]"
-          body = title + "\n\n" + changes
-          urls = []
-          # the copy in SMS++ first, which the umbrella then pins
-          copy = actions("SMS++")
-          if copy:
-              core = call("smspp", "/repository/commits",
-                          {"branch": branch, "start_branch": "develop",
-                           "commit_message": body, "actions": copy})
-              mr = call("smspp", "/merge_requests",
-                        {"source_branch": branch, "target_branch": "develop",
-                         "title": title, "remove_source_branch": True,
-                         "description": changes})
-              urls.append(mr["web_url"])
-          call("smspp-project", "/repository/commits",
-               {"branch": branch, "start_branch": "develop",
-                "commit_message": body, "actions": actions(".")})
-          if copy:
-              call("smspp-project", "/repository/submodules/"
-                   + urllib.parse.quote("SMS++", safe=""),
-                   {"branch": branch, "commit_sha": core["id"],
-                    "commit_message": "updated submodules: SMS++, with the "
-                                      "copy of the tables [skip changelog]"},
-                   method="PUT")
-          first = f"merge {urls[0]} first, which this pins\n\n" if urls \
-              else ""
-          mr = call("smspp-project", "/merge_requests",
-                    {"source_branch": branch, "target_branch": "develop",
-                     "title": title, "remove_source_branch": True,
-                     "description": first + changes})
-          urls.append(mr["web_url"])
-          print("\n".join(urls))
-          EOF
+          title="deps.tsv: the $WHAT brought up to date [skip changelog]"
+          python3 ci/gitlab-mr --branch "ci/deps-$WHAT-$GITHUB_RUN_ID" \
+              --title "$title" --body "$RUNNER_TEMP/changes.txt"

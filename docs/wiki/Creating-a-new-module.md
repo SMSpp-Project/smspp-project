@@ -25,8 +25,12 @@ SMS++ module dependencies (`--deps MILPSolver,BundleSolver` adds the
 `find_package()`/`target_link_libraries()` entries and computes the CI build
 flags with their transitive closure), re-creates the git history on a
 `develop` branch and, with `--umbrella <path>`, registers the module in the
-umbrella project (the `BUILD_<module>` option, the subprojects block and the
-`git submodule add`). Run `./init.sh --help` for all the options.
+umbrella project (the `BUILD_<module>` option, the subprojects block, the
+`git submodule add` and the classes of the module in the map of the classes,
+`SMS++/lib/smspp-classes.tsv`, written by `packaging/gen_class_map.py`). Run
+`./init.sh --help` for all the options. A class added or removed later
+reaches the map by itself: once the module is pinned in the umbrella, the
+workflow `Class map` proposes the new map by a merge request of SMS++.
 
 The generated module compiles and its smoke test passes as generated: put
 your classes in `include/` and `src/` (extending the stub in place) and list

@@ -6,7 +6,8 @@
 # those of the umbrella [see packaging/gen_class_map.py], as the job          #
 # class-map-tables of GitLab checks; it needs SMS++ alone, so that it takes   #
 # seconds. The map of the classes, which needs all the modules, is checked by #
-# linux-plugins of Platforms and by nightly:build.                            #
+# linux-plugins of Platforms and by nightly:build, and brought up to date by  #
+# class-map.yml.                                                              #
 ###############################################################################
 
 name: Tables

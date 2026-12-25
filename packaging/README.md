@@ -302,7 +302,9 @@ of `conan/smspp/conanfile.py`, `spack/.../smspp/package.py`,
 `nix/package.nix` and `xmake/packages/s/smspp/xmake.lua` (and in
 `CMAKE_NAME` and `ROOT_VAR` of `modules.py` when a Find module of SMS++ looks
 for it). A module, or a class, that is new is also put in the map of the
-classes by `gen_class_map.py`, whose output is committed in SMS++.
+classes by `gen_class_map.py`, whose output the workflow `Class map`
+proposes to SMS++ by a merge request once the module is pinned
+[see `ci/class-map`].
 
 ## The third parties and their pins
 

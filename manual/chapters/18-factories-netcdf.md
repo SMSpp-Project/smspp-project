@@ -764,14 +764,28 @@ that has it (whose option is `BUILD_<module>`), the target of its library
 `HiGHSMILPSolver`), the acronym of the packages of the module
 (`libsmspp-<acronym>`, `-` if it has none), the modules it needs, the
 external libraries that the class needs, by the names of `packages.tsv`
-(e.g., `highs`), and whether the repository of the module is private. The
-map is written out of the sources of the modules by
+(e.g., `highs`), and whether the repository of the module is private. An
+external that the class needs at run time only, i.e., one without which its
+target is built all the same, is written `<name>:run`: such are the
+libraries of CPLEX and Gurobi for `CPXMILPSolver` and `GRBMILPSolver`
+(`cplex:run`, `gurobi:run`), which open them when they are used under the
+options `MILPSolver_CPLEX_RUNTIME` and `MILPSolver_GUROBI_RUNTIME`, and the
+programs that a class runs, the bundle of MiniZinc for `FlatZincCSPSolver`
+(`flatzinc:run`) and Fast Downward, or Scorpion, for `FastDownwardSolver`
+(`fastdownward:run`), while `MOSEKMILPSolver`, which links MOSEK, has
+`mosek`. The map is written out of the sources of the modules by
 `packaging/gen_class_map.py` of the umbrella, which leaves out a class whose
 registration an `#ifdef` of a macro that the `CMakeLists.txt` of the module
 does not define skips (e.g., `MCFSolver<CS2>` without `HAVE_CSCL2`), so that
 the map never sends one to build a module that would not give it; its
 `--check <build>` fails when the map is not the one that the sources give,
-or when a table of the build has a class that the map has not. The same
+or when a table of the build has a class that the map has not. Nobody
+writes the map by hand: on every push to `develop` of the umbrella, i.e.,
+when a module that adds or removes a class is pinned, the workflow
+`Class map` (the job `class-map` when GitLab runs the pipeline) writes it
+out of the modules pinned and, if it has changed, proposes it by a merge
+request of `SMS++` and one of the umbrella that pins it, and `init.sh` of
+ModuleTemplate writes it when it registers a new module. The same
 script copies in `SMS++/lib` the tables `deps.tsv`, `packages.tsv` and
 `toolchains.tsv` of the umbrella, which the core installs with the map in
 `<libdir>/smspp` (their names are too generic for `<libdir>` itself), so
@@ -783,7 +797,8 @@ push (the workflow `Tables` and the job `class-map-tables` of GitLab).
 If the map has $c$, `SMSpp_resolve_class()` writes one line on `std::cerr`,
 which says that $c$ is in the module, or, when the tables have other classes
 of the module, in a target that the module has been built without, with the
-external libraries that it needs, and how to get it where the core runs:
+external libraries that it needs (those needed at run time only said as
+such), and how to get it where the core runs:
 
 - in a program that a static core is linked into, the library to link,
   `SMS++::<target>`;
@@ -801,8 +816,9 @@ external libraries that it needs, and how to get it where the core runs:
   to include in the makefile of the program;
 - with the core installed by `INSTALL.sh` (`INSTALL.ps1` on Windows), the
   same commands followed by `cmake --install <tree> --config <type>`, or,
-  when the class needs an external library, the script run again without
-  the option `--without-<name>` (`-without<Name>`) that has left it out;
+  when the class needs an external library to be built, the script run
+  again without the option `--without-<name>` (`-without<Name>`) that has
+  left it out;
 - with the package of conda (a record of a package `smspp` in the
   `conda-meta` above the directory of the library that lists the library,
   so that a core installed by `cmake --install` in an environment of conda
@@ -819,7 +835,7 @@ Paths are quoted as the shell of the system wants them. The line is written
 once per class and run, and nothing is written for a class that the map has
 not (e.g., one of the program, which is no module of SMS++), nor for a
 record whose module, target, acronym or lists have characters other than
-letters, digits and `_+-`, since they go into commands and the map may come
+letters, digits and `_+-` (and the `:run` of an external), since they go into commands and the map may come
 from any directory of `SMSpp_PLUGIN_PATH`, nor by
 `has_Solver()`, whose caller asks whether a `:Solver` is there and goes on
 without it. `ClassMap_test` checks the line of each case, and

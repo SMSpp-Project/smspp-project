@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+
+###############################################################################
+#                                  class-map                                  #
+#                                                                             #
+# Brings the map of the classes, SMS++/lib/smspp-classes.tsv, up to date      #
+# with the modules that the umbrella pins: it writes it by                    #
+# packaging/gen_class_map.py out of their sources, on the develop of SMS++,   #
+# and if a module has added or removed a class (or changed one) since,        #
+# proposes it by ci/gitlab-mr, as deps-bump.yml does the tables, with the     #
+# merge request of the umbrella that pins the one of SMS++. An open merge     #
+# request of an earlier run with the same map is left alone, one with         #
+# another map is closed. It runs from the directory of the umbrella, with     #
+# the token GITLAB_TOKEN (scope api), by the workflow Class map of GitHub     #
+# (class-map.yml) and by the job class-map of GitLab.                         #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+###############################################################################
+
+set -eu
+
+# the sources of the modules, at the commits pinned, the private ones left
+# out (the map keeps their lines); SMS++ at the head of its develop on
+# GitLab (a mirror may be behind), which the merge request changes
+git -c submodule.experiments.update=none \
+    submodule update --init --depth 1 --jobs 8
+git -C SMS++ fetch -q --depth 1 https://gitlab.com/smspp/smspp.git develop
+git -C SMS++ checkout -q FETCH_HEAD
+
+python3 packaging/gen_class_map.py
+if git -C SMS++ diff --quiet; then
+ echo "the map of the classes in SMS++ is up to date"
+ exit 0
+fi
+
+changes=$(mktemp)
+{
+ echo "The records of the map that the modules pinned by"
+ echo "$(git rev-parse --short HEAD) of the umbrella change:"
+ echo
+ git -C SMS++ diff -U0 | grep -E '^[-+]([^-+#]|$)' | sed 's/^/    /'
+} > "$changes"
+cat "$changes"
+
+run=${GITHUB_RUN_ID:-${CI_PIPELINE_ID:-$(date +%s)}}
+title="lib/smspp-classes.tsv, as the modules register their classes"
+python3 ci/gitlab-mr --branch "ci/class-map-$run" \
+    --supersede ci/class-map- --title "$title [skip changelog]" \
+    --body "$changes"
