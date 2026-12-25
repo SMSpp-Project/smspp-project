@@ -254,7 +254,18 @@ libraries are shared (since SMS++ 0.9.0,
 and
 [`BPar-D.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SATBlock/BPar-D.txt)
 give the two structures, relaxed by the `LagrangianDualSolver` of
-`BSPar-LD.txt`, and `OLLCfg.txt` configures the OLL method.
+`BSPar-LD.txt`, and `OLLCfg.txt` configures the OLL method. A clause can be
+switched off and on again by `chg_active()` (since SMS++ 0.9.0), a clause that
+is off being a soft clause of weight 0 that keeps its weight for when it is
+switched on, and the change is that of the effective weights, $w_c$ for a
+clause that is on and 0 for one that is off; switching a hard clause off
+enlarges the feasible region, and the `:SATSolver`s, which cannot take a
+clause out of the SAT solver, load the clauses again. The weights, the costs
+and the clauses that are on are changed by the methods
+`"SATBlock::chg_weights"`, `"SATBlock::chg_costs"` and
+`"SATBlock::chg_active"` of the methods factory
+([§15.3](15-methods-factory.md#sec-15-3)), so that a `SATBlock` can be the
+inner `Block` of a `TwoStageStochasticBlock` whose scenarios change them.
 
 *`SVMBlock`.* The abstract `SVMBlock`, with its concrete `SVCBlock` and
 `SVRBlock`, represents the training of a Support Vector Machine for
@@ -1630,7 +1641,11 @@ $2 - 2\cos(k\pi/S)$, $k = 1, \dots, S - 1$, and hence the condition
 numbers are $S$ and about $4S^2/\pi^2$. Its
 `get_Benders_form()` gives the same problem in the form of the L-shaped
 method of [Van Slyke and Wets 1969](Z-bibliography.md#ref-vanslyke1969)
-([§14.6](14-lag-benders-bfunction.md#sec-14-6)).
+([§14.6](14-lag-benders-bfunction.md#sec-14-6)). The inner `Block` may be of
+any class that registers in the methods factory the setters its scenarios
+name ([§15.3](15-methods-factory.md#sec-15-3)); for instance, a `SATBlock`
+(since SMS++ 0.9.0), whose scenarios change the weights of its clauses, the
+costs of its variables and which of its clauses are on.
 
 *`MultiStageStochasticBlock`.* This `Block` aggregates one
 `TwoStageStochasticBlock` per outer scenario, which it can build on several
@@ -1819,7 +1834,12 @@ with its default 1, $D$ is the Kantorovich distance of [Dupačová,
 Gröwe-Kuska and Römisch 2003](Z-bibliography.md#ref-dupacova2003). The
 exponent enters $D$ since SMS++ 0.9.0, when its default also changed from 2
 to 1; before, $D$ was always the Kantorovich distance, and $\ell$ was only
-recorded with the results of the tool.
+recorded with the results of the tool. A scenario with a component that is
+not finite, whose distance to the others would be infinite or NaN, makes
+`DiscreteScenarioSet`, the `set_Block()` of the two `Solver`s and the
+distance computed by `run_scenario_reduction_test()` throw
+`std::invalid_argument` (since SMS++ 0.9.0; before, the distances were NaN,
+which every comparison of the methods takes as false).
 `ScenarioReductionSolver` has four methods. Baseline takes the $K$ scenarios of largest
 probability, and Dupacova (the default) is the forward selection of
 [Dupačová et al. 2003](Z-bibliography.md#ref-dupacova2003) and [Heitsch

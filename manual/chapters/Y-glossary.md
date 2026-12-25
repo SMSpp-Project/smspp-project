@@ -179,6 +179,13 @@ dynamic ones may be added and removed at run time and must live in
 `std::list`s, because an SMS++ object's identity is its memory address
 (Chapters [4](04-block.md#ch-4), [5](05-variable-constraint-objective.md#ch-5)).
 
+**Effective weight (of a clause).** The weight with which a clause of a
+`SATBlock` enters the problem: the weight that `chg_weights()` gives it if
+the clause is on, and 0 if `chg_active()` has switched it off, its weight
+being kept for when it is switched on (since SMS++ 0.9.0); `is_hard()`, the
+abstract representation and the `:SATSolver`s see the effective weights
+([§15.3](15-methods-factory.md#sec-15-3)).
+
 **Event.** A handler that a `:Solver` calls at given points of its
 `compute()`, set by `set_event_handler()` for one of the types of
 `ThinComputeInterface::event_type`: just before terminating, every $k$
