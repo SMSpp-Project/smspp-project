@@ -839,6 +839,17 @@ happens on a machine under heavy load), `CPXMILPSolver` solves the problem
 again on one thread and then restores `Threads` (since SMS++ 0.9.0; before,
 `compute()` returned an error at every solve for as long as the limit
 held).
+In the same way, when the scheduler of HiGHS cannot create its threads
+(which `HiGHSMILPSolver` tries before HiGHS does, since HiGHS ends the
+process if only some of them can be created), `HiGHSMILPSolver` runs HiGHS
+on one thread and then gives `threads` back, and a back-end whose solve
+throws `std::system_error` makes `compute()` return `kError`, with the
+reason on `std::cerr` (both since
+SMS++ 0.9.0; before, the exception left `compute()` with the Solver and the
+Block locked). A thread that a back-end cannot create from a thread of its
+own is beyond reach: when a worker of the TBB, on which the interior point
+method of MOSEK runs, cannot create another worker, the process ends with
+`pthread_create has failed`.
 With all five engines, `dblUpCutOff` and `dblLwCutOff` stop a
 mixed-integer solve from a callback of the engine (an event handler, for
 SCIP) as soon as the bound or the incumbent of the search reaches them. On a Linear Program, instead,
