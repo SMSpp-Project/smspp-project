@@ -961,7 +961,8 @@ packaging:homebrew:
 # The pages of docs/wiki published to the wiki of the project [see
 # ./wiki-publish], by itself when a push to develop changes them, by hand
 # otherwise; the token that pushes to the wiki is the variable
-# WIKI_PUSH_TOKEN. It stops if the wiki holds a change that docs/wiki has not.
+# WIKI_PUSH_TOKEN, without which the job does not run. It stops if the wiki
+# holds a change that docs/wiki has not.
 wiki:
   stage: deploy
   image: alpine
@@ -969,6 +970,8 @@ wiki:
     GIT_DEPTH: 0                     # the commit of the last publication
     GIT_SUBMODULE_STRATEGY: none
   rules:
+    - if: $WIKI_PUSH_TOKEN == null || $WIKI_PUSH_TOKEN == ""
+      when: never
     - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
       changes:
         - docs/wiki/**/*

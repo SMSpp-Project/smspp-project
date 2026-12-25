@@ -38,7 +38,7 @@ The umbrella `.gitlab-ci.yml` adds these project-level jobs:
   address without the version goes to `/latest/`;
 - **wiki** — publishes the pages of `docs/wiki` to the wiki of the project on
   each push to `develop` that changes them, with the token of the
-  `WIKI_PUSH_TOKEN` variable, and stops if the wiki holds a change that
+  `WIKI_PUSH_TOKEN` variable (without it the job does not run), and stops if the wiki holds a change that
   `docs/wiki` has not (a page edited from the browser);
 - **wiki-check** — `ci/guide-check check`: the options of the installation
   scripts against the table of [Installing SMS++](https://smspp.gitlab.io/smspp-project/latest/manual/chapters/E-installing.html), the
