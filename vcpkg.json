@@ -1,28 +1,21 @@
 {
   "name": "smspp",
   "version": "0.8.0",
-  "$comment": "the optional dependencies are features, one per dependency of packages.tsv that a port gives, all of them on by default: INSTALL.ps1 -without<Name> leaves its feature out [see Get-VcpkgFeatures]",
+  "$comment": "the optional dependencies are features, one per dependency of packages.tsv that needs ports, all of them on by default, with the ports that only the modules of that dependency use: INSTALL.ps1 -without<Name> leaves its feature out [see Get-VcpkgFeatures]",
   "dependencies": [
     "boost-algorithm",
     "boost-dll",
-    "boost-iostreams",
-    "boost-mpi",
     "boost-multi-array",
     "boost-preprocessor",
-    "boost-process",
-    "boost-serialization",
-    "boost-timer",
-    "bzip2",
     "eigen3",
     "getopt",
-    "msmpi",
     "netcdf-cxx4",
-    "pthreads",
-    "zlib"
+    "pthreads"
   ],
   "default-features": [
     "ablemon",
     "daqp",
+    "flatzinc",
     "highs",
     "liblinear",
     "libsvm",
@@ -49,6 +42,12 @@
       "description": "DAQP, for DAQPMILPSolver",
       "dependencies": [
         "daqp"
+      ]
+    },
+    "flatzinc": {
+      "description": "Boost.Process, by which the FlatZincCSPSolver of CSPBlock runs its backend",
+      "dependencies": [
+        "boost-process"
       ]
     },
     "highs": {
@@ -121,9 +120,16 @@
       ]
     },
     "stopt": {
-      "description": "StOpt, which SDDPBlock needs",
+      "description": "StOpt, which SDDPBlock needs, with Boost.MPI and MS-MPI, by which SDDPBlock runs in parallel, and the libraries of Boost that StOpt uses",
       "dependencies": [
-        "stopt"
+        "stopt",
+        "boost-iostreams",
+        "boost-mpi",
+        "boost-serialization",
+        "boost-timer",
+        "bzip2",
+        "msmpi",
+        "zlib"
       ]
     }
   },

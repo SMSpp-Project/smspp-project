@@ -876,7 +876,11 @@ Move-Item -Path "C:\libtorch" -Destination "C:\torch"
 SDDPBlock+StOpt require an MPI runtime. On Windows that's
 [Microsoft MPI](https://www.microsoft.com/en-us/download/details.aspx?id=100593).
 `INSTALL.ps1` installs the version of the port `msmpi` of vcpkg and
-uninstalls any other version automatically (see `Ensure-MsMpiVersion`).
+uninstalls any other version automatically (see `Ensure-MsMpiVersion`),
+unless `-withoutStopt` leaves StOpt out: the ports that only SDDPBlock uses
+(Boost.MPI, MS-MPI and the libraries of Boost that StOpt needs) are in the
+feature `stopt` of `vcpkg.json`, as Boost.Process, which only CSPBlock uses,
+is in the feature `flatzinc`.
 
 Manually:
 

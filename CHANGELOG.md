@@ -643,6 +643,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does: before, the next key of the map that held the override was read as
   the extra slot, and the file was left as it was
 
+- `vcpkg.json` builds Boost.MPI, MS-MPI, Boost.IOStreams,
+  Boost.Serialization, Boost.Timer, BZip2 and zlib in the feature `stopt`,
+  as only SDDPBlock and StOpt use them, and Boost.Process in the feature
+  `flatzinc`, as only CSPBlock does, instead of in every build;
+  `INSTALL.ps1 -withoutStopt` installs no MS-MPI, and `Select-Jobs` bounds
+  the jobs by the free memory, 1.5 GB each, as `INSTALL.sh` does
+
 - `INSTALL.sh` on macOS with sudo makes `/Library/smspp-project` by sudo
   and gives it to the user, who clones SMS++ there, as `/Library` is
   written by root only, where the clone failed; the job `macos` of

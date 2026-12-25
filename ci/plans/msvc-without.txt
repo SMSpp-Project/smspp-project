@@ -14,5 +14,5 @@ installer:  scip by MILPSolver\tools\install_milp_backends.ps1 -Backend scip -Pr
 installer:  clarabel by MILPSolver\tools\install_milp_backends.ps1 -Backend clarabel -Prefix C:\clarabel
 installer:  flatzinc by CSPBlock\tools\install_flatzinc_backends.ps1 -Prefix C:\minizinc
 installer:  fastdownward by PlanningBlock\tools\install_fast_downward.ps1 -Prefix C:\fast-downward
-SMS++:      C:\smspp-project, by cmake -S . -B build -G <the Visual Studio found> -DCMAKE_INSTALL_PREFIX=C:\smspp-project -Wno-dev -DSMSpp_BUILD_MODULE=OFF -DBUILD_experiments=ON -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_MANIFEST_FEATURES=daqp;qpoases;proxsuite;piqp;osqp;qpmad;quadprog;minisat;ablemon;libsvm;liblinear -DBUILD_SDDPBlock=OFF
+SMS++:      C:\smspp-project, by cmake -S . -B build -G <the Visual Studio found> -DCMAKE_INSTALL_PREFIX=C:\smspp-project -Wno-dev -DSMSpp_BUILD_MODULE=OFF -DBUILD_experiments=ON -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_MANIFEST_FEATURES=daqp;qpoases;proxsuite;piqp;osqp;qpmad;quadprog;minisat;ablemon;libsvm;liblinear;flatzinc -DBUILD_SDDPBlock=OFF
 exit code: 0
