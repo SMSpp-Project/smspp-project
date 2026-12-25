@@ -253,7 +253,7 @@ These functions are used in the standard example above: a `UCBlockSolution` writ
 `NetworkBlockSolution`s of all the time instants stacked in a single group
 `NetworkBlock` when there is one for every time instant, and one group per
 time instant (by `write_via_memory()`) otherwise
-([`UCBlock.cpp:3874-3895`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3874-3895)),
+([`UCBlock.cpp:3987-4008`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3987-4008)),
 and the solutions of its units stacked in the group `UnitBlock`, with one
 stack per tree (in practice, per type of unit). Similarly, the `Solution` of
 a `TwoStageStochasticBlock` writes those of its scenarios stacked in the

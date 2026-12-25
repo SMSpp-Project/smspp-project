@@ -13,23 +13,27 @@
 # otherwise. The range a-b is mapped onto origin/develop with a line diff:    #
 # SAME if it has not moved, MOVED with the new range if its lines are still   #
 # there unchanged, CHECK if they have changed and the new range is a guess,   #
-# GONE if the file or the lines are no more. A link that HEAD does not hold,  #
-# as one rewritten by --apply and not committed yet, is taken as written      #
-# against origin/develop, so that a second run changes nothing. With --apply  #
-# the MOVED links are rewritten in place, and so is a label whose range is    #
-# not that of its link; the CHECK, GONE and AMBIGUOUS ones are left to be     #
-# fixed by hand. Run it from the root of the umbrella, after a fetch of the   #
-# submodules. It exits with 1 if a link is not SAME. --self-test checks on a  #
-# repository of its own, whose gitlink lags behind develop, that a first run  #
-# with --apply moves only the links it can place and that a second one        #
-# changes nothing.                                                            #
+# GONE if the file or the lines are no more. A link whose line does not come  #
+# from a line of HEAD holding it (found by a line diff of the two, so that    #
+# another line with the same link is not taken for it), as one rewritten by   #
+# --apply and not committed yet, is taken as written against origin/develop,  #
+# so that a second run changes nothing. With --apply the MOVED links are      #
+# rewritten in place, and so is a label whose range is not that of its link;  #
+# the CHECK, GONE and AMBIGUOUS ones are left to be fixed by hand. Run it     #
+# from the root of the umbrella, after a fetch of the submodules. It exits    #
+# with 1 if a link is not SAME. --self-test checks on a repository of its     #
+# own, whose gitlink lags behind develop, that a first run with --apply moves #
+# only the links it can place and that a second one changes nothing, also     #
+# with two identical links.                                                   #
 #                                                                             #
 # Usage: python3 manual/build/check-linerefs.py [--apply] [chapter.md ...]    #
 #        python3 manual/build/check-linerefs.py --self-test                   #
 # --------------------------------------------------------------------------- #
 
+import contextlib
 import difflib
 import glob
+import io
 import os
 import re
 import subprocess
@@ -73,12 +77,28 @@ def lines(sub, rev, path):
 
 
 def head_line(md, n, link):
-    """The line of HEAD:md that holds link, the nearest to n, if any."""
+    """The line of HEAD:md that the line n of the working tree comes from,
+    if it holds link: the same line if the diff of the two leaves it equal,
+    else the nearest one holding link among the lines of HEAD it replaces,
+    so that another line with the same link is never taken for it."""
     if ('HEAD', md) not in CACHE:
         out = git('.', 'show', f'HEAD:./{md}')
-        CACHE[('HEAD', md)] = [] if out is None else out.split('\n')
-    at = [i for i, x in enumerate(CACHE[('HEAD', md)], 1) if link in x]
-    return min(at, key=lambda i: abs(i - n)) if at else None
+        head = [] if out is None else out.split('\n')
+        work = open(md, encoding='utf-8').read().split('\n')
+        sm = difflib.SequenceMatcher(None, head, work, autojunk=False)
+        CACHE[('HEAD', md)] = (head, sm.get_opcodes())
+    head, ops = CACHE[('HEAD', md)]
+    for tag, i1, i2, j1, j2 in ops:
+        if j1 < n <= j2:
+            at = i1 + n - 1 - j1
+            if tag == 'equal':
+                return at + 1 if link in head[at] else None
+            if tag == 'insert':
+                return None
+            near = [i for i in range(i1, i2) if link in head[i]]
+            return min(near, key=lambda i: abs(i - at)) + 1 if near \
+                else None
+    return None
 
 
 def linemap(old, new):
@@ -264,7 +284,8 @@ def self_test():
     whose file has not changed in between, and the one whose sentence
     quotes an identifier that only develop of that day holds in its
     range, not the one whose identifier both hold, which is AMBIGUOUS;
-    the second run changes nothing."""
+    the second run changes nothing, although two lines then hold the same
+    link, of which only one is in HEAD."""
     root = tempfile.mkdtemp()
     env = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@t',
                GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@t')
@@ -307,7 +328,7 @@ def self_test():
         f.write(f'`line` is in ([`F.h:3-4`]({url}F.h#L3-4)).\n\n'
                 '`foo` is declared\non a line\nof the header\n'
                 f'that the link\npoints to ([`G.h:8`]({url}G.h#L8)).\n\n'
-                f'`baz` is in ([`G.h:10-11`]({url}G.h#L10-11)).\n')
+                f'`baz` is in ([`G.h:10`]({url}G.h#L10)).\n')
     run(root, '2026-01-02T12:00:00', 'init', '-q', '-b', 'develop')
     run(root, '2026-01-02T12:00:00', 'add', '.gitmodules', md)
     run(root, '2026-01-02T12:00:00', 'update-index', '--add',
@@ -316,18 +337,23 @@ def self_test():
     here = os.getcwd()
     os.chdir(root)
     try:
-        texts = []
+        texts, outs = [], []
         for _ in range(2):
             CACHE.clear()
-            main(['--apply', md])
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                main(['--apply', md])
+            print(out.getvalue(), end='')
             texts.append(open(md, encoding='utf-8').read())
+            outs.append(out.getvalue())
     finally:
         os.chdir(here)
         subprocess.run(['rm', '-rf', root])
     ok = '#L8-9' in texts[0] and 'F.h:8-9' in texts[0] \
         and 'G.h:10`' in texts[0] and 'G.h#L10)' in texts[0] \
-        and 'G.h:10-11`' in texts[0] and 'G.h#L10-11)' in texts[0] \
-        and texts[1] == texts[0]
+        and texts[0].count('G.h:10`') == 2 \
+        and texts[0].count('G.h#L10)') == 2 and texts[1] == texts[0] \
+        and all('AMBIGUOUS manual/chapters/x.md:9 ' in o for o in outs) \
+        and 'x.md:7' not in outs[1]
     print('self-test', 'OK' if ok else 'KO')
     return 0 if ok else 1
 

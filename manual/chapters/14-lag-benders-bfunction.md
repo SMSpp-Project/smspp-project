@@ -400,7 +400,7 @@ the same reason, the type of a relaxed row (equality, $\le$, $\ge$ or free)
 is fixed when its multiplier is created. A change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
-([`LagrangianDualSolver.h:354-366`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L354-366)).
+([`LagrangianDualSolver.h:363-375`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L363-375)).
 Finally, no sub-`Block` of $(B)$
 may make any assumption on the type of $(B)$, or refer to its data, and this
 allows the following arrangement.
@@ -424,7 +424,7 @@ attached to it then sees as it was built, and a `Modification` that $(B_i)$
 issues meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
 `LagrangianDualSolver` keeps it aside, and hands it to the `LagBFunction` when
 it takes $(B_i)$ again
-([`LagrangianDualSolver.h:1432-1447`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1432-1447)).
+([`LagrangianDualSolver.h:1441-1456`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1441-1456)).
 All this is undone when the `LagrangianDualSolver` is unregistered. More than
 one `LagrangianDualSolver` may share the same $(B_i)$ (say, a battery that
 compares several configurations of the Lagrangian Dual on one `Block`): the

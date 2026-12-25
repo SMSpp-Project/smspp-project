@@ -332,7 +332,7 @@ the `LagrangianDualSolver` puts each of them inside a `LagBFunction` only
 while it needs the complete Lagrangian dual (in `compute()`,
 `get_var_solution()` and `get_dual_solution()`), giving it back to `cfl`
 otherwise
-([`LagrangianDualSolver.h:1432-1447`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1432-1447)).
+([`LagrangianDualSolver.h:1441-1456`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1441-1456)).
 Hence, a `Modification` that `bk0` issues meanwhile reaches `cfl` directly,
 and the `LagrangianDualSolver` hands it to the `LagBFunction` (which turns it
 into a change of the dual function, [Chapter

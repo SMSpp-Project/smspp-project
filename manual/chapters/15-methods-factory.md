@@ -149,7 +149,7 @@ $h$-th value for the $h$-th index of the slice) or into a `double &`, and it
 takes a `c_Subset &`, which is not consumed, in place of the `Subset &&`.
 
 `UCBlock` uses half of them
-([`UCBlock.h:2974-3142`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2974-3142)).
+([`UCBlock.h:3002-3170`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L3002-3170)).
 It registers `"UCBlock::resize_unit"` in four setter families, with one span
 or two (for the units whose size is a pair) and with a `Subset` or a `Range`,
 and the getter `"UCBlock::get_resize_unit_linearization"` in the four query

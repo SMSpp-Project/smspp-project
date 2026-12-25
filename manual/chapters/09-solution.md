@@ -331,7 +331,7 @@ multipliers that its algorithm produces. A `:MILPSolver`, for instance,
 obtains from its back-end one multiplier $\pi_i$ per row with the sign of
 the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
-([`MILPSolver.cpp:6175-6177`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6175-6177)). In the same way, it writes
+([`MILPSolver.cpp:6377-6379`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6377-6379)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
 constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
 than one `OneVarConstraint`, only one of them receives it (all the others
@@ -341,7 +341,7 @@ $r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
 `BoxConstraint`, which is the tightest bound of both sides, takes it whatever
 its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
 it is the one the sign points to
-([`MILPSolver.cpp:6226-6289`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6226-6289)). For a fixed `ColVariable` it is
+([`MILPSolver.cpp:6428-6491`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6428-6491)). For a fixed `ColVariable` it is
 the `OneVarConstraint` whose two sides are both equal to its value. A reduced
 cost whose sign points to a side with no `OneVarConstraint`, while the other
 side has one, is dropped if it is below $10^{-6}$ in absolute value (the sign
