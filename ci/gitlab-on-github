@@ -68,7 +68,7 @@ def log(*a):
 
 # ----------------------------- the APIs ------------------------------------ #
 
-def http(url, method="GET", data=None, headers=None, tries=3):
+def http(url, method="GET", data=None, headers=None, tries=5):
     body = urllib.parse.urlencode(data).encode() if data is not None else None
     for i in range(tries):
         req = urllib.request.Request(url, data=body, method=method,
