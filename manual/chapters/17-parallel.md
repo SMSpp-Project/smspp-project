@@ -149,6 +149,26 @@ each value set is kept, so that the reference returned by
 `get_filename_prefix()` stays valid and unchanged afterwards (`FilenamePrefix`,
 since SMS++ 0.9.0).
 
+The `:Solver`s registered with a `Block`, and whether anyone listens to it
+from an ancestor, may also be changed by a thread while others issue
+`Modification`s of the `Block` or of its sons, as the threads of
+`BendersDecompositionSolver` do when they register the `:Solver`s of the
+recovery with the sub-`Block`s, and as `MasterProblemBlock` does when it
+takes in its tree an inner `Block` that its `LagBFunction` still owns. Since
+SMS++ 0.9.0 the list of the `:Solver`s is changed, and read by
+`add_Modification()` and `concerned()`, under a mutex of the `Block`, under
+which the sons are also told whether anyone listens to them, and
+`anyone_there()` reads two atomic flags, hence with no lock. The mutex is only
+taken from a `Block` to its sons, never upwards, and the only methods of a
+`:Solver` called under it are `add_Modification()` (which takes the active
+lock of the queue and nothing else) and `concerned_by()`;
+`Solver::set_Block()` is called outside it. A `:Solver` that is unregistered
+and deleted is deleted once out of the list, so that no other thread passes it
+a `Modification` any longer. What the mutex does not decide is which of the
+`Modification`s issued while a `:Solver` is being registered reach it: those
+issued before the registration completes may or may not, as with any
+`Modification` issued while nobody listens.
+
 ### Lending an ID
 
 Suppose that a `:Solver` that has `lock()`-ed a `Block` to perform an atomic
