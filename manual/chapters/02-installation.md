@@ -58,8 +58,15 @@ functionality is not needed:
   `MILPSolver_USE_<X>` (e.g., `MILPSolver_USE_OSQP`) is on, as it is by
   default, while `FASTQPAMILPSolver` (since SMS++ 0.9.0), a
   native branch-and-bound for convex MIQPs, needs no library and is
-  always built. With `MILPSolver_GUROBI_RUNTIME` (off by default, since
-  SMS++ 0.9.0) `GRBMILPSolver` is built also where Gurobi is not there,
+  always built. An option stays on when the library is not found, so
+  that a later run of CMake builds the back-end once the library is
+  installed, and the back-ends built are listed by the property
+  `MILPSolver_BACKENDS` of the target `SMS++::MILPSolver` (since SMS++
+  0.9.0), which a module or a test reads with a generator expression,
+  e.g.,
+  `$<IN_LIST:GUROBI,$<TARGET_PROPERTY:SMS++::MILPSolver,MILPSolver_BACKENDS>>`.
+  With `MILPSolver_GUROBI_RUNTIME` (off by default, since SMS++ 0.9.0)
+  `GRBMILPSolver` is built also where Gurobi is not there,
   since it does not link Gurobi but opens the library of Gurobi 11 to 14
   when the first one is constructed (as the packages that cannot depend
   on Gurobi do), looking for it in the file of `SMSpp_GUROBI_LIBRARY`, in
