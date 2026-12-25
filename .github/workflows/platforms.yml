@@ -102,6 +102,16 @@ jobs:
           bash INSTALL.sh --install-root="$ROOT" --without-cplex \
                        --without-gurobi --without-mosek --without-scip \
                        --without-pips --without-torch --without-smspp
+      # the root that INSTALL.sh takes with sudo, /Library, where only root
+      # writes: the helper of INSTALL.sh that makes the directory of the
+      # clone there gives it to the user, who then writes in it without sudo
+      - name: INSTALL.sh, a directory of its own under /Library
+        working-directory: smspp-project
+        run: |
+          eval "$(sed -n '/^user_dir() {/,/^}/p' INSTALL.sh)"
+          AS_ROOT=sudo user_dir /Library/smspp-ci-root
+          touch /Library/smspp-ci-root/written
+          sudo rm -rf /Library/smspp-ci-root
       - name: the tests by CMake, and the unit tests
         id: unit
         working-directory: smspp-project

@@ -370,6 +370,9 @@ and macOS scripts fall back to `$HOME` when sudo is **not** available (on
 macOS also when the standard output is not a TTY, or the environment variable
 `CI` is set, e.g. when running in CI runners): in those cases an interactive
 sudo prompt would block, so the script picks a user-writable location instead.
+On macOS the script runs as the user, and makes by sudo only the directories
+under `/Library` that need root, giving `/Library/smspp-project` to the user,
+who clones and builds SMS++ there without sudo.
 On Linux each dependency already present under `/opt` is still reused in
 place, and only the missing ones are installed under `$HOME`. Passing an
 explicit `--install-root=<path>` installs everything there directly, without

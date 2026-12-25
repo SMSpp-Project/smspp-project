@@ -254,6 +254,8 @@ SH_ONLY = {
                "those of INSTALL.ps1",
     "given": "the options given by name, $PSBoundParameters in PowerShell",
     "choose_root": "the root by sudo or by the home, C:\\ on Windows",
+    "user_dir": "a root that only root writes (/Library), where any user "
+                "makes a directory in C:\\",
     "can_install_packages": "the packages of the system need sudo; on "
                             "Windows vcpkg needs nothing",
     "install_package": "--method=package by the PPA and the tap, which "
