@@ -310,6 +310,20 @@ is set by whoever drives it (`set_members_at_once()`).
   and then scans them in topological order, which gives the schedule of the
   sequential search.
 
+The threads that these classes start may be more than the process can
+create (say, when it is at its limit of threads or of address space, as
+happens on a machine under heavy load). Since SMS++ 0.9.0,
+`BendersDecompositionSolver`, `PrimalProximalHeur`, `FrankWolfeSolver`,
+`BranchAndXSolver` and the parallel build of the inner `Block`s of
+`MultiStageStochasticBlock` then run on the threads that could be created,
+the calling one included, and `ParallelBundleSolver` runs its sequential
+inner loop, evaluating the members of its groups one at a time; before, the
+`std::system_error` thrown by `std::thread` ended the process. Likewise, an
+exception thrown by a member of a `C05SumFunction` evaluated in parallel
+reaches the caller only after all the other members that have been started
+have ended (since SMS++ 0.9.0), so that none of them is still changing its
+`Block` when the caller handles it.
+
 ## 17.6 Idioms {#sec-17-6}
 
 *The nearest common ancestor.* To operate atomically on a set of `Block`s, one
