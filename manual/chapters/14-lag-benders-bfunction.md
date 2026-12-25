@@ -309,6 +309,22 @@ the master problem of a bundle method with easy components
 ([§19.2](19-nondifferentiable.md#sec-19-2)) took it as a cost of the inner
 `Block`.
 
+The solutions in the global pool are those of $(B)$ as it was when they were
+stored, and therefore they follow every `Variable` and every `Constraint`
+added to or removed from it: each of them is passed to `Solution::adapt()`
+for every `Modification` that says so (`Modification::changes_structure()`),
+abstract or physical, in the order in which they were issued, and only then
+checked for feasibility, while one that cannot be adapted is deleted (since
+SMS++ 0.9.0 this holds for a `Modification` nested at any depth in a
+`GroupModification`, e.g., the removal of a dynamic `Variable` issued in a
+channel, and for the physical ones, e.g., the arcs removed from a `MCFBlock`,
+whose `MCFSolution` drops their flows; before, only the removal of dynamic
+`ColVariable`s issued alone was, and after one in a channel the values of the
+removed `Variable`s were written on those that had taken their place). The
+removal of a `Constraint`, which can only grow the feasible region and hence
+asks no check, adapts the global pool all the same, since a `Solution` that
+holds values of the `Constraint`s has to lose those of the removed ones.
+
 ### Reoptimization: mapping inner `Modification`s to `FunctionMod*`
 
 The vocabulary of [§13.3](13-function-family.md#sec-13-3) is put to work by
@@ -371,7 +387,8 @@ by what that `Modification` declares to change (`Modification::changes()`,
 change of everything. Second, the primal `Solution`s stored in the global
 pool are adapted to a change of $(B)$ (`Solution::adapt()`, which returns
 whether a `Solution` is unchanged, adapted or invalid); for instance, the
-global pool of a `LagBFunction` survives the removal of an inner `Variable`.
+global pool of a `LagBFunction` survives the removal of an inner `Variable`,
+issued alone or in a channel.
 
 ### The `LagrangianDualSolver`
 
