@@ -650,6 +650,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `INSTALL.ps1 -withoutStopt` installs no MS-MPI, and `Select-Jobs` bounds
   the jobs by the free memory, 1.5 GB each, as `INSTALL.sh` does
 
+- `INSTALL.sh` on Linux takes `/opt` as the root only when it runs as
+  root, and `$HOME` when a user who may use sudo runs it, as the builds and
+  the installers of the modules write in the root as that user, where the
+  clone in `/opt` failed
+
 - `INSTALL.sh` on macOS with sudo makes `/Library/smspp-project` by sudo
   and gives it to the user, who clones SMS++ there, as `/Library` is
   written by root only, where the clone failed; the job `macos` of

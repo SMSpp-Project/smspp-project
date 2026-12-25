@@ -28,8 +28,8 @@
 #                              Homebrew on macOS), and builds nothing
 #     --install-root=<dir>     where the dependencies and SMS++ (in
 #                              <dir>/smspp-project) are installed; by default
-#                              /opt (with sudo) or $HOME on Linux, /Library
-#                              (with sudo) or $HOME on macOS
+#                              /opt (run by sudo) or $HOME on Linux,
+#                              /Library (with sudo) or $HOME on macOS
 #     --jobs=<n>               the parallel jobs of the builds, by default
 #                              MAX_JOBS in the environment, else the
 #                              processors, as many as the memory allows
@@ -928,15 +928,17 @@ is_installed() {
 # already there go, and DEFAULT_ROOT, where they may already be (on Linux):
 # an explicit --install-root wins (and disables default-location probing,
 # placing everything there directly); otherwise the system default with
-# sudo, or the user's home without it (on Linux each dependency still reused
-# from the default location if found there)
+# sudo (on Linux only when the script runs as root, as the builds and the
+# installers of the modules write there as the user that runs them), or the
+# user's home without it (on Linux each dependency still reused from the
+# default location if found there)
 choose_root() {
   if [ "$OS" = "Linux" ]; then
     DEFAULT_ROOT="/opt"
     if [ -n "$install_root" ]; then
       INSTALL_ROOT="$install_root"
       DEFAULT_ROOT="$install_root"
-    elif [ "$HAS_SUDO" -eq 1 ]; then
+    elif [ "$(id -u)" -eq 0 ]; then
       INSTALL_ROOT="$DEFAULT_ROOT"
     else
       INSTALL_ROOT="$HOME"
