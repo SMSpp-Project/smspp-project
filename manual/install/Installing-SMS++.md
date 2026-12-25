@@ -203,7 +203,9 @@ SMS++ 0.9.0); in a build tree of the umbrella the same target, followed by
 > fi
 > cmake --build build -j "$MAX_JOBS"
 > ```
-> On Windows, `$env:NUMBER_OF_PROCESSORS` plays the same role.
+> On Windows, `$env:NUMBER_OF_PROCESSORS` plays the same role. Both
+> `INSTALL.sh` and `INSTALL.ps1` also bound the jobs by the free memory, 1.5
+> GB each, which the heaviest sources may take per compiler process.
 
 ## From the source tree with the makefiles
 

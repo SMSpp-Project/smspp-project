@@ -831,14 +831,21 @@ function Test-Options
     }
 }
 
-# The parallel jobs of the builds ($script:MAX_JOBS): -jobs, else MAX_JOBS
-# in the environment, else the logical processors
+# The parallel jobs of the builds ($script:MAX_JOBS), if -jobs and MAX_JOBS
+# in the environment do not say: each compiler process may take up to about
+# 1.5 GB on the heaviest SMS++ sources, so the jobs are the logical
+# processors, bounded by the free memory, lest the compiler runs out of it
+# (C1060: compiler is out of heap space)
 function Select-Jobs
 {
     $script:MAX_JOBS = if ($jobs -gt 0) { $jobs } else { $env:MAX_JOBS }
-    if (-not $script:MAX_JOBS) {
-        $script:MAX_JOBS = (Get-CimInstance Win32_Processor |
-            Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+    if ($script:MAX_JOBS) { return }
+    $script:MAX_JOBS = [Environment]::ProcessorCount
+    $os = try { Get-CimInstance Win32_OperatingSystem } catch { $null }
+    if ($os) {
+        $memJobs = [math]::Max(1, [math]::Floor(
+            $os.FreePhysicalMemory / 1024 / 1536))
+        $script:MAX_JOBS = [math]::Min($script:MAX_JOBS, $memJobs)
     }
 }
 
@@ -1166,17 +1173,24 @@ function Install-Packages
     $env:VCPKG_FEATURE_FLAGS = 'manifests,registries'
 }
 
-# The features of vcpkg.json to build, one per dependency that a port gives
-# [see packages.tsv]: none if every dependency is installed, so that the
-# default features (all of them) are, else the flags of CMake that build
-# only those of the dependencies installed
+# The features of vcpkg.json to build, one per dependency of packages.tsv
+# that needs ports (those of the modules of the dependency with them): none
+# if every dependency is installed, so that the default features (all of
+# them) are, else the flags of CMake that build only those of the
+# dependencies installed
 function Get-VcpkgFeatures
 {
+    # that of the clone, or before it (e.g., with -dryRun) that of the tree
+    # of the script
+    $manifest = @("$SMSPP_ROOT\vcpkg.json", "$PSScriptRoot\vcpkg.json") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $manifest) { return @() }
+    $features = (Get-Content -Raw $manifest |
+                 ConvertFrom-Json).features.PSObject.Properties.Name
     $all = @()
     $on = @()
     foreach ($d in (Get-PkgNames dep, opt)) {
-        $p = Get-PkgName $d vcpkg
-        if ((-not $p) -or ($p -eq '+') -or $p.StartsWith('@')) { continue }
+        if ($features -notcontains $d) { continue }
         $all += $d
         if (Test-Installed $d) { $on += $d }
     }
@@ -1343,11 +1357,13 @@ function Ensure-MsMpiVersion {
     Write-Host "Microsoft MPI installed successfully (expected $ExpectedVersion)."
 }
 
-# Microsoft MPI, at the version of the port msmpi of the vcpkg at hand, from
-# the installer that the port names: installed if it is not there, and
-# installed again, the old one uninstalled, if its version differs
+# Microsoft MPI, by which SDDPBlock runs in parallel, with StOpt, at the
+# version of the port msmpi of the vcpkg at hand, from the installer that the
+# port names: installed if it is not there, and installed again, the old one
+# uninstalled, if its version differs
 function Install-MsMpi
 {
+    if (-not (Test-Installed stopt)) { return }
     $msmpiPort = Get-Content -Raw (Join-Path $env:VCPKG_ROOT `
                                    "ports\msmpi\portfile.cmake")
     if ($msmpiPort -notmatch 'set\(MSMPI_VERSION "([^"]+)"\)') {
