@@ -304,7 +304,13 @@ be that of another parameter). In the same way,
 and no such `BlockSolverConfig` is waiting, and to each new one at the
 first `compute()` that uses it, so that a caller can give the log to the
 `:Solver` of $(B)$ that do not exist yet, as `LagrangianDualSolver` does
-with its own log (since SMS++ 0.9.0). With
+with its own log (since SMS++ 0.9.0). The `BlockSolverConfig` of
+`set_lazy_inner_BlockSolverConfig()` can also be applied before the first
+`compute()` by `apply_lazy_inner_BlockSolverConfig()` (since SMS++ 0.9.0),
+which whoever lends its identity to the `LagBFunction` by `set_id()` has to
+call before locking $(B)$: the identity goes only to the `:Solver`s already
+registered, and one registered later that locks $(B)$ to load it, as
+`MILPSolver` does, fails. With
 `intNoSol` 1 the solutions of $(B)$ are neither stored nor used, which is
 meant for a `Block` that cannot produce them. However, since then no
 linearization can be updated, almost any change of $(B)$ issues a
