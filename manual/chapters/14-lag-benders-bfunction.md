@@ -114,7 +114,12 @@ it the global pool, stay the same (since SMS++ 0.9.0; before, a change after
 a `compute()` took the Lagrangian costs as the original ones). A change of the weights inside $(B)$ reaches the hybrid as a
 `BlockWeightMod`, which a `LagBFunction` turns into new Lagrangian costs and
 an `AlphaChanged` `LagBFunctionMod`, the constants of its global pool
-following the weights ([§14.2](14-lag-benders-bfunction.md#sec-14-2)).
+following the weights ([§14.2](14-lag-benders-bfunction.md#sec-14-2)); the
+weight of a sub-`Block` multiplies that of the `Block` among whose sub-`Block`s
+it is, also while a `Solver` of the latter has moved it under another father,
+as a `LagrangianDualSolver` inside the one of the hybrid does with its
+components and a `BendersDecompositionSolver` with its subproblems (since
+SMS++ 0.9.0; before, such a change threw `std::out_of_range`).
 
 ## 14.2 `LagBFunction`: the Lagrangian function of a `Block` {#sec-14-2}
 
@@ -502,7 +507,15 @@ waits until it is given back, or throws `std::runtime_error` if waiting
 could deadlock, i.e., if its caller owns $(B)$ or the other one runs in the
 same thread (since SMS++ 0.9.0; before, the second took $(B_i)$ from the
 `LagBFunction` of the first, which then recorded the wrong father when it
-gave it back). If
+gave it back). A `Solver` of $(B_i)$ may in turn hold it under a `Block` of
+its own, as a `BendersDecompositionSolver` in the MILP regime does with its
+master (see below), which is then where the `LagrangianDualSolver` puts
+$(B_i)$ back when it holds it; if that `Solver` is unregistered while $(B_i)$
+is given back (suspended by another `LagrangianDualSolver`, or unregistered by
+whoever changes the `BlockSolverConfig` of $(B_i)$), its `Block` goes with
+it, and $(B_i)$ is held by its `LagBFunction`, where the `Solver` finds it if
+it is registered again (since SMS++ 0.9.0; before, $(B_i)$ was made the son of
+the deleted `Block`). If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
 kept in sync by an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)), which
@@ -1404,13 +1417,17 @@ end, the solution being written in the `Variable`s of $(B)$ before. This is
 needed when the `BendersDecompositionSolver` is registered beside other
 `Solver`s, as in a cross-check, and it costs the reformulation at each
 `compute()` and the cuts, which are not kept. With 0, the default, the
-reformulation stays until the `:Solver` is unregistered; since SMS++ 0.9.0, a
-subproblem that changes in between two calls to `compute()` makes the next
-one do it again, in the MILP regime and in the convex one with a phase one,
-since the cuts of the master and the replicas of the phase one were built on
-the subproblem as it was (in the convex regime without a phase one, the
-master `Solver` is told of the change by the value function, and keeps its
-bundle). Two `BendersDecompositionSolver`s that keep their reformulation
+reformulation stays until the `:Solver` is unregistered, and then (since
+SMS++ 0.9.0) $(B)$ goes back to the father it had when it was grafted only if
+it is still in the master: whoever has taken it meanwhile, as a
+`LagrangianDualSolver` does with its components in between two calls to
+`compute()`, keeps it. Also since SMS++ 0.9.0, a subproblem that changes in
+between two calls to `compute()` makes the next one do it again, in the MILP
+regime and in the convex one with a phase one, since the cuts of the master
+and the replicas of the phase one were built on the subproblem as it was (in
+the convex regime without a phase one, the master `Solver` is told of the
+change by the value function, and keeps its bundle). Two
+`BendersDecompositionSolver`s that keep their reformulation
 cannot share $(B)$, the second one reformulating what the first one has
 already changed: an `HQPSolver` with one of them as its inner `Solver` wants
 `intOneInner` 1 and all its levels on the same `BlockSolverConfig` (no
