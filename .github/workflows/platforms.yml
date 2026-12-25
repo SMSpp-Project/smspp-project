@@ -218,13 +218,15 @@ jobs:
           cmake -S . -B build -DBUILD_tests=ON
           cmake --build build --parallel 3
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
-      # each unit test that failed run again by gdb, for its backtrace
+      # each unit test that failed run again by gdb, which the runner does not
+      # have, for its backtrace
       - name: the backtraces of the unit tests that failed
         if: failure() && steps.unit.outcome == 'failure'
         working-directory: smspp-project
         run: |
           f=build/Testing/Temporary/LastTestsFailed.log
           [ -f "$f" ] || exit 0
+          command -v gdb > /dev/null || sudo apt-get install -y -q gdb
           for t in $(cut -d: -f2 "$f"); do
             info=$(ctest --test-dir build -R "^$t\$" -N -V)
             dir=$(sed -n 's/^.*Working Directory: //p' <<< "$info")
@@ -1011,6 +1013,12 @@ jobs:
       # CTEST_UNIT handed over to the shells of WSL
       WSLENV: CTEST_UNIT
     steps:
+      # the files with the ends of line of Unix, as a clone in WSL has them:
+      # the scripts copied into WSL do not run with those of Windows, which
+      # the git of the runner gives
+      - name: the ends of line of Unix
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
         with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
