@@ -181,6 +181,12 @@ cmake --build build -j$(nproc)
 sudo cmake --install build           # required for other modules to find it
 ```
 
+For a module other than the core, `cmake --build build --target
+<module>_all` builds what `cmake --install build` installs, i.e., its library,
+its plugins, its tools and its C++20 module units, and not its tests (since
+SMS++ 0.11.0); in a build tree of the umbrella the same target, followed by
+`cmake --install build/<module>`, installs that module alone.
+
 > **Note:** the install step is required so other modules can locate the
 > library through `find_package`. The alternative is CMake's
 > [User Package Registry](https://cmake.org/cmake/help/latest/manual/cmake-packages.7.html#user-package-registry).

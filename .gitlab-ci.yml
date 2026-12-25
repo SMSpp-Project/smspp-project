@@ -671,7 +671,7 @@ packaging:tarball:
   image: alpine
   timeout: 30m
   before_script:
-    - apk add --no-cache git python3 tar
+    - apk add --no-cache cmake git python3 tar
   script:
     - V=$(python3 -c 'import json; f = open("packaging/release.json");
                       print(json.load(f)["version"])')
@@ -1103,7 +1103,7 @@ release_job:
   variables:
     GIT_DEPTH: 0                       # all the tags, for git describe
   script:
-    - apk add --no-cache curl git python3 tar zip bzip2
+    - apk add --no-cache cmake curl git python3 tar zip bzip2
     - echo "Creating GitLab Release..."
     - glab auth login --hostname gitlab.com --token $ANTONIO_PERSONAL_ACCESS_TOKEN --api-protocol https --git-protocol https
     - glab auth status

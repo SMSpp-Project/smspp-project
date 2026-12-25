@@ -28,7 +28,8 @@ never CPLEX, Gurobi or MOSEK.
                       (FastFlow, RECORD, PBeFS, ADS), which the tarball
                       carries, and the check and the move of their pins
     tarball.sh        the tarball of a release, made out of a checkout of
-                      the umbrella, which the release job publishes
+                      the umbrella, which the release job publishes, with
+                      the pins of the submodules in smspp-pins.tsv
     consumer/         a program that finds UCBlock and MILPSolver by CMake
                       and makes a UCBlock and a HiGHSMILPSolver by the
                       factories, built against each channel by the CI

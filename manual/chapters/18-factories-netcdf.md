@@ -805,6 +805,17 @@ installs next to the map and from which the line below is written, so that
 a new channel (e.g., Homebrew, MSYS2, Conan, Nix or xmake, which today get
 the generic line of a channel that has no record) is a new record of the
 table and no change of the code.
+Next to the map the core also installs (since SMS++ 0.11.0) the *pins* of
+the umbrella that built it, `smspp-pins.tsv`, each line of which gives the
+path of a submodule (nested ones included, e.g., `MCFClassSolver/MCFClass`,
+where their parent is checked out), the URL of its repository, the relative
+ones of `.gitmodules` being resolved against the repository of the umbrella
+on GitLab, and the commit that the umbrella pins; whoever adds a module to an
+installed core thus fetches it at the commit the core was built with. The
+configuration of the core writes it out of the gitlinks when the umbrella is
+a checkout of git, and copies otherwise the one that `packaging/tarball.sh`
+puts at the root of a tarball, which has no `.git`; both are written by
+`SMS++/cmake/SMSppPins.cmake`, and a core built out of the umbrella has none.
 
 If the map has $c$, `SMSpp_resolve_class()` writes one line on `std::cerr`,
 which says that $c$ is in the module, or, when the tables have other classes

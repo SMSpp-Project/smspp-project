@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `packaging/tarball.sh` writes at the root of the tarball, which has no
+  `.git`, the pins of the submodules, `smspp-pins.tsv`, by
+  `SMS++/cmake/SMSppPins.cmake`, which the core then installs next to the
+  map of the classes; it needs `cmake`, which the jobs `packaging:tarball`
+  and `release_job` install
+
+- the workflow `Module all`, which builds and installs SMS++ alone in a
+  prefix, checks that the pins it installs are those of the gitlinks and
+  that a tree with no `.git` copies the same from the file of
+  `tarball.sh`, then builds `BinaryKnapsackBlock` out of the umbrella
+  against the installed core by its target `BinaryKnapsackBlock_all` alone,
+  without its tests, and installs it with `cmake --install`, with the
+  static and with the shared libraries; it runs when `SMS++`,
+  `BinaryKnapsackBlock`, `tarball.sh` or the workflow change
+
 - `packaging/gen_class_map.py`, which writes `SMS++/lib/smspp-classes.tsv`,
   the map of the classes of the modules by which the core says, when a
   program asks for a class of a module that is not there, which module has

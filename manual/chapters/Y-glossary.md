@@ -354,6 +354,13 @@ profits, capacity for `BinaryKnapsackBlock`), which the problem dictates
 and the specialized `Solver`s read directly; the counterpart of the
 *abstract representation* ([Chapter 7](07-physical-abstract.md#ch-7)).
 
+**Pins of the umbrella.** The file `smspp-pins.tsv` that the core
+installs next to the map of the classes, each line of which gives a
+submodule of the umbrella that built it, the URL of its repository and the
+commit pinned, so that a module added to an installed core is fetched at
+that commit (since SMS++ 0.11.0;
+[§18.8](18-factories-netcdf.md#sec-18-8)).
+
 **Plugin.** The shared library of a module, together with its table
 (a `.smspp` file naming the classes it registers), which the factories
 load when asked for a `:Block` or a `:Solver` that the program is not
