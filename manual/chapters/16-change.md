@@ -1694,7 +1694,9 @@ only as long as the feasible region has not changed, and therefore a
 `may_grow_region()`), unless the solver issues it on the thread of its own
 `compute()`, `apply()` or `branch()`, makes the recorded bounds unusable (one
 that another thread issues meanwhile, say a solver working in parallel on the
-same `Block`, does count), while an `Objective` of a sub-`Block` that is not an
+same `Block`, does count, and so does a `GroupModification`, which the thread
+that closes its channel delivers whoever has issued what it holds), even while
+`intDeltaCutOff` is 0, while an `Objective` of a sub-`Block` that is not an
 `FRealObjective` with a
 `LinearFunction` turns the test off. The intended use is a B&B within a
 Lagrangian relaxation, where only the costs of the sub-problem change between
