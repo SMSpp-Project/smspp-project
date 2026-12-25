@@ -1408,6 +1408,19 @@ off) fixes $\lambda$ to 1 as bit 3 does, and then the global lower bound,
 hence also the cutoff that a caller gives (`dblUpCutOff` for a concave
 function, `dblLwCutOff` for a convex one, which `BundleSolver` takes as a
 lower bound on the function it minimizes), is in the MP but bounds nothing.
+With a finite `dblCutOffGap` $g$ (since SMS++ 0.9.0; `Inf` by default, the
+behaviour before), the cutoff $L$ is not taken as a lower bound at all: no
+trial point beyond $L$ and no "optimal at the bound" exit stop `compute()`,
+which ends with `kCutOff` only once the stability centre reaches $L$ and the
+improvement $D$ that the master of the same iteration predicts (or the gap
+to the global lower bound of the master, if smaller) is at most $g$ times
+the distance of the centre from $L$, i.e., at a point that proves the
+cutoff and whose value the model can hardly improve. A master with no
+model of some component predicts nothing, and then only the global lower
+bound counts. The parameter is ignored with integer `Variable`s and with
+the level and doubly stabilized masters; `MMCFMaxMinSolver` gives it to
+the `BundleSolver` inside its `LagrangianDualSolver`
+([appendix D](D-concept-block-map.md)).
 A hard component with no linearization and no bound of its own is given
 the fictitious lower bound $v^k \ge 0$ of
 `MasterProblemBlock::set_fictitious_LB()`, which keeps the MP bounded until
@@ -1464,7 +1477,23 @@ therefore go beyond `dblMaxTime` by one evaluation of all the hard
 components (since SMS++ 0.9.0; before, the time limit stopped it), so that
 a dual solution taken from the components is at the point of the bound
 ([§6.3](06-solver.md#sec-6-3)) with no further solve of them by
-`LagrangianDualSolver`. Bit 1 makes the
+`LagrangianDualSolver`. Bit 0 does so after `kCutOff` as well, which ends a
+call at a point whose value proves the cutoff (since SMS++ 0.9.0; before, the
+components could have been evaluated last elsewhere), and a point just
+evaluated is not evaluated again. Bit 2 (since SMS++ 0.9.0) is the
+counterpart at the beginning of `compute()`: every hard component whose value
+at the stability centre is not known (after a `Modification` with a NaN
+`shift()`, a reset, `Variable`s added or removed, or bit 1 after
+`put_State()`) is computed there first, with no time limit and no cutoff, so
+that the method goes on from the same centre instead of taking as centre the
+first trial point with a finite value, whatever that value is. Nothing of
+this is done at the first
+call, with integer `Variable`s, with bit 2 of `intRstAlg`, or for the easy
+components; with bit 3 of `intRstAlg` the lower bound kept through a change
+is compared with the value so computed, and the call may stop at once. It
+costs one evaluation of each such component, and it lets the bundle of a
+`LagBFunction` with `intPoolSides` ([§14.2](14-lag-benders-bfunction.md#sec-14-2)),
+which keeps its moved entries, go on from the same centre. Bit 1 makes the
 function values of a `BundleSolverState` untrusted when it is put back,
 for a `Block` that may have changed while the `Solver` was not
 receiving its `Modification`s.
@@ -1776,10 +1805,14 @@ direction of the base $B$. By $Q$ this is $\sum_{j \in B} x_j Q_{hj}$, in
 $O(|B|)$ per item (plus the entries of $Q$ not yet computed, in the lazy
 mode), and by $z$ it is a scalar product in the space of the variables.
 By default, the choice compares the two costs, estimated from those of the
-kernels on the machine at hand. These are fixed when the module is
-built (they are measured at configure time into `bdmq_costs.h` of the
-build tree, or the shipped ones are used when the CMake option
-`BDMQ_CALIBRATE` is off), and no parameter of the `Solver` selects them.
+kernels. These are fixed when the module is built: the shipped ones by
+default, or, with the CMake option `BDMQ_CALIBRATE` on (the make
+variable set to 1), those of the machine at hand, measured at build time
+into `bdmq_costs.h`; no parameter of the `Solver` selects them. Since the
+same table also chooses between a refactor and rank-one updates of the
+KKT factor, which round differently, a measured table, varying from one
+build to the next, changes the iterates, which is why it is off by default
+(since SMS++ 0.9.0).
 Since both ways compute the same reduced costs, the pricing mode only
 affects the cost of a pass. Also since SMS++ 0.9.0, `intBDMQParanoia` activates additional safeguards of
 the method, coded bit-wise: +1 fully verifies the solution of every KKT

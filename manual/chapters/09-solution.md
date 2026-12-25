@@ -210,6 +210,24 @@ done by `Block::is_sol_feasible()` (cf.
 global pools of `LagBFunction` and `BendersBFunction` use this to keep the
 `Solution`s they store in step with their inner `Block`.
 
+A third part (since SMS++ 0.9.0) concerns a `Modification` that changes only
+the sides of some `Constraint` of the `Block`
+(`Modification::changes_only_sides()`): `follow_sides( block , mod )` asks the
+`Solution` for a copy moved to the point that the same structure gives for
+the new sides, which the `Block` already holds. For a basic solution of a
+Linear Program, with the nonbasic columns $N$ at their bounds $x_N$, this is
+$x_B = B^{-1} ( b' - N x_N )$, which for the flow of a `MCFBlock` is the flow
+of the same spanning forest for the new deficits. Unlike `adapt()`, which
+keeps the values and only drops those of elements that are gone, this gives
+another point; whether it is feasible is again for `Block::is_sol_feasible()`
+to say. The method returns `nullptr`, copying nothing, if the `Solution` does
+not know how its point depends on the sides (the base class), if it holds a
+direction, or if nothing changes, so that it can be called once for each of
+the `Modification`s that say the same change. The global pool of
+`LagBFunction` uses it with the parameter `intPoolSides` (cf.
+[§14.2](14-lag-benders-bfunction.md#sec-14-2)), since any point of the new
+feasible region gives a valid linearization of the Lagrangian function.
+
 ## 9.4 The abstract Solutions of the core {#sec-9-4}
 
 Three concrete `:Solution`s of the core work on the *abstract*
@@ -574,6 +592,7 @@ channel.
 | `is_direction()`, `is_direction(bool)` | whether it holds a direction rather than a solution |
 | `adapt(block, mod, dropped)`, `adapts()` | follow a `Modification` of the `Block` |
 | `drop_dynamic_values(...)`, `drop_physical_values(...)` | drop the values of what a `Modification` removes (called by `adapt()`) |
+| `follow_sides(block, mod)` | a copy moved to the new sides of the `Constraint`s, or `nullptr` (since SMS++ 0.9.0) |
 
 On the side of the `Block` the entry point is
 `Block::get_Solution( Configuration * solc , bool emptys )`

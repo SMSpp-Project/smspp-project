@@ -251,6 +251,29 @@ it, that of a convexified entry changes by $\sum_h \Delta w_h c_h$ at the
 combined point, with the $s_j$ of Lemma 14.2 for a quadratic $c_h$, and a
 convexified entry for which this cannot be done is deleted.
 
+A change of the sides of $(B)$, e.g., of the deficits of a `MCFBlock`, makes
+infeasible most of the solutions in the pool, which are then deleted. Yet,
+for $(B)$ of minimum, $\varphi(y) \le c x' + y g(x')$ holds for every $x'$
+of the new feasible region and every $y$, hence any such point gives a valid
+linearization. With the parameter `intPoolSides` 1 (since SMS++ 0.9.0; 0,
+the default, keeps the behaviour described above) a `Modification` that
+changes only the sides of some `Constraint` of $(B)$ asks the `Solution` of
+each entry for the point that the same structure gives for the new sides
+(`Solution::follow_sides()`, cf. [§9.3](09-solution.md#sec-9-3)). If the
+moved point is feasible it replaces the entry, whose linearization is
+computed again there (the dual values held by $(B)$ being kept, as
+`global_pool_to_block()` does), and the entry stays; any other entry is
+checked as it is. The entries moved are named by a `LagBFunctionMod` of type
+`AllLinearizationChanged` with `shift()` NaN, so that a bundle method keeps
+the other linearizations, all valid for the new function, and those deleted
+by one of type `GlobalPoolRemoved`, the two in one `GroupModification`.
+`get_pool_moved()` and `get_pool_purged()` count the entries moved and those
+deleted by a change of the sides. Only the `Solution` of $(B)$ itself is
+asked, so that with a nested `MCFBlock` no entry follows. This is the
+counterpart of `BendersBFunction`, whose global pool of dual solutions stays
+feasible when the sides of its sub-`Block` change
+([§14.3](14-lag-benders-bfunction.md#sec-14-3)).
+
 The other parameters of `LagBFunction`
 ([`LagBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h),
 `set_par()`) concern the solutions of $(B)$ and the Lagrangian costs, and
@@ -588,7 +611,18 @@ the list of files `vstr_LDSl_Cfg` (positionally with `vint_LDSl_WBCfg` and
 `vint_LDSl_WBSCfg`, or for the sub-`Block`s listed in `vint_LDSl_W2BCfg` and
 `vint_LDSl_W2BSCfg`), and one for the whole $(LB)$ (`str_LDBlck_BCfg`,
 `str_LDBlck_BSCfg`), which is applied last. A sub-`Block` that gets no
-`Solver` from any of them is assumed never to be computed. Finally,
+`Solver` from any of them is assumed never to be computed. A `ComputeConfig`
+for all the `LagBFunction`s, or a meta-configuration of them by the
+`classname()` of the inner `Block`, comes from `str_LagBF_CCfg` (since SMS++
+0.9.0), applied right after their `BlockSolverConfig`: it may set only what a
+`LagBFunction` keeps for itself (`intNoSol`, `intChkState`, `intPoolExtMem`,
+`intPoolQuadMem`, `intPoolSides`, `dblCostTol`, `strChkCfg`), must be
+differential and without "extra" `Configuration`, and `set_par()` reads and
+checks the file at once, throwing `std::invalid_argument` and keeping the
+previous one if it is wrong. With `intPoolLog` (since SMS++ 0.9.0) each
+`compute()` ends with one line of the log giving the entries of the global
+pools that followed a change of the sides and those deleted since the
+previous line. Finally,
 `int_InnerS_WVarSCfg` and `int_InnerS_WDualSCfg` pick, in the same list, the
 `Configuration` with which the multipliers and the convex multipliers are
 read from the inner `:Solver` (e.g., to read only a part of them)
@@ -619,10 +653,12 @@ the duals of the relaxed constraints alone need nothing of the components.
 | `intPushCostToOwner` | 1 | the Lagrangian costs are written in the `Objective` of the sub-`Block` owning each `Variable` |
 | `intSparseLagPairs` | 1 | each `LagBFunction` gets only its own multipliers (0 all of them) |
 | `intRecursive` | 0 | 1 decomposes the children with the shape of $(B)$ too |
+| `intPoolLog` | 0 | 1 logs, at each `compute()`, the entries of the global pools moved and deleted (since SMS++ 0.9.0) |
 | `str_LDSlv_ISName` | `FakeCDASolver` | class of the inner `:Solver` (the default is a placeholder) |
 | `str_LDSlv_ISCfg` | `""` | `ComputeConfig` of the inner `:Solver` |
 | `str_LagBF_BCfg`, `str_LagBF_BSCfg` | `""` | `BlockConfig` and `BlockSolverConfig` of all the sub-`Block`s |
 | `str_LDBlck_BCfg`, `str_LDBlck_BSCfg` | `""` | `BlockConfig` and `BlockSolverConfig` of the whole $(LB)$, applied last |
+| `str_LagBF_CCfg` | `""` | `ComputeConfig` of all the `LagBFunction`s, checked when set (since SMS++ 0.9.0) |
 | `vstr_LDSl_Cfg` | empty | the files of the per-sub-`Block` `Configuration`s |
 | `vint_LDSl_WBCfg`, `vint_LDSl_WBSCfg` | empty | which of them each sub-`Block` gets |
 | `vint_LDSl_W2BCfg`, `vint_LDSl_W2BSCfg` | empty | the sub-`Block`s the previous two refer to (empty: all, by position) |

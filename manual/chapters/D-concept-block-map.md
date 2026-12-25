@@ -32,6 +32,7 @@ develops, together with two results on their decompositions that follow from
 | Typing a `Modification` by `memo_cast()` (since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§8](08-modification-janus.md#ch-8), [§A.6](A-writing-block.md#sec-A-6) |
 | `Solution` (`Block`-specific, physical and abstract) | `MCFSolution`, `BinaryKnapsackSolution` | [§9](09-solution.md#ch-9) |
 | Reduced cost of a `ColVariable` out of the dual values, `reduced_cost()` (since SMS++ 0.9.0) | the abstract representation of any `Block` | [§9.4](09-solution.md#sec-9-4) |
+| A `Solution` moved to new sides of the `Constraint`s, `follow_sides()`, and the global pool of `LagBFunction` that follows them (`intPoolSides`) (since SMS++ 0.9.0) | `MCFSolution`, the flow of the same spanning forest for new deficits | [§9](09-solution.md#ch-9), [§14.2](14-lag-benders-bfunction.md#sec-14-2) |
 | R3 Block (non-trivial relaxation) | CFL, `MCFBlock` flow relaxation | [§10](10-r3block.md#ch-10), [R3](R3-cfl-three-ways.md#rec-R3) |
 | The LP dual of an `AbstractBlock`, or of the mirror of any `Block`, as an R3 Block that follows the changes of the costs and of the sides (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4) |
 | The primal solution of an `AbstractBlock` solved through its LP dual, by the `R3BSolver` with `intR3BDualSol` (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4), [§10.9](10-r3block.md#sec-10-9) |
@@ -49,12 +50,14 @@ develops, together with two results on their decompositions that follow from
 | Factories across shared libraries, and plugins (the latter since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§18.7](18-factories-netcdf.md#sec-18-7), [§18.8](18-factories-netcdf.md#sec-18-8), [§A.2](A-writing-block.md#sec-A-2) |
 | The map of the classes of the modules, and the line on a class of a module that is not there (since SMS++ 0.9.0) | `ClassMap_test` of the core, the job `linux-plugins` of the workflow `Platforms` | [§18.8](18-factories-netcdf.md#sec-18-8), [§2.5](02-installation.md#sec-2-5) |
 | `LagrangianDualSolver` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
+| The `ComputeConfig` of all the `LagBFunction`s of a `LagrangianDualSolver` (`str_LagBF_CCfg`), and the log of their global pools (`intPoolLog`) (since SMS++ 0.9.0) | `MMCFBlock`, with the global pools following the deficits of the commodities | [§14.2](14-lag-benders-bfunction.md#sec-14-2) |
 | `PrimalProximalHeur` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
 | The duals of the components that the inner `BundleSolver` of a `LagrangianDualSolver` handles as easy, read by `int_InnerS_WVarSCfg` (since SMS++ 0.9.0) | the `UCBlock` inside the `InvestmentFunction` of `investmentblock_solver`, `easy_duals_test` of `LagrangianDualSolver` | [§14.2](14-lag-benders-bfunction.md#sec-14-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
 | The nondifferentiable `:Solver`s (bundle, subgradient, Frank-Wolfe) | CFL / KskForm, `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | [§19](19-nondifferentiable.md#ch-19), [R4](R4-cfl-lagrangian.md#rec-R4), [§D.2](D-concept-block-map.md#sec-D-2) |
 | The aggregate that replaces the rows of a full bundle (`MasterProblemBlock::get_aggregate_combination()`, since SMS++ 0.9.0) | `aggregation_test` of `BundleSolver` | [§19.2](19-nondifferentiable.md#sec-19-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
 | The vertical rows kept in the bundle (`intVrtMng` of `BundleSolver`, since SMS++ 0.9.0), and what happens to them (`get_vertical_stats()`, `MasterProblemBlock::get_vertical_count()`, also per component) | `aggregation_test` of `BundleSolver`, `tests/SMS++/MasterProblemBlock` | [§19.2](19-nondifferentiable.md#sec-19-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
 | The estimate [ lo , up ] of the optimal value for the next `compute()`, `set_value_estimate()` (since SMS++ 0.9.0), which `BundleSolver` gives each hard component out of its model at the point | the knapsack of `test_value_estimate` of `MILPSolver`, `value_estimate_test` of `BundleSolver` | [§6.4](06-solver.md#sec-6-4), [§6.10](06-solver.md#sec-6-10), [§14](14-lag-benders-bfunction.md#ch-14), [§19](19-nondifferentiable.md#ch-19) |
+| The components computed at the stability centre at the start of `compute()` (bit 2 of `intFrcLstSS`) and a cutoff reached by the centre within a margin (`dblCutOffGap`) of `BundleSolver` (since SMS++ 0.9.0) | the Newton method of `MMCFMaxMinSolver` on the Lagrangian decomposition of `MMCFBlock`, `center_reeval_test` and `cutoff_gap_test` of `BundleSolver` | [§19.3](19-nondifferentiable.md#sec-19-3) |
 | Benders cuts generated on the request of the master `:MILPSolver` | CFL / BenForm | [R5](R5-cfl-benders.md#rec-R5) |
 | `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock`; the Benders forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
 | The no-good cuts of a `BendersBFunction` on binary outer `Variable`s, in both regimes of `BendersDecompositionSolver`, also for mixed-integer subproblems (since SMS++ 0.9.0) | the two-stage `AbstractBlock` of `AbstractBlock_BDS_test` with binary design | [§14.3](14-lag-benders-bfunction.md#sec-14-3), [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
@@ -1119,7 +1122,9 @@ solution that gives at least $t_{lo}$ to these pairs, by $t_{lo} + (
 \kappa^\top \mu - \sum_{k \in F} \bar s_k w_k - t_{lo} \sum_{k \in U'}
 w_k ) / w_h$, with $F$ the frozen pairs and $U'$ the others, and the pairs
 whose bound is within `dblFreezeTol` $\max\{ 1 , t_{lo} \}$ of $t_{lo}$
-are frozen there (and `compute()` fails if none is); with an exact level
+are frozen there; if none is, the multipliers of $t_{hi}$ being those of
+a step at a larger $t$, one more step is done at $t_{hi}$ (since SMS++
+0.9.0), and `compute()` fails if still none is; with an exact level
 this is the rule of [Nace et al.
 2008](Z-bibliography.md#ref-nace2008), a pair being blocked when each of
 its paths crosses an arc of positive price, which is the water-filling of
@@ -1139,6 +1144,35 @@ the exact rates on small instances of NCFlow, which `tools/ncflow2nc4.py`
 of the module converts, the Newton method with HiGHS and with the
 Lagrangian decomposition of the capacities whose master problem is solved
 by `BDMinQuadSolver`.
+The steps of this Newton method can be inexact (since SMS++ 0.9.0; all the
+parameters are 0 by default, the exact method above). With `dblNewtonAcc`
+$\alpha$ each step asks the `CDASolver` for an accuracy proportional to
+$\alpha$, `dblLevelTol` and the weight of the best certificate, and with
+`dblNewtonSigma` $\sigma \in (0, 1)$ it gives it the cutoff $L_j = 2 \cdot
+10^{-9} \max\{ 1 , 2 \sum_h \tilde d_h \}$ and the margin `dblCutOffGap`
+$(1 - \sigma)/\sigma$ of `BundleSolver` ([§19.3](19-nondifferentiable.md#sec-19-3)),
+so that the step stops at a certificate $\ell_\mu(t_j) > 0$ worth about
+$\sigma$ times what the model predicts. A certificate is used only if
+$\ell_\mu(t_j)$ agrees with the dual value `get_lb()` within $(4 \cdot
+10^{-9} + \epsilon_c) \max\{ 1 , s \}$, $s = \kappa^\top \mu + \sum_h
+\tilde d_h w_h$, with $\epsilon_c$ the `dblRelAcc` of the `CDASolver` as
+configured plus the largest one of the `Solver`s of the components, both
+values being computed by them at the same multipliers only up to their
+accuracy; after a stop at the cutoff $L$ the tolerance also has $g |
+\ell_\mu(t_j) - L |$, $g$ the `dblCutOffGap` the `CDASolver` used, within
+which its bound is that of the multipliers (since SMS++ 0.9.0;
+`get_rejected_certificates()` counts the others). The last
+`intNewtonArchive` certificates are kept: each level starts from the
+lowest of their roots, a pair is frozen if any of them freezes it, and a
+level is closed only once some pair is frozen. A step with no progress is
+repeated at most `intNewtonRetry` times and followed by at most
+`intNewtonBisect` bisection steps; a level whose budgets are spent fails
+(`intNewtonClose` 0), is closed at its lower bound with `compute()`
+returning `kLowPrecision` (1), or is closed by the linear program of the
+linear algorithm given the frozen pairs (2), solved by the `Solver` of
+`strFallbackBSC`, which `get_level_closings()` reports. `max_level()`
+solves that program with any pairs fixed, and with it `MMCFMaxMin_test
+-k` checks every level of a run against its max-min value.
 
 *`UCBlock`.* This `Block` represents the Unit Commitment problem of a
 power system over $T$ instants, and its sub-`Block`s are the units (all
