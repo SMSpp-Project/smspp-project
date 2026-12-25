@@ -95,11 +95,10 @@ functionality is not needed:
 - the `:Solver`s of `SATBlock` wrap CaDiCaL and MiniSat, those of
   `SVMBlock` LIBSVM and LIBLINEAR, and two of those of
   `BinaryKnapsackBlock` the RECORD and COMBO codes;
-- `BundleSolverML`, `LagrangianDualRelaxationSolverML` and the
-  branching rule `GQSATBranchRule` of `SATBlock` use Torch; each of them
-  is in a separate library (`SMS++::BundleSolverML`,
-  `SMS++::LagrangianDualSolverML` and `SMS++::SATBlockML`, respectively),
-  built only if Torch is found, and hence a program that does not use
+- `BundleSolverML` and `LagrangianDualRelaxationSolverML` use Torch;
+  each of them is in a separate library (`SMS++::BundleSolverML` and
+  `SMS++::LagrangianDualSolverML`, respectively), built only if Torch is
+  found, and hence a program that does not use
   them does not load Torch (with the makefiles too, since SMS++ 0.9.0,
   where `BundleSolverML` and `LagrangianDualRelaxationSolverML` are the
   plugins `libBundleSolverML` and `libLagrangianDualSolverML` of their

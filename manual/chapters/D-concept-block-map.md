@@ -101,7 +101,7 @@ named in the configuration of the `:Solver` that uses them.
 | `LukFiBlock` | `LukFiBlock` | |
 | `SVMBlock` | `SVCBlock`, `SVRBlock` | `SMOSolver`, `LIBSVMSolver`, `LIBLINEARSolver` |
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
-| `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
+| `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver` |
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver`, `TableCSPSolver` |
 | `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver`, `PlanningSearchSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
@@ -148,13 +148,11 @@ sets the proximal parameter $t$ by a small neural network
 ([§19.4](19-nondifferentiable.md#sec-19-4)), and
 `LagrangianDualRelaxationSolverML` a `LagrangianDualRelaxationSolver`
 that learns its branching rule while the branch-and-bound proceeds
-([§16.12](16-change.md#sec-16-12)). We describe the branching rule `GQSAT` of
-`SATBlock` with that module below. All three need Torch:
-each is in a separate library (`BundleSolverML`,
-`LagrangianDualSolverML`, `SATBlockML`), built only where Torch is
-found, which a program has to link in order to use them (with the
-makefiles, since SMS++ 0.9.0, the first two are plugins of their modules,
-loaded when they are asked for).
+([§16.12](16-change.md#sec-16-12)). Both need Torch: each is in a
+separate library (`BundleSolverML`, `LagrangianDualSolverML`), built only
+where Torch is found, which a program has to link in order to use them
+(with the makefiles, since SMS++ 0.9.0, they are plugins of their
+modules, loaded when they are asked for).
 
 *`BDMinQuadSolver`.* A `:Solver` of the `MasterProblemBlock` of
 `BundleSolver`, in its primal and (since SMS++ 0.9.0) in its dual form
@@ -241,13 +239,11 @@ in its reason (the restart and the kept cores are our construction). Both
 `:Solver`s are also `:RelaxationSolver`s ([Chapter 16](16-change.md#ch-16))
 for a `BranchAndXSolver` that fixes the variables. They may also delegate the
 choice of the branching variable to a branching rule given by name
-(`strBranchRule`), such as the `GQSAT` of the library `SATBlockML`, a policy
-learned after [Kurin et al. 2020](Z-bibliography.md#ref-kurin2020) and run by
-Torch. CaDiCaL and MiniSat
-are optional dependencies, each `:Solver` being built with its library, in
-a plugin of its own when the libraries are shared (since SMS++ 0.9.0,
-[Table 18.1](18-factories-netcdf.md#tab-18-1)). In the
-battery of `SATBlock`,
+(`strBranchRule`). CaDiCaL and MiniSat are optional dependencies, each
+`:Solver` being built with its library, in a plugin of its own when the
+libraries are shared (since SMS++ 0.9.0,
+[Table 18.1](18-factories-netcdf.md#tab-18-1)). In the battery of
+`SATBlock`,
 [`BPar-R.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SATBlock/BPar-R.txt)
 and
 [`BPar-D.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SATBlock/BPar-D.txt)

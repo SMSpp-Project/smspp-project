@@ -580,8 +580,8 @@ are shared.
 | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver` | the same | CaDiCaL, MiniSat |
 | `HQPBlock` | `HQPDAQPSolver` | the same | DAQP |
 
-The libraries of the modules that link Torch (`BundleSolverML`,
-`LagrangianDualSolverML` and `SATBlockML`) are, instead, plugins as those
+The libraries of the modules that link Torch (`BundleSolverML` and
+`LagrangianDualSolverML`) are, instead, plugins as those
 of the other modules. A program that asks the factory for its `:Block`s or
 its `:Solver`s by name, without naming their classes in its code, links the
 libraries of their modules by `smspp_link_modules( <target> <name> ... )`,
