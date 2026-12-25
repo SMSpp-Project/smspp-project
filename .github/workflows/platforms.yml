@@ -363,6 +363,13 @@ jobs:
         run: |
           echo 'APT::Get::Assume-Yes "true";' |
             sudo tee /etc/apt/apt.conf.d/90assumeyes
+      # INSTALL.sh --method=package first, where no tap is trusted yet, then
+      # the commands of the guide on what it installed
+      - if: matrix.channel != 'conda-forge'
+        name: INSTALL.sh --method=package
+        run: |
+          sudo=$( [ "$RUNNER_OS" = Linux ] && echo "sudo -E" || true )
+          $sudo bash INSTALL.sh --method=package
       - name: the commands of the section of the channel
         run: |
           python3 ci/guide-check script ${{ matrix.channel }} \

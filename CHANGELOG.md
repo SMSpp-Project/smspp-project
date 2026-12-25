@@ -643,6 +643,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does: before, the next key of the map that held the override was read as
   the extra slot, and the file was left as it was
 
+- `INSTALL.sh --method=package` on macOS trusts the taps of Homebrew of
+  SMS++ and of abLEMON before `brew install`, since Homebrew loads no
+  formula of a tap that is not trusted; `guide-packages` of `platforms.yml`
+  runs `INSTALL.sh --method=package` on the PPA and on Homebrew
+
 - the installation guide runs `INSTALL.sh` by `bash`, since the script is
   not executable in a clone, and two links of the page Using SMS++ with
   vcpkg have the anchor that GitLab gives to their section

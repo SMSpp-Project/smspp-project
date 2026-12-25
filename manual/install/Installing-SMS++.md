@@ -324,8 +324,8 @@ and its `clang-scan-deps`, which the toolchain installs (package
 `--method=build` (the default) builds the dependencies and SMS++, as the rest
 of this page says; `--method=package` installs the binary package of SMS++
 of the channel of the toolchain [see
-[the PPA](#the-ppa) and [Homebrew](#homebrew)]
-and builds nothing. `--dry-run` (`-dryRun`) prints what a run would install
+[the PPA](#the-ppa) and [Homebrew](#homebrew), whose taps it trusts as
+that section says] and builds nothing. `--dry-run` (`-dryRun`) prints what a run would install
 and how it would configure SMS++, installing nothing, and `--help` (`-help`)
 prints the options. An argument that is none of the options stops the
 scripts, as does an option that has no meaning for the toolchain or for the
