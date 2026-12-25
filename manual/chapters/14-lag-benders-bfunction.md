@@ -490,7 +490,10 @@ something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
 kept in sync by an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)), which
 requires `get_R3_Block( nullptr )` and `map_back_solution()` to work for each
-$(B_i)$; a change of $(B_i)$ then reaches the copy only if the
+$(B_i)$; the copy is given the weights of $(B_i)$ and of its sub-`Block`s at
+any depth, which `get_R3_Block()` does not carry (since SMS++ 0.9.0; before,
+those of the sub-`Block`s were lost). A change of $(B_i)$ then reaches the
+copy only if the
 `map_forward_Modification()` of $(B_i)$ maps it. Those of `UCBlock`,
 `UnitBlock` and `NetworkBlock` map the physical `Modification`
 ([§10.4](10-r3block.md#sec-10-4), since SMS++ 0.9.0), and no `:Block` maps
