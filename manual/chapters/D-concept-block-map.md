@@ -178,7 +178,10 @@ the separation of user cuts is required, and it cannot yet give HiGHS the
 lazy constraints that it separates (the C interface of HiGHS has no way to
 add them from a callback). The separation loop of `intRelaxIntVars` 2, which
 `MILPSolver` runs around each solve of a continuous problem,
-needs no callback and works with any back-end.
+needs no callback and works with any back-end. The feasibility pump of
+`intRoundRelaxation` 2 (since SMS++ 0.9.0), which writes the costs in the
+engine only ([§16.12](16-change.md#sec-16-12)), runs with
+`CPXMILPSolver`, `GRBMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`.
 
 *`SATBlock`.* This `Block` represents the weighted partial MaxSAT
 problem ([`SATBlock.h`](https://gitlab.com/smspp/satblock/-/blob/develop/include/SATBlock.h)). There are $n$ Boolean variables,

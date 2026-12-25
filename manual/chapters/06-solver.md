@@ -1138,9 +1138,15 @@ column, which these five engines read without writing it in the `Block`;
 the others write it in the `Variable`s of the `Block` and read it back, with
 the `Block` locked with the identity of the `:Solver` unless it owns it
 already (since SMS++ 0.9.0; before, with no lock).
+The costs of the columns may be written in the engine only as well, with no
+`Modification`, by `write_obj_coefs()` (since SMS++ 0.9.0), which
+`GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver` do
+in place (`can_write_obj_coefs()`); the costs of the `Block` come back by
+writing them in the same way.
 Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
 nodes of `BranchAndXSolver`, which all the engines have from their common
-base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)).
+base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)), whose
+feasibility pump changes the costs so.
 
 With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
 simplex of a continuous problem is stopped after $k$ iterations, and the

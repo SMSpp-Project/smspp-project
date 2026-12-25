@@ -1079,10 +1079,26 @@ project that the text names in words (the last three sections).
      by which `HQPDAQPSolver` eliminates the equality rows of the levels
      solved ([§D.2](D-concept-block-map.md#sec-D-2)).
 
+## Primal heuristics
+
+<span id="ref-achterberg2007fp"></span>
+179. T. Achterberg, T. Berthold. *Improving the feasibility pump.* Discrete
+     Optimization **4**(1) (2007), 77–86,
+     <https://doi.org/10.1016/j.disopt.2006.10.004>. The objective
+     feasibility pump of `intRoundRelaxation` 2 of `MILPRelaxationSolver`
+     ([§16.12](16-change.md#sec-16-12)).
+
+<span id="ref-fischetti2005"></span>
+180. M. Fischetti, F. Glover, A. Lodi. *The feasibility pump.* Mathematical
+     Programming **104**(1) (2005), 91–104,
+     <https://doi.org/10.1007/s10107-004-0570-3>. The feasibility pump of
+     `intRoundRelaxation` 2 of `MILPRelaxationSolver`
+     ([§16.12](16-change.md#sec-16-12)).
+
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-179. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+181. RESILIENT, *Resilient Energy System Infrastructure Layouts for
      Industry, E-Fuels and Network Transition*, a project of the Clean
      Energy Transition Partnership (CETPartnership), which is co-funded by
      the European Union under the Horizon Europe research and innovation
