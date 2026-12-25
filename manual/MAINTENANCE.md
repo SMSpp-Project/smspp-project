@@ -239,8 +239,8 @@ cause):
   `<!-- include: ... -->`, with their headings numbered E.1, E.2, ...
   and given the ids `E-<anchor of GitLab>`, and send a link to them to
   the appendix; in the PDF, a link to a page of `guides/` goes to the web
-  site of the version `SMSPP_DOCS_VERSION` (`latest` by default, the
-  version at a release). The pages of `install/` and `guides/` are
+  site of the version `SMSPP_DOCS_VERSION` (`latest`, or the version at
+  a release), and without it to its file on GitLab. The pages of `install/` and `guides/` are
   written as on GitLab, with links between the files, and are changed
   there and never in the chapters.
 - `crossref-link.lua` — for the PDF build only, rewrites inter-file

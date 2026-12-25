@@ -11,14 +11,18 @@
 -- or to one of its sections, goes to its heading in the appendix, while one
 -- to another page of the manual that is not a chapter (the guides) goes to
 -- that page on the web site, of the version SMSPP_DOCS_VERSION (by default
--- latest); the line [[_TOC_]] of GitLab is dropped, as is the \ of a \| in
--- code. Run before crossref-link.lua, which then takes the links to the
--- sections as those of any chapter.
+-- to its file on GitLab); the line [[_TOC_]] of GitLab is dropped, as is the
+-- \ of a \| in code. Run before crossref-link.lua, which then takes the
+-- links to the sections as those of any chapter.
 
 local here = PANDOC_SCRIPT_FILE:match('(.*/)') or './'
 local ROOT = os.getenv('SMSPP_ROOT') or (here .. '../../')
-local SITE = 'https://smspp.gitlab.io/smspp-project/'
-             .. (os.getenv('SMSPP_DOCS_VERSION') or 'latest') .. '/'
+-- the guides on the web site of the version SMSPP_DOCS_VERSION, or, until
+-- the site of each version is published, their files on GitLab
+local VERSION = os.getenv('SMSPP_DOCS_VERSION')
+local SITE = VERSION and ('https://smspp.gitlab.io/smspp-project/' .. VERSION
+                          .. '/')
+             or 'https://gitlab.com/smspp/smspp-project/-/blob/develop/'
 local READER = 'markdown+tex_math_dollars+pipe_tables+fenced_code_attributes'
 local CHAPTERS = 'manual/chapters/'
 
@@ -117,7 +121,7 @@ local function relink(l, base)
     l.target = 'app-' .. page.letter .. '.md#'
                .. (page.ids[anchor] or anchor)
   elseif path:match('%.md$') and path:sub(1, #CHAPTERS) ~= CHAPTERS then
-    l.target = SITE .. path:gsub('%.md$', '.html')
+    l.target = SITE .. (VERSION and path:gsub('%.md$', '.html') or path)
                .. (anchor ~= '' and '#' .. anchor or '')
   end
   return l
