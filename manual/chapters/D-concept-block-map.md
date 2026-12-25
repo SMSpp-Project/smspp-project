@@ -94,7 +94,7 @@ named in the configuration of the `:Solver` that uses them.
 | `MultiKnapsackAssignBlock` | `MultiKnapsackAssignBlock` | |
 | `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | `GeneralizedAssignmentBlock` | `RepairGeneralizedAssignmentSolver` |
 | `CapacitatedFacilityLocationBlock` | `CapacitatedFacilityLocationBlock` | |
-| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver`, `BatteryUnitDPSolver` (since SMS++ 0.9.0) |
+| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver`, `BatteryUnitDPSolver` (since SMS++ 0.9.0), `ConversionUnitDPSolver` (since SMS++ 0.9.0), `ConversionUnitExtDPSolver` (since SMS++ 0.9.0) |
 | `InvestmentBlock` | `InvestmentBlock`, `InvestmentFunction` (also a `C05Function`) | |
 | `StochasticBlock` | `StochasticBlock`, `ScenarioReductionBlock` | |
 | `TwoStageStochasticBlock` | `TwoStageStochasticBlock` | |
@@ -1438,6 +1438,28 @@ maximized by intersecting tangents, and a change of the coefficients of the
 `Objective` resumes the recursion at the first instant whose price changed.
 A unit with ramps, a design variable or the binary variables of the charge
 is refused with an exception.
+
+`ConversionUnitDPSolver` and `ConversionUnitExtDPSolver` (since SMS++
+0.9.0) solve exactly a `ConversionUnitBlock` with no continuous design
+whose ramps cannot bind. The cost of an instant at each position in a run
+(inside it, at its start-up, last before its shut-down, alone) is the
+minimum of the current prices over the vertices of the region of the
+instant, read off the rows of the unit and enumerated once (at most
+`intMaxVertices`, 1000 by default), and the commitment is then solved by
+`ThermalUnitDPSolver` or by `ThermalUnitExtDPSolver`, respectively, on a
+`ThermalUnitBlock` of unit power whose costs carry those values; the
+parameters of the two `:Solver`s are those of the inner one, plus
+`intMaxVertices`. Modules with no start-up or shut-down limit are split
+into those on and those off before the horizon, and a binary or integer
+design is chosen among the ends of its range. With a minimum up time of 1,
+a run of one instant that costs more than the `ThermalUnitBlock` can say is
+handled by a best-first branching on the commitment around it. A ramp row
+is dropped if no vertex of the regions of two consecutive instants can
+violate it at any transition of one module (on at both, a start-up, a
+shut-down, off at both), which is exact, e.g., for the ramps of PyPSA-Eur
+(one `p_nom` per hour); a ramp that can bind, a continuous design, a
+quadratic cost with several generators, modules or reserves, and modules
+with start-up or shut-down limits are refused with `std::logic_error`.
 
 *`InvestmentBlock`.* Its `InvestmentFunction` is the value
 $$
