@@ -284,7 +284,16 @@ of them to a new one (another `intInnrSlvr`, a new `BlockSolverConfig`), and
 only those that have changed to the same one, while `get_*_par()` read the
 value given until it is passed (since SMS++ 0.9.0; before, a new inner
 `:Solver` got only those given after it, and those given by index when
-there was no inner `:Solver` were lost). With
+there was no inner `:Solver` were lost). A name that neither the
+`LagBFunction` nor `C05Function` know, given by `set_ComputeConfig()` when
+there is no inner `:Solver` yet, or before the first `compute()` when the
+`BlockSolverConfig` of $(B)$ is applied then (which is what
+`LagrangianDualSolver` does), is kept as well; if the inner `:Solver` does
+not know it, it ignores it when the `ComputeConfig` is relaxed, while
+`compute()` throws when it is not, as `set_ComputeConfig()` does when there
+is an inner `:Solver` (since SMS++ 0.9.0; before, it was
+dropped with no message, e.g., the names that `BundleSolver` gives to each
+component with `vstr_C05_SPAR_Names` and `vstr_C05_EI_SPAR_Names`). With
 `intNoSol` 1 the solutions of $(B)$ are neither stored nor used, which is
 meant for a `Block` that cannot produce them. However, since then no
 linearization can be updated, almost any change of $(B)$ issues a
