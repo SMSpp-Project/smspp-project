@@ -670,6 +670,21 @@ with the values they had (since SMS++ 0.9.0; before, they stayed NaN where
 an `InvestmentFunction` had reset them, and its first evaluation failed);
 the duals of the relaxed constraints alone need nothing of the components.
 
+`get_var_solution()` writes in each sub-`Block` the convexified solution,
+which is feasible for the relaxed constraints at the optimum of the
+Lagrangian Dual, but whose Lagrangian cost is above the value of the
+component when the dual is stopped before. The sub-`Block`s whose
+`classname()` is in `vstr_LDSl_LagrSol` (since SMS++ 0.9.0) get instead an
+optimal solution of their Lagrangian subproblem at the multipliers of the
+bound, found by the `:Solver` of `str_LagBF_BSCfg` (solved again if its last
+solve was at another point, and always for an easy component, which is taken
+out of the master problem meanwhile): its Lagrangian cost is the value of
+the component there, so it gives a subgradient of the bound with respect to
+data that multiply the component (e.g., the number of copies of a unit of
+`UCBlock`, `get_replicate_linearization()`), but it need not satisfy the
+relaxed constraints. As the other parameters of the sub-`Block`s, the choice
+is by class, and all the sub-`Block`s of a listed class get it.
+
 <span id="tab-14-2"></span>**Table 14.2.** The parameters of
 `LagrangianDualSolver` and their defaults.
 
@@ -689,6 +704,7 @@ the duals of the relaxed constraints alone need nothing of the components.
 | `str_LDBlck_BCfg`, `str_LDBlck_BSCfg` | `""` | `BlockConfig` and `BlockSolverConfig` of the whole $(LB)$, applied last |
 | `str_LagBF_CCfg` | `""` | `ComputeConfig` of all the `LagBFunction`s, checked when set (since SMS++ 0.9.0) |
 | `vstr_LDSl_Cfg` | empty | the files of the per-sub-`Block` `Configuration`s |
+| `vstr_LDSl_LagrSol` | empty | the `classname()`s of the sub-`Block`s given the solution of their Lagrangian subproblem at the multipliers of the bound, rather than the convexified one (since SMS++ 0.9.0) |
 | `vint_LDSl_WBCfg`, `vint_LDSl_WBSCfg` | empty | which of them each sub-`Block` gets |
 | `vint_LDSl_W2BCfg`, `vint_LDSl_W2BSCfg` | empty | the sub-`Block`s the previous two refer to (empty: all, by position) |
 | `vintWhichPushCost` | empty | the `LagBFunction`s for which `intPushCostToOwner` is (not) set |
