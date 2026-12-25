@@ -1638,7 +1638,8 @@ Lagrangian Dual, if it has failed), and `kCutOff` is returned as it is (cf.
 
 The variable to branch upon is chosen by `intBranchStrategy` among the binary
 variables of the groups that `vstrBranchGroups` names, all of them if it is
-empty. An entry may also be `name[i]` or `name[i:j]`, and the entries are
+empty; a continuous variable in one of these groups is never a candidate
+(since SMS++ 0.9.0). An entry may also be `name[i]` or `name[i:j]`, and the entries are
 priorities (since SMS++ 0.9.0), i.e., the candidates are those of the first
 entry that has a fractional variable. Typically, a group whose variables are
 determined by those of the others (e.g., start-up variables by the commitment

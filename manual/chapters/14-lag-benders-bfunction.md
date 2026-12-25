@@ -633,6 +633,14 @@ of a bundle method, where a linear component may be easy (cf.
 [the easy components](19-nondifferentiable.md)), applies them as any weight
 of a `Block` (since SMS++ 0.9.0; before, they were the weight of the
 `LagBFunction`, and such a component could not be easy).
+`PrimalProximalHeur` and `LagrangianDualRelaxationSolver`, which derive from
+`LagrangianDualSolver`, work on the same components, hence with 1 their
+`Variable`s (those of the proximal term, of the recoveries and of the
+branching) are those of the leaves, each with the weight of the `Block`s
+above it, and the constant terms of the relaxed `Block`s are in the value
+of their solutions (since SMS++ 0.9.0; before, they only looked at the
+children of $(B)$, and found nothing to work on when these had no
+`Variable`s of their own).
 
 Other parameters determine how the sub-`Block`s and the hidden $(LB)$ are
 configured. These are a `BlockConfig` and a `BlockSolverConfig` for all the
