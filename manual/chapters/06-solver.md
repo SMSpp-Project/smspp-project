@@ -873,6 +873,19 @@ a number of threads has failed, that number or more are taken to fail for
 the rest of the process with no thread created (since SMS++ 0.9.0; before,
 they were created and joined again at every solve, which could take most of
 the time of a run).
+
+`dblMaxTime` bounds the whole `compute()` of a `:MILPSolver`, not each
+solve of the back-end in it: the time counts from the start of
+`compute()`, so that the load of the problem and the processing of the
+`Modification` are in it, and each solve that `compute()` runs (the one
+again without the estimate of the optimal value, a pass of the cut
+separation, and those that a back-end runs within one call, as the solve
+of Gurobi with `DualReductions` 0 that tells an infeasible model from an
+unbounded one, the solve from scratch after numerical troubles, the one of
+the certificate, or the barrier after the simplex of `intIPMFallback`) is
+given what is left of it by the protected `MILPSolver::time_left()` (since
+SMS++ 0.9.0; before, each of them was given the whole `dblMaxTime`, and a
+`compute()` could last several times it).
 PETSc is not thread-safe: hence `PERMONMILPSolver` initializes it once in
 the process, and the calls to PETSc of all the `PERMONMILPSolver`
 (the initialization, the solve and the destruction of the objects of
