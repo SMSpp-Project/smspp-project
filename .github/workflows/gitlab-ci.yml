@@ -113,6 +113,7 @@ jobs:
         with:
           pattern: art-*
           path: ${{ runner.temp }}/arts
+          merge-multiple: true
       - uses: actions/cache/restore@v6
         if: matrix.cache_key != ''
         with:
@@ -129,7 +130,7 @@ jobs:
         if: steps.run.outputs.art == 'true'
         with:
           name: ${{ matrix.art }}
-          path: ${{ runner.temp }}/gl/art/art.tar
+          path: ${{ runner.temp }}/gl/art/${{ matrix.art }}.tar
           retention-days: ${{ steps.run.outputs.days }}
       - uses: actions/cache/save@v6
         if: steps.run.outputs.cache_save == 'true'

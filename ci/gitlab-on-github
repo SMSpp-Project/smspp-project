@@ -946,7 +946,10 @@ def cmd_run(name):
     os.makedirs(tmp, exist_ok=True)
     out = os.environ.get("GITHUB_OUTPUT", "/dev/null")
 
-    # the artifacts of the jobs it depends upon, from the earlier stages
+    # the artifacts of the jobs it depends upon, from the earlier stages,
+    # each in arts/ under the name of its artifact: download-artifact puts
+    # a single artifact matched by the pattern straight into arts/, not in a
+    # folder of its own, hence the archives are named after their job
     if "needs" in j:
         deps = [n if isinstance(n, str) else n["job"] for n in j["needs"]
                 if isinstance(n, str) or n.get("artifacts", True)]
@@ -957,7 +960,7 @@ def cmd_run(name):
             cfg.job(n).get("stage", "test")) < order.index(stage)]
     arts = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "arts")
     for d in deps:
-        t = os.path.join(arts, "art-" + slug(d), "art.tar")
+        t = os.path.join(arts, "art-" + slug(d) + ".tar")
         if os.path.exists(t):
             log("artifacts of " + d)
             subprocess.run(["tar", "-xf", t, "-C", ws], check=True)
@@ -1035,7 +1038,8 @@ def cmd_run(name):
             "files=(); for f in \"$@\"; do [ -e \"$f\" ] && files+=(\"$f\"); "
             "done; [ ${#files[@]} -gt 0 ] && tar -cf %s \"${files[@]}\""
             % (" ".join(expand(p, env) for p in a["paths"]),
-               shlex.quote(os.path.join(tmp, "art", "art.tar"))),
+               shlex.quote(os.path.join(tmp, "art",
+                                        "art-" + slug(name) + ".tar"))),
             shell=True, executable="/bin/bash", cwd=ws)
         has = r.returncode == 0
     days = 7
