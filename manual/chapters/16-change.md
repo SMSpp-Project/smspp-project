@@ -1122,8 +1122,15 @@ depth (`OCRBlockConfig::get_right_BlockConfig()`) before its abstract
 representation is generated, so that it has the same formulation, e.g., the
 same `Variable`s and `Objective` (since SMS++ 0.9.0; before, it had the
 default formulation, e.g., a `ThermalUnitBlock` of a `UCBlock` configured to
-have the reserve terms in its `Objective` had none in the copies). The
-`Change`s apply to any of the copies, since they
+have the reserve terms in its `Objective` had none in the copies). The copy
+is also given, before any `:Solver` is registered to it, the weight of the
+`Objective` and the constraints weight of the `Block` and of each of its
+sub-`Block`s at any depth (`Block::set_objective_weight()` and
+`Block::set_constraints_weight()`), which `get_R3_Block()` does not carry
+(since SMS++ 0.9.0; before, only those of the `Block` itself, and the workers
+solved a problem in which every sub-`Block` counted once); a copy whose
+sub-`Block`s are not those of the `Block` where a weight is not 1 is refused.
+The `Change`s apply to any of the copies, since they
 identify what they change by indices or by `AbstractPath`s relative to the
 `Block`; a `Block` that gives no copy, or whose `get_R3_Block()` throws
 `std::invalid_argument` (as the default `Block::get_R3_Block()` does for a

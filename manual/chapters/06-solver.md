@@ -1121,7 +1121,10 @@ the new bounds; the others give none. GUROBI and CPLEX start a QP from a
 basis only with the simplex method, which has to be asked for (`Method` 1
 and `CPXPARAM_QPMethod` 2, the dual simplex), since their default method for
 a QP does not use it. `get_col_solution()` gives the primal solution by
-column, which these five engines read without writing it in the `Block`.
+column, which these five engines read without writing it in the `Block`;
+the others write it in the `Variable`s of the `Block` and read it back, with
+the `Block` locked with the identity of the `:Solver` unless it owns it
+already (since SMS++ 0.9.0; before, with no lock).
 Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
 nodes of `BranchAndXSolver`, which all the engines have from their common
 base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)).
