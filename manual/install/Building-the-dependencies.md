@@ -807,7 +807,10 @@ academic or non-commercial use only, hence no script installs it: whoever may
 use it downloads the two files into a directory and points `COMBO_ROOT` at it
 (or puts them in `/opt/combo`, or `/Library/combo` on macOS). The module uses
 them as they are, but for the type of the products of profits and weights,
-which a private copy widens to a 128-bit integer (not available with MSVC).
+which a private copy widens to a 128-bit integer (not available with MSVC),
+and for the variables of `combo.c` outside its functions and static in them,
+which the copy makes one per thread, so that COMBO runs in several threads
+at once.
 
 ### Torch
 

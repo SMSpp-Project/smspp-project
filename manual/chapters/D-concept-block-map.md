@@ -1776,7 +1776,9 @@ by `OMP_NUM_THREADS` instead of an `intMaxThread`. Those of
 `-n` of the tool) is larger than 1, a thread that finds all the sub-Blocks
 taken sleeping until another one gives its sub-Block back (since SMS++
 0.9.0, before which it polled them), while under MPI StOpt splits the
-simulations of a pass among the ranks.
+simulations of a pass among the ranks. The `compute()` of all these Solver
+holds the mutex of the Solver, which the threads of the passes never take,
+so that two calls from different threads run one after the other.
 
 *`StochasticBlock` and `ScenarioReductionSolver`.* The
 `DiscreteScenarioSet` of `StochasticBlock` holds $N$ scenarios $\xi_i$
