@@ -531,6 +531,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `ci/docs-versions` is a POSIX `sh` script, as the image `alpine` of the
+  job `pages` has no `bash`, with which the job stopped at its last line
+
 - on `develop` and `master` of the mirror on GitHub, the workflows `Class
   map`, `Module all`, `Platforms` and `Tables`, as `CI` already did, never
   cancel a run that has started: the next push waits for it, and of the

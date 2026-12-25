@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 
 ###############################################################################
 #                               docs-versions                                 #
@@ -55,7 +55,7 @@ list=latest
 for t in $(git tag --list '[0-9]*' --sort=-version:refname); do
   list="$list $t"
 done
-versions=()
+versions=
 for v in $list; do
   if [ "$v" != "$V" ]; then
     if [ "$store" = 1 ] && curl --fail --silent --location --header "$AUTH" \
@@ -66,11 +66,11 @@ for v in $list; do
       continue
     fi
   fi
-  versions+=("$v")
+  versions="$versions $v"
 done
 rm -f site.tar.gz
 
-printf '%s\n' "${versions[@]}" |
+printf '%s\n' $versions |
   sed 's/.*/"&"/' | paste -sd, - | sed 's/.*/[&]/' > public/versions.json
 
 cat > public/index.html <<HTML
@@ -93,7 +93,7 @@ HTML
 # address of a version that is not there is not found, not moved again
 P=$(echo "${CI_PAGES_URL:-}" | sed -E 's#^https?://[^/]+##')
 sed -i "s#href=\"/\"#href=\"$P/latest/\"#" public/404.html
-for v in "${versions[@]}"; do
+for v in $versions; do
   echo "$P/$v/* $P/404.html 200"
 done > public/_redirects
 echo "$P/* $P/latest/:splat 302" >> public/_redirects
