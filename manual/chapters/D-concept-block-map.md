@@ -889,6 +889,22 @@ subproblem is solved again, up to $k$ times, before the warm start is given
 up, the repaired solution being taken under the same test of its objective;
 with `intWarmStart` 2 the shifted subproblem is taken only if it needs no
 repair.
+With `intSplit` 1 (since SMS++ 0.9.0, 0 by default), the recursion of each
+subproblem is split by the subsystems of the dynamics, i.e., the connected
+components of the columns that its rows link (`HQPBlock::get_subsystems()`),
+grouped as `intSplitGroup` says: $k > 0$ (1 by default) puts $k$ consecutive
+subsystems into a group, and 0 the subsystems that the same rows of the levels
+couple. With $K_c$ the last stage of a row coupling two groups, among the rows
+of the higher levels and the tasks of the current one, the stages after $K_c$
+run a recursion for each group, and the stages up to $K_c$ one on all the
+columns, whose cost-to-go and constraint-to-go at stage $K_c + 1$ are those
+that the groups give; this is a primal Schur complement on the state of that
+stage, which needs no factorization besides those of the recursions. With
+`intIncremental` 1, a change of the working set at a stage after $K_c$ then
+recomputes the recursion of its group only (e.g., of one robot of a
+multi-robot Model Predictive Control). If $K_c \geq N - 1$, or if there is a
+single group, the recursion is that of `intSplit` 0, bit by bit; otherwise the
+solution is the same but for rounding.
 
 `HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
 with `daqp_set_soft_weights()`, in a plugin of its own when the libraries are
