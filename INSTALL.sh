@@ -1070,7 +1070,19 @@ install_package() {
       smspp_apt_updated=""
       pkg_install apt smspp
       ;;
-    brew) pkg_install brew smspp ;;
+    brew)
+      # Homebrew loads no formula of a tap that is not trusted: that of
+      # SMS++ and that of abLEMON, which the formula depends on (a Homebrew
+      # with no trust trusts every tap)
+      local f
+      for f in $(pkg_field smspp brew) $(pkg_field ablemon-tap brew); do
+        brew tap "${f%/*}"
+        if brew help trust > /dev/null 2>&1; then
+          brew trust "${f%/*}"
+        fi
+      done
+      pkg_install brew smspp
+      ;;
     *)
       stop_with 2 "--method=package: no package of SMS++ for" \
                   "${MANAGER}."

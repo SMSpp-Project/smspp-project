@@ -390,9 +390,11 @@ def check_parity(sh, ps1, where=("INSTALL.sh", "INSTALL.ps1")):
                    ("dep_field", "Get-DepField")):
         c1 = set(re.findall(t1 + r" +\S+ +([a-z_]+)", sh))
         c2 = set(re.findall(t2 + r" +\S+ +([a-z_]+)", ps1))
-        # the columns of the places of the dependencies, one per system
-        c1 -= {"dir"}
-        c2 -= {"windir", "windows"}
+        # the columns of the places of the dependencies, one per system,
+        # and those of the managers, each read by the script of its system
+        managers = {"apt", "aur", "msys2", "brew", "choco", "vcpkg"}
+        c1 -= {"dir"} | managers
+        c2 -= {"windir", "windows"} | managers
         if c1 != c2:
             bad.append(f"{t1} reads {sorted(c1)} in {a}, {t2} "
                        f"{sorted(c2)} in {b}")
