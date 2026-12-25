@@ -1315,7 +1315,7 @@ to the domain, by the same rule.
 | `intMPHScaling` | 1 | bit-wise scaling of the hard components: bit 0 rows, bit 1 epigraph variable |
 | `intDoEasy` | 1 | bit-wise: easy components, and which of their duals are kept; with one not scaled, the pure level MP is a proximal one, stopped by its tests (since SMS++ 0.9.0) |
 | `intRstAlg` | 10 | bit-wise: what a new `Block` resets, the starting point, a reset at each call, the bounds kept through a change in an interval (since SMS++ 0.9.0) |
-| `intFrcLstSS` | 0 | bit-wise: last evaluation at the returned point, untrusted values of a `State` |
+| `intFrcLstSS` | 0 | bit-wise: bit 0 hard components evaluated last at the returned point, bit 1 function values of a `State` put back not trusted, bit 2 hard components whose value at the stability center is not known computed there at the start of `compute()` (since SMS++ 0.9.0) |
 | `dblRelAcc`, `dblAbsAcc` | $10^{-6}$, $+\infty$ | accuracy $\varepsilon$ of the stopping test |
 | `dbltStar` | 100 | $t^*$ of the stopping test |
 | `dblNZEps`, `intWZNorm` | 0, 2 | when $z^*$ is "0": threshold, norm and scaling |
@@ -1488,9 +1488,10 @@ evaluated is not evaluated again. Bit 2 (since SMS++ 0.9.0) is the
 counterpart at the beginning of `compute()`: every hard component whose value
 at the stability centre is not known (after a `Modification` with a NaN
 `shift()`, a reset, `Variable`s added or removed, or bit 1 after
-`put_State()`) is computed there first, with no time limit and no cutoff, so
-that the method goes on from the same centre instead of taking as centre the
-first trial point with a finite value, whatever that value is. Nothing of
+`put_State()`) is computed there first, with no time limit, no cutoff and,
+under target management, the accuracy `dblRelAcc`, so that the method goes
+on from the same centre instead of taking as centre the first trial point
+with a finite value, whatever that value is. Nothing of
 this is done at the first
 call, with integer `Variable`s, with bit 2 of `intRstAlg`, or for the easy
 components; with bit 3 of `intRstAlg` the lower bound kept through a change
