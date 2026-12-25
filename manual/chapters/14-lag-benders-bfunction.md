@@ -496,7 +496,13 @@ not queue the `Modification` of the Lagrangian costs it writes; a suspended
 `LagrangianDualSolver` registers its own again (and they reload $(B_i)$) at
 its next `compute()`, or before it is unregistered, and with only one
 `LagrangianDualSolver` on the `Block` nothing of this happens (since SMS++
-0.9.0). If
+0.9.0). Two of them never hold $(B_i)$ at the same time, also when they
+compute in different threads: one that has to hold it while the other does
+waits until it is given back, or throws `std::runtime_error` if waiting
+could deadlock, i.e., if its caller owns $(B)$ or the other one runs in the
+same thread (since SMS++ 0.9.0; before, the second took $(B_i)$ from the
+`LagBFunction` of the first, which then recorded the wrong father when it
+gave it back). If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
 kept in sync by an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)), which
