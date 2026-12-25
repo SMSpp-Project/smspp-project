@@ -76,6 +76,71 @@ intMaxIter 5
 0
 *"""
 
+BCFG = """BlockConfig  # exact type of the Configuration object
+1  # differential
+2  # version
+""" + '\n'.join(['*  # [none]'] * 10)
+
+# overrides of a BlockConfig: the number of the slots that change, then
+# the name of each slot and its Configuration [see
+# BlockConfig::merge_overrides()]
+OVR_REF = """*BaseBCfg.txt +
+
+1  # the number of slots that change
+
+extra  *BSCfg-LD.txt"""
+
+OVR_ROWS = """*BaseBCfg.txt +
+
+2  # the number of slots that change
+
+static_variables     SimpleConfiguration<int>  7
+dynamic_constraints  SimpleConfiguration<std::vector<double>>  3 1e-6 1 0"""
+
+OVR_MAP = """*BaseBCfg.txt +
+
+2  # the number of slots that change
+
+dynamic_constraints *OpBSCfg.txt  # the Solver of the separation
+
+extra SimpleConfiguration<std::map<std::string,Configuration*>>
+
+2  # the number of options
+
+pairs      SimpleConfiguration<int>     1     # the pair rows
+pairs_eps  SimpleConfiguration<double>  1e-7  # the violation of a new row"""
+
+OVR_MULTI = """*BaseBCfg.txt +
+
+2  # the number of slots that change
+
+static_constraints  SimpleConfiguration<std::pair<int,int>>  6 1000
+# the separation
+dynamic_constraints  SimpleConfiguration<std::vector<double>>
+                     5 1e-7 3 1 0 1e-4"""
+
+OVR_BAD = """*BaseBCfg.txt +
+1
+constraints SimpleConfiguration<int> 1"""
+
+OVR_IN_VECTOR = """SimpleConfiguration<std::vector<Configuration*>>
+
+1  # number of formulations
+
+*BaseBCfg.txt +  # the only one
+
+1  # the number of slots that change
+
+dynamic_constraints       SimpleConfiguration<double> 1e-9"""
+
+MAP_ROWS = """SimpleConfiguration<std::map<std::string,Configuration*>>
+
+3  # the number of options
+
+groups        SimpleConfiguration<std::pair<int,int>>  2 1  # SYS2, labels
+choice_ratio  SimpleConfiguration<double>  1.2  # h_G >= 1.2 h_S
+choice_arcs   SimpleConfiguration<double>  1e3  # at most 1000 arcs"""
+
 CASES = [
     # name, file name, text, lines that the result must contain, and must
     # not, None if it must be left as it is
@@ -102,6 +167,21 @@ CASES = [
     ('a file with no box is skipped', 'Plain.txt', EMPTY, None, None),
     ('tokens after the Configuration leave it as it is', 'TCfg.txt',
      boxed('TCfg.txt', EMPTY + '\nintStray 3'), None, None),
+    ('an override of a BlockConfig: a slot and its file on a line',
+     'OvrRef.txt', boxed('OvrRef.txt', OVR_REF), [OVR_REF], []),
+    ('an override of a BlockConfig: slots and their values in a table',
+     'OvrRows.txt', boxed('OvrRows.txt', OVR_ROWS), [OVR_ROWS], []),
+    ('an override of a BlockConfig: a slot written out on more lines',
+     'OvrMap.txt', boxed('OvrMap.txt', OVR_MAP), [OVR_MAP], []),
+    ('an override of a BlockConfig: values on the lines below the slot',
+     'OvrMulti.txt', boxed('OvrMulti.txt', OVR_MULTI), [OVR_MULTI], []),
+    ('an override of a BlockConfig with an unknown slot is left as it is',
+     'OvrBad.txt', boxed('OvrBad.txt', OVR_BAD), None, None),
+    ('an override of a BlockConfig in a container of Configuration',
+     'OvrVec.txt', boxed('OvrVec.txt', OVR_IN_VECTOR), [OVR_IN_VECTOR],
+     []),
+    ('the pairs of a map with the Configuration on the line of the key',
+     'MapRows.txt', boxed('MapRows.txt', MAP_ROWS), [MAP_ROWS], []),
 ]
 
 
@@ -116,7 +196,10 @@ def run():
             base = os.path.join(work, 'BaseCfg.txt')   # of the overrides
             with open(base, 'w') as f:
                 f.write(boxed('BaseCfg.txt', EMPTY))
-            index = cf.build_index([path, base])
+            bbase = os.path.join(work, 'BaseBCfg.txt')
+            with open(bbase, 'w') as f:
+                f.write(boxed('BaseBCfg.txt', BCFG))
+            index = cf.build_index([path, base, bbase])
             bad = []
             try:
                 out = cf.format_config(path, text, index)
@@ -146,6 +229,7 @@ def run():
                 print('ok   %s' % name)
             os.remove(path)
             os.remove(base)
+            os.remove(bbase)
     finally:
         os.rmdir(work)
     print('%d of %d failed' % (failed, len(CASES)))

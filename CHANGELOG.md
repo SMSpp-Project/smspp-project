@@ -464,6 +464,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `scripts/cfgformat.py` reads the body of an override `*file.txt +` of a
+  `BlockConfig` (also `OBlockConfig`, `CBlockConfig`, `RBlockConfig` and
+  their combinations) as `BlockConfig::merge_overrides()` does, i.e., the
+  number of the slots that change and then the name of each slot and its
+  `Configuration`, instead of as the positional body of `load()`, by which
+  it took the number for the differential flag and the name of a slot for
+  the version: it wanted the name and the `Configuration` of a slot on two
+  lines, or gave up on the second slot; a slot, or a pair of a map of
+  `Configuration`, whose `Configuration` is on its line stays a row as
+  written, and `test_cfgformat.py` checks these cases
+
 - the installation guide runs `INSTALL.sh` by `bash`, since the script is
   not executable in a clone, and two links of the page Using SMS++ with
   vcpkg have the anchor that GitLab gives to their section

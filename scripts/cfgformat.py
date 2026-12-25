@@ -5,7 +5,10 @@ A configuration is read with the grammar of the load() methods of the core
 (Configuration::deserialize(), ComputeConfig, BlockConfig and OBlockConfig,
 BlockSolverConfig, SimpleConfiguration< T > for T made of int, double,
 std::string, Configuration *, std::pair, std::vector, std::list and
-std::map), and written again in the layout of the configurations of SMS++:
+std::map; the body of an override *file.txt + of a :BlockConfig with the
+grammar of BlockConfig::merge_overrides(), i.e., the number of the slots
+that change and then the name of each slot and its Configuration), and
+written again in the layout of the configurations of SMS++:
 
   - the box of the head and the one of the end, 77 columns wide, with the
     name of the file and END <name>, and the rules of dashes in the body,
@@ -38,6 +41,7 @@ with exit status 1 if there are any; with --diff the changes are printed
 instead of being written.
 """
 
+import copy
 import os
 import re
 import subprocess
@@ -82,8 +86,12 @@ class Item:
         self.orig = ''          # its first line as written
         self.gap = False        # an empty line parts it, or the comments
                                 # before it, from the element before
+        self.val = None         # after its first token, the rest as
+                                # written, if it is to be kept so
 
     def text(self):
+        if self.val is not None:
+            return self.toks[0] + ' ' + self.val
         return ' '.join(self.toks)
 
 
@@ -246,7 +254,10 @@ class Parser:
         if cls == 'ComputeConfig':
             self.compute()
         elif re.match(r'(O?C?R?)BlockConfig$', cls):
-            self.blockconfig(cls)
+            if override:
+                self.blockconfig_override()
+            else:
+                self.blockconfig(cls)
         elif cls == 'BlockSolverConfig':
             self.bsc()
         elif cls.startswith('SimpleConfiguration<') and cls.endswith('>'):
@@ -318,6 +329,88 @@ class Parser:
                     self.emit('number', r.take(1, 'the id of a sub-Block'))
                 self.conf()
 
+    # the names of the slots in the body of an override of a BlockConfig
+    SLOT_NAMES = ('structure', 'static_constraints', 'dynamic_constraints',
+                  'static_variables', 'dynamic_variables', 'objective',
+                  'is_feasible', 'is_optimal', 'solution', 'extra')
+
+    def blockconfig_override(self):
+        """The body of *file.txt + for any :BlockConfig, as
+        BlockConfig::merge_overrides() reads it (also for O, C and R,
+        which inherit it): the number of the slots that change, then for
+        each the name of the slot and its Configuration."""
+        r = self.r
+        if r.eof():
+            return
+        if not is_int(r.peek()) or int(r.peek()) < 0:
+            raise Fail('%s where the number of the slots of an override is '
+                       'expected' % r.peek())
+        cnt = r.take(1, 'the number of the slots')
+        self.emit('number', cnt)
+        for _ in range(int(cnt.toks[0])):
+            if r.peek() not in self.SLOT_NAMES:
+                raise Fail('%s where the name of a slot is expected'
+                           % r.peek())
+            self.named_conf('the name of a slot')
+
+    def named_conf(self, what):
+        """A name followed by its Configuration, as a slot in the body of
+        an override of a BlockConfig or a pair of a std::map< std::string ,
+        Configuration * >: in a row, if all of it is on the line of the
+        name; the name and the type on a line and the body below, if the
+        Configuration is written out on more lines; else as written."""
+        r = self.r
+        owned = set(r.owned)
+        key = r.take(1, what)
+        if r.peek() is None:
+            raise Fail('%s without its Configuration' % key.text())
+        if r.peek().startswith('*') and r.peek(1) != '+':
+            self.emit('keyed', key, r.take(1, 'a Configuration'))
+            return
+        if r.line_of() == key.lines[0] and \
+           (r.pos < 2 or r.toks[r.pos - 2][1] != key.lines[0]):
+            # how many tokens the Configuration takes, read on a copy
+            probe = copy.copy(r)
+            probe.owned = set(r.owned)
+            Parser(probe, self.path, self.index).conf()
+            n = probe.pos - r.pos
+            line = key.lines[0]
+            if all(l == line for _, l in r.toks[r.pos:probe.pos]) and \
+               r.line_of(n) != line:
+                it = r.take(n, 'a Configuration')
+                code = r.lines[line].split('#', 1)[0].strip()
+                it.val = code[len(key.toks[0]):].strip()
+                self.emit('keyed', key, it)
+                return
+            t = r.peek()
+            if t.startswith('SimpleConfiguration<') and \
+               'Configuration' not in t[len('SimpleConfiguration<'):] and \
+               r.line_of(n) != r.toks[r.pos + n - 1][1]:
+                # values only, on the lines below the name: as written
+                r.pos -= 1
+                r.owned = owned
+                self.emit('keyed', r.take(1 + n, what, multiline=True),
+                          None)
+                return
+            if not t.startswith('*') and not is_int(t):
+                # the type on the line of the name, the body below
+                key.toks.append(t)
+                r.pos += 1
+                key.comment = None
+                raw = r.lines[line]
+                if '#' in raw:
+                    key.comment = raw.split('#', 1)[1].strip()
+                key.val = raw.split('#', 1)[0].strip()[
+                    len(key.toks[0]):].strip()
+                tight = t.startswith('SimpleConfiguration<') and \
+                    (is_scalar(t[20:-1]) or
+                     t[20:-1].startswith('std::pair<'))
+                self.emit('type', key, tight)
+                self.body(t)
+                return
+        self.emit('number', key)
+        self.conf()
+
     def bsc(self):
         r = self.r
         if r.eof():
@@ -351,17 +444,9 @@ class Parser:
                     self.emit('number', r.take(1, 'a pair'))
                     self.emit('number', r.take(1, 'a pair'))
             elif is_scalar(a) and is_conf(b):
-                key = r.take(1, 'the key of a pair')
-                if r.peek() is None:
+                if r.peek(1) is None:
                     raise Fail('a key without its Configuration')
-                if r.peek().startswith('*') and r.peek(1) != '+':
-                    ref = r.take(1, 'the value of a pair')
-                    self.emit('keyed', key, ref)
-                else:
-                    # a Configuration written out: the key on its line,
-                    # and the Configuration below it
-                    self.emit('number', key)
-                    self.conf()
+                self.named_conf('the key of a pair')
             else:
                 self.value(a)
                 self.value(b)
@@ -635,14 +720,19 @@ def table(rows, mincol, minval=4):
     def prefix_of(it):
         if not valued or len(it.toks) == 1:
             return it.toks[0]
-        val = ' '.join(it.toks[1:])
+        val = it.val if it.val is not None else ' '.join(it.toks[1:])
         if right:
             pad = e - len(it.toks[0]) - len(val)
             return it.toks[0] + ' ' * max(pad, 1) + val
         return it.toks[0].ljust(w - 1) + ' ' + val
 
     pre = {id(it): prefix_of(it) for it in flat}
-    if valued:
+    if any(it.val is not None for it in flat) and c is not None:
+        # values kept as written: a row too long for the column of the
+        # author keeps its comment two spaces after it
+        fitting = [len(pre[id(it)]) for it in flat
+                   if len(pre[id(it)]) < c]
+    elif valued:
         fitting = [len(pre[id(it)]) for it in flat if len(it.toks[0]) < w]
     else:
         fitting = [len(pre[id(it)]) for it in flat
@@ -816,7 +906,11 @@ def write(elems):
                 j += 1
             rows = []
             for _, key, ref in run:
-                it = Item([key.toks[0], ref.toks[0]], key.lines)
+                if ref is None:     # a row on more lines, as written
+                    rows.append(key)
+                    continue
+                it = Item([key.toks[0]] + ref.toks, key.lines)
+                it.val = ref.val
                 it.orig = key.orig
                 it.before = key.before + ref.before
                 it.comment = ref.comment if ref.comment is not None \

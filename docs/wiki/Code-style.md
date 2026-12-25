@@ -29,16 +29,18 @@ its first lines that a program writes it (`DO NOT EDIT`), such as the
 
 The layout of a configuration is the one of `scripts/cfgformat.py` of the
 umbrella, to which the `.code-format` at its root hands the `.txt` files, and
-which
-reads it with the grammar of the `load()` methods of the core
+which reads it with the grammar of the `load()` methods of the core
 (`ComputeConfig`, `BlockConfig`, `BlockSolverConfig`,
-`SimpleConfiguration< T >`, the overrides `*file +`) and writes it again with
-the box of the head and of the end 77 columns wide and with the name of the
-file in it, every element on a line of its own and an empty line between two
-elements, the values and their comments in columns (the ones of the author,
-when most of the rows of a table share them), and the structural comments of
-a `ComputeConfig` (`# number of integer parameters`, `# now all the integer
-parameters`, `# [none]`) written as everywhere. Every other comment is kept,
+`SimpleConfiguration< T >`, the overrides `*file +`, the body of one of a
+`BlockConfig` with that of `BlockConfig::merge_overrides()`) and writes it
+again with the box of the head and of the end 77 columns wide and with the
+name of the file in it, every element on a line of its own and an empty line
+between two elements (a slot of an override of a `BlockConfig`, or a pair of
+a map of `Configuration`, and its `Configuration` on a row as written, when
+it is on the line of the name), the values and their comments in columns (the
+ones of the author, when most of the rows of a table share them), and the
+structural comments of a `ComputeConfig` (`# number of integer parameters`,
+`# now all the integer parameters`, `# [none]`) written as everywhere. Every other comment is kept,
 and nothing that SMS++ reads changes: the script checks that the tokens out of
 the comments are the same before and after, and a file that it cannot read
 with the grammar of the core is reported and left as it is.
