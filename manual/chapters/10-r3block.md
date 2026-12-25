@@ -455,9 +455,13 @@ finite side, or whose type does not let a nonzero side change, is put on a
 unitary `ColVariable` become rows, the `ColVariable` taking the type without
 them, while a `ColVariable` fixed to $c$ is unfixed and given the row
 $x - c v = 0$. Also, the constant $c_0$ of the `Objective` becomes the term
-$c_0 v$. The added rows and `ColVariable`s are in the last dynamic group of
-each kind. The mirrored `Block` is not touched, and its `Modification`s are
-written in the copy in this form. The method returns `false`, with no change,
+$c_0 v$. The added rows are in the last dynamic group of `Constraint`s of
+the copy of the `Block` of the object they stand for, i.e., of the mirror or
+of one of its sub-`Block`s, so that the constraints weight of a sub-`Block`,
+which the copy has and which only concerns the rows outside of it, does not
+multiply their terms (since SMS++ 0.9.0), while the added `ColVariable`s
+are in the last dynamic group of `Variable`s of the mirror. The mirrored
+`Block` is not touched, and its `Modification`s are written in the copy in this form. The method returns `false`, with no change,
 if `v` is not a `ColVariable`, if the `AbstractBlock` is not a mirror, if it
 already has (or owns, or has kept from the mirrored `Block`) another size
 `Variable`, or if it has mirror issues. It does the same if the mirrored
