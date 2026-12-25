@@ -84,7 +84,11 @@ functionality is not needed:
   12.10 to 22.2, whose library is also looked for in
   `CPLEX_STUDIO_DIR<version>` and `CPLEX_ROOT` (and in `SMSpp_CPLEX_LIBRARY`
   and `CONDA_PREFIX`, where the package `cplex` of the channel of IBM puts
-  it);
+  it). Where the library is there but its license is not,
+  `Solver::has_Solver()` also answers false for `GRBMILPSolver`,
+  `CPXMILPSolver` and `MOSEKMILPSolver` (since SMS++ 0.9.0), which are
+  constructed all the same but cannot solve, so that the tests and whoever
+  picks the first usable `:Solver` of a configuration pass over them;
 - `MCFSolver` wraps the algorithms of the
   [MCFClass](https://github.com/frangio68/Min-Cost-Flow-Class)
   library, and `MCFLemonSolver` those of

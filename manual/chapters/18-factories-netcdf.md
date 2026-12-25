@@ -566,7 +566,10 @@ whether the library is there (`SMSpp_set_usable()`), and
 `Solver::has_Solver()` answers false for it when it is not, so that who
 picks the first `:Solver` of a configuration that can be used passes over
 it, while `new_Solver()` constructs it all the same and its constructor
-throws saying why.
+throws saying why. The same function may also say whether the license of
+the library is there, as those of `GRBMILPSolver`, `CPXMILPSolver` and
+`MOSEKMILPSolver` do (since SMS++ 0.9.0): a `:Solver` without it is
+constructed, but its solves fail.
 
 <span id="tab-18-1"></span>**Table 18.1.** The classes that wrap an
 optional external library, each in a plugin of its own when the libraries
