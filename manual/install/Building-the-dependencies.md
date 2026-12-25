@@ -58,7 +58,11 @@ sudo apt install build-essential clang cmake cmake-curses-gui git curl
 ```
 
 `build-essential` includes [GCC] and `make`; `cmake-curses-gui` is needed
-to run `ccmake` interactively. If you prefer [Clang]:
+to run `ccmake` interactively. If you prefer [Clang], `INSTALL.sh
+--toolchain=clang` installs `clang`, `clang-tools` (for `clang-scan-deps`),
+`libomp-dev` and `ninja-build` too, and configures with `-G Ninja
+-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`; by hand, the same
+flags do, or
 
 ```sh
 sudo update-alternatives --set cc /usr/bin/clang
@@ -76,7 +80,9 @@ Debian/Ubuntu instructions with little effort; those instructions, like
 Three options:
 
 1. **WSL** — install [WSL](https://learn.microsoft.com/en-us/windows/wsl/install)
-   then follow the *Debian/Ubuntu* part of this guide.
+   then follow the *Debian/Ubuntu* part of this guide; `INSTALL.ps1
+   -toolchain wsl` says whether WSL is there and prints the command of
+   `INSTALL.sh`, with the options given, to run in its distribution.
 
 2. **Native MSVC + vcpkg + Chocolatey** — the path used by `INSTALL.ps1`:
     - install the

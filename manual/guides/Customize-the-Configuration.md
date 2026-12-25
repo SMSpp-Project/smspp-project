@@ -190,6 +190,7 @@ The default search locations are defined, per operating system, in:
 - [`extlib/makefile-default-paths-linux`](https://gitlab.com/smspp/smspp-project/-/blob/develop/extlib/makefile-default-paths-linux)
 - [`extlib/makefile-default-paths-macos`](https://gitlab.com/smspp/smspp-project/-/blob/develop/extlib/makefile-default-paths-macos)
 - [`extlib/makefile-default-paths-win`](https://gitlab.com/smspp/smspp-project/-/blob/develop/extlib/makefile-default-paths-win)
+- [`extlib/makefile-default-paths-mingw`](https://gitlab.com/smspp/smspp-project/-/blob/develop/extlib/makefile-default-paths-mingw), in a shell of MSYS2 (where `MSYSTEM` is set), with the packages of MSYS2 in the prefix of its environment and the rest in its `/opt`
 
 These files are shared between the CMake build and the hand-written makefiles: the umbrella `CMakeLists.txt` parses the `<Lib>_ROOT = <path>` entries and turns them into the corresponding CMake variables (skipping the generic `/usr` and `/usr/local` defaults, which CMake already searches).
 
