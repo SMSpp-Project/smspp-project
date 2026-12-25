@@ -120,7 +120,8 @@ which `ci/changelog.yml` brings into every module, and the `workflow` of
 the umbrella). The variable is set in every project, with the description
 `set by the CI quota switch for <month>`, by the first job of GitHub that
 finds its commit failed for the minutes, and by the workflow `CI quota
-switch` of the umbrella, which every quarter of an hour looks for such
+switch` of the umbrella, which every quarter of an hour (GitHub starts it
+hours late) and at each push on develop of the umbrella looks for such
 failures in all the projects and runs again on GitHub the last commits of
 the branches they left red. While the variable is on, every three hours the
 switch starts the one-second job of the branch `ci-quota-probe` of the
@@ -128,11 +129,17 @@ umbrella: when it runs, the minutes are back and the switch deletes the
 variables; in the next month it deletes them anyway. A variable set by hand
 (another description) is never touched.
 
-The workflows read the secret `GITLAB_STATUS_TOKEN` of each mirror, a
-GitLab token with the `api` scope and the Maintainer role on the projects
-(to read and set `CI_ON_GITHUB`); without it a mirror runs its pipeline on
-develop and master only and posts nothing. The switch also reads
-`MIRROR_PAT`, to run the workflows of the mirrors again.
+The workflows read the secret `GITLAB_STATUS_TOKEN` of the organization
+`SMSpp-Project`, a GitLab token with the `api` scope and the Maintainer role
+on the projects (to read and set `CI_ON_GITHUB`), which every mirror inherits,
+a new one included; a repository secret of the same name would take its
+place, so no mirror has one. Without it (in a fork) a mirror runs its
+pipeline on develop and master only and posts nothing. The switch also reads
+`MIRROR_PAT`, to run the workflows of the mirrors again. A mirror whose
+pushes start no run, though its workflow `CI` is there and active, has
+GitHub Actions turned off and on again in its settings (`gh api -X PUT
+repos/SMSpp-Project/<repo>/actions/permissions -F enabled=false`, then
+`enabled=true`), which makes the pushes start it again.
 
 ## CI/CD variables
 

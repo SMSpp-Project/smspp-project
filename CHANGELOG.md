@@ -34,9 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at their start and with their outcome at their end, linked to the run
   (`.github/actions/gitlab-status`, called by `platforms.yml`,
   `batteries.yml`, `docker-image.yml` and the `ci.yml` of the modules,
-  with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN`)
+  with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of
+  the organization `SMSpp-Project`, which every mirror inherits)
 
-- the workflow `ci-quota-switch.yml`, which every quarter of an hour sets
+- the workflow `ci-quota-switch.yml`, which every quarter of an hour, and
+  at each push on develop of the umbrella, sets
   `CI_ON_GITHUB` to 1 in the umbrella and in every module when a job of
   GitLab fails because the minutes of CI of the group are spent, runs again
   on GitHub the commits that their failure left red and those whose push
@@ -56,7 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the minutes, which also turns the switch on; a branch with an open merge
   request runs the pipeline of the merge request, and the schedules of the
   umbrella, the nightly and the CHANGELOG of every module, run with
-  `CI_ON_GITHUB` on
+  `CI_ON_GITHUB` on; as the runners of the organization are shared, a
+  stage of develop, of master or of a tag runs up to 8 jobs at once, one of
+  another branch up to 2
 
 - `docs/wiki`, the pages of the wiki of the project that do not change
   with the version (the conventions of the development, the process of the

@@ -2,8 +2,9 @@
 # CI of GitLab are spent, and back when they are there again [see item 4 of
 # CONTRIBUTING.md and `switch` in ci/gitlab-on-github]. The projects are the
 # umbrella and its submodules on GitLab, i.e., the relative URLs of
-# .gitmodules. Every quarter of an hour it looks at their pipelines of the
-# last hours:
+# .gitmodules. Every quarter of an hour, and at each push on develop of the
+# umbrella (GitHub starts the schedules of this repository hours late), it
+# looks at their pipelines of the last hours:
 #
 #   - if a job of the last 2 hours failed with ci_quota_exceeded, it sets
 #     CI_ON_GITHUB to 1 in every project, with the month in the description
@@ -36,6 +37,8 @@ name: CI quota switch
 on:
   schedule:
     - cron: '*/15 * * * *'
+  push:
+    branches: [develop]
   workflow_dispatch:
 
 concurrency:

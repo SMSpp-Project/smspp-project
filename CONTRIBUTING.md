@@ -149,8 +149,9 @@ private `smspp-develop` group of the SMS++ developers): its
    variables. The jobs that act on GitLab itself (releases, tags) and those of
    a runner of their own do not run on GitHub, and Pages builds the manual
    there only as a check, without publishing it. The jobs of GitHub read the
-   access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of each
-   mirror, and without it run only on develop and master.
+   access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of the
+   organization `SMSpp-Project`, which every mirror inherits, a new one
+   included, so that a mirror needs no secret of its own.
 
 5. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:

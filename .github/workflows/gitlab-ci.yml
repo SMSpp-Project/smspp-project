@@ -17,6 +17,10 @@
 # GitLab does. The access token of GitLab is the secret GITLAB_STATUS_TOKEN;  #
 # the other secrets of the mirror reach the jobs as the variables of the      #
 # project do on GitLab.                                                       #
+#                                                                             #
+# The runners of the organization are shared by all its mirrors: a stage of   #
+# develop, of master or of a tag runs up to 8 jobs at once, one of another    #
+# branch up to 2, so that the commits that must be tested find the runners.   #
 # --------------------------------------------------------------------------- #
 
 name: GitLab CI
@@ -84,7 +88,9 @@ jobs:
     continue-on-error: ${{ matrix.allow_failure }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ (github.ref == 'refs/heads/develop' ||
+                         github.ref == 'refs/heads/master' ||
+                         github.ref_type == 'tag') && 8 || 2 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.s1) }}
     steps: &steps
@@ -166,7 +172,9 @@ jobs:
     continue-on-error: ${{ matrix.allow_failure }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ (github.ref == 'refs/heads/develop' ||
+                         github.ref == 'refs/heads/master' ||
+                         github.ref_type == 'tag') && 8 || 2 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.s2) }}
     steps: *steps
@@ -182,7 +190,9 @@ jobs:
     continue-on-error: ${{ matrix.allow_failure }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ (github.ref == 'refs/heads/develop' ||
+                         github.ref == 'refs/heads/master' ||
+                         github.ref_type == 'tag') && 8 || 2 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.s3) }}
     steps: *steps
@@ -198,7 +208,9 @@ jobs:
     continue-on-error: ${{ matrix.allow_failure }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ (github.ref == 'refs/heads/develop' ||
+                         github.ref == 'refs/heads/master' ||
+                         github.ref_type == 'tag') && 8 || 2 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.s4) }}
     steps: *steps
@@ -214,7 +226,9 @@ jobs:
     continue-on-error: ${{ matrix.allow_failure }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ (github.ref == 'refs/heads/develop' ||
+                         github.ref == 'refs/heads/master' ||
+                         github.ref_type == 'tag') && 8 || 2 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.s5) }}
     steps: *steps
@@ -230,7 +244,9 @@ jobs:
     continue-on-error: ${{ matrix.allow_failure }}
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ (github.ref == 'refs/heads/develop' ||
+                         github.ref == 'refs/heads/master' ||
+                         github.ref_type == 'tag') && 8 || 2 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.s6) }}
     steps: *steps
