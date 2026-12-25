@@ -805,7 +805,7 @@ installs next to the map and from which the line below is written, so that
 a new channel (e.g., Homebrew, MSYS2, Conan, Nix or xmake, which today get
 the generic line of a channel that has no record) is a new record of the
 table and no change of the code.
-Next to the map the core also installs (since SMS++ 0.11.0) the *pins* of
+Next to the map the core also installs (since SMS++ 0.9.0) the *pins* of
 the umbrella that built it, `smspp-pins.tsv`, each line of which gives the
 path of a submodule (nested ones included, e.g., `MCFClassSolver/MCFClass`,
 where their parent is checked out), the URL of its repository, the relative

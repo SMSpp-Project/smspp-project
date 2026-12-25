@@ -358,7 +358,7 @@ and the specialized `Solver`s read directly; the counterpart of the
 installs next to the map of the classes, each line of which gives a
 submodule of the umbrella that built it, the URL of its repository and the
 commit pinned, so that a module added to an installed core is fetched at
-that commit (since SMS++ 0.11.0;
+that commit (since SMS++ 0.9.0;
 [§18.8](18-factories-netcdf.md#sec-18-8)).
 
 **Plugin.** The shared library of a module, together with its table

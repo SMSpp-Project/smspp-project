@@ -227,7 +227,7 @@ each program that links it call this function (since SMS++ 0.9.0, cf.
 `smspp_keep_module()`; before, it only told the linker to keep it). Hence,
 no linker drops the unit holding the registration. The first call of
 `smspp_keep_module()` in a module also defines the target `<module>_all`
-(since SMS++ 0.11.0), which builds every library and program of the module
+(since SMS++ 0.9.0), which builds every library and program of the module
 but those of its `test/` directory, i.e., what its install rules install, so
 that `cmake --build <build> --target <module>_all` followed by `cmake
 --install <build>/<module>` installs the whole module. Static
