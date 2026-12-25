@@ -89,6 +89,13 @@ functionality is not needed:
   `CPXMILPSolver` and `MOSEKMILPSolver` (since SMS++ 0.9.0), which are
   constructed all the same but cannot solve, so that the tests and whoever
   picks the first usable `:Solver` of a configuration pass over them;
+- `HQPDAQPSolver` of `HQPBlock` wraps DAQP (a version with
+  `daqp_set_soft_weights()`), and it is built if DAQP is found and the
+  CMake option `HQPBlock_USE_DAQP` is on, as it is by default; as with
+  `MILPSolver`, the option stays on when DAQP is not found, and the
+  property `HQPBlock_BACKENDS` of the target `SMS++::HQPBlock` (since
+  SMS++ 0.9.0) is `DAQP` if `HQPDAQPSolver` is built and empty
+  otherwise;
 - `MCFSolver` wraps the algorithms of the
   [MCFClass](https://github.com/frangio68/Min-Cost-Flow-Class)
   library, and `MCFLemonSolver` those of
