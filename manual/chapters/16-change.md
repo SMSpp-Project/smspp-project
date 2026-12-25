@@ -1789,13 +1789,18 @@ after `intPumpIter` iterations. The costs are written in the engine only,
 with no `Modification` (`MILPSolver::write_obj_coefs()`, which
 `GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`
 have), and the solves of the pump have no cutoff; afterwards the costs and
-the `State` of the engine are given back and the relaxation is solved again,
-warm, so that the bound, the solution, the duals and the `State` of the node
-are those of the relaxation. The pump runs at the root, or with
-`intPumpFreq` $k > 0$ at the nodes whose depth is a multiple of $k$; the
-depth is carried by the `MILPRelaxationChange`s of `branch()` and by the undo
-`Change`s that `apply()` gives of them. Another engine, and an `Objective`
-that is not linear, take 2 as 1, which the log says once.
+the `State` of the engine are given back (`MILPSolver::give_back_obj_coefs()`)
+and the relaxation is solved again, warm, so that the bound, the solution,
+the duals and the `State` of the node are those of the relaxation. A
+`Modification` that comes during the pump, say a change of the costs of the
+`Block`, waits in the queue and is applied by that last solve to the costs of
+the `Block`, not to those of the pump; the solves of the pump check only the
+primal residual of `dblKKTTol`, and the pump does not start if a
+`Modification` has come since the solve of the node. The pump runs at the
+root, or with `intPumpFreq` $k > 0$ at the nodes whose depth is a multiple
+of $k$; the depth is carried by the `MILPRelaxationChange`s of `branch()` and
+by the undo `Change`s that `apply()` gives of them. Another engine, and an
+`Objective` that is not linear, take 2 as 1, which the log says once.
 
 ### `SATSolver`
 

@@ -1142,7 +1142,13 @@ The costs of the columns may be written in the engine only as well, with no
 `Modification`, by `write_obj_coefs()` (since SMS++ 0.9.0), which
 `GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver` do
 in place (`can_write_obj_coefs()`); the costs of the `Block` come back by
-writing them in the same way.
+`give_back_obj_coefs()`. In between, `compute()` leaves the `Modification`s
+in the queue, since one that gives a difference (a `C05FunctionModLin` of the
+`Objective`, which every engine adds to its coefficients) would be added to
+costs that are not those of the `Block`; the first `compute()` after
+`give_back_obj_coefs()` applies them to the costs of the `Block`. Meanwhile
+`compute()` does no separation either, and its check of `dblKKTTol` is that
+of the primal residual only, the duals being those of other costs.
 Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
 nodes of `BranchAndXSolver`, which all the engines have from their common
 base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)), whose
