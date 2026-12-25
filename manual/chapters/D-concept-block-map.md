@@ -996,7 +996,10 @@ initialization, 0 by default (since SMS++ 0.9.0; before, the default
 was 1, and a reset to the defaults threw), which is also the only value
 that `RelaxIV` accepts unless it has been compiled with it, and
 `MCFSolver<MCFCplex>` has `kQPMethod`, the algorithm of CPLEX for
-a quadratic problem (from 0, automatic, to 4, barrier; 1 by default). A
+a quadratic problem (from 0, automatic, to 4, barrier; 1 by default),
+and passes `intMaxThread` to CPLEX as `Threads`, whose default 0 it
+takes, as `CPXMILPSolver` does (since SMS++ 0.9.0; before, it ignored
+it). A
 deleted arc, to which `MCFBlock` gives a NaN cost, is loaded in the
 `:MCFClass` with cost 0 and then deleted (since SMS++ 0.9.0; before, the NaN
 cost was passed on, and the network simplex of CPLEX did not end on it).
