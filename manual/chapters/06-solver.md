@@ -865,6 +865,11 @@ cannot be created it runs MOSEK on one thread and then gives `NUM_THREADS`
 back (since SMS++ 0.9.0). The check that both `HiGHSMILPSolver` and
 `MOSEKMILPSolver` make is the protected `MILPSolver::can_create_threads()`,
 which creates the threads and keeps them alive together, as in a pool.
+PETSc is not thread-safe: hence `PERMONMILPSolver` initializes it once in
+the process, and the calls to PETSc of all the `PERMONMILPSolver`
+(the initialization, the solve and the destruction of the objects of
+PETSc) are serialized by one lock, so that two of them whose `compute()`
+runs at the same time solve one after the other (since SMS++ 0.9.0).
 With all five engines, `dblUpCutOff` and `dblLwCutOff` stop a
 mixed-integer solve from a callback of the engine (an event handler, for
 SCIP) as soon as the bound or the incumbent of the search reaches them. On a Linear Program, instead,
