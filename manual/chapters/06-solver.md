@@ -674,15 +674,24 @@ adding and removing dynamic columns does not load the problem again (a
 column entering the quadratic part takes a free position of the cone of
 $\tau$, or makes the cone one row larger, and a removed one leaves its
 position free), and `CPXMILPSolver` keeps there the auxiliary column of
-each quadratic row. A dynamic quadratic row is added and removed by
-`CPXMILPSolver` without loading the problem again: its auxiliary column
-is a reserved one left free by a removed row, or a fake dynamic one, and
-when the last quadratic row is gone the problem is again an LP (or a QP, or
-their mixed-integer versions), as the load would make it; the other
-back-ends load the problem again whenever a dynamic row or column comes or
-goes in a problem with quadratic rows. A quadratic row that CPLEX refuses
-(e.g., a nonconvex one) makes the load or the `Modification` throw
-`std::invalid_argument`.
+each quadratic row. A dynamic quadratic row, and a dynamic row or column
+of a problem with quadratic rows, is added and removed without loading the problem again by
+every back-end that takes quadratic rows (`CPXMILPSolver`,
+`GRBMILPSolver`, `MOSEKMILPSolver` and `SCIPMILPSolver`, those for which
+`takes_quad_rows()` is `true`; since SMS++ 0.9.0, before which all but
+`CPXMILPSolver` loaded the problem again): in `CPXMILPSolver` the
+auxiliary column of the row is a reserved one left free by a removed row,
+or a fake dynamic one, `GRBMILPSolver` gives each quadratic row to Gurobi
+as one quadratic constraint with its linear part (a ranged one as two, one
+per side, whose dual is the sum of theirs), and when the last quadratic
+row is gone the problem is again an LP (or a QP, or their mixed-integer
+versions), as the load would make it. A back-end that does not take
+quadratic rows refuses one added by a `Modification` as its load would,
+and so does `MOSEKMILPSolver` with a quadratic row added while there are
+cones, or a ranged one. A refused row (also one that the solver refuses,
+e.g., a nonconvex one) makes the load or the `Modification` throw
+`std::invalid_argument`, and every later `compute()` refuses the problem
+until the row is removed.
 
 HiGHS solves a continuous QP adding to every diagonal entry of the Hessian
 its parameter `qp_regularization_value` (by default $10^{-7}$), so that the
