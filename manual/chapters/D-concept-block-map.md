@@ -439,8 +439,12 @@ override (since SMS++ 0.9.0). The parameters of `:Solver` are flags of FlatZinc
 int parameter `intFZFreeSearch` of value 1 is `-f`, `intMaxSol` is `-n`
 for a problem without an objective, and `-i` and `-s` are passed;
 the driver is given only the flags that its solver declares in the
-`stdFlags` that it lists with `--solvers-json`, and the time limit
-`dblMaxTime` as its `--time-limit`; a FlatZinc solver called directly,
+`stdFlags` that it lists with `--solvers-json` (`-i` also to a solver
+that declares only `-a`), and the time limit `dblMaxTime` as its
+`--time-limit`, or, for a solver that it runs as a process, as the `-t`
+of that solver by `--fzn-flags` if it declares `-t`, since the driver
+stops such a solver at its own limit by a Ctrl-C to the whole console on
+Windows, which would stop the caller too; a FlatZinc solver called directly,
 whose flags are not known, gets only those that a parameter asks for, the
 time limit as `-t`, and neither `-i` nor `-s`. The backend thus stops by
 itself and

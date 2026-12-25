@@ -576,11 +576,16 @@ conda install -c conda-forge smspp-project
 ## Homebrew
 
 The [tap of the project](https://github.com/SMSpp-Project/homebrew-smspp)
-gives the whole framework in one keg, on macOS and on Linux:
+gives the whole framework in one keg, on macOS and on Linux, with abLEMON
+from its own tap; Homebrew loads the formulae of a tap other than its own
+only once the tap is trusted:
 
 <!-- check: homebrew -->
 ```sh
+brew tap dmeoli/ablemon
+brew trust dmeoli/ablemon
 brew tap SMSpp-Project/smspp
+brew trust SMSpp-Project/smspp
 brew install smspp
 ```
 
