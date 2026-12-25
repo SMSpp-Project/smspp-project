@@ -162,19 +162,23 @@ functionality is not needed:
 For a first installation, the project provides two scripts that install
 the dependencies in default locations and then build and install SMS++:
 [`INSTALL.sh`](https://gitlab.com/smspp/smspp-project/-/blob/develop/INSTALL.sh)
-on Debian, Ubuntu and their derivatives and on macOS, and `INSTALL.ps1` on
-Windows. Each installs only the programs and the libraries of the
-*toolchain* chosen, i.e., the compilers, the generator of CMake and the
-package manager of the libraries (a record of `toolchains.tsv` of the
-umbrella), or, with `--method=package`, the binary package of SMS++ of the
-channel of that toolchain. Since SMS++ 0.9.0 the two scripts have the same
-options, one to one, install the Build Tools of the latest Visual Studio
-when Windows has none, write no version of what they download, which is
-taken at run time within the caps of `deps.tsv`, and leave a dependency
-that only one module needs (the back-ends of `MILPSolver`, the solvers of
-`SATBlock`, the MiniZinc bundle of `CSPBlock`, Fast Downward of
-`PlanningBlock`, and so on) to an installer in the `tools/` of that
-module, which they call.
+on Debian, Ubuntu and their derivatives, on macOS and in a shell of MSYS2,
+and `INSTALL.ps1` on Windows (which hands over to `INSTALL.sh` in MSYS2,
+and prints its command for WSL). Each installs only the programs and the
+libraries of the *toolchain* chosen, i.e., the compilers, the generator of
+CMake and the package manager of the libraries (a record of
+`toolchains.tsv` of the umbrella), or, with `--method=package`, the binary
+package of SMS++ of the channel of that toolchain. Since SMS++ 0.9.0 the
+two scripts have the same options, one to one, the same sections and
+helpers, and read the same tables, which `./installers check` compares in
+the CI (what only one of them has, such as the Visual Studio and MS-MPI of
+Windows, sits in helpers of its own, listed there with the reason), install
+the Build Tools of the latest Visual Studio when Windows has none, write no
+version of what they download, which is taken at run time within the caps
+of `deps.tsv`, and leave a dependency that only one module needs (the
+back-ends of `MILPSolver`, the solvers of `SATBlock`, the MiniZinc bundle
+of `CSPBlock`, Fast Downward of `PlanningBlock`, and so on) to an installer
+in the `tools/` of that module, which they call.
 
 SMS++ is also distributed in binary form, by the PPA
 `ppa:smspp-project/smspp` (one package per module and per tool), by
@@ -269,16 +273,18 @@ and we describe two of them here.
   in place of the `#include` of the headers, although a file that registers
   a class in a factory still includes `SMSFactory.h`, since a module exports
   no macro.
-  Unless it is given, the option is on wherever the generator and the compiler
-  build a small module and a unit that imports it, as tried at configuration
-  time, and off elsewhere. This is typically the case of Ninja with Clang 16
-  or later, but not of GCC, up to version 15 at least. MSVC 19.34 or later
-  passes the check too, hence the option is on by default with it since
-  SMS++ 0.9.0 (only with Clang in version 0.8.0), but MSVC then stops with
-  an internal error (C1001) on the interfaces of the modules of SMS++, so
-  that `INSTALL.ps1` configures with `-DSMSpp_BUILD_MODULE=OFF`, and so has
-  to whoever configures with MSVC by hand. Where the modules cannot be
-  built, the build goes on with the headers. With the modules on, the
+  Unless it is given, the option is on wherever the generator and the
+  compiler build a small module and a unit that imports it, as tried at
+  configuration time, and off elsewhere. This is typically the case of Ninja
+  with Clang 16 or later and its `clang-scan-deps` (the toolchains `clang`
+  and `clang64` of `INSTALL.sh`, since SMS++ 0.9.0), but not of GCC, up to
+  version 15 at least. MSVC 19.34 or later passes the check too, hence the
+  option is on by default with it since SMS++ 0.9.0 (only with Clang in
+  version 0.8.0), but MSVC then stops with an internal error (C1001) on the
+  interfaces of the modules of SMS++, so that `INSTALL.ps1` configures with
+  `-DSMSpp_BUILD_MODULE=OFF`, and so has to whoever configures with MSVC by
+  hand. Where the modules cannot be built, the build goes on with the
+  headers. With the modules on, the
   option `SMSpp_TESTS_IMPORT` of the tests (since SMS++ 0.9.0, off by
   default) builds the testers whose sources
   provide for it importing the modules in place of the headers, and the

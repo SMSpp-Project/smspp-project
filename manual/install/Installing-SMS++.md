@@ -297,8 +297,13 @@ libraries of the one chosen:
 | Toolchain | System | Compilers | Libraries | `--method=package` |
 |-----------|--------|-----------|-----------|--------------------|
 | `gcc` | Debian, Ubuntu | `gcc`, `g++` | apt | the PPA of the project (Ubuntu) |
+| `clang` | Debian, Ubuntu | `clang`, `clang++` on the libstdc++ of GCC, by Ninja | apt | the PPA of the project (Ubuntu) |
 | `appleclang` | macOS | the Clang of Xcode | Homebrew | the tap of the project |
 | `msvc` | Windows | MSVC of Visual Studio 2022 or later | vcpkg, Chocolatey | none |
+| `clang-cl` | Windows | the Clang of that Visual Studio (`-T ClangCL`), which `INSTALL.ps1` adds to it | vcpkg, Chocolatey | none |
+| `ucrt64` | Windows, MSYS2 | the GCC of UCRT64, by Ninja | pacman of MSYS2 | none |
+| `clang64` | Windows, MSYS2 | the Clang of CLANG64 (libc++), by Ninja | pacman of MSYS2 | none |
+| `wsl` | Windows, WSL | those of Linux, in WSL: `INSTALL.ps1` prints the command to run there | apt | the PPA of the project (Ubuntu) |
 
 The toolchain is the one of `--toolchain=<toolchain>` (`-toolchain
 <toolchain>`), else the one of `SMSPP_TOOLCHAIN` in the environment, else,
@@ -309,7 +314,12 @@ and how each package manager gives each dependency (its packages, the
 installer of the module that installs it, or none, and then the modules that
 are turned off) is a record of
 [`packages.tsv`](https://gitlab.com/smspp/smspp-project/-/blob/develop/packages.tsv),
-which both scripts read.
+which both scripts read. With `clang`, SMS++ and the dependencies that the
+installers of the modules build are built by Ninja, and the C++20 modules of
+SMS++ are built wherever the check of the core
+(`SMS++/cmake/CheckModule.cmake`) says they can be, i.e., with Clang 16 or later
+and its `clang-scan-deps`, which the toolchain installs (package
+`clang-tools`) with the OpenMP of LLVM (`libomp-dev`).
 
 `--method=build` (the default) builds the dependencies and SMS++, as the rest
 of this page says; `--method=package` installs the binary package of SMS++
@@ -675,12 +685,26 @@ pacman -S make git mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf} \
     mingw-w64-ucrt-x86_64-{boost,eigen3,netcdf,netcdf-cxx,highs}
 ```
 
-(`clang` and the prefix `mingw-w64-clang-x86_64-` in CLANG64), then build
-with CMake and Ninja or with the makefiles, in the latter case setting
-each `<lib>_ROOT` of `extlib/makefile-paths` to the output of
-`cygpath -m "$MINGW_PREFIX"`.
-SDDPBlock and MCFLemonSolver are left out, since StOpt and LEMON have no
-package in MSYS2.
+(`clang`, `clang-tools-extra`, `llvm-openmp` and the prefix
+`mingw-w64-clang-x86_64-` in CLANG64), then build with CMake and Ninja or
+with the makefiles, which take the paths of
+`extlib/makefile-default-paths-mingw` (the prefix of the environment for
+the packages of MSYS2, `/opt` of MSYS2 for the rest, both in the form
+`C:/msys64/...`). `INSTALL.ps1 -toolchain ucrt64` (or `clang64`) does all
+this: it installs MSYS2 in `C:\msys64` if it is not there, brings its
+packages up to date and runs `INSTALL.sh` in a shell of the environment,
+with the same options; `INSTALL.sh` also runs by itself in such a shell,
+where its toolchain is that of the shell. Besides the packages above,
+the installers of the modules build the open-source QP solvers, Clarabel
+(by the `rust` of MSYS2), abLEMON and RECORD under `/opt`, and install
+the builds of Windows of Gurobi, MOSEK, SCIP and the MiniZinc bundle by
+their installers in PowerShell. CPLEX, Torch, PIPS-IPM++, HPIPM, PERMON,
+StOpt, Fast Downward, CaDiCaL, MiniSat, LIBSVM and LIBLINEAR are not
+installed in MSYS2, so that SDDPBlock is left out and the Solvers that
+wrap the others are not built. Clone with the ends of line of Unix (by
+the `git` of MSYS2, or with `git config --global core.autocrlf false`),
+as the streams of MinGW miscount the positions in the configuration
+files with those of Windows.
 
 ## xmake
 
