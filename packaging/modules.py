@@ -89,7 +89,7 @@ MODULES = [
 #  needs, description); the package is smspp-<acronym>, the commands are
 #  smspp_<tool directory>
 TOOLS = [
-    ("ucblock", ["ucblock_solver"], ["ucblock", "lds", "bundle"],
+    ("ucblock", ["ucblock_solver"], ["ucblock", "milp"],
      "Unit Commitment solver"),
     ("tssb", ["tssb_solver"], ["ucblock", "tssb", "milp"],
      "two-stage stochastic solver"),
@@ -108,7 +108,7 @@ TOOLS = [
      "binary knapsack solver"),
     ("cflb", ["cflblock_solver"], ["cflb", "milp"],
      "capacitated facility location solver"),
-    ("mmcf", ["mmcfblock_solver"], ["mmcf", "lds", "bundle"],
+    ("mmcf", ["mmcfblock_solver"], ["mmcf", "milp"],
      "multicommodity min-cost flow solver"),
     ("sfdcr", ["sfdcrblock_solver"], ["sfdcr", "milp"],
      "delay-constrained routing solver"),
@@ -119,6 +119,13 @@ TOOLS = [
     ("tools", ["block_solver", "chgcfg"], ["core"],
      "generic solver and configuration editor"),
 ]
+
+# the modules that a tool links only when the build has them: its package
+# needs those of the channel, and the tool is there without the others
+TOOL_LINKS = {
+    "ucblock": ["lds", "bundle"],
+    "mmcf": ["lds", "bundle"],
+}
 
 # the name by which the CMake of the modules finds an optional external, so
 # that a recipe can turn off the search of one its channel does not carry

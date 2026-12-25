@@ -293,7 +293,8 @@ be proposed first, by themselves.
 
 `init.sh --umbrella` of the ModuleTemplate adds the row of a new module to
 `MODULES` in `modules.py` and runs `gen_recipes.py`; a new tool is one row of
-`TOOLS`, written by hand. The external dependencies of the module are also
+`TOOLS`, written by hand, with in `TOOL_LINKS` the modules that it links only
+when the build has them. The external dependencies of the module are also
 left to the hand. An external is named in `modules.py` by an abstract name
 (e.g., `highs` or `stopt`), which goes into the required or the optional
 list of the row; a new one is mapped to its package in each channel, i.e.,

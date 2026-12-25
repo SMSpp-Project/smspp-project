@@ -709,6 +709,9 @@ packaging:tarball:
            head -n 1)
     - EX=$(find "$P"/ -path '*ucblock_solver/examples/Bus_Test.nc4' |
            head -n 1)
+    - test -n "$UC" || { echo "no smspp_ucblock_solver in $P" >&2; exit 1; }
+    - test -n "$EX" || { echo "no Bus_Test.nc4 of ucblock_solver in $P" >&2;
+                         exit 1; }
     - '"$UC" "$EX" | tee uc.log'
     # the bound is compared as a number, whatever the digits printed
     - awk '/^Upper bound = / { ub = $4 }

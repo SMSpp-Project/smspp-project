@@ -531,6 +531,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the package `smspp-ucblock`, and `smspp-mmcf`, is written also when the
+  modules of the recipe have neither `LagrangianDualSolver` nor
+  `BundleSolver`, which its tool links only when the build has them
+  (`TOOL_LINKS` of `packaging/modules.py`), so that the PKGBUILD of the
+  job `packaging:aur` installs `smspp_ucblock_solver` again; the check of
+  the packaging jobs stops with a message when the tool or its example is
+  not in the installation
+
 - `ci/docs-versions` is a POSIX `sh` script, as the image `alpine` of the
   job `pages` has no `bash`, with which the job stopped at its last line
 
