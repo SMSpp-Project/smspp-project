@@ -878,6 +878,12 @@ the process, and the calls to PETSc of all the `PERMONMILPSolver`
 (the initialization, the solve and the destruction of the objects of
 PETSc) are serialized by one lock, so that two of them whose `compute()`
 runs at the same time solve one after the other (since SMS++ 0.9.0).
+With the defaults of `Method` and `Threads`, Gurobi usually solves a Linear
+Program by its concurrent method, which is not deterministic: when the
+optimum is not unique, the optimal solution that `GRBMILPSolver` returns
+(hence, say, the subgradient of a Lagrangian dual) may change from run to
+run with the load of the machine, while `intMaxThread` $= 1$ or `Method`
+$= 4$ (the deterministic concurrent method) makes it reproducible.
 With all five engines, `dblUpCutOff` and `dblLwCutOff` stop a
 mixed-integer solve from a callback of the engine (an event handler, for
 SCIP) as soon as the bound or the incumbent of the search reaches them. On a Linear Program, instead,
