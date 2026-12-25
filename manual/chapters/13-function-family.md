@@ -535,9 +535,15 @@ following concrete leaf classes.
   `C05Function`s, its members, which it neither owns nor changes, and which
   must be all convex or all concave. Its active `Variable`s are the union of
   theirs, its value, global bounds and Lipschitz constant are the sums of
-  theirs, and a linearization of the group is the sum of linearizations stored
-  under the same name in the global pools of the members (a member at its
-  global bound taking part with the horizontal linearization at that bound).
+  theirs, and a linearization of the group is the sum of linearizations of
+  the members, its entries, which the group stores in their global pools (a
+  member at its global bound taking part with the horizontal linearization
+  at that bound). Those pools are shared with the other `:Solver`s of the
+  `Block` of the members and with other groups on them, and the group keeps
+  to its own entries: the entry of a member has the name of the
+  linearization of the group if the member has nothing there, and the first
+  name the member has nothing at otherwise, a `Modification` of a member
+  concerning the group only through its entries (since SMS++ 0.9.0).
   It is, by default, the `Observer` of its members, whence what happens to
   them is seen as happening to the sum, while the `Observer` that each member
   had keeps receiving its `Modification`s, passed on by the sum; the members
