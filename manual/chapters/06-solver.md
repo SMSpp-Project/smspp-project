@@ -980,7 +980,10 @@ problem, a nonzero `intCutSepPar` has the back-ends that support it
 `generate_dynamic_constraints()` of the `Block` from a callback of the
 branch-and-bound, at the points of the search selected by the bits of its
 value (as each header specifies). These `Constraint`s are then given to the
-engine as user cuts or lazy constraints. `HiGHSMILPSolver` uses its callback only to check
+engine as user cuts or lazy constraints. An exception of the separation does
+not cross the code of the engine, in which it is thrown: the back-end keeps
+the first one, stops the engine, and `compute()` throws it once the engine
+has returned (since SMS++ 0.9.0). `HiGHSMILPSolver` uses its callback only to check
 the cutoffs: it throws `std::runtime_error` when user cuts are asked for,
 and the lazy constraints it separates are not passed to the engine, whose
 public interface cannot take them from a callback. `MOSEKMILPSolver`, whose
