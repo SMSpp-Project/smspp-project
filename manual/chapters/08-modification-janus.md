@@ -52,7 +52,10 @@ drops its pointer.
 Two methods are involved: `Block::add_Modification( sp_Mod , ChnlName )`,
 which routes a new `Modification` to whoever is listening, and
 `Solver::add_Modification( sp_Mod & )`, which appends it to the list of the
-`:Solver`. The former is called by the `:Block`, or by one of its `Variable`s,
+`:Solver` under a short active lock on the list, taken by a `FlagLock` so
+that it is given back also when the append throws (since SMS++ 0.9.0); an
+override that touches the list takes it the same way. The former is called
+by the `:Block`, or by one of its `Variable`s,
 `Constraint`s and `Function`s (which hold a pointer to the object that
 observes them, ultimately the `Block`), while the latter is called by the
 `Block` on behalf of the `:Solver`.

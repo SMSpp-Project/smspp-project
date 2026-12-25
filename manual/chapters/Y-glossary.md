@@ -50,6 +50,12 @@ adds the `ComputeConfig`s of its `Constraint`s (C) and of its
 (R), so that the configuration recurses down the tree
 ([Chapter 11](11-configuration.md#ch-11)).
 
+**BlockLock.** A scoped lock of a `Block`, taken on behalf of an owner
+unless the owner already owns the `Block`, and given back exactly once,
+by `unlock()` or by the destructor, hence also when an exception leaves
+its scope (since SMS++ 0.9.0;
+[§17.1](17-parallel.md#sec-17-1)).
+
 **BlockSolverConfig.** A `Configuration` that gives which `Solver`s are
 attached to a `Block` and with which parameters (Chapters
 [6](06-solver.md#ch-6), [11](11-configuration.md#ch-11)).
@@ -201,6 +207,11 @@ per factory serves all the libraries of a program, and a `:Block` or a
 `:Solver` that no linked library registers may be supplied by a
 *plugin* ([Chapter 18](18-factories-netcdf.md#ch-18)). Distinct from
 the *methods factory* (below).
+
+**FlagLock.** A scoped active lock on a `std::atomic_flag`, such as the one
+that guards the list of the `Modification`s of a `Solver`, cleared also
+when an exception leaves its scope (since SMS++ 0.9.0;
+[§8.1](08-modification-janus.md#sec-8-1)).
 
 **Frank-Wolfe gap.** The decrease of the linearized objective from the
 iterate to the point returned by the linear minimization oracles, an
