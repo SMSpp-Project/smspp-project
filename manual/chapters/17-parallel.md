@@ -142,7 +142,10 @@ unchanged; it marks the back of the queue with `mod_back()`, and then takes
 those after the mark with `mods_after()`, in one step under the lock, all of
 them if the mark is no longer in the queue (since SMS++ 0.9.0). The list of a
 `FakeSolver` is taken in the same way, by the `FlagLock` that
-`scoped_lock_Modification_list()` returns. Finally, the prefixes of the names
+`scoped_lock_Modification_list()` returns (the pair
+`lock_Modification_list()` / `unlock_Modification_list()`, which takes the
+same `FlagLock` but has to give it back by hand on every way out, is
+deprecated). Finally, the prefixes of the names
 of the files that `Block`, `Configuration`, `Solution` and `State` read and
 write (`set_filename_prefix()`) may be set by a thread while others read them:
 each value set is kept, so that the reference returned by
