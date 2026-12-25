@@ -1063,7 +1063,11 @@ At lines 12-13, the optimality conditions are checked when `dblKKTTol` is positi
 default, save for `PERMONMILPSolver`, where it is $10^{-6}$; besides, some
 back-ends check by themselves the solutions that their engine may have got
 wrong). The solution is then written in the `Block`, and three residuals are
-measured on it. Let $\pi = -y$ be the multipliers of the rows, $y$ being the
+measured on it. Hence, `compute()` keeps the `Block` `lock()`-ed for the
+whole solve whenever the check may happen, i.e., with `dblKKTTol` positive,
+with `intSafeBound`, or with a back-end that may check by itself (say,
+`HiGHSMILPSolver` on a continuous QP), and otherwise only `read_lock()`s it
+while it loads the changes (since SMS++ 0.9.0). Let $\pi = -y$ be the multipliers of the rows, $y$ being the
 dual values that their `get_dual()` gives, and $z = \nabla f(x) - A^\top
 \pi$ those of the bounds. The primal residual is the largest violation of a
 row, of a bound or (in a mixed-integer problem) of the integrality, each
