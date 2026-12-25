@@ -1058,7 +1058,9 @@ jobs:
             Set-Content -NoNewline "${{ github.workspace }}/wsl-options"
       # the umbrella of this commit where INSTALL.sh looks for it, i.e., in
       # smspp-project under the root of the installation, as on Linux, so
-      # that SMS++ is built once and the tests are added to that build
+      # that SMS++ is built once and the tests are added to that build; 2
+      # jobs, as WSL shares the memory of the runner with Windows, and with
+      # 4 the compiler was killed on the heaviest sources
       - name: the submodules, and INSTALL.sh in WSL with those options
         shell: wsl-bash {0}
         run: |
@@ -1069,7 +1071,7 @@ jobs:
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
           sudo -E bash INSTALL.sh $(cat "$src/wsl-options") \
-                       --install-root="$HOME/root"
+                       --install-root="$HOME/root" --jobs=2
       - name: the tests by CMake, and the unit tests
         id: unit
         shell: wsl-bash {0}
@@ -1077,7 +1079,7 @@ jobs:
           cd ~/root/smspp-project
           sudo chown -R "$(id -u):$(id -g)" . "$HOME/root"
           cmake -S . -B build -DBUILD_tests=ON
-          cmake --build build --parallel 4
+          cmake --build build --parallel 2
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
       - name: the tests of MILPSolver
         if: ${{ !cancelled() }}
