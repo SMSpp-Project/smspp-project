@@ -644,7 +644,12 @@ heuristic of a state is the bound of an inner `:Solver` (the
 `BlockSolverConfig` of the file `str_PSS_BSCfg`) of a copy of the
 `PlanningBlock` with that state as its initial state, reoptimized from one
 state to the next, so that the same relaxations that bound the prefixes of
-`PlanningRelaxationSolver` guide the search. A state whose relaxation has
+`PlanningRelaxationSolver` guide the search. The copy is made with the
+`PlanningBlock` `read_lock()`-ed with the identity of the
+`PlanningSearchSolver`, unless it owns it already (since SMS++ 0.9.0; before,
+with no lock), and `compute()` throws `std::runtime_error` if it cannot; it
+has no weights, since those of the sub-`Block`s, which the `PlanningBlock`
+never gives, are not in the task that the search solves. A state whose relaxation has
 no solution is a dead end, and one where the inner `:Solver` returns
 `kLowPrecision` (e.g., a bundle method short of its accuracy) takes its
 lower bound, which is still a bound. The parameter `intPSSHeur` selects
