@@ -643,6 +643,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does: before, the next key of the map that held the override was read as
   the extra slot, and the file was left as it was
 
+- `INSTALL.sh` on macOS with sudo makes `/Library/smspp-project` by sudo
+  and gives it to the user, who clones SMS++ there, as `/Library` is
+  written by root only, where the clone failed; the job `macos` of
+  `platforms.yml` checks the helper on a directory of `/Library`
+
 - `INSTALL.sh --method=package` on macOS trusts the taps of Homebrew of
   SMS++ and of abLEMON before `brew install`, since Homebrew loads no
   formula of a tap that is not trusted; `guide-packages` of `platforms.yml`

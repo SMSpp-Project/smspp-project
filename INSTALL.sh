@@ -957,6 +957,18 @@ choose_root() {
   SMSPP_ROOT="${INSTALL_ROOT}/smspp-project"
 }
 
+# The directory $1 made, if it is not there, and left writable by the user
+# that runs the script: where the user cannot write its parent (e.g.,
+# /Library on macOS, where the script runs as the user and AS_ROOT is sudo),
+# it is made by AS_ROOT and given to the user, so that the clone and the
+# build in it need no sudo
+user_dir() {
+  [ -d "$1" ] || mkdir -p "$1" 2> /dev/null || $AS_ROOT mkdir -p "$1"
+  if [ ! -w "$1" ]; then
+    $AS_ROOT chown "$(id -u):$(id -g)" "$1"
+  fi
+}
+
 # The parallel jobs of the builds, MAX_JOBS, if --jobs and MAX_JOBS in the
 # environment do not say: each compiler process may take up to about 1.5 GB
 # on the heaviest SMS++ sources, so the jobs are the processors, bounded by
@@ -1272,6 +1284,7 @@ fetch_smspp() {
   else
     echo "Repository not found locally. Cloning SMSpp..."
     smspp_cloned=1
+    user_dir "$SMSPP_ROOT"
     # the submodules are fetched below, the private experiments left out
     git clone --branch develop https://gitlab.com/smspp/smspp-project.git \
         "$SMSPP_ROOT"
@@ -1722,7 +1735,8 @@ if [ "$method" = package ]; then
   echo "Installation completed successfully."
   exit 0
 fi
-mkdir -p "$INSTALL_ROOT"
+[ -d "$INSTALL_ROOT" ] || mkdir -p "$INSTALL_ROOT" 2> /dev/null ||
+  $AS_ROOT mkdir -p "$INSTALL_ROOT"
 bootstrap_toolchain
 install_packages
 install_cplex
