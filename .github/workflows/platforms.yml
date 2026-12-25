@@ -1100,7 +1100,7 @@ jobs:
       - name: the makefiles of every module
         if: ${{ !cancelled() }}
         shell: wsl-bash {0}
-        run: cd ~/root/smspp-project && bash ci/makefiles CC=g++
+        run: cd ~/root/smspp-project && MAX_JOBS=2 bash ci/makefiles CC=g++
       - if: always()
         uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
         with:

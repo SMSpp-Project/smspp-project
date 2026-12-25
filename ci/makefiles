@@ -18,6 +18,7 @@
 # them. What needs a solver that is not there is left out by the makefile     #
 # itself; the two experiments left out here need sources from elsewhere [see  #
 # their README.md]. With $MODULES_ONLY not empty only the modules are built.  #
+# make runs $MAX_JOBS jobs, by default as many as INSTALL.sh would choose.    #
 #                                                                             #
 #                              Antonio Frangioni                              #
 #                         Dipartimento di Informatica                         #
@@ -26,7 +27,18 @@
 
 set -e
 
-jobs=$( (nproc || sysctl -n hw.ncpu) 2> /dev/null || echo 2 )
+# the jobs of make: $MAX_JOBS, else the processors bounded by the available
+# memory, 1.5 GB a job, as INSTALL.sh does for CMake [see choose_jobs]
+jobs=${MAX_JOBS:-$( (nproc || sysctl -n hw.ncpu) 2> /dev/null || echo 2 )}
+if [ -z "${MAX_JOBS:-}" ]; then
+  mem=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo \
+        2> /dev/null || true)
+  [ -n "$mem" ] || mem=$(( $(sysctl -n hw.memsize 2> /dev/null || echo 0) /
+                           1048576 ))
+  if [ "$mem" -gt 0 ] && [ $(( mem / 1536 )) -lt "$jobs" ]; then
+    jobs=$(( mem / 1536 > 0 ? mem / 1536 : 1 ))
+  fi
+fi
 
 # a submodule that is not checked out (a private one, for whom has no access
 # to it) is skipped, and so is every makefile that uses it
