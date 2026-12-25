@@ -293,7 +293,18 @@ not know it, it ignores it when the `ComputeConfig` is relaxed, while
 `compute()` throws when it is not, as `set_ComputeConfig()` does when there
 is an inner `:Solver` (since SMS++ 0.9.0; before, it was
 dropped with no message, e.g., the names that `BundleSolver` gives to each
-component with `vstr_C05_SPAR_Names` and `vstr_C05_EI_SPAR_Names`). With
+component with `vstr_C05_SPAR_Names` and `vstr_C05_EI_SPAR_Names`). One
+given by index before that first `compute()` is kept by index, and the
+inner `:Solver` that the `BlockSolverConfig` installs gives it its name,
+the `:Solver` that $(B)$ already has being asked neither for names nor for
+indices meanwhile (since SMS++ 0.9.0; before, it gave the name, which may
+be that of another parameter). In the same way,
+`set_inner_log()` gives a log stream
+([§6.8](06-solver.md#sec-6-8)) to the inner `:Solver`, now if there is one
+and no such `BlockSolverConfig` is waiting, and to each new one at the
+first `compute()` that uses it, so that a caller can give the log to the
+`:Solver` of $(B)$ that do not exist yet, as `LagrangianDualSolver` does
+with its own log (since SMS++ 0.9.0). With
 `intNoSol` 1 the solutions of $(B)$ are neither stored nor used, which is
 meant for a `Block` that cannot produce them. However, since then no
 linearization can be updated, almost any change of $(B)$ issues a
