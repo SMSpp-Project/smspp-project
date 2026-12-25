@@ -174,6 +174,28 @@ pruned column is not one of the full table, and therefore no slice is stored:
 a solve after one with `intBoundPrune` restarts from the first item, whatever
 the value of `dblReopt`.
 
+The core enumeration of `CoreDPBinaryKnapsackSolver` has three further
+options (since SMS++ 0.9.0), all of them off by default, in which case the
+run is the one described above. With `intMaxSol` larger than 1, the solver
+keeps a pool of solutions, which `new_var_solution()` moves through: in the
+pure 0-1 case it is filled with the packings that the solve meets (each
+incumbent replaced, the solution of the small core, the previous solution
+repaired), the first being optimal and the others feasible, distinct and of
+non-increasing value, and the solutions of the last pool that are still
+feasible after a change of the data are priced again and offered to the next
+solve. With `intUseCutOff`, bit 0 floors the incumbent at the cutoff on the
+side of the bounds and returns `kCutOff` if no solution beats it, while bit 1
+stops the enumeration as soon as the incumbent reaches the cutoff on the side
+of the solutions. Finally, `dblDomEps` and `dblDomAcc`, with the names and
+the meaning that they have in the dynamic programs of `UCBlock`, give an error
+that the solve may make, spent either in widening the cuts of the enumeration
+or (with `intEpsDomination`) half of it in an eps-dominance of the merge;
+`get_ub()` - `get_lb()` then reports the error actually made, which may be
+much smaller than the one allowed. Inside a `LagrangianDualSolver` these are
+the cutoffs, the accuracy and the several solutions that the bundle asks for
+(cf. `set_value_estimate()` and `intTrgtMng` in
+[Chapter 19](19-nondifferentiable.md#ch-19)).
+
 ## Walk-through
 
 - `load( 4 , 5.0 , W , P )` sets the physical data of the knapsack,
