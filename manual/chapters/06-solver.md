@@ -675,8 +675,9 @@ column entering the quadratic part takes a free position of the cone of
 $\tau$, or makes the cone one row larger, and a removed one leaves its
 position free), and `CPXMILPSolver` keeps there the auxiliary column of
 each quadratic row. A dynamic quadratic row, and a dynamic row or column
-of a problem with quadratic rows, is added and removed without loading the problem again by
-every back-end that takes quadratic rows (`CPXMILPSolver`,
+of a problem with quadratic rows, is added and removed without loading
+the problem again by every back-end that takes quadratic rows
+(`CPXMILPSolver`,
 `GRBMILPSolver`, `MOSEKMILPSolver` and `SCIPMILPSolver`, those for which
 `takes_quad_rows()` is `true`; since SMS++ 0.9.0, before which all but
 `CPXMILPSolver` loaded the problem again): in `CPXMILPSolver` the
