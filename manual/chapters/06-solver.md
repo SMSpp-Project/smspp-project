@@ -856,10 +856,15 @@ on one thread and then gives `threads` back, and a back-end whose solve
 throws `std::system_error` makes `compute()` return `kError`, with the
 reason on `std::cerr` (both since
 SMS++ 0.9.0; before, the exception left `compute()` with the Solver and the
-Block locked). A thread that a back-end cannot create from a thread of its
-own is beyond reach: when a worker of the TBB, on which the interior point
-method of MOSEK runs, cannot create another worker, the process ends with
-`pthread_create has failed`.
+Block locked). The pool of threads of MOSEK (that of its TBB, one for the
+process) ends the process when it cannot create a thread, either from a
+worker of its own or by `exit()`, which no `catch` can prevent: hence
+`MOSEKMILPSolver` creates the threads that `NUM_THREADS` asks for before
+MOSEK does, unless the pool is known to have as many already, and if they
+cannot be created it runs MOSEK on one thread and then gives `NUM_THREADS`
+back (since SMS++ 0.9.0). The check that both `HiGHSMILPSolver` and
+`MOSEKMILPSolver` make is the protected `MILPSolver::can_create_threads()`,
+which creates the threads and keeps them alive together, as in a pool.
 With all five engines, `dblUpCutOff` and `dblLwCutOff` stop a
 mixed-integer solve from a callback of the engine (an event handler, for
 SCIP) as soon as the bound or the incumbent of the search reaches them. On a Linear Program, instead,
