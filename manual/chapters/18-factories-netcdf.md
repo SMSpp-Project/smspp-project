@@ -662,7 +662,7 @@ class).
  4     if F = none then
  5        LOAD-PLUGIN(c)
  6        F ← the constructor of c in the factory, read under the shared lock
- 7     if F = none then throw invalid_argument
+ 7     if F = none then RESOLVE(c);  throw invalid_argument
  8     return F()                             ▷ out of the lock
 ```
 
@@ -714,7 +714,8 @@ cases line 6 finds $c$. If $f$ cannot be loaded, it is never recorded at line
 12, and every call of LOAD-PLUGIN($c$) throws at line 11. $\square$
 
 If no table names $c$, LOAD-PLUGIN returns `false` and `NEW` throws
-`std::invalid_argument`, as it would without plugins. Since the tables are
+`std::invalid_argument`, as it would without plugins, after RESOLVE, i.e.,
+`SMSpp_resolve_class()`, has said how to get $c$ (see below). Since the tables are
 read once per run, a table written after the first reading is not seen until
 the next run. Both hypotheses of the lemma are needed, since a class
 registered by two libraries is constructed by the one of them that has been
@@ -734,3 +735,83 @@ those built in the same build tree or installed with the core. A program
 that applies a configuration naming a `:Solver` can call `has_Solver()` first,
 and leave out (with a message) one whose module, or external library, is not
 there.
+
+*The class of a module that is not there.* Before throwing, `new_Block()`
+and `new_Solver()` call (since SMS++ 0.9.0)
+
+```cpp
+bool SMSpp_resolve_class( const std::string & classname );
+```
+
+which looks for $c$ in the *map of the classes*, the file
+`smspp-classes.tsv` that the core keeps in `SMS++/lib`, copies in the
+subdirectory `smspp` of the directory of the plugins of the build tree (with
+the makefiles, in `SMS++/obj/smspp`) and installs in `<libdir>/smspp`, and
+which is looked for in the subdirectory `smspp` of each directory of the
+search path of the tables, the first one found being read. Each line of the
+map gives the name of a class, as the factories normalise it, the module
+that has it (whose option is `BUILD_<module>`), the target of its library
+(e.g., `HiGHSMILPSolver`, the plugin of the back-end, for
+`HiGHSMILPSolver`), the acronym of the packages of the module
+(`libsmspp-<acronym>`, `-` if it has none), the modules it needs, the
+external libraries that the class needs, by the names of `packages.tsv`
+(e.g., `highs`), and whether the repository of the module is private. The
+map is written out of the sources of the modules by
+`packaging/gen_class_map.py` of the umbrella, which leaves out a class whose
+registration an `#ifdef` of a macro that the `CMakeLists.txt` of the module
+does not define skips (e.g., `MCFSolver<CS2>` without `HAVE_CSCL2`), so that
+the map never sends one to build a module that would not give it; its
+`--check <build>` fails when the map is not the one that the sources give,
+or when a table of the build has a class that the map has not. The same
+script copies in `SMS++/lib` the tables `deps.tsv`, `packages.tsv` and
+`toolchains.tsv` of the umbrella, which the core installs with the map in
+`<libdir>/smspp` (their names are too generic for `<libdir>` itself), so
+that the installers of the modules (`tools/install_*.sh`) find them there;
+the workflow `Deps bump` of the umbrella brings them up to date in both, and
+`--tables --check`, which needs `SMS++` alone, checks the copies on every
+push (the workflow `Tables` and the job `class-map-tables` of GitLab).
+
+If the map has $c$, `SMSpp_resolve_class()` writes one line on `std::cerr`,
+which says that $c$ is in the module, or, when the tables have other classes
+of the module, in a target that the module has been built without, with the
+external libraries that it needs, and how to get it where the core runs:
+
+- in a program that a static core is linked into, the library to link,
+  `SMS++::<target>`;
+- with the core of a build tree of the umbrella, the commands that build
+  the module there,
+  `cmake -DBUILD_<module>=ON <tree> && cmake --build <tree> --config
+  <type> --target <target>`, where `<type>` is the type of the build of the
+  core (a generator of several configurations, such as the one of Visual
+  Studio, would otherwise build the module as Debug next to a Release
+  core);
+- with the core of an umbrella built by the makefiles, the command that
+  gets the sources of the module, `git -C <umbrella> submodule update
+  --init --recursive <module>` (`--recursive` for the submodules of a
+  module, e.g., `MCFClass` in `MCFClassSolver`), and its `lib/makefile-c`
+  to include in the makefile of the program;
+- with the core installed by `INSTALL.sh` (`INSTALL.ps1` on Windows), the
+  same commands followed by `cmake --install <tree> --config <type>`, or,
+  when the class needs an external library, the script run again without
+  the option `--without-<name>` (`-without<Name>`) that has left it out;
+- with the package of conda (a record of a package `smspp` in the
+  `conda-meta` above the directory of the library that lists the library,
+  so that a core installed by `cmake --install` in an environment of conda
+  or pixi is not taken for it), or with the package of a channel, named
+  at build time by the option `SMSpp_CHANNEL` of the core (e.g., `apt`,
+  `aur`, `vcpkg`, `spack`) or at run time by the environment variable of the
+  same name, which comes first, the package of the module (e.g., `sudo apt
+  install libsmspp-ucblock`), or the umbrella with `-DBUILD_<module>=ON` when
+  the channel has no package of the module (the package of conda has all the
+  modules it builds, as those of Homebrew and MSYS2 do);
+- otherwise, the umbrella with `-DBUILD_<module>=ON`, or `INSTALL.sh`.
+
+Paths are quoted as the shell of the system wants them. The line is written
+once per class and run, and nothing is written for a class that the map has
+not (e.g., one of the program, which is no module of SMS++), nor for a
+record whose module, target, acronym or lists have characters other than
+letters, digits and `_+-`, since they go into commands and the map may come
+from any directory of `SMSpp_PLUGIN_PATH`, nor by
+`has_Solver()`, whose caller asks whether a `:Solver` is there and goes on
+without it. `ClassMap_test` checks the line of each case, and
+`PluginBuildDir_test` the channel of conda.

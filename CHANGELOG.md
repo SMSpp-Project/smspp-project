@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `packaging/gen_class_map.py`, which writes `SMS++/lib/smspp-classes.tsv`,
+  the map of the classes of the modules by which the core says, when a
+  program asks for a class of a module that is not there, which module has
+  it and how to get it [see `SMSpp_resolve_class()` in `SMSFactory.h`], and
+  copies there `deps.tsv`, `packages.tsv` and `toolchains.tsv`, which the
+  core installs next to the map for the installers of the modules; its
+  `--check <build>` fails if the map in SMS++, or a copy, is not the one
+  that the sources give, with the command to run, or if a table of the
+  build has a class that the map has not, and is run by the job
+  `linux-plugins` of the workflow `Platforms`, which also checks the line
+  on a back-end of `MILPSolver` that is not built, and by `nightly:build`;
+  `ClassMap_test` is among the unit tests of `Platforms`; a class whose
+  registration an `#ifdef` of a macro that the module does not define
+  skips is not in the map; `--tables --check` checks the copies alone, on
+  every push by the workflow `Tables` and by the job `class-map-tables`,
+  and `Deps bump` brings the copy in SMS++ up to date on a branch and a
+  merge request of SMS++ that the one of the umbrella pins
+
 - the variable `CI_ON_GITHUB` of the group: set to 1, no pipeline of GitLab
   is created, in the umbrella and in every module (`ci/workflow.yml`,
   included by `ci/changelog.yml`), and the CI runs on the mirrors of

@@ -256,6 +256,14 @@ $\varepsilon$-subgradient defining an affine minorant, [Lemma 13.1](13-function-
 pools of linearizations
 drive bundle methods and Benders/Lagrangian schemes (Chapters [13](13-function-family.md#ch-13), [14](14-lag-benders-bfunction.md#ch-14)).
 
+**Map of the classes.** The file `smspp-classes.tsv` of the core, written
+by `packaging/gen_class_map.py` of the umbrella out of the sources of the
+modules, each line of which gives a class, its module, the target of its
+library, the acronym of the packages of the module, the modules it needs
+and its external libraries; by it, `SMSpp_resolve_class()` says how to get
+a class of a module that is not there (since SMS++ 0.9.0;
+[§18.8](18-factories-netcdf.md#sec-18-8)).
+
 **Master problem.** The problem whose solution gives the next trial
 point of a stabilized method, i.e., the cutting-plane model plus a
 stabilizing term; in SMS++, a `MasterProblemBlock`

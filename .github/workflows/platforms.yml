@@ -37,9 +37,11 @@ concurrency:
 
 env:
   # the unit tests of the modules, which need no solver the platforms lack,
-  # and NetCDF_test, which writes and reads back every Block, Function and
-  # State of the core and so meets the memory handling of each compiler
-  CTEST_UNIT: '_unit_test$|^NetCDF_test$'
+  # NetCDF_test, which writes and reads back every Block, Function and
+  # State of the core and so meets the memory handling of each compiler,
+  # and ClassMap_test, the line of the core on a class of a module that is
+  # not there, whose paths each system writes its way
+  CTEST_UNIT: '_unit_test$|^NetCDF_test$|^ClassMap_test$'
 
 # every job posts its state on the commit of GitLab, by its first and its
 # last step [see .github/actions/gitlab-status]
@@ -582,6 +584,11 @@ jobs:
                        --without-mosek --without-scip --without-pips \
                        --without-torch
           sudo chown -R "$(id -u):$(id -g)" "$ROOT"
+      # the map of the classes in SMS++ is the one that the sources give,
+      # and has every class of the tables of the build, in its target
+      - name: the map of the classes, up to date
+        working-directory: smspp-project
+        run: python3 packaging/gen_class_map.py --check build
       - name: the tool, the plugin of Gurobi and the configurations
         id: find
         run: |
@@ -599,7 +606,7 @@ jobs:
           # the directory of Gurobi, the one that holds linux64
           echo "gurobi=$(dirname "$(dirname "$(dirname "$lib")")")" \
                >> "$GITHUB_OUTPUT"
-          for s in HiGHSMILPSolver GRBMILPSolver; do
+          for s in HiGHSMILPSolver GRBMILPSolver SCIPMILPSolver; do
             printf '%s\n' BlockSolverConfig 0 1 "$s" 1 ComputeConfig 0 1 \
                    'intLogVerb 0' 1 'dblRelAcc 1e-6' 0 0 0 0 '*' \
                    > "$ROOT/${s%MILPSolver}Cfg.txt"
@@ -635,6 +642,20 @@ jobs:
           echo "$out"
           echo "$out" | grep -q 'Status = 10' ||
             { echo "HiGHS: no optimum"; exit 1; }
+      # SCIP is not installed, hence MILPSolver is built without its
+      # back-end: asked for, the core says which target has it, what it
+      # needs and how to get it [see SMSpp_resolve_class()]
+      - name: the line of the core on a back-end that is not built
+        working-directory: smspp-project
+        run: |
+          tool="${{ steps.find.outputs.tool }}"
+          inst=MCFClassSolver/test/data/N3-0-0-0-0.nc4
+          out=$("$tool" -S "$ROOT/SCIPCfg.txt" "$inst" 2>&1 || true)
+          echo "$out"
+          want='^SMSpp: SCIPMILPSolver is in the target SCIPMILPSolver of'
+          want="$want the module MILPSolver, which .* has without it (it"
+          echo "$out" | grep -q "$want needs scip); " ||
+            { echo "no line on SCIPMILPSolver"; exit 1; }
       # Gurobi back, with no licence: asked for, the plugin loads Gurobi,
       # which then refuses for the licence, as opposed to a class that the
       # factory does not have

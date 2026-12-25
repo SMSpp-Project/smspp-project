@@ -373,7 +373,9 @@ wraps an optional external library, by the makefiles), instead, it
 means that no plugin table names the class: either the module was not
 built or installed, or its directory is neither one of those searched
 by default nor in the environment variable `SMSpp_PLUGIN_PATH` (cf.
-[§18.8](18-factories-netcdf.md#sec-18-8)). Second, a dependency that
+[§18.8](18-factories-netcdf.md#sec-18-8)); when the class is in a module
+of SMS++, the line that precedes the error (since SMS++ 0.9.0) names the
+module and says how to build or install it. Second, a dependency that
 the build cannot find is usually due to a wrong `*_ROOT` path, to be
 corrected as described in [§2.3](02-installation.md#sec-2-3).
 
