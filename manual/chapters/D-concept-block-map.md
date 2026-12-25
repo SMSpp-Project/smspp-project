@@ -1676,7 +1676,9 @@ threads of `ParallelSDDPSolver` and of `SDDPSimulationSolver` are those
 of the OpenMP loops (of StOpt for the former); hence, their number is set
 by `OMP_NUM_THREADS` instead of an `intMaxThread`. Those of
 `ParallelSDDPSolver` work in parallel only if `NumSubBlocksPerStage` (the
-`-n` of the tool) is larger than 1, while under MPI StOpt splits the
+`-n` of the tool) is larger than 1, a thread that finds all the sub-Blocks
+taken sleeping until another one gives its sub-Block back (since SMS++
+0.9.0, before which it polled them), while under MPI StOpt splits the
 simulations of a pass among the ranks.
 
 *`StochasticBlock` and `ScenarioReductionSolver`.* The

@@ -458,7 +458,13 @@ the modules are defined in the same way, in a source file of the module: that
 of `ScenarioGenerator` in
 [`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L614-623),
 those of `Stepsize` and `Deflection` in `SubGradSolver.cpp`, and that of
-`NetworkBlock::NetworkData` in `NetworkBlock.cpp`.
+`NetworkBlock::NetworkData` in `NetworkBlock.cpp`. These, and the factory of
+the rules of `SATSolver` (`SATBranchRule`, in `SATSolver.cpp`), are read
+under the shared lock of the factories of the core (`SMSpp_factory_mutex()`,
+see [§18.8](18-factories-netcdf.md#sec-18-8)), and the object is constructed
+out of it, as `new_Block()` and `new_Solver()` do (since SMS++ 0.9.0), since
+a plugin that registers one of their classes may be loaded meanwhile by
+another thread.
 
 *Keeping a library.* For each non-template class, the macros
 `SMSpp_insert_in_factory_cpp_0` and `_1` define the empty function `extern "C"
