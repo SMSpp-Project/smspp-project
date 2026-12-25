@@ -22,9 +22,12 @@
 set -eu
 
 # the sources of the modules, at the commits pinned, the private ones left
-# out (the map keeps their lines); SMS++ at the head of its develop on
-# GitLab (a mirror may be behind), which the merge request changes
+# out (the map keeps their lines), and SMS++ at the head of its develop,
+# which the merge request changes, all from GitLab, of which the mirrors of
+# GitHub may be behind
+gl=url.https://gitlab.com/smspp/.insteadOf
 git -c submodule.experiments.update=none \
+    -c "$gl=https://github.com/SMSpp-Project/" \
     submodule update --init --depth 1 --jobs 8
 git -C SMS++ fetch -q --depth 1 https://gitlab.com/smspp/smspp.git develop
 git -C SMS++ checkout -q FETCH_HEAD
