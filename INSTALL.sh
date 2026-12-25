@@ -1635,7 +1635,8 @@ export_env() {
 
   echo ">> To apply in current terminal run:"
   echo "   source $RC_FILE"
-  echo ">> The makefiles of SMS++ build with: make CC=${cxx:-c++}"
+  echo ">> The makefiles of SMS++ build with:" \
+       "make -j${MAX_JOBS} CC=${cxx:-c++}"
 }
 
 # ----- the run ---------------------------------------------------------------

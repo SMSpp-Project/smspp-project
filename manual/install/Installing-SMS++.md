@@ -280,6 +280,23 @@ path of Windows (`cygpath -m "$MINGW_PREFIX"`).
 
 With MSVC the modules are built by CMake alone.
 
+The two build systems take the same choices, each in its own form, and
+`INSTALL.sh` (`INSTALL.ps1`) makes some of them for CMake and prints the
+command of the makefiles at the end:
+
+| Choice | CMake | makefiles | `INSTALL.sh` / `INSTALL.ps1` |
+|--------|-------|-----------|------------------------------|
+| optimization | `CMAKE_BUILD_TYPE` (`Release`, `Debug`, `RelWithDebInfo`) | the targets `release`, `debug` and `debug_asan` of the testers, `SW` | `Release` |
+| shared or static | `BUILD_SHARED_LIBS` (`ON`) | shared by default, `SMSppSTATIC=1` | shared |
+| parallel jobs | `cmake --build -j <n>` | `make -j<n>` (`ci/makefiles` takes `MAX_JOBS`) | `--jobs` (`-jobs`), else the processors bounded by the memory, 1.5 GB a job; the command of the makefiles that it prints has it |
+| compilers | the toolchain, `CMAKE_CXX_COMPILER` | `CC` | `--toolchain` (`-toolchain`) |
+| C++20 modules | on where the toolchain has them (`SMSpp_BUILD_MODULE`) | `SMSppMOD=1` | by the `modules` column of `toolchains.tsv` |
+| the modules | `BUILD_<Module>` | the makefile of each directory | the modules whose dependencies are installed |
+| external libraries | `*_ROOT`, from `extlib/makefile-paths` and the defaults | `*_ROOT` of `extlib/makefile-paths` and the defaults | `--install-root`, `--without-<dependency>`; it writes `extlib/makefile-paths` |
+| tests, tools, experiments | `BUILD_tests`, `BUILD_tools`, `BUILD_experiments` | the makefiles of their directories | `--with-experiments` |
+| plugins | a library per module, a plugin per optional back-end | the same, by `SMSppSOplugin` [see `SMS++/lib/makefile-shared`] | as CMake |
+| installation | `cmake --install`, `CMAKE_INSTALL_PREFIX` | none: they build in the source tree | `<root>/smspp-project` |
+
 ## INSTALL.sh
 
 On Linux, `INSTALL.sh` supports Debian, Ubuntu and their derivatives (Linux

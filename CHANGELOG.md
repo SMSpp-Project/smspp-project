@@ -643,6 +643,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does: before, the next key of the map that held the override was read as
   the extra slot, and the file was left as it was
 
+- `ci/makefiles` runs make with `$MAX_JOBS` jobs, by default the processors
+  bounded by the memory, 1.5 GB a job, as `INSTALL.sh` chooses them for
+  CMake, and the command of the makefiles that `INSTALL.sh` prints has the
+  jobs it chose; the installation guide has a table of the choices of CMake,
+  of the makefiles and of the two scripts
+
 - `vcpkg.json` builds Boost.MPI, MS-MPI, Boost.IOStreams,
   Boost.Serialization, Boost.Timer, BZip2 and zlib in the feature `stopt`,
   as only SDDPBlock and StOpt use them, and Boost.Process in the feature
