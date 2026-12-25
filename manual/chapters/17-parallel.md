@@ -172,6 +172,22 @@ a `Modification` any longer. What the mutex does not decide is which of the
 issued before the registration completes may or may not, as with any
 `Modification` issued while nobody listens.
 
+The netCDF-C library is not thread-safe (up to 4.10 at least, also over a
+thread-safe HDF5): two threads that call it at the same time, even on
+different files, corrupt its global state. The calls to it are therefore made
+under one recursive mutex of the whole program, taken by the scoped `NcLock`
+of `SMSnetCDF.h` (since SMS++ 0.9.0), which an `NcMemFile` holds for its
+whole life and which the functions of `Block`, `Configuration`, `Solution`,
+`State` and `Change` that open a file by its name hold until it is closed.
+Hence the `R3Block` copies that `get_R3_Block()` makes through an
+`NcMemFile` (say, of the `UnitBlock`s that the threads of a
+`BendersDecompositionSolver` give their `:Solver`s to), and the copies of
+an `SDDPBlock` that an `SDDPSimulationSolver` reads back from its image, are
+read and written one at a time; the rest of the work of the threads goes on
+in parallel. A `:Block` or a `:Solver` that opens a netCDF file by itself
+where other threads may be at work (say, to load cuts in `compute()`)
+declares an `NcLock` before the `netCDF::NcFile`.
+
 ### Lending an ID
 
 Suppose that a `:Solver` that has `lock()`-ed a `Block` to perform an atomic
