@@ -2,7 +2,8 @@
 """Writes the map of the classes of the modules, SMS++/lib/smspp-classes.tsv.
 
 It also copies in SMS++/lib deps.tsv, packages.tsv and toolchains.tsv, which
-the core installs next to the map for the installers of the modules.
+the core installs next to the map for the installers of the modules, and
+channels.tsv, which says what gets a module in each channel of the core.
 
 The map tells the core which module has a class that its factories do not
 hold, so that it can say how to get it [see SMSpp_resolve_class() in
@@ -45,8 +46,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAP = pathlib.Path("SMS++") / "lib" / "smspp-classes.tsv"
 # the tables of the umbrella that the core carries as they are, which the
-# installers of the modules read [see the deps helpers of INSTALL.sh]
-TABLES = ("deps.tsv", "packages.tsv", "toolchains.tsv")
+# installers of the modules read [see the deps helpers of INSTALL.sh], and
+# the channels, by which SMSpp_resolve_class() says how to get a module
+TABLES = ("deps.tsv", "packages.tsv", "toolchains.tsv", "channels.tsv")
 WIDTH = 79
 
 sys.path.insert(0, str(ROOT / "packaging"))

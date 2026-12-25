@@ -49,6 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   merge requests of `Deps bump`; the job `class-map` of GitLab does the
   same when GitLab runs the pipeline and has the variable `GITLAB_TOKEN`
 
+- `channels.tsv`, the channels of the core and what gets a module in each,
+  out of which `SMSpp_resolve_class()` writes its line, rather than out of
+  a table in its code; `packaging/gen_class_map.py` copies it in
+  `SMS++/lib` with the other tables and checks the copy, and a new channel
+  is a new record of it
+
 - the variable `CI_ON_GITHUB` of the group: set to 1, no pipeline of GitLab
   is created, in the umbrella and in every module (`ci/workflow.yml`,
   included by `ci/changelog.yml`), and the CI runs on the mirrors of

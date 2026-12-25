@@ -795,7 +795,13 @@ script copies in `SMS++/lib` the tables `deps.tsv`, `packages.tsv` and
 that the installers of the modules (`tools/install_*.sh`) find them there;
 the workflow `Deps bump` of the umbrella brings them up to date in both, and
 `--tables --check`, which needs `SMS++` alone, checks the copies on every
-push (the workflow `Tables` and the job `class-map-tables` of GitLab).
+push (the workflow `Tables` and the job `class-map-tables` of GitLab). It
+also copies `channels.tsv` of the umbrella, the table of the channels of
+the core and of what gets a module in each, which the core copies and
+installs next to the map and from which the line below is written, so that
+a new channel (e.g., Homebrew, MSYS2, Conan, Nix or xmake, which today get
+the generic line of a channel that has no record) is a new record of the
+table and no change of the code.
 
 If the map has $c$, `SMSpp_resolve_class()` writes one line on `std::cerr`,
 which says that $c$ is in the module, or, when the tables have other classes

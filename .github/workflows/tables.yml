@@ -2,8 +2,9 @@
 #                                 tables.yml                                  #
 #                                                                             #
 # On every push, the copies of deps.tsv, packages.tsv and toolchains.tsv that #
-# SMS++ carries in lib/ and installs for the installers of the modules are    #
-# those of the umbrella [see packaging/gen_class_map.py], as the job          #
+# SMS++ carries in lib/ and installs for the installers of the modules, and   #
+# that of channels.tsv, by which the core says how to get a module, are those #
+# of the umbrella [see packaging/gen_class_map.py], as the job                #
 # class-map-tables of GitLab checks; it needs SMS++ alone, so that it takes   #
 # seconds. The map of the classes, which needs all the modules, is checked by #
 # linux-plugins of Platforms and by nightly:build, and brought up to date by  #
