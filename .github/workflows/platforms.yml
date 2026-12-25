@@ -987,7 +987,9 @@ jobs:
           if( $deps -match '(?i)gurobi\d+\.dll' ) {
            throw "$($plugin.Name) links Gurobi, which it opens at run time"
            }
-          Rename-Item C:\gurobi C:\gurobi-away
+          # away under a name that is not gurobi*, which the plugin looks
+          # for in C:\ as the installers of Gurobi name it
+          Rename-Item C:\gurobi C:\away-grb
           $tool = "${{ steps.find.outputs.tool }}"
           $inst = "MCFClassSolver/test/data/N3-0-0-0-0.nc4"
           $env:PATH = ( ( [Environment]::GetEnvironmentVariable( 'PATH' ,
@@ -1004,7 +1006,7 @@ jobs:
           if( -not ( $out -match 'no library of CPLEX' ) ) {
            throw "CPXMILPSolver: no word of the library of CPLEX missing"
            }
-          Rename-Item C:\gurobi-away C:\gurobi
+          Rename-Item C:\away-grb C:\gurobi
           $env:PATH = [Environment]::GetEnvironmentVariable( 'PATH' ,
                                                              'Machine' )
           $out = & $tool -S "$root/GRBCfg.txt" $inst 2>&1
