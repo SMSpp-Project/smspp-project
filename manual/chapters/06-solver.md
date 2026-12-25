@@ -770,7 +770,11 @@ explored by `BranchAndXSolver`, whose relaxation is then the
 [§16.12](16-change.md#sec-16-12)), which evaluates one node of
 `FASTQPAMILPSolver` at a time. Finally, `PIPSMILPSolver`
 needs a `Block` with at least one sub-`Block`; hence, not every `:MILPSolver` solves
-an arbitrary Linear Program. It also ignores `dblRelAcc`, since the tolerances
+an arbitrary Linear Program. Its `intMaxThread` is a budget of OpenMP threads shared by
+the MPI processes, which it sets in the calling thread only for the load and
+the solve, putting back the number that the thread had (since SMS++ 0.9.0),
+and MPI, when the application has not initialized it, is initialized once by
+the first `set_Block()`, also when more threads call it. It also ignores `dblRelAcc`, since the tolerances
 at which the interior point method of PIPS stops are no options of PIPS (since
 SMS++ 0.9.0; before, `dblRelAcc` was mapped onto `OUTER_BICG_TOL`, the
 tolerance of the BiCGStab that solves its linear systems, which is not a gap

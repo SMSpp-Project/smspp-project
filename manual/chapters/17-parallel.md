@@ -129,6 +129,26 @@ thread while another one works on the same `Block` is therefore safe only if
 the changer holds the lock of the `Block` (or of an ancestor), which the code
 does not take on its behalf.
 
+The queue of the `Modification`s of a `:Solver` is guarded, instead, by an
+active lock of its own (a `std::atomic_flag` taken by the scoped `FlagLock`
+of `SMSTypedefs.h`, which is given back also when an exception leaves the
+critical section), since `add_Modification()` may be called by any thread,
+also by one that holds no lock of the `Block`. Hence a `:Solver` that wants
+the `Modification`s issued while it does something (say, those of the
+`Constraint`s that `generate_dynamic_constraints()` adds) does not compare
+the length of the queue before and after, which an `NBModification` (which
+clears the queue) followed by as many `Modification`s as there were leaves
+unchanged; it marks the back of the queue with `mod_back()`, and then takes
+those after the mark with `mods_after()`, in one step under the lock, all of
+them if the mark is no longer in the queue (since SMS++ 0.9.0). The list of a
+`FakeSolver` is taken in the same way, by the `FlagLock` that
+`scoped_lock_Modification_list()` returns. Finally, the prefixes of the names
+of the files that `Block`, `Configuration`, `Solution` and `State` read and
+write (`set_filename_prefix()`) may be set by a thread while others read them:
+each value set is kept, so that the reference returned by
+`get_filename_prefix()` stays valid and unchanged afterwards (`FilenamePrefix`,
+since SMS++ 0.9.0).
+
 ### Lending an ID
 
 Suppose that a `:Solver` that has `lock()`-ed a `Block` to perform an atomic
