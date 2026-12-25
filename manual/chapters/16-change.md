@@ -1130,6 +1130,9 @@ sub-`Block`s at any depth (`Block::set_objective_weight()` and
 (since SMS++ 0.9.0; before, only those of the `Block` itself, and the workers
 solved a problem in which every sub-`Block` counted once); a copy whose
 sub-`Block`s are not those of the `Block` where a weight is not 1 is refused.
+The copy is made with the `Block` `read_lock()`-ed with the identity of
+`BranchAndXSolver`, unless it owns it already (since SMS++ 0.9.0; before,
+with no lock), and `compute()` throws `std::runtime_error` if it cannot.
 The `Change`s apply to any of the copies, since they
 identify what they change by indices or by `AbstractPath`s relative to the
 `Block`; a `Block` that gives no copy, or whose `get_R3_Block()` throws
