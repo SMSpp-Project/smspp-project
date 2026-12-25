@@ -89,7 +89,7 @@ MODULES = [
 #  needs, description); the package is smspp-<acronym>, the commands are
 #  smspp_<tool directory>
 TOOLS = [
-    ("ucblock", ["ucblock_solver"], ["ucblock", "milp"],
+    ("ucblock", ["ucblock_solver"], ["ucblock", "lds", "bundle"],
      "Unit Commitment solver"),
     ("tssb", ["tssb_solver"], ["ucblock", "tssb", "milp"],
      "two-stage stochastic solver"),
@@ -108,7 +108,7 @@ TOOLS = [
      "binary knapsack solver"),
     ("cflb", ["cflblock_solver"], ["cflb", "milp"],
      "capacitated facility location solver"),
-    ("mmcf", ["mmcfblock_solver"], ["mmcf", "milp"],
+    ("mmcf", ["mmcfblock_solver"], ["mmcf", "lds", "bundle"],
      "multicommodity min-cost flow solver"),
     ("sfdcr", ["sfdcrblock_solver"], ["sfdcr", "milp"],
      "delay-constrained routing solver"),

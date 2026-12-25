@@ -168,6 +168,8 @@ pkgname = smspp-ucblock
 	depends = libsmspp
 	depends = libsmspp-ucblock
 	depends = libsmspp-milp
+	depends = libsmspp-bundle
+	depends = libsmspp-lds
 
 pkgname = smspp-tssb
 	pkgdesc = SMS++: two-stage stochastic solver
@@ -237,6 +239,8 @@ pkgname = smspp-mmcf
 	depends = libsmspp-mcf
 	depends = libsmspp-mmcf
 	depends = libsmspp-milp
+	depends = libsmspp-bundle
+	depends = libsmspp-lds
 
 pkgname = smspp-sfdcr
 	pkgdesc = SMS++: delay-constrained routing solver

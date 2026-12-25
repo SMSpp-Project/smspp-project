@@ -499,6 +499,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- the packages `smspp-ucblock` and `smspp-mmcf` of `packaging/modules.py`
+  need `libsmspp-lds` and `libsmspp-bundle`, which `ucblock_solver` and
+  `mmcfblock_solver` link, and the recipes are written again
+
 - `ci/gitlab-on-github` expands the variables of a job as GitLab does,
   whatever their order, so that a value may name a variable defined after
   it; the job `style` of every module, whose `STYLE_SETUP` (first, from the
