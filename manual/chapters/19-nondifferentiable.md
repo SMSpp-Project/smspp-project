@@ -370,7 +370,8 @@ is infinite), the finite nonzero bounds of single variables become rows of the
 same kind, a variable fixed to $\bar u_j$ gives $u_j - \bar u_j \lambda = 0$,
 and the constant of the objective becomes a term in $\lambda$. The
 `Modification`s of the inner `Block` are written in the copy and the solutions
-of the copy back into the inner `Block`, and one that the copy cannot follow
+of the copy back into the inner `Block` (a change of the weights of a
+sub-`Block` included, since SMS++ 0.9.0), and one that the copy cannot follow
 (e.g., the removal of a dynamic variable) puts the inner `Block` back in the
 MP, unscaled, with $\lambda$ fixed to 1. If every easy component is scaled in
 one of these ways, $\lambda \ge 0$ is free and the global lower bound can take

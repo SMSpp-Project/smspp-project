@@ -417,9 +417,13 @@ As for the `Modification`s, `mirror_forward_Modification()` follows the changes
 of the coefficients of a `LinearFunction` or of a `DQuadFunction` and of the
 `Variable`s it has, of the sides of a `RowConstraint` and of the `Variable` of
 a `OneVarConstraint`, the relaxing and enforcing of a `Constraint`, the type
-and the fixing of a `ColVariable`, and the sense of the `Objective`. It also
-follows dynamic `Constraint`s added to or removed from a `std::list`, as well
-as dynamic `ColVariable`s added to one. However, a dynamic `Variable` removed,
+and the fixing of a `ColVariable`, the sense of the `Objective`, and the
+weights of a `Block` of the subtree (since SMS++ 0.9.0), which are set to its
+copy, the latter issuing a `BlockWeightMod` of its own; those of a `Block`
+copied into an ancestor, which are in the coefficients of the copy, are not
+followed, nor are they when a `Solver` registered to the copy cannot take the
+change. It also follows dynamic `Constraint`s added to or removed from a
+`std::list`, as well as dynamic `ColVariable`s added to one. However, a dynamic `Variable` removed,
 a `ConeConstraint` added, a group made of a `boost::multi_array` and an
 `NBModification` cannot be followed. Then `false` is returned, meaning "the
 copy is stale", and `mirror()` has to be called again on a new `AbstractBlock`.
@@ -460,7 +464,11 @@ the copy of the `Block` of the object they stand for, i.e., of the mirror or
 of one of its sub-`Block`s, so that the constraints weight of a sub-`Block`,
 which the copy has and which only concerns the rows outside of it, does not
 multiply their terms (since SMS++ 0.9.0), while the added `ColVariable`s
-are in the last dynamic group of `Variable`s of the mirror. The mirrored
+are in the last dynamic group of `Variable`s of the mirror. A change of the
+weights of a sub-`Block` leaves these rows as they are, and therefore the
+sized copy of an easy component that the master of the `BundleSolver` holds
+with bit 4 of `intDoEasy` survives it, instead of being replaced by the
+inner `Block`. The mirrored
 `Block` is not touched, and its `Modification`s are written in the copy in this form. The method returns `false`, with no change,
 if `v` is not a `ColVariable`, if the `AbstractBlock` is not a mirror, if it
 already has (or owns, or has kept from the mirrored `Block`) another size
