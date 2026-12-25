@@ -143,15 +143,17 @@ private `smspp-develop` group of the SMS++ developers): its
    switch also starts the workflow on the last commit of a branch whose push
    started no run on the mirror (develop and master always, every branch while
    it is on). The switch gives the minutes back to GitLab when they return: it
-   tries a job of one second every three hours, and deletes the variables it
-   set in the next month anyway; one set by hand is left alone, and a single
-   pipeline is run on GitLab anyway with `CI_ON_GITHUB` set to 0 among its
-   variables. The jobs that act on GitLab itself (releases, tags) and those of
-   a runner of their own do not run on GitHub, and Pages builds the manual
-   there only as a check, without publishing it. The jobs of GitHub read the
-   access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of the
-   organization `SMSpp-Project`, which every mirror inherits, a new one
-   included, so that a mirror needs no secret of its own.
+   tries a job of one second every three hours (allowed to fail, so that the
+   probe that finds the minutes still spent is no failed pipeline notified
+   by mail), and deletes the variables it set in the next month anyway; one
+   set by hand is left alone, and a single pipeline is run on GitLab anyway
+   with `CI_ON_GITHUB` set to 0 among its variables. The jobs that act on
+   GitLab itself (releases, tags) and those of a runner of their own do not
+   run on GitHub, and Pages builds the manual there only as a check, without
+   publishing it. The jobs of GitHub read the access token of GitLab in the
+   secret `GITLAB_STATUS_TOKEN` of the organization `SMSpp-Project`, which
+   every mirror inherits, a new one included, so that a mirror needs no
+   secret of its own.
 
 5. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:

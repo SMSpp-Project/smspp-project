@@ -14,7 +14,9 @@
 #   - once every three hours, while the variable is set, it runs a job of
 #     one second on the branch ci-quota-probe of the umbrella: if the job
 #     runs, the minutes are back (bought, or renewed) and it deletes the
-#     variables; in a later month it deletes them anyway, and if the
+#     variables (the job may fail, so that a probe which finds the minutes
+#     still spent passes with a warning, and GitLab sends no mail of a
+#     failed pipeline); in a later month it deletes them anyway, and if the
 #     minutes are still spent the next failed job sets them again;
 #
 #   - the commits whose pipeline of GitLab failed for the minutes in the

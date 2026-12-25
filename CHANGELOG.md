@@ -45,7 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   started no run on the mirror (develop and master always, every branch
   while the switch is on), and deletes the
   variables when a job of one second on the branch `ci-quota-probe` runs
-  again, or in the next month; a `CI_ON_GITHUB` set by hand is left alone
+  again, or in the next month (the job may fail, so that the probe that
+  finds the minutes still spent is no failed pipeline, mailed by GitLab);
+  a `CI_ON_GITHUB` set by hand is left alone
 
 - `ci/gitlab-on-github` and the reusable workflow `gitlab-ci.yml`, which
   the workflow `CI` of the umbrella and of every module calls: the pipeline

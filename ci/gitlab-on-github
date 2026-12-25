@@ -651,7 +651,8 @@ def is_on(project):
 
 def probe():
     """A job of one second on the branch ci-quota-probe of the umbrella:
-    True if it ran (the minutes are back), False if it failed for them."""
+    True if it ran (the minutes are back), False if it failed for them; the
+    job may fail, so that the pipeline is not a failed one, mailed."""
     code, p = gl("/projects/%s/pipeline" % enc(UMBRELLA), "POST",
                  {"ref": PROBE_REF})
     if code != 201:
