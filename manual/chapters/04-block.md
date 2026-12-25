@@ -165,7 +165,7 @@ The main public methods, grouped by purpose, are the following:
   `Solver`s by default (`deleteold = true`), while `unregister_Solver()`
   does not, and `get_Solver_version()`, a number that grows at each of
   these changes, so that whoever keeps a pointer to a registered `Solver`
-  can tell a new one at the address of a deleted one (since SMS++ 0.11.0);
+  can tell a new one at the address of a deleted one (since SMS++ 0.9.0);
 - *handling of `Modification`s*: `add_Modification( sp_Mod , ChnlName )`,
   `anyone_there()`, `anyone_there_for( ... )`, `concerned()`,
   `concerned_by()`, and the channels `open_channel()`, `close_channel()`,

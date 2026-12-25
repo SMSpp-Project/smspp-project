@@ -860,7 +860,7 @@ cutoff, `intLPMaxSz` as `intMaxDSol`, and `dblRAccLin` and `dblAAccLin` as
 solution; the last three do nothing on a `:Solver` that is not a
 `CDASolver`. Those of the `:Solver` itself are reached by name, and by an
 index past `intLastBendersBFPar` (`dblLastBendersBFPar` for the double ones).
-Since SMS++ 0.11.0 all of them are kept in a differential `ComputeConfig`
+Since SMS++ 0.9.0 all of them are kept in a differential `ComputeConfig`
 that `compute()` gives to the `:Solver`, as in `LagBFunction`: they can be
 given before $(B)$ has a `:Solver`, `set_ComputeConfig()` sets them after the
 `BlockSolverConfig` that registers it, and the `:Solver` that
@@ -868,10 +868,14 @@ given before $(B)$ has a `:Solver`, `set_ComputeConfig()` sets them after the
 them all. One of the `:Solver` itself given while $(B)$ has no `:Solver`,
 by index or by a name, is kept until there is one, as in `LagBFunction`: a
 name it does not know is then ignored if the `ComputeConfig` is relaxed,
-while `compute()` throws if it is not.
+while `compute()` throws if it is not. In the same way,
+`set_inner_log()` gives a log stream
+([§6.8](06-solver.md#sec-6-8)) to the `:Solver` of $(B)$, now if there is
+one and to each new one at the first `compute()` that uses it, as
+`BendersDecompositionSolver` does with its own log (since SMS++ 0.9.0).
 
 Every dual value of $(B)$ is NaN before its `:Solver` is asked for the dual
-solution or the dual direction (since SMS++ 0.11.0), and `compute()` asks
+solution or the dual direction (since SMS++ 0.9.0), and `compute()` asks
 for it right after the solve. A dual value that the `:Solver` does not write,
 as a `LagrangianDualSolver` does with the `Constraint`s of a component solved
 by a dynamic programming or by a MILP, makes `compute()` return `kError` if
@@ -1036,7 +1040,7 @@ change of the model of $(B)$ may take away the feasibility of the dual
 solutions, and it is reported as the "nuclear" `FunctionMod`, save a changed
 constant of an `Objective` of $(B)$, which moves $\varphi$ by a known amount
 and is reported with that shift, the constants of the optimality cuts of the
-pool moving by it (since SMS++ 0.11.0); the mapping is
+pool moving by it (since SMS++ 0.9.0); the mapping is
 therefore coarser than that of `LagBFunction` for changes of the
 coefficients and of the `Objective` of $(B)$. The no-good cuts of the pool,
 instead, are written with the values of $\varphi$, and they are deleted (with
