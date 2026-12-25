@@ -257,7 +257,7 @@ type).
 ```
 
 It is implemented by `memo_cast()`
-([`SMSTypedefs.h:111-147`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L111-147)), while `memo_pointer_cast()` applies it
+([`SMSTypedefs.h:112-148`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L112-148)), while `memo_pointer_cast()` applies it
 to the stored pointer and returns a `std::shared_ptr` that shares the
 ownership of `p`. Since the table is `thread_local`, it needs no lock; its
 keys are the addresses of the `std::type_info` objects, and since a type may
@@ -305,7 +305,7 @@ is not used.
 In the core it is used almost everywhere a type is recognized in this way,
 starting from `Solver::add_Modification()`, which tests for an `NBModification` by
 `memo_pointer_cast()` to empty the pending list
-([`Solver.h:2301-2314`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2301-2314)).
+([`Solver.h:2303-2314`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L2303-2314)).
 A new `:Solver`, `:Block` or `:Solution` can do the same wherever it would
 write `dynamic_cast` or `std::dynamic_pointer_cast` on a `Modification`
 ([Appendix C](C-writing-modification.md#app-C)).
@@ -341,7 +341,7 @@ made on either of them is propagated to the other one. Hence,
 specialized and general-purpose `:Solver`s alike receive the
 `Modification`s of the face they read. The scheme of the override is
 fixed by the comment of `Block::add_Modification()`
-([`Block.h:5870-5884`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5870-5884)).
+([`Block.h:5938-5952`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5938-5952)).
 
 <span id="alg-8-3"></span>**Algorithm 8.3** (the override of
 `add_Modification()` in a `:Block`).
@@ -540,7 +540,7 @@ are on channel 0, and the channels need not be touched.
 
 So far, a `Modification` has been dispatched the moment it is issued, which
 is the default; however, SMS++ also provides, through the *channels*
-([`Observer.h:333-453`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L333-453), [`Block.h:5915-5961`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5915-5961)),
+([`Observer.h:334-454`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Observer.h#L334-454), [`Block.h:5983-6029`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L5983-6029)),
 a mechanism to *batch* a set of related `Modification`s and deliver them
 together, as a single `GroupModification`.
 

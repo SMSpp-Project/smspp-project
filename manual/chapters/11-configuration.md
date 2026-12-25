@@ -136,7 +136,7 @@ selection).
 ```
 
 It is implemented by `for_each_selected()`
-([`Block.h:10271-10314`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10271-10314)). The visit is breadth-first, hence father-first,
+([`Block.h:10476-10519`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10476-10519)). The visit is breadth-first, hence father-first,
 and a chosen `Block` stops it on its branch (line 6 or 7), even when the
 `Configuration` it is mapped to is `nullptr`, while `has_selected()` returns
 whether the map chooses any `Block` at all. The latter is used by a
@@ -150,7 +150,7 @@ never less).
 A
 [`BlockConfig`](https://smspp.gitlab.io/smspp-project/d6/d34/class_s_m_spp__di__unipi__it_1_1_block_config.html)
 gathers, in one object, all the `Configuration` slots that a `Block`
-exposes. Its fields ([`Block.h:10029-10061`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10029-10061)), in the order in which they
+exposes. Its fields ([`Block.h:10234-10266`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L10234-10266)), in the order in which they
 are declared and in which the text format lists them, are the
 following.
 
@@ -209,7 +209,7 @@ that slot in the last $c_h$, $h \ge h_0$, in which it is not `nullptr`, and it
 is `nullptr` if there is no such $c_h$.*
 
 *Proof.* By induction on $k$, using the semantics documented for
-`set_BlockConfig()` ([`Block.h:2380-2416`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2380-2416)). A non-differential $c_h$ is
+`set_BlockConfig()` ([`Block.h:2448-2484`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2448-2484)). A non-differential $c_h$ is
 moved into the `Block`, the previous `BlockConfig` being deleted, and
 hence after it each slot is that of $c_h$, which is the statement for
 $k = h = h_0$. A differential $c_h$ is moved as it is if the `Block`

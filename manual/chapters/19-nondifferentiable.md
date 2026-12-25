@@ -91,7 +91,7 @@ for the `Objective` of the `Block`, if this is not empty), the cheaper path in
 which every component sees the whole $x$ is kept; a change of the active
 `Variable`s of a single component switches to the general one, and a quadratic
 0-th component, which need not have all of $x$, works with both
-([`BundleSolver.h:5666-5720`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L5666-5720)).
+([`BundleSolver.h:5692-5746`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L5692-5746)).
 `SubGradSolver` has no such restriction either.
 
 This is the shape of the `LagrangianDualBlock` built by a
@@ -622,7 +622,7 @@ returns, i.e., the targets less what the other components contribute. Bits 2
 and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
 or (almost) the accuracy that the method has currently achieved (bit 3), the
 larger one if both are set
-([`BundleSolver.cpp:7169-7334`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L7169-7334)).
+([`BundleSolver.cpp:7202-7367`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L7202-7367)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
@@ -1521,7 +1521,7 @@ stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3807-3913`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3807-3913)).
+([`BundleSolver.h:3814-3920`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3814-3920)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).

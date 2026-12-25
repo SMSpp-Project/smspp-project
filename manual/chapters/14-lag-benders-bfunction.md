@@ -180,7 +180,7 @@ When $X$ is unbounded, $\varphi(y)$ may be $+\infty$. The inner `:Solver`
 then proves it by a direction $\chi$ of $X$ along which the objective of
 (14.1) grows indefinitely, its `has_var_direction()` returns true, and
 `LagBFunction` turns $\chi$ into a vertical linearization
-([`LagBFunction.cpp:2128-2149`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L2128-2149)).
+([`LagBFunction.cpp:2159-2180`](https://gitlab.com/smspp/smspp/-/blob/develop/src/LagBFunction.cpp#L2159-2180)).
 For a linear $c$ and $g(x) = b - A x$ (as in
 [§13.2](13-function-family.md#sec-13-2)), $\varphi(y) = +\infty$ wherever
 $c \chi > y (A \chi)$, hence $c \chi \le y (A \chi)$ holds on the domain of
@@ -396,7 +396,7 @@ A `LagBFunction` is rarely constructed by hand: the usual route is the
 [`LagrangianDualSolver`](https://smspp.gitlab.io/smspp-project/d4/dc3/class_s_m_spp__di__unipi__it_1_1_lagrangian_dual_solver.html),
 a `CDASolver` that solves the Lagrangian dual of a "generic" `Block` $(B)$
 with a precise structure
-([`LagrangianDualSolver.h:67-102`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L67-102)).
+([`LagrangianDualSolver.h:69-104`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L69-104)).
 It has no `Variable`, at least one sub-`Block`, no `Objective` or one with no
 `Variable` (its constant term being part of the dual value), and no dependence
 on `Variable`s outside of $(B)$. If there is more than one sub-`Block`, its
@@ -417,7 +417,7 @@ the same reason, the type of a relaxed row (equality, $\le$, $\ge$ or free)
 is fixed when its multiplier is created. A change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
-([`LagrangianDualSolver.h:363-375`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L363-375)).
+([`LagrangianDualSolver.h:365-377`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L365-377)).
 Finally, no sub-`Block` of $(B)$
 may make any assumption on the type of $(B)$, or refer to its data, and this
 allows the following arrangement.
@@ -435,13 +435,13 @@ holds the components, i.e., within `compute()`, `get_var_solution()` and
 as an "easy" one), although $(B)$ still "believes" that $(B_i)$ is its
 sub-`Block`. Also, $(B)$ is made the father of the `LagBFunction`, and hence
 each `Modification` of $(B_i)$ reaches both $(LB)$, translated, and $(B)$
-([`LagrangianDualSolver.h:104-135`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L104-135)).
+([`LagrangianDualSolver.h:106-137`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L106-137)).
 The rest of the time $(B_i)$ is given back to $(B)$, which any other `Solver`
 attached to it then sees as it was built, and a `Modification` that $(B_i)$
 issues meanwhile reaches the `LagrangianDualSolver` through $(B)$; the
 `LagrangianDualSolver` keeps it aside, and hands it to the `LagBFunction` when
 it takes $(B_i)$ again
-([`LagrangianDualSolver.h:1441-1456`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1441-1456)).
+([`LagrangianDualSolver.h:1443-1458`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1443-1458)).
 All this is undone when the `LagrangianDualSolver` is unregistered. More than
 one `LagrangianDualSolver` may share the same $(B_i)$ (say, a battery that
 compares several configurations of the Lagrangian Dual on one `Block`): the
@@ -1005,7 +1005,7 @@ minimization), weighted as in
 Lagrangian term, and therefore it is valid only as far as the bound of the
 inner `:Solver` is (see `get_value()`, `get_lower_estimate()` and
 `get_upper_estimate()` in
-[`LagBFunction.h:2125-2188`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2125-2188)).
+[`LagBFunction.h:2134-2197`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h#L2134-2197)).
 
 ## 14.5 Idioms {#sec-14-5}
 

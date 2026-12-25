@@ -364,7 +364,7 @@ reader constructs with no compile-time knowledge of their type.
 
 At the top level, an SMS++ netCDF file carries an `int` attribute
 `SMS++_file_type`, one of the values of the enum `smspp_netCDF_file_type`
-([`SMSTypedefs.h:162-219`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L162-219)),
+([`SMSTypedefs.h:163-220`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L163-220)),
 which determines how its child groups are organized: `eProbFile` (child groups
 `Prob_0`, `Prob_1`, ..., each with the three child groups `Block`,
 `BlockConfig` and `BlockSolver`), `eBlockFile` (`Block_0`, `Block_1`, ...),
@@ -391,7 +391,7 @@ the image as it was. Through a pointer to a `:Block` that redefines
 `serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
 called as `myBlock->Block::serialize( image )`
 ([`Block.h:1276-1304`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1276-1304)
-and [`Block.h:7264-7284`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7264-7284)).
+and [`Block.h:7332-7352`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7332-7352)).
 
 ## 18.6 Idioms {#sec-18-6}
 

@@ -47,16 +47,29 @@ provides a locking protocol on `Block`, made of the following methods:
   (read) lock. Any number of concurrent readers are allowed, as long as no
   writer holds the `Block`.
 
+If `lock()` or `read_lock()` throws (say, a `std::bad_alloc`, or a `lock()`
+of a sub-`Block` that throws), the `Block` and its sub-`Block`s are left as
+they were before the call. The class `BlockLock` of `Block.h` takes the
+`lock()` (or the `read_lock()`) on behalf of an owner unless the owner
+already owns the `Block`, as `is_owned_by()` advises, and gives it back
+exactly once, by its `unlock()` or by its destructor, hence also when an
+exception leaves the scope; `operator bool()` tells whether the `Block` can
+be used.
+
 Besides taking a `std::mutex`, the lock records an *owner*, since the same
 entity may need to re-enter a `Block` it already holds (say, a `Solver`
 recursing into a sub-`Block`), and a plain mutex would deadlock on re-entry.
 By comparing the caller with the recorded owner, `lock()` distinguishes a
-`Block` held by another entity from one that the caller already holds.
+`Block` held by another entity from one that the caller already holds. The
+thread of the owner is recorded as well, once the sub-`Block`s are locked,
+and `unlock()` forgets it, so that a `lock()` or `read_lock()` from the
+thread of a former owner, made while a new owner of another thread is still
+locking the sub-`Block`s, sleeps on the mutex rather than failing.
 
 A single rule of *direction* is left to the user: an entity that owns a
 sub-`Block` never tries to own a `Block` that includes it, and no entity tries
 to own two different `Block`s
-([`Block.h:1927-1969`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1927-1969)).
+([`Block.h:1933-1975`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1933-1975)).
 Under this rule the protocol cannot deadlock, as the following lemma
 states.
 
@@ -96,7 +109,7 @@ guarantee of fairness.
 
 <span id="rem-17-1"></span>**Remark 17.1.** The protocol gives no precedence
 to a waiting writer
-([`Block.h:2169-2245`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2169-2245)).
+([`Block.h:2207-2313`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2207-2313)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
 another thread then sleeps. A `read_lock()` on a `Block` that is already
 read-locked, instead, joins the readers at once without the mutex, since it
