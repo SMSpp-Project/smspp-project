@@ -1039,12 +1039,16 @@ jobs:
           if( -not $line ) { throw "no command of INSTALL.sh" }
           $line.Matches[ 0 ].Groups[ 1 ].Value |
             Set-Content -NoNewline "${{ github.workspace }}/wsl-options"
+      # the umbrella of this commit where INSTALL.sh looks for it, i.e., in
+      # smspp-project under the root of the installation, as on Linux, so
+      # that SMS++ is built once and the tests are added to that build
       - name: the submodules, and INSTALL.sh in WSL with those options
         shell: wsl-bash {0}
         run: |
           src=$(wslpath '${{ github.workspace }}')
-          cp -r "$src/smspp-project" ~/smspp-project
-          cd ~/smspp-project
+          mkdir -p ~/root
+          cp -r "$src/smspp-project" ~/root/smspp-project
+          cd ~/root/smspp-project
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
           sudo -E bash INSTALL.sh $(cat "$src/wsl-options") \
@@ -1053,7 +1057,7 @@ jobs:
         id: unit
         shell: wsl-bash {0}
         run: |
-          cd ~/smspp-project
+          cd ~/root/smspp-project
           sudo chown -R "$(id -u):$(id -g)" . "$HOME/root"
           cmake -S . -B build -DBUILD_tests=ON
           cmake --build build --parallel 4
@@ -1062,14 +1066,14 @@ jobs:
         if: ${{ !cancelled() }}
         shell: wsl-bash {0}
         run: |
-          cd ~/smspp-project
+          cd ~/root/smspp-project
           ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
                 --output-on-failure
       - name: CSPBlock with MiniZinc
         if: ${{ !cancelled() }}
         shell: wsl-bash {0}
         run: |
-          cd ~/smspp-project
+          cd ~/root/smspp-project
           mzn=$(find "$HOME/root" -path '*/bin/minizinc' -type f | head -1)
           [ -n "$mzn" ] || { echo "no minizinc under $HOME/root"; exit 1; }
           export PATH="$(dirname "$mzn"):$PATH"
@@ -1077,7 +1081,7 @@ jobs:
       - name: the makefiles of every module
         if: ${{ !cancelled() }}
         shell: wsl-bash {0}
-        run: cd ~/smspp-project && bash ci/makefiles CC=g++
+        run: cd ~/root/smspp-project && bash ci/makefiles CC=g++
       - if: always()
         uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
         with:
