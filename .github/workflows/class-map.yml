@@ -3,12 +3,13 @@
 #                                                                             #
 # On every push to develop, which is how a module that adds or removes a      #
 # class gets there (its pin), the map of the classes in SMS++ brought up to   #
-# date with the modules pinned by ci/class-map, which proposes the new map    #
-# on GitLab as deps-bump.yml does the tables [see ci/gitlab-mr]: nobody       #
-# commits it by hand, and linux-plugins of Platforms no longer goes red when  #
-# a module has a new class. The job class-map of GitLab does the same when    #
-# GitLab runs the pipeline. It needs the secret GITLAB_TOKEN (scope api),     #
-# which mirror-reconcile.yml uses too.                                        #
+# date with the modules pinned by ci/class-map, which proposes the new map on #
+# GitLab as deps-bump.yml does the tables [see ci/gitlab-mr]: nobody commits  #
+# it by hand, and until its merge request is merged and pinned, linux-plugins #
+# of Platforms and nightly:build check the build against the map written from #
+# the sources and only warn that the one in SMS++ lags behind. The job        #
+# class-map of GitLab does the same when GitLab runs the pipeline. It needs   #
+# the secret GITLAB_TOKEN (scope api), which mirror-reconcile.yml uses too.   #
 ###############################################################################
 
 name: Class map
