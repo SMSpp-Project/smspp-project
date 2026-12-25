@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Writes the map of the classes of the modules, SMS++/lib/smspp-classes.tsv.
+
+It also copies in SMS++/lib deps.tsv, packages.tsv and toolchains.tsv, which
+the core installs next to the map for the installers of the modules.
+
+The map tells the core which module has a class that its factories do not
+hold, so that it can say how to get it [see SMSpp_resolve_class() in
+SMS++/include/SMSFactory.h]. It is written out of the sources of the
+umbrella: the classes are the names that the src/ of each module registers
+in the factories (SMSpp_insert_in_factory_cpp_*, also through a macro of the
+file, and only where the #ifdef of a macro that the CMakeLists.txt of the
+module defines keeps it), the target of a class is the backend of
+SMSppModule.cmake that its source goes in (or the library that the
+CMakeLists.txt of the module gives it), its externals are those that
+packaging/modules.py requires for the module and the record of
+packages.tsv that the condition of the backend names, the modules it needs
+those of SMSPP_MODULE_DEPENDENCIES in CMakeLists.txt, and a module is
+private if .gitmodules does not clone it. A module whose sources are not
+there (a private one) keeps its lines.
+
+    ./gen_class_map.py                  writes the map and the copies
+    ./gen_class_map.py --check [<dir>]  fails if the map or a copy is not
+                                        up to date, or if a table of the
+                                        build in <dir> has a class that the
+                                        map has not, or in another target
+    ./gen_class_map.py --tables [--check]  the same on the copies alone,
+                                        which needs only SMS++ and no other
+                                        module (as deps-bump.yml does)
+"""
+
+import argparse
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MAP = pathlib.Path("SMS++") / "lib" / "smspp-classes.tsv"
+# the tables of the umbrella that the core carries as they are, which the
+# installers of the modules read [see the deps helpers of INSTALL.sh]
+TABLES = ("deps.tsv", "packages.tsv", "toolchains.tsv")
+WIDTH = 79
+
+sys.path.insert(0, str(ROOT / "packaging"))
+from modules import MODULES  # noqa: E402
+
+REGISTER = re.compile(r"\bSMSpp_insert_in_factory_cpp_[01](?:_t)?\s*\(")
+DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(([^)]*)\)(.*)$",
+                    re.M)
+
+HEADER = r"""
+###############################################################################
+#                              smspp-classes.tsv                              #
+#                                                                             #
+# The map of the classes of the modules of SMS++, by which the core says,     #
+# when its factories do not hold a class, which module has it and how to get  #
+# it [see SMSpp_resolve_class() in SMSFactory.h]. Written by                  #
+# packaging/gen_class_map.py of the umbrella out of the sources of the        #
+# modules, which also checks it: do not edit it. A record is a line, which    #
+# goes on in the next one when it ends with "\", with the fields separated    #
+# by blanks ("-" for an empty one, "," between the items of a list):          #
+#                                                                             #
+#   class      the name of the class, as the factories normalise it           #
+#   module     the module that has it, i.e., its option BUILD_<module>        #
+#   target     the CMake target of its library (a plugin, with the shared     #
+#              libraries)                                                     #
+#   acronym    the acronym of the packages of the module (libsmspp-<acronym>) #
+#              [see packaging/modules.py], - if it has no package             #
+#   needs      the modules that the module needs                              #
+#   externals  the dependencies that the class needs, by the names of         #
+#              packages.tsv                                                   #
+#   access     private if the repository of the module is not public          #
+###############################################################################
+""".lstrip("\n")
+
+
+def strip_comments(text):
+    """The text without its comments, the lines kept."""
+    out = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"),
+                 text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", out)
+
+
+def balanced(text, start):
+    """The argument of the parenthesis that opens before start, and the
+    position after the one that closes it."""
+    depth, i = 1, start
+    while i < len(text) and depth:
+        depth += {"(": 1, ")": -1}.get(text[i], 0)
+        i += 1
+    return text[start:i - 1], i
+
+
+def normalise(name):
+    """The name as SMSpp_classname_normalise() makes it."""
+    name = re.sub(r"\s+", "", name)
+    while name.startswith("("):
+        name = name[1:-1]
+    return name
+
+
+def preprocessed(text, defined):
+    """The text without the lines that an #ifdef, #ifndef or #if defined()
+    of a macro leaves out, the macros defined being those of the build of
+    the module; the other conditions are taken as true."""
+    out, stack = [], []  # stack: whether each open group is kept
+    test = re.compile(r"^\s*#\s*(ifdef|ifndef|if|elif|else|endif)\b(.*)$")
+    for line in text.split("\n"):
+        m = test.match(line)
+        if not m:
+            out.append(line if all(stack) else "")
+            continue
+        kind, rest = m.group(1), m.group(2).strip()
+        macro = re.fullmatch(r"(?:defined\s*\(?\s*)?(\w+)\s*\)?", rest)
+        if kind in ("ifdef", "ifndef"):
+            stack.append((rest in defined) == (kind == "ifdef"))
+        elif kind == "if":
+            stack.append(rest.startswith("defined") and macro is not None
+                         and macro.group(1) in defined
+                         or not rest.startswith("defined"))
+        elif kind in ("elif", "else") and stack:
+            stack[-1] = True
+        elif kind == "endif" and stack:
+            stack.pop()
+        out.append("")
+    return "\n".join(out)
+
+
+def registered(text, defined=frozenset()):
+    """The names registered in the text, also through its macros, out of
+    the code that the macros defined keep."""
+    text = strip_comments(text).replace("\\\n", " ")
+    text = preprocessed(text, defined)
+    macros = {}
+    for m in DEFINE.finditer(text):
+        if REGISTER.search(m.group(3)):
+            params = [p.strip() for p in m.group(2).split(",")]
+            macros[m.group(1)] = (params, m.group(3))
+    body = DEFINE.sub("", text)
+    for name, (params, macro) in macros.items():
+        for m in re.finditer(r"\b%s\s*\(" % name, body):
+            args, _ = balanced(body, m.end())
+            args = [a.strip() for a in args.split(",")]
+            expanded = macro
+            for p, a in zip(params, args):
+                expanded = re.sub(r"\b%s\b" % re.escape(p), a, expanded)
+            body += "\n" + expanded
+    names = []
+    for m in REGISTER.finditer(body):
+        arg, _ = balanced(body, m.end())
+        names.append(normalise(arg))
+    return names
+
+
+def cmake_commands(text):
+    """The commands of a CMakeLists.txt, as (name, argument) pairs."""
+    text = re.sub(r"#[^\n]*", "", text)
+    for m in re.finditer(r"\b(\w+)\s*\(", text):
+        arg, _ = balanced(text, m.end())
+        yield m.group(1).lower(), arg
+
+
+def names(externals, words):
+    """The externals that the words name, as a word or its end (e.g.,
+    cplex in MCFClass::MCFCplex)."""
+    tokens = {t.lower() for w in words for t in re.split(r"[\W_]+", w)
+              if t}
+    return [e for e in externals
+            if any(t == e or t.endswith(e) for t in tokens)]
+
+
+def definitions(text):
+    """The macros that a CMakeLists.txt defines for the sources."""
+    found = set()
+    for cmd, arg in cmake_commands(text):
+        if cmd in ("add_compile_definitions", "target_compile_definitions"):
+            for w in arg.split():
+                found.add(w.split("=")[0].lstrip("-D"))
+    return found
+
+
+def targets(module, text, externals):
+    """The target of each source of the module, and the externals of each
+    backend, which the condition of its if() names."""
+    wrappers = {}  # macro(<name> <param>) that calls smspp_backend()
+    for m in re.finditer(r"macro\s*\(\s*(\w+)\s+(\w+)\s*\)(.*?)endmacro",
+                         text, re.S | re.I):
+        if "smspp_backend" in m.group(3):
+            wrappers[m.group(1).lower()] = True
+    of, needs, conds, current = {}, {}, [], module
+    for cmd, arg in cmake_commands(text):
+        words = arg.split()
+        if cmd in ("if", "elseif"):
+            if cmd == "elseif" and conds:
+                conds.pop()
+            conds.append(arg)
+        elif cmd == "endif" and conds:
+            conds.pop()
+        elif cmd == "smspp_backend" or cmd in wrappers:
+            current = words[1] if cmd == "smspp_backend" else words[0]
+            needs[current] = set(names(externals, conds))
+        elif cmd in ("target_sources", "add_library",
+                     "target_link_libraries") and words:
+            tgt = words[0]
+            if tgt == "${_bk}":
+                tgt = current
+            elif tgt.startswith("${modName}"):
+                tgt = module + tgt[len("${modName}"):]
+            if tgt.endswith("_module") or "::" in tgt:
+                continue
+            if cmd == "add_library" and tgt != module:
+                needs[tgt] = set(names(externals, conds))
+            if cmd == "target_link_libraries":
+                needs.setdefault(tgt, set()).update(
+                    names(externals, words[1:]))
+                continue
+            for w in words[1:]:
+                if w.endswith(".cpp"):
+                    of[pathlib.PurePosixPath(w).as_posix()] = tgt
+    return of, needs
+
+
+def externals_of_packages():
+    """The names of the records of packages.tsv of the dependencies (not
+    the tools, nor what their installers build with)."""
+    found = set()
+    for line in (ROOT / "packages.tsv").read_text().splitlines():
+        f = line.split()
+        if line[:1].strip() and not line.startswith("#") and len(f) > 1 \
+           and f[1] in ("dep", "opt"):
+            found.add(f[0])
+    return found
+
+
+def umbrella():
+    """The modules of the umbrella, the modules each needs, and those that
+    are private."""
+    text = (ROOT / "CMakeLists.txt").read_text()
+    modules = [m for m in re.findall(r"smspp_option\(BUILD_(\w+)", text)
+               if m not in ("tools", "tests", "experiments")]
+    deps = {}
+    block = re.search(r"set\(SMSPP_MODULE_DEPENDENCIES(.*?)\)", text, re.S)
+    for line in re.findall(r'"([^"]+)"', block.group(1)):
+        words = line.split()
+        deps[words[0]] = words[1:]
+    private, path = set(), None
+    for line in (ROOT / ".gitmodules").read_text().splitlines():
+        line = line.strip()
+        if line.startswith("path ="):
+            path = line.split("=", 1)[1].strip()
+        elif line == "update = none" and path:
+            private.add(path)
+    return modules, deps, private
+
+
+def record(fields):
+    """The record, going on in the next line where it is longer than
+    WIDTH."""
+    if len(" ".join(fields)) <= WIDTH:
+        return " ".join(fields)
+    lines, cur = [], ""
+    for f in fields:
+        if cur and len(cur) + 1 + len(f) + 2 > WIDTH:
+            lines.append(cur + " \\")
+            cur = "    " + f
+        else:
+            cur = cur + " " + f if cur else f
+    return "\n".join(lines + [cur])
+
+
+def read_map(text):
+    """The records of a map, by class."""
+    text = re.sub(r"\\\n", " ", text)
+    recs = {}
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            f = line.split()
+            recs[f[0]] = f
+    return recs
+
+
+def generate(old):
+    modules, deps, private = umbrella()
+    acronyms = {d: (a, req) for d, a, _, req, _, _ in MODULES}
+    known = externals_of_packages()
+    recs, missing = {}, []
+    for mod in modules:
+        src = ROOT / mod / "src"
+        cml = ROOT / mod / "CMakeLists.txt"
+        if not (src.is_dir() and cml.is_file()):
+            kept = {k: v for k, v in old.items() if v[1] == mod}
+            if mod in private:
+                recs.update(kept)
+                continue
+            sys.exit(f"gen_class_map.py: the sources of {mod} are not there")
+        acr, req = acronyms.get(mod, ("-", []))
+        of, backend = targets(mod, cml.read_text(), known)
+        defined = definitions(cml.read_text())
+        for f in sorted(src.rglob("*.cpp")):
+            rel = f.relative_to(ROOT / mod).as_posix()
+            names = registered(f.read_text(errors="replace"), defined)
+            if not names:
+                continue
+            if rel not in of:
+                missing.append(f"{mod}/{rel}")
+                continue
+            tgt = of[rel]
+            ext = sorted(set(req) | set(backend.get(tgt, [])))
+            for n in names:
+                recs[n] = [n, mod, tgt, acr,
+                           ",".join(deps.get(mod, [])) or "-",
+                           ",".join(ext) or "-",
+                           "private" if mod in private else "-"]
+    if missing:
+        sys.exit("gen_class_map.py: no target has " + ", ".join(missing))
+    return HEADER + "".join(record(recs[k]) + "\n" for k in sorted(recs))
+
+
+def table_target(file, targets):
+    """The target of the plugin of a table, out of its file name."""
+    base = pathlib.PurePath(file).name.split(".")[0]
+    if base not in targets and base.startswith("lib"):
+        base = base[3:]
+    return base
+
+
+def check_tables(recs, build):
+    errors = []
+    targets = {r[2] for r in recs.values()}
+    for table in sorted(pathlib.Path(build).rglob("*.smspp")):
+        for line in table.read_text().splitlines():
+            f = line.split(None, 1)
+            if len(f) < 2:
+                continue
+            tgt = table_target(f[1].strip(), targets)
+            if f[0] not in recs:
+                errors.append(f"{f[0]} of {table.name} is not in the map")
+            elif recs[f[0]][2] != tgt:
+                errors.append(f"{f[0]} is in {tgt}, not in {recs[f[0]][2]}")
+    return sorted(set(errors))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", nargs="?", const="", metavar="BUILD")
+    ap.add_argument("--tables", action="store_true")
+    args = ap.parse_args()
+    path = ROOT / MAP
+    files = {MAP.parent / t: (ROOT / t).read_text() for t in TABLES}
+    if not args.tables:
+        old = path.read_text() if path.is_file() else ""
+        files[MAP] = generate(read_map(old))
+    if args.check is None:
+        for t, text in files.items():
+            (ROOT / t).write_text(text)
+        return 0
+    errors = []
+    for t, text in files.items():
+        if not (ROOT / t).is_file() or (ROOT / t).read_text() != text:
+            errors.append(f"{t} is not up to date: run "
+                          "packaging/gen_class_map.py and commit it in SMS++")
+    if args.check and not args.tables:
+        errors += check_tables(read_map(files[MAP]), args.check)
+    for e in errors:
+        print("gen_class_map.py: " + e, file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

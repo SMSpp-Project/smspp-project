@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `packaging/gen_class_map.py`, which writes `SMS++/lib/smspp-classes.tsv`,
+  the map of the classes of the modules by which the core says, when a
+  program asks for a class of a module that is not there, which module has
+  it and how to get it [see `SMSpp_resolve_class()` in `SMSFactory.h`], and
+  copies there `deps.tsv`, `packages.tsv` and `toolchains.tsv`, which the
+  core installs next to the map for the installers of the modules; its
+  `--check <build>` fails if the map in SMS++, or a copy, is not the one
+  that the sources give, with the command to run, or if a table of the
+  build has a class that the map has not, and is run by the job
+  `linux-plugins` of the workflow `Platforms`, which also checks the line
+  on a back-end of `MILPSolver` that is not built, and by `nightly:build`;
+  `ClassMap_test` is among the unit tests of `Platforms`; a class whose
+  registration an `#ifdef` of a macro that the module does not define
+  skips is not in the map; `--tables --check` checks the copies alone, on
+  every push by the workflow `Tables` and by the job `class-map-tables`,
+  and `Deps bump` brings the copy in SMS++ up to date on a branch and a
+  merge request of SMS++ that the one of the umbrella pins
+
 - the variable `CI_ON_GITHUB` of the group: set to 1, no pipeline of GitLab
   is created, in the umbrella and in every module (`ci/workflow.yml`,
   included by `ci/changelog.yml`), and the CI runs on the mirrors of
@@ -16,7 +34,69 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at their start and with their outcome at their end, linked to the run
   (`.github/actions/gitlab-status`, called by `platforms.yml`,
   `batteries.yml`, `docker-image.yml` and the `ci.yml` of the modules,
-  with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN`)
+  with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of
+  the organization `SMSpp-Project`, which every mirror inherits)
+
+- the workflow `ci-quota-switch.yml`, which every quarter of an hour, and
+  at each push on develop of the umbrella, sets
+  `CI_ON_GITHUB` to 1 in the umbrella and in every module when a job of
+  GitLab fails because the minutes of CI of the group are spent, runs again
+  on GitHub the commits that their failure left red and those whose push
+  started no run on the mirror (develop and master always, every branch
+  while the switch is on), and deletes the
+  variables when a job of one second on the branch `ci-quota-probe` runs
+  again, or in the next month; a `CI_ON_GITHUB` set by hand is left alone
+
+- `ci/gitlab-on-github` and the reusable workflow `gitlab-ci.yml`, which
+  the workflow `CI` of the umbrella and of every module calls: the pipeline
+  of GitLab of the project, read from its `.gitlab-ci.yml` (includes,
+  extends, `!reference`, rules, `only`/`except`, variables, caches and
+  artifacts), run on GitHub job by job in the image of each, the stages one
+  after the other, every job posting its state on the commit of GitLab
+  under its own name. It runs on develop and master, and on any push when
+  `CI_ON_GITHUB` is 1 or the pipeline of GitLab of the commit failed for
+  the minutes, which also turns the switch on; a branch with an open merge
+  request runs the pipeline of the merge request, and the schedules of the
+  umbrella, the nightly and the CHANGELOG of every module, run with
+  `CI_ON_GITHUB` on; as the runners of the organization are shared, a
+  stage of develop, of master or of a tag runs up to 8 jobs at once, one of
+  another branch up to 2
+
+- `docs/wiki`, the pages of the wiki of the project that do not change
+  with the version (the conventions of the development, the process of the
+  merge requests and of the releases, and the new pages Releases, Roadmap
+  and Installing SMS++, the channels with the guide of each version),
+  moved there from its wiki repository, which the job `wiki` of the CI
+  makes their copy on each push to `develop` that changes them
+  (`wiki-publish`, which stops if the wiki holds a change that `docs/wiki`
+  has not), so that a page is changed by a merge request with the code it
+  describes
+
+- the documentation of each version on GitLab Pages, at
+  `https://smspp.gitlab.io/smspp-project/<version>/` from the tag and at
+  `/latest/` from `develop`, kept in the generic package `smspp-docs` so
+  that a version is built once (`ci/docs-versions`), the old addresses
+  without the version going to `/latest/`; the pages of the wiki that
+  change with the version are pages of the web site of the manual
+  (`manual/guides`: getting started, Python, the configuration, vcpkg,
+  troubleshooting)
+
+- appendix E of the manual, the installation guide, one section per
+  channel (the source tree by CMake and by the makefiles, `INSTALL.sh`,
+  `INSTALL.ps1`, the PPA, conda-forge, Homebrew, vcpkg, Conan, Spack, Nix,
+  the AUR, MSYS2 and xmake), followed by the tools and the dependencies one
+  by one, which the build takes from `manual/install` (`include.lua` for
+  the PDF, `hooks.py` for the site)
+
+- `ci/guide-check`, which keeps the installation guide true: the options
+  of `INSTALL.sh` and `INSTALL.ps1` against its table and `packages.tsv`,
+  the files and the syntax of its command blocks and the links between the
+  pages of the wiki and of the manual (job `wiki-check`, and `guide-check` of the workflow
+  Platforms of the GitHub mirror), while the commands of the guide are run
+  by the jobs that install by them (`packaging:spack` and `packaging:conan`,
+  `INSTALL.sh` and `INSTALL.ps1` in Platforms, and the new `guide-packages`
+  of Platforms, which installs from the PPA, conda-forge and Homebrew as a
+  user does)
 
 - the CMake build stops when `BranchAndXSolver`, `PlanningBlock` and
   `UCBlock` pin different commits of PBeFS in their `cmake/PBeFS.cmake`,
@@ -381,7 +461,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler; `NOMINMAX` and the macros of CPLEX are defined for every
   compiler, as the makefiles do for CPLEX
 
+### Removed
+
+- `wiki-push`, which pushed a clone of the wiki: the wiki is published from
+  `docs/wiki` by the CI
+
 ### Fixed
+
+- `ci/gitlab-on-github` expands the variables of a job as GitLab does,
+  whatever their order, so that a value may name a variable defined after
+  it; the job `style` of every module, whose `STYLE_SETUP` (first, from the
+  template of code-style) names `SMSPP_RAW` (added after it by
+  `ci/style.yml`), fetched `/scripts/cfgformat.py` on GitHub, failed on
+  every branch other than `develop`, and skipped the build and the tests
+
+- `scripts/cfgformat.py` reads the body of an override `*file.txt +` of a
+  `BlockConfig` (also `OBlockConfig`, `CBlockConfig`, `RBlockConfig` and
+  their combinations) as `BlockConfig::merge_overrides()` does, i.e., the
+  number of the slots that change and then the name of each slot and its
+  `Configuration`, instead of as the positional body of `load()`, by which
+  it took the number for the differential flag and the name of a slot for
+  the version: it wanted the name and the `Configuration` of a slot on two
+  lines, or gave up on the second slot; a slot, or a pair of a map of
+  `Configuration`, whose `Configuration` is on its line stays a row as
+  written, and `test_cfgformat.py` checks these cases
+
+- `scripts/cfgformat.py` takes the extra slot of an override of a
+  `ComputeConfig` only if the next token is a `*` or the name of a
+  `Configuration` of the factory, as `ComputeConfig::merge_overrides()`
+  does: before, the next key of the map that held the override was read as
+  the extra slot, and the file was left as it was
+
+- the installation guide runs `INSTALL.sh` by `bash`, since the script is
+  not executable in a clone, and two links of the page Using SMS++ with
+  vcpkg have the anchor that GitLab gives to their section
 
 - a value given with `-D` (e.g., `-DBUILD_SHARED_LIBS=OFF`, which built
   shared libraries all the same) wins over the one of `CMakeSettings.txt`,

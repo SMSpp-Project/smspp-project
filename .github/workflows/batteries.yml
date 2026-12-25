@@ -93,8 +93,13 @@ jobs:
           path: .ccache
           key: batteries-${{ github.run_id }}
           restore-keys: batteries-
+      # CI is taken away at the configuration too, where the batteries give
+      # their longer timeouts to the runs on all instances
       - name: SMS++ and its tests
+        env:
+          CI_MODE: ${{ inputs.ci }}
         run: |
+          [ "$CI_MODE" = true ] || unset CI
           apt-get update && apt-get install -y --no-install-recommends ccache
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_tests=ON \
                 -DCMAKE_C_COMPILER_LAUNCHER=ccache \
@@ -127,8 +132,8 @@ jobs:
       # batteries: it is taken away when they are to run on all instances;
       # a test refused the Gurobi environment because the sessions of the
       # licence were taken is tried again, as in the nightly pipeline, and a
-      # test is given an hour and a half, as the integer batteries of
-      # QuadFunction are there
+      # test with no timeout of its own is given an hour and a half, as the
+      # integer batteries of QuadFunction are there
       - name: the tests asked
         env:
           TESTS: ${{ inputs.tests }}

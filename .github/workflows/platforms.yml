@@ -15,8 +15,11 @@
 # and the compilers of MSYS2 (the g++ of UCRT64 and the clang++ of CLANG64)   #
 # build it by CMake on the packages of MSYS2 and by the makefiles. The        #
 # commercial solvers and SCIP are left out, as are the modules whose          #
-# dependencies a platform does not have. It runs every night, by hand, and on #
-# the branches ci/*.                                                          #
+# dependencies a platform does not have. The commands that install SMS++      #
+# are those of the installation guide, manual/install/Installing-SMS++.md     #
+# [see ci/guide-check], whose pages are checked, and whose commands for the   #
+# PPA, conda-forge and Homebrew are run as they are written. It runs every    #
+# night, by hand, and on the branches ci/*.                                   #
 ###############################################################################
 
 name: Platforms
@@ -34,9 +37,11 @@ concurrency:
 
 env:
   # the unit tests of the modules, which need no solver the platforms lack,
-  # and NetCDF_test, which writes and reads back every Block, Function and
-  # State of the core and so meets the memory handling of each compiler
-  CTEST_UNIT: '_unit_test$|^NetCDF_test$'
+  # NetCDF_test, which writes and reads back every Block, Function and
+  # State of the core and so meets the memory handling of each compiler,
+  # and ClassMap_test, the line of the core on a class of a module that is
+  # not there, whose paths each system writes its way
+  CTEST_UNIT: '_unit_test$|^NetCDF_test$|^ClassMap_test$'
 
 # every job posts its state on the commit of GitLab, by its first and its
 # last step [see .github/actions/gitlab-status]
@@ -60,12 +65,19 @@ jobs:
         run: |
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
+      # the command of the installation guide for macOS [see
+      # ci/guide-check], with the options of the runner
       - name: INSTALL.sh, the dependencies and SMS++
         working-directory: smspp-project
         run: |
-          bash INSTALL.sh --install-root="$ROOT" --without-cplex \
+          python3 ci/guide-check script install-sh-macos \
+            --replace "bash INSTALL.sh" \
+                      "bash INSTALL.sh --install-root=$ROOT --without-cplex \
                        --without-gurobi --without-mosek --without-scip \
-                       --without-pips --without-torch
+                       --without-pips --without-torch" \
+            > "$RUNNER_TEMP/guide.sh"
+          cat "$RUNNER_TEMP/guide.sh"
+          bash -ex "$RUNNER_TEMP/guide.sh"
       # run again on what the first run installed: each dependency is found
       # up to date, and SMS++ is not built twice
       - name: INSTALL.sh again, the dependencies up to date
@@ -132,12 +144,19 @@ jobs:
         run: |
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
+      # the command of the installation guide for Linux [see
+      # ci/guide-check], with the options of the runner
       - name: INSTALL.sh, the dependencies and SMS++
         working-directory: smspp-project
         run: |
-          sudo -E bash INSTALL.sh --install-root="$ROOT" --without-cplex \
-                       --without-gurobi --without-mosek --without-scip \
-                       --without-pips --without-torch
+          python3 ci/guide-check script install-sh-linux \
+            --replace "sudo bash INSTALL.sh" \
+                      "sudo -E bash INSTALL.sh --install-root=$ROOT \
+                       --without-cplex --without-gurobi --without-mosek \
+                       --without-scip --without-pips --without-torch" \
+            > "$RUNNER_TEMP/guide.sh"
+          cat "$RUNNER_TEMP/guide.sh"
+          bash -ex "$RUNNER_TEMP/guide.sh"
           sudo chown -R "$(id -u):$(id -g)" "$ROOT"
       - name: the tests by CMake, and the unit tests
         id: unit
@@ -234,6 +253,70 @@ jobs:
           token: ${{ secrets.GITLAB_STATUS_TOKEN }}
           state: ${{ job.status }}
 
+  # the pages of docs/wiki, manual/install and manual/guides against the
+  # umbrella, which needs no build [see ci/guide-check]
+  guide-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
+      - uses: actions/checkout@v4
+      - run: python3 ci/guide-check check
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+
+  # the commands of the installation guide for the channels whose packages
+  # are published, run as a user runs them, and the tool of the PPA solving
+  # its example; apt and conda are told to answer yes, the questions of
+  # add-apt-repository are answered by an empty line
+  guide-packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { channel: ppa , os: ubuntu-24.04 }
+          - { channel: conda-forge , os: ubuntu-latest }
+          - { channel: homebrew , os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      CONDA_ALWAYS_YES: 'true'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Platforms / guide-packages (${{ matrix.channel }})
+      - uses: actions/checkout@v4
+      - if: matrix.channel == 'conda-forge'
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-activate-base: true
+          activate-environment: ''
+      - if: matrix.channel == 'ppa'
+        run: |
+          echo 'APT::Get::Assume-Yes "true";' |
+            sudo tee /etc/apt/apt.conf.d/90assumeyes
+      - name: the commands of the section of the channel
+        run: |
+          python3 ci/guide-check script ${{ matrix.channel }} \
+            > "$RUNNER_TEMP/guide.sh"
+          cat "$RUNNER_TEMP/guide.sh"
+          bash -ex "$RUNNER_TEMP/guide.sh" < <(yes '')
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: Platforms / guide-packages (${{ matrix.channel }})
+
   # the versions of deps.tsv that the weekly deps-bump.yml would propose,
   # without writing them
   deps:
@@ -271,12 +354,19 @@ jobs:
         run: >
           git -c submodule.experiments.update=none
           submodule update --init --recursive
+      # the command of the installation guide [see ci/guide-check], with the
+      # options of the runner
       - name: INSTALL.ps1, the dependencies and SMS++
         working-directory: smspp-project
-        run: >
-          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
-          -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
-          -withoutTorch -withoutDefenderExclusions
+        run: |
+          python ci/guide-check script install-ps1 `
+            --replace '.\INSTALL.ps1' ('./INSTALL.ps1 -installRoot ' +
+              '"${{ github.workspace }}" -withoutCplex -withoutGurobi ' +
+              '-withoutMosek -withoutSCIP -withoutTorch ' +
+              '-withoutDefenderExclusions') |
+            Set-Content "$env:RUNNER_TEMP/guide.ps1"
+          Get-Content "$env:RUNNER_TEMP/guide.ps1"
+          & "$env:RUNNER_TEMP/guide.ps1"
       # run again on what the first run installed: each dependency is found
       # up to date, and SMS++ is not built twice
       - name: INSTALL.ps1 again, the dependencies up to date
@@ -494,6 +584,11 @@ jobs:
                        --without-mosek --without-scip --without-pips \
                        --without-torch
           sudo chown -R "$(id -u):$(id -g)" "$ROOT"
+      # the map of the classes in SMS++ is the one that the sources give,
+      # and has every class of the tables of the build, in its target
+      - name: the map of the classes, up to date
+        working-directory: smspp-project
+        run: python3 packaging/gen_class_map.py --check build
       - name: the tool, the plugin of Gurobi and the configurations
         id: find
         run: |
@@ -511,7 +606,7 @@ jobs:
           # the directory of Gurobi, the one that holds linux64
           echo "gurobi=$(dirname "$(dirname "$(dirname "$lib")")")" \
                >> "$GITHUB_OUTPUT"
-          for s in HiGHSMILPSolver GRBMILPSolver; do
+          for s in HiGHSMILPSolver GRBMILPSolver SCIPMILPSolver; do
             printf '%s\n' BlockSolverConfig 0 1 "$s" 1 ComputeConfig 0 1 \
                    'intLogVerb 0' 1 'dblRelAcc 1e-6' 0 0 0 0 '*' \
                    > "$ROOT/${s%MILPSolver}Cfg.txt"
@@ -547,6 +642,20 @@ jobs:
           echo "$out"
           echo "$out" | grep -q 'Status = 10' ||
             { echo "HiGHS: no optimum"; exit 1; }
+      # SCIP is not installed, hence MILPSolver is built without its
+      # back-end: asked for, the core says which target has it, what it
+      # needs and how to get it [see SMSpp_resolve_class()]
+      - name: the line of the core on a back-end that is not built
+        working-directory: smspp-project
+        run: |
+          tool="${{ steps.find.outputs.tool }}"
+          inst=MCFClassSolver/test/data/N3-0-0-0-0.nc4
+          out=$("$tool" -S "$ROOT/SCIPCfg.txt" "$inst" 2>&1 || true)
+          echo "$out"
+          want='^SMSpp: SCIPMILPSolver is in the target SCIPMILPSolver of'
+          want="$want the module MILPSolver, which .* has without it (it"
+          echo "$out" | grep -q "$want needs scip); " ||
+            { echo "no line on SCIPMILPSolver"; exit 1; }
       # Gurobi back, with no licence: asked for, the plugin loads Gurobi,
       # which then refuses for the licence, as opposed to a class that the
       # factory does not have

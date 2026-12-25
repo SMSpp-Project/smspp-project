@@ -29,6 +29,7 @@ exclude_docs: |
   build/*.py
   build/fonts/README.md
   OUTLINE.md
+  install/
   MAINTENANCE.md
   model.html
   SMS++-manual.pdf
@@ -135,6 +136,13 @@ nav:
       - B. Writing a new :Solver: chapters/B-writing-solver.md
       - C. Writing a new :Modification / :Change: chapters/C-writing-modification.md
       - D. Concept-to-Block map: chapters/D-concept-block-map.md
+      - E. Installing SMS++: chapters/E-installing.md
+  - Guides:
+      - Getting started: guides/Getting-Started-with-SMS++.md
+      - Using SMS++ from Python: guides/Using-SMS++-from-Python.md
+      - Customize the configuration: guides/Customize-the-Configuration.md
+      - Using SMS++ with vcpkg: guides/Using-SMS++-with-vcpkg.md
+      - Troubleshooting: guides/Troubleshooting.md
   - Back matter:
       - Glossary: chapters/Y-glossary.md
       - Bibliography: chapters/Z-bibliography.md

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+
+# --------------------------------------------------------------------------- #
+# Publish the pages of docs/wiki to the wiki repository of the GitLab         #
+# project, which is where they are written: the wiki is changed by a merge    #
+# request on docs/wiki, and this script, run by the job `wiki` of the CI on   #
+# develop, makes the wiki the copy of docs/wiki at HEAD, in one commit whose  #
+# message ends with the line "Published-from: <commit of the umbrella>".      #
+#                                                                             #
+# It stops, publishing nothing, if the wiki holds a change that docs/wiki     #
+# has not, i.e., if its pages are not those of docs/wiki at the commit it was #
+# last published from (or, before the first publication, at the commit that   #
+# moved the pages into docs/wiki): a page edited from the browser would be    #
+# lost, and has to be copied into docs/wiki first, by a commit whose message  #
+# ends with "Wiki-copied: <commit of the wiki>". The Wiki tab of the GitHub   #
+# mirror follows within the hour [see .github/workflows/wiki-sync.yml]        #
+#                                                                             #
+# Prerequisites:                                                              #
+#   - git, with a clone of the umbrella that has the history of docs/wiki     #
+#   - WIKI_PUSH_TOKEN, a token that may push to the wiki repository           #
+#     (`write_repository`), as a CI/CD variable; without it the URL of the    #
+#     wiki is used as it is, i.e., with the credentials of the user           #
+#                                                                             #
+# Usage:                                                                      #
+#   bash wiki-publish               # publish docs/wiki at HEAD               #
+#   bash wiki-publish --dry-run     # say what would change, push nothing     #
+#                                                                             #
+#                                 Donato Meoli                                #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+# --------------------------------------------------------------------------- #
+
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+SRC=docs/wiki
+WIKI=${WIKI_URL:-https://gitlab.com/smspp/smspp-project.wiki.git}
+if [ -n "${WIKI_PUSH_TOKEN:-}" ]; then
+  WIKI="https://oauth2:${WIKI_PUSH_TOKEN}@${WIKI#https://}"
+fi
+
+dry=0
+case "${1:-}" in
+  --dry-run) dry=1 ;;
+  "") ;;
+  -h|--help) sed -n '3,31p' "$0" | sed 's/^# \{0,1\}//; s/ *#$//'; exit 0 ;;
+  *) echo "unknown argument: $1" >&2; exit 1 ;;
+esac
+
+head=$(git rev-parse HEAD)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git clone --quiet "$WIKI" "$tmp/wiki"
+branch=$(git -C "$tmp/wiki" symbolic-ref --short HEAD)
+
+# the commit of the umbrella whose docs/wiki the wiki should be now
+base=$(git -C "$tmp/wiki" log --format=%B |
+       sed -n 's/^Published-from: smspp-project@\([0-9a-f]*\)$/\1/p' |
+       head -n 1)
+if [ -z "$base" ]; then
+  base=$(git log --diff-filter=A --format=%H -- "$SRC/Home.md" | tail -n 1)
+fi
+git cat-file -e "$base^{commit}" 2> /dev/null || {
+  echo "the commit $base is not in this clone, is it shallow?" >&2
+  exit 1
+}
+
+# the pages of the wiki, against docs/wiki at that commit
+mkdir "$tmp/base"
+git archive "$base" "$SRC" | tar -x -C "$tmp/base"
+# or a change copied into docs/wiki by a commit that says so
+wiki=$(git -C "$tmp/wiki" rev-parse HEAD)
+copied=$(git log --format=%B "$base..HEAD" -- "$SRC")
+if ! diff -r -q -x .git "$tmp/base/$SRC" "$tmp/wiki" > "$tmp/drift" &&
+   ! grep -q "^Wiki-copied: $wiki\$" <<< "$copied"; then
+  echo "the wiki was changed outside $SRC since $base:" >&2
+  sed 's/^/  /' "$tmp/drift" >&2
+  echo "copy those changes into $SRC by a commit whose message ends with" >&2
+  echo "the line \"Wiki-copied: $wiki\", then publish again" >&2
+  exit 1
+fi
+
+# the wiki made the copy of docs/wiki at HEAD
+find "$tmp/wiki" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+cp -R "$SRC/." "$tmp/wiki/"
+git -C "$tmp/wiki" add -A
+if git -C "$tmp/wiki" diff --cached --quiet; then
+  echo "the wiki is already docs/wiki at $head"
+  exit 0
+fi
+git -C "$tmp/wiki" diff --cached --stat
+if [ "$dry" = 1 ]; then
+  echo "(dry run: nothing pushed)"
+  exit 0
+fi
+git -C "$tmp/wiki" \
+    -c user.name="$(git log -1 --format=%an)" \
+    -c user.email="$(git log -1 --format=%ae)" \
+    commit --quiet -m "$(git log -1 --format=%s)" \
+    -m "Published-from: smspp-project@$head"
+git -C "$tmp/wiki" push --quiet origin "$branch"
+echo "published $SRC at $head"

@@ -1,0 +1,64 @@
+# Moves the CI of the group smspp from GitLab to GitHub when the minutes of
+# CI of GitLab are spent, and back when they are there again [see item 4 of
+# CONTRIBUTING.md and `switch` in ci/gitlab-on-github]. The projects are the
+# umbrella and its submodules on GitLab, i.e., the relative URLs of
+# .gitmodules. Every quarter of an hour, and at each push on develop of the
+# umbrella (GitHub starts the schedules of this repository hours late), it
+# looks at their pipelines of the last hours:
+#
+#   - if a job of the last 2 hours failed with ci_quota_exceeded, it sets
+#     CI_ON_GITHUB to 1 in every project, with the month in the description
+#     of the variable (the workflow CI of a mirror does the same as soon as
+#     it finds its own commit failed so, see gitlab-ci.yml);
+#
+#   - once every three hours, while the variable is set, it runs a job of
+#     one second on the branch ci-quota-probe of the umbrella: if the job
+#     runs, the minutes are back (bought, or renewed) and it deletes the
+#     variables; in a later month it deletes them anyway, and if the
+#     minutes are still spent the next failed job sets them again;
+#
+#   - the commits whose pipeline of GitLab failed for the minutes in the
+#     last 6 hours, and on which GitHub has posted nothing, get the workflow
+#     CI of their mirror run again, or started if it never ran;
+#
+#   - the last commit of develop, of master and, while the variable is set,
+#     of every branch pushed in the last 6 hours, if the push of the mirror
+#     started no run there (some mirrors miss it), gets the workflow CI
+#     started after ten minutes.
+#
+# A variable set by hand, i.e., with another description, is never touched.
+# The access token of GitLab is the secret GITLAB_STATUS_TOKEN, the one by
+# which the jobs post their states (scope api, Maintainer of the projects);
+# the one of GitHub, by which the workflows of the mirrors run again, is
+# MIRROR_PAT.
+
+name: CI quota switch
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  switch:
+    if: github.repository == 'SMSpp-Project/smspp-project'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GITLAB_TOKEN: ${{ secrets.GITLAB_STATUS_TOKEN }}
+      GH_TOKEN: ${{ secrets.MIRROR_PAT }}
+      TOOL: >-
+        https://gitlab.com/smspp/smspp-project/-/raw/${{ github.sha
+        }}/ci/gitlab-on-github
+    steps:
+      - name: the switch
+        run: |
+          python3 -c 'import yaml' 2>/dev/null ||
+            sudo apt-get install -y -qq python3-yaml > /dev/null
+          curl -fsSL "$TOOL" -o "$RUNNER_TEMP/gitlab-on-github"
+          python3 "$RUNNER_TEMP/gitlab-on-github" switch

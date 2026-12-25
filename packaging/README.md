@@ -16,6 +16,12 @@ never CPLEX, Gurobi or MOSEK.
                       external dependencies, out of which every recipe is
                       written
     gen_recipes.py    the generator of the recipes from modules.py
+    gen_class_map.py  the generator of SMS++/lib/smspp-classes.tsv, the map
+                      of the classes of the modules out of their sources,
+                      by which the core says how to get a module that is
+                      not there, with copies of deps.tsv, packages.tsv
+                      and toolchains.tsv; --check <build> checks them in
+                      the CI, --tables --check the copies alone
     release.json      the version and the SHA-256 of the tarball that the
                       recipes build
     third_party.py    the sources of third parties that the build fetches
@@ -295,7 +301,8 @@ in its record of `packages.tsv` of the umbrella, whose columns `aur` and
 of `conan/smspp/conanfile.py`, `spack/.../smspp/package.py`,
 `nix/package.nix` and `xmake/packages/s/smspp/xmake.lua` (and in
 `CMAKE_NAME` and `ROOT_VAR` of `modules.py` when a Find module of SMS++ looks
-for it).
+for it). A module, or a class, that is new is also put in the map of the
+classes by `gen_class_map.py`, whose output is committed in SMS++.
 
 ## The third parties and their pins
 

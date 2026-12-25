@@ -1,0 +1,1138 @@
+#!/usr/bin/env python3
+# --------------------------------------------------------------------------- #
+# The pipeline of GitLab of a project of the group smspp, run on GitHub       #
+# Actions when GitLab cannot run it [see item 4 of CONTRIBUTING.md and        #
+# .github/workflows/gitlab-ci.yml, which calls it]. The .gitlab-ci.yml of     #
+# the project is the only recipe: its includes, extends, !reference, rules,   #
+# only/except, variables, caches and artifacts are read here, and each job    #
+# is run by its own script in its own image, under docker, in a job of        #
+# GitHub of its own, the stages one after the other.                          #
+#                                                                             #
+#   plan                 whether the pipeline runs here, and its jobs         #
+#   run JOB              one job, in its image                                #
+#   status STATE JOB     the state of a job, on the commit of GitLab          #
+#   switch               the CI quota switch [see ci-quota-switch.yml]        #
+#                                                                             #
+# Whether the pipeline runs (plan): always on a push to develop or master     #
+# and by hand; otherwise when CI_ON_GITHUB is 1 in the project, or when the   #
+# pipeline of GitLab of the same commit has a job that failed with            #
+# ci_quota_exceeded, in which case CI_ON_GITHUB is also set in every project  #
+# at once, as the switch does. A schedule runs only with CI_ON_GITHUB on,     #
+# GitLab running its own schedules otherwise.                                 #
+#                                                                             #
+# What is not run here: the jobs with trigger and release, which act on       #
+# GitLab itself, those with tags (a runner of their own) and the manual       #
+# ones; pages builds the site, as a check, and GitLab alone publishes it. A   #
+# branch with an open merge request runs the pipeline of the merge request,   #
+# as GitLab does.                                                             #
+#                                                                             #
+# The environment: GITLAB_TOKEN (the secret GITLAB_STATUS_TOKEN), GH_TOKEN    #
+# (switch, to run again the workflows of the mirrors), and for plan the       #
+# variables GL_EVENT, GL_REF, GL_SHA, GL_BEFORE, GL_VARS, GL_REPO, GL_RUN.    #
+# --------------------------------------------------------------------------- #
+
+import datetime
+import hashlib
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import yaml
+
+API = "https://gitlab.com/api/v4"
+GH_API = "https://api.github.com"
+UMBRELLA = "smspp/smspp-project"
+GH_ORG = "SMSpp-Project"
+MARK = "set by the CI quota switch for"
+PROBE_REF = "ci-quota-probe"
+QUOTA = "ci_quota_exceeded"
+SECRETS_KEPT_OUT = {"github_token", "GITLAB_STATUS_TOKEN", "GITLAB_TOKEN",
+                    "MIRROR_PAT"}
+RESERVED = {"image", "services", "stages", "types", "before_script",
+            "after_script", "variables", "cache", "default", "workflow",
+            "include", "spec"}
+DEFAULTS = ("image", "services", "before_script", "after_script", "cache",
+            "timeout", "retry", "tags", "artifacts", "interruptible")
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+# ----------------------------- the APIs ------------------------------------ #
+
+def http(url, method="GET", data=None, headers=None, tries=3):
+    body = urllib.parse.urlencode(data).encode() if data is not None else None
+    for i in range(tries):
+        req = urllib.request.Request(url, data=body, method=method,
+                                     headers=headers or {})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                t = r.read().decode()
+                js = "json" in r.headers.get("Content-Type", "")
+                return r.status, (json.loads(t) if js and t else t)
+        except urllib.error.HTTPError as e:
+            t = e.read().decode(errors="replace")
+            if e.code < 500 or i == tries - 1:
+                try:
+                    return e.code, json.loads(t)
+                except ValueError:
+                    return e.code, t
+        except (urllib.error.URLError, TimeoutError) as e:
+            if i == tries - 1:
+                return 0, str(e)
+        time.sleep(5 * (i + 1))
+
+
+def gl(path, method="GET", data=None):
+    tok = os.environ.get("GITLAB_TOKEN", "")
+    h = {"PRIVATE-TOKEN": tok} if tok else {}
+    return http(API + path, method, data, h)
+
+
+def gh(path, method="GET", data=None):
+    h = {"Authorization": "Bearer " + os.environ.get("GH_TOKEN", ""),
+         "Accept": "application/vnd.github+json"}
+    body = json.dumps(data).encode() if data is not None else None
+    req = urllib.request.Request(GH_API + path, data=body, method=method,
+                                 headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            t = r.read().decode()
+            return r.status, json.loads(t) if t else {}
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(errors="replace")
+
+
+def enc(p):
+    return urllib.parse.quote(p, safe="")
+
+
+def raw(project, ref, f):
+    url = "https://gitlab.com/%s/-/raw/%s/%s" % (
+        project, urllib.parse.quote(ref), urllib.parse.quote(f.lstrip("/")))
+    code, t = http(url)
+    if code != 200:
+        sys.exit("cannot read %s (HTTP %s)" % (url, code))
+    return t
+
+
+def projects():
+    """The umbrella and the submodules of the group, from its .gitmodules."""
+    out = [UMBRELLA]
+    for line in raw(UMBRELLA, "develop", ".gitmodules").splitlines():
+        m = re.match(r"\s*url\s*=\s*\.\./(.*)\.git\s*$", line)
+        if m:
+            out.append("smspp/" + m.group(1))
+    return out
+
+
+# ----------------------------- the configuration --------------------------- #
+
+class Ref(list):
+    pass
+
+
+class Loader(yaml.SafeLoader):
+    pass
+
+
+Loader.add_constructor("!reference",
+                       lambda l, n: Ref(l.construct_sequence(n, deep=True)))
+
+
+def merge(a, b):
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = dict(a)
+        for k, v in b.items():
+            out[k] = merge(a[k], v) if k in a else v
+        return out
+    return b
+
+
+def load(text, where):
+    """where: None for the files of the repository, (project, ref) else."""
+    d = yaml.load(text, Loader) or {}
+    inc = d.pop("include", [])
+    if isinstance(inc, (str, dict)):
+        inc = [inc]
+    base = {}
+    for i in inc:
+        if isinstance(i, str):
+            i = {"remote": i} if re.match(r"https?://", i) else {"local": i}
+        if "local" in i:
+            f = i["local"].lstrip("/")
+            sub = (load(open(f).read(), None) if where is None
+                   else load(raw(where[0], where[1], f), where))
+            base = merge(base, sub)
+        elif "project" in i:
+            files = i["file"] if isinstance(i["file"], list) else [i["file"]]
+            ref = i.get("ref", "HEAD")
+            for f in files:
+                base = merge(base, load(raw(i["project"], ref, f),
+                                        (i["project"], ref)))
+        elif "remote" in i:
+            code, t = http(i["remote"])
+            if code != 200:
+                sys.exit("cannot read %s (HTTP %s)" % (i["remote"], code))
+            base = merge(base, load(t, None))
+        else:
+            sys.exit("include not supported: %s" % i)
+    return merge(base, d)
+
+
+class Config:
+    def __init__(self, path=".gitlab-ci.yml"):
+        self.c = load(open(path).read(), None)
+
+    def jobs(self):
+        return [k for k, v in self.c.items() if k not in RESERVED and
+                not k.startswith(".") and isinstance(v, dict)]
+
+    def raw_job(self, name, seen=()):
+        if name in seen:
+            sys.exit("extends loop at " + name)
+        j = self.c[name]
+        ext = j.get("extends", [])
+        base = {}
+        for e in [ext] if isinstance(ext, str) else ext:
+            base = merge(base, self.raw_job(e, seen + (name,)))
+        return merge(base, {k: v for k, v in j.items() if k != "extends"})
+
+    def deref(self, v, depth=0):
+        if depth > 10:
+            sys.exit("!reference nested too deep")
+        if isinstance(v, Ref):
+            x = self.raw_job(v[0]) if v[0] in self.c else None
+            for k in v[1:]:
+                x = x[k]
+            return self.deref(x, depth + 1)
+        if isinstance(v, dict):
+            return {k: self.deref(x, depth) for k, x in v.items()}
+        if isinstance(v, list):
+            out = []
+            for e in v:
+                d = self.deref(e, depth)
+                if isinstance(d, list) and (isinstance(e, (Ref, list))):
+                    out.extend(d)
+                else:
+                    out.append(d)
+            return out
+        return v
+
+    def job(self, name):
+        j = self.deref(self.raw_job(name))
+        inh = j.get("inherit", {}).get("default", True)
+        dflt = dict(self.deref(self.c.get("default", {})))
+        for k in DEFAULTS:
+            if k in self.c and k not in dflt:
+                dflt[k] = self.deref(self.c[k])
+        for k in DEFAULTS:
+            if k not in j and k in dflt and (inh is True or
+                                             (isinstance(inh, list) and
+                                              k in inh)):
+                j[k] = dflt[k]
+        return j
+
+    def stages(self):
+        s = self.c.get("stages", ["build", "test", "deploy"])
+        return [".pre"] + [x for x in s if x not in (".pre", ".post")] + \
+            [".post"]
+
+    def variables(self):
+        return values(self.deref(self.c.get("variables", {})))
+
+
+def values(vs):
+    out = {}
+    for k, v in (vs or {}).items():
+        if isinstance(v, dict):
+            v = v.get("value", "")
+        out[k] = "" if v is None else str(v)
+    return out
+
+
+def expand(s, env):
+    return re.sub(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))",
+                  lambda m: env.get(m.group(1) or m.group(2), ""), s)
+
+
+def expand_all(vs, env):
+    """The variables vs expanded as GitLab does, whatever their order: a
+    variable may name one defined after it (a job that adds a variable to
+    those of an included template names it in a value of the template, which
+    comes first), and a name it does not define is taken from env."""
+    out = {}
+
+    def get(k, seen):
+        if k in out:
+            return out[k]
+        if k in vs and k not in seen:
+            out[k] = re.sub(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))",
+                            lambda m: get(m.group(1) or m.group(2),
+                                          seen | {k}), vs[k])
+            return out[k]
+        return env.get(k, "")
+    for k in vs:
+        get(k, frozenset())
+    return out
+
+
+# ----------------------------- the rules ----------------------------------- #
+
+TOK = re.compile(r"""\s*(?:
+    (?P<var>\$\{?[A-Za-z_]\w*\}?) |
+    (?P<str>"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*') |
+    (?P<re>/(?:[^/\\]|\\.)*/[a-z]*) |
+    (?P<op>==|!=|=~|!~|&&|\|\||\(|\)) |
+    (?P<null>null))""", re.X)
+
+
+def evaluate(expr, env):
+    toks, pos = [], 0
+    expr = expr.strip()
+    while pos < len(expr):
+        m = TOK.match(expr, pos)
+        if not m or m.end() == pos:
+            raise ValueError("cannot read %r at %d" % (expr, pos))
+        pos = m.end()
+        kind = m.lastgroup
+        t = m.group(kind)
+        if kind == "var":
+            toks.append(("val", env.get(t.strip("${}"))))
+        elif kind == "str":
+            toks.append(("val", t[1:-1]))
+        elif kind == "re":
+            toks.append(("re", t))
+        elif kind == "null":
+            toks.append(("val", None))
+        else:
+            toks.append(("op", t))
+    i = [0]
+
+    def peek():
+        return toks[i[0]] if i[0] < len(toks) else (None, None)
+
+    def atom():
+        k, t = peek()
+        i[0] += 1
+        if k == "op" and t == "(":
+            v = disj()
+            i[0] += 1
+            return ("bool", v)
+        return (k, t)
+
+    def regex(r):
+        if r is None:
+            return None
+        body, flags = r[1:r.rindex("/")], r[r.rindex("/") + 1:]
+        f = (re.I if "i" in flags else 0) | (re.S if "m" in flags else 0)
+        return re.compile(body, f)
+
+    def truth(a):
+        k, t = a
+        return t if k == "bool" else bool(t)
+
+    def cmp():
+        a = atom()
+        k, t = peek()
+        if k == "op" and t in ("==", "!=", "=~", "!~"):
+            i[0] += 1
+            b = atom()
+            if t in ("==", "!="):
+                eq = (a[1] or None) == (b[1] or None) if None in (a[1], b[1]) \
+                    else a[1] == b[1]
+                return eq if t == "==" else not eq
+            pat = b[1] if b[0] == "re" else (
+                b[1] if b[1] and b[1].startswith("/") else None)
+            r = regex(pat)
+            hit = bool(a[1] is not None and r and r.search(a[1]))
+            return hit if t == "=~" else not hit
+        return truth(a)
+
+    def conj():
+        v = cmp()
+        while peek() == ("op", "&&"):
+            i[0] += 1
+            w = cmp()
+            v = v and w
+        return v
+
+    def disj():
+        v = conj()
+        while peek() == ("op", "||"):
+            i[0] += 1
+            w = conj()
+            v = v or w
+        return v
+
+    return disj()
+
+
+def glob_re(p):
+    out, i = "", 0
+    while i < len(p):
+        if p.startswith("**/", i):
+            out, i = out + "(?:[^/]*/)*", i + 3
+        elif p.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif p[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif p[i] == "?":
+            out, i = out + "[^/]", i + 1
+        elif p[i] == "{" and "}" in p[i:]:
+            j = p.index("}", i)
+            alts = map(re.escape, p[i + 1:j].split(","))
+            out += "(?:" + "|".join(alts) + ")"
+            i = j + 1
+        elif p[i] == "[" and "]" in p[i:]:
+            j = p.index("]", i)
+            out, i = out + p[i:j + 1], j + 1
+        else:
+            out, i = out + re.escape(p[i]), i + 1
+    return re.compile(out + r"\Z")
+
+
+class Pipeline:
+    """The variables of the pipeline and what changed in it."""
+
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.env = dict(ctx["vars"])
+        self._diff = {}
+
+    def changed(self, compare_to=None):
+        src = self.env.get("CI_PIPELINE_SOURCE")
+        sha = self.env["CI_COMMIT_SHA"]
+        if src == "merge_request_event":
+            base = self.env.get("CI_MERGE_REQUEST_DIFF_BASE_SHA")
+        elif src != "push" or self.env.get("CI_COMMIT_TAG"):
+            return None                       # everything changed
+        elif compare_to:
+            base = "origin/" + re.sub(r"^refs/heads/", "", compare_to)
+        else:
+            base = self.ctx.get("before") or ""
+            if not base or set(base) == {"0"}:
+                return None                   # a new branch
+        if base not in self._diff:
+            r = subprocess.run(["git", "diff", "--name-only", base, sha],
+                               capture_output=True, text=True)
+            self._diff[base] = None if r.returncode else r.stdout.split()
+        return self._diff[base]
+
+    def changes(self, spec):
+        if isinstance(spec, dict):
+            paths, cmp_to = spec.get("paths", []), spec.get("compare_to")
+        else:
+            paths, cmp_to = spec, None
+        files = self.changed(cmp_to)
+        if files is None:
+            return True
+        pats = [glob_re(expand(p, self.env)) for p in paths]
+        return any(p.match(f) for f in files for p in pats)
+
+    def rules(self, rules, env):
+        for r in rules:
+            if "if" in r and not evaluate(r["if"], env):
+                continue
+            if "changes" in r and not self.changes(r["changes"]):
+                continue
+            if "exists" in r:
+                ex = r["exists"]
+                ex = ex.get("paths", []) if isinstance(ex, dict) else ex
+                files = subprocess.run(["git", "ls-files"], text=True,
+                                       capture_output=True).stdout.split()
+                if not any(glob_re(p.lstrip("/")).match(f) for p in ex
+                           for f in files):
+                    continue
+            return r
+        return None
+
+    def ref_match(self, r):
+        e = self.env
+        src = e.get("CI_PIPELINE_SOURCE")
+        branch, tag = e.get("CI_COMMIT_BRANCH"), e.get("CI_COMMIT_TAG")
+        name = e.get("CI_COMMIT_REF_NAME", "")
+        kw = {"branches": bool(branch) and src != "merge_request_event",
+              "tags": bool(tag), "schedules": src == "schedule",
+              "pushes": src == "push", "api": src == "api",
+              "web": src == "web", "triggers": src == "trigger",
+              "merge_requests": src == "merge_request_event"}
+        if r in kw:
+            return kw[r]
+        if r.startswith("/") and r.rfind("/") > 0:
+            return evaluate("$X =~ " + r, {"X": name})
+        return name == r and src != "merge_request_event"
+
+    def only(self, spec, env):
+        if isinstance(spec, list):
+            spec = {"refs": spec}
+        ok = True
+        if "refs" in spec:
+            ok = any(self.ref_match(r) for r in spec["refs"])
+        if ok and "variables" in spec:
+            ok = any(evaluate(v, env) for v in spec["variables"])
+        if ok and "changes" in spec:
+            ok = self.changes(spec["changes"])
+        return ok
+
+    def decide(self, cfg, name):
+        """(job, when, why, variables of its rule)"""
+        j = cfg.job(name)
+        env = dict(self.env)
+        env.update(cfg.variables())
+        env.update(values(j.get("variables")))
+        when, rvars, allow = j.get("when", "on_success"), {}, None
+        if "rules" in j:
+            r = self.rules(j["rules"], env)
+            if r is None:
+                return j, "never", "no rule matches", {}
+            when = r.get("when", "on_success")
+            rvars = values(r.get("variables"))
+            allow = r.get("allow_failure")
+        else:
+            if not self.only(j.get("only", ["branches", "tags"]), env):
+                return j, "never", "only", {}
+            if "except" in j and self.only(j["except"], env):
+                return j, "never", "except", {}
+        if allow is not None:
+            j["allow_failure"] = allow
+        if when == "never":
+            return j, "never", "rule", {}
+        for k, why in (("trigger", "a trigger"), ("release", "a release"),
+                       ("tags", "a runner of its own")):
+            if k in j:
+                return j, "skip", why, rvars
+        if when in ("manual", "delayed", "on_failure"):
+            return j, "skip", when, rvars
+        return j, "run", "", rvars
+
+
+# ----------------------------- the context --------------------------------- #
+
+def slug(s):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower())[:63].strip("-")
+
+
+def git(*a):
+    return subprocess.run(["git"] + list(a), capture_output=True,
+                          text=True).stdout.strip()
+
+
+def context():
+    """The predefined variables of GitLab for this run."""
+    repo = os.environ["GL_REPO"]                        # owner/name
+    project = os.environ.get("GL_PROJECT") or \
+        "smspp/" + repo.split("/")[1].lower()
+    event = os.environ["GL_EVENT"]
+    ref = os.environ["GL_REF"]
+    sha = os.environ["GL_SHA"]
+    code, p = gl("/projects/" + enc(project))
+    if code != 200:
+        p = {}
+    v = {"CI": "true", "GITLAB_CI": "true",
+         "CI_SERVER_URL": "https://gitlab.com", "CI_SERVER_HOST": "gitlab.com",
+         "CI_API_V4_URL": API, "CI_PROJECT_PATH": project,
+         "CI_PROJECT_NAMESPACE": project.rsplit("/", 1)[0],
+         "CI_PROJECT_NAME": project.rsplit("/", 1)[1],
+         "CI_PROJECT_TITLE": p.get("name") or repo.split("/")[1],
+         "CI_PROJECT_ID": str(p.get("id", "")),
+         "CI_PROJECT_PATH_SLUG": slug(project),
+         "CI_PROJECT_URL": "https://gitlab.com/" + project,
+         "CI_REPOSITORY_URL": "https://gitlab.com/%s.git" % project,
+         "CI_DEFAULT_BRANCH": p.get("default_branch", "develop"),
+         "CI_BUILDS_DIR": "/builds",
+         "CI_PROJECT_DIR": "/builds/" + project,
+         "CI_COMMIT_SHA": sha, "CI_COMMIT_SHORT_SHA": sha[:8],
+         "CI_COMMIT_BEFORE_SHA": os.environ.get("GL_BEFORE") or "0" * 40,
+         "CI_COMMIT_MESSAGE": git("log", "-1", "--format=%B", sha),
+         "CI_COMMIT_TITLE": git("log", "-1", "--format=%s", sha),
+         "CI_COMMIT_REF_NAME": ref, "CI_COMMIT_REF_SLUG": slug(ref),
+         "CI_PIPELINE_ID": os.environ.get("GL_RUN", ""),
+         "CI_PIPELINE_URL": "https://github.com/%s/actions/runs/%s" % (
+             repo, os.environ.get("GL_RUN", ""))}
+    if os.environ.get("GL_TAG") == "1":
+        v["CI_COMMIT_TAG"] = ref
+    else:
+        v["CI_COMMIT_BRANCH"] = ref
+    v["CI_PIPELINE_SOURCE"] = {"push": "push", "schedule": "schedule"}.get(
+        event, "web")
+    for kv in os.environ.get("GL_VARS", "").split():
+        k, _, val = kv.partition("=")
+        v[k] = val
+    mr = None
+    if event == "push" and "CI_COMMIT_BRANCH" in v and p:
+        code, mrs = gl("/projects/%s/merge_requests?state=opened&"
+                       "source_branch=%s" % (enc(project), enc(ref)))
+        if code == 200 and mrs:
+            v["CI_OPEN_MERGE_REQUESTS"] = ",".join(
+                "%s!%s" % (project, m["iid"]) for m in mrs)
+            mr = mrs[0]
+    if mr:
+        # the pipeline of the merge request, which GitLab runs in place of
+        # the one of the branch for what concerns the merge request
+        code, m = gl("/projects/%s/merge_requests/%s" % (enc(project),
+                                                       mr["iid"]))
+        base = (m.get("diff_refs") or {}).get("base_sha") if code == 200 \
+            else None
+        v.pop("CI_COMMIT_BRANCH")
+        v.update({"CI_PIPELINE_SOURCE": "merge_request_event",
+                  "CI_MERGE_REQUEST_IID": str(mr["iid"]),
+                  "CI_MERGE_REQUEST_TITLE": mr["title"],
+                  "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME": ref,
+                  "CI_MERGE_REQUEST_TARGET_BRANCH_NAME": mr["target_branch"],
+                  "CI_MERGE_REQUEST_PROJECT_PATH": project,
+                  "CI_MERGE_REQUEST_DIFF_BASE_SHA": base or ""})
+        if base:
+            subprocess.run(["git", "fetch", "-q", "origin", base])
+    return {"project": project, "repo": repo, "event": event,
+            "before": os.environ.get("GL_BEFORE", ""), "vars": v}
+
+
+# ----------------------------- the switch ---------------------------------- #
+
+def quota_failed(project, sha=None, since=None):
+    """The pipelines of the project with a job that failed for the minutes,
+    of the commit sha, or updated after since, the newest first."""
+    out, seen = [], set()
+    if sha:
+        code, ps = gl("/projects/%s/pipelines?sha=%s" % (enc(project), sha))
+        for p in ps if code == 200 else []:
+            if p["status"] != "failed":
+                continue
+            code, js = gl("/projects/%s/pipelines/%s/jobs?per_page=100" % (
+                enc(project), p["id"]))
+            if code == 200 and any(j.get("failure_reason") == QUOTA
+                                   for j in js):
+                out.append(p)
+        return out
+    code, js = gl("/projects/%s/jobs?scope[]=failed&per_page=100" %
+                  enc(project))
+    for j in js if code == 200 else []:
+        p = j.get("pipeline") or {}
+        if j.get("failure_reason") != QUOTA or p.get("id") in seen or \
+                (since and j["created_at"] < since):
+            continue
+        seen.add(p["id"])
+        out.append({"id": p["id"], "sha": p["sha"], "ref": p["ref"],
+                    "updated_at": j["created_at"]})
+    return out
+
+
+def switch_state(project):
+    code, v = gl("/projects/%s/variables/CI_ON_GITHUB" % enc(project))
+    if code == 404:
+        return None
+    if code != 200:
+        return "?"
+    return v.get("description") or "manual"
+
+
+def switch_on(month):
+    for p in projects():
+        if switch_state(p) is None:
+            code, _ = gl("/projects/%s/variables" % enc(p), "POST",
+                         {"key": "CI_ON_GITHUB", "value": "1",
+                          "description": "%s %s" % (MARK, month)})
+            log(("on   " if code == 201 else "FAIL ") + p)
+
+
+def is_on(project):
+    code, v = gl("/projects/%s/variables/CI_ON_GITHUB" % enc(project))
+    return code == 200 and v.get("value") == "1"
+
+
+def probe():
+    """A job of one second on the branch ci-quota-probe of the umbrella:
+    True if it ran (the minutes are back), False if it failed for them."""
+    code, p = gl("/projects/%s/pipeline" % enc(UMBRELLA), "POST",
+                 {"ref": PROBE_REF})
+    if code != 201:
+        log("probe: no pipeline (HTTP %s): %s" % (code, p))
+        return None
+    for _ in range(40):
+        time.sleep(15)
+        code, js = gl("/projects/%s/pipelines/%s/jobs" % (enc(UMBRELLA),
+                                                        p["id"]))
+        if code != 200 or not js:
+            continue
+        j = js[0]
+        if j["status"] == "success":
+            return True
+        if j["status"] == "failed":
+            return False if j.get("failure_reason") == QUOTA else None
+    return None
+
+
+def rerun(project, pipe):
+    """The workflow CI of the mirror run again on the last commit of a branch
+    whose pipeline of GitLab failed for the minutes, unless GitHub has posted
+    on it already; started, if it never ran there."""
+    sha, ref = pipe["sha"], pipe["ref"]
+    code, b = gl("/projects/%s/repository/branches/%s" % (enc(project),
+                                                        enc(ref)))
+    if code != 200 or b["commit"]["id"] != sha:
+        return
+    code, st = gl("/projects/%s/repository/commits/%s/statuses?all=true" % (
+        enc(project), sha))
+    if code != 200 or any(s.get("description") == "GitHub Actions"
+                          for s in st):
+        return
+    repo = "%s/%s" % (GH_ORG, project.split("/")[1])
+    code, runs = gh("/repos/%s/actions/workflows/ci.yml/runs?head_sha=%s" % (
+        repo, sha))
+    if code != 200:
+        return
+    runs = runs.get("workflow_runs", [])
+    if any(r["status"] != "completed" for r in runs) or \
+            (runs and runs[0].get("run_attempt", 1) >= 2):
+        return
+    if runs:
+        code, _ = gh("/repos/%s/actions/runs/%s/rerun" % (repo, runs[0]["id"]),
+                     "POST")
+        log("rerun %s %s@%s: HTTP %s" % (repo, ref, sha[:8], code))
+    else:
+        code, _ = gh("/repos/%s/actions/workflows/ci.yml/dispatches" % repo,
+                     "POST", {"ref": ref})
+        log("dispatch %s %s@%s: HTTP %s" % (repo, ref, sha[:8], code))
+
+
+def missed(project, on, since):
+    """The workflow CI of the mirror started on the last commit of develop,
+    of master and, while the project is on GitHub, of every branch pushed
+    since since, if the push of the mirror started no run there (it happens
+    on some mirrors) once the mirror has the commit for ten minutes."""
+    repo = "%s/%s" % (GH_ORG, project.split("/")[1])
+    code, bs = gl("/projects/%s/repository/branches?per_page=100" %
+                  enc(project))
+    old = (datetime.datetime.now(datetime.timezone.utc) -
+           datetime.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M")
+    utc = datetime.timezone.utc
+    for b in bs if code == 200 else []:
+        ref, c = b["name"], b["commit"]
+        when = datetime.datetime.fromisoformat(c["committed_date"].replace(
+            "Z", "+00:00")).astimezone(utc).strftime("%Y-%m-%dT%H:%M")
+        if ref == PROBE_REF or (ref not in ("develop", "master") and
+                                not (on and when >= since)):
+            continue
+        code, g = gh("/repos/%s/branches/%s" % (repo, enc(ref)))
+        if code != 200 or g["commit"]["sha"] != c["id"]:
+            continue
+        code, runs = gh("/repos/%s/actions/workflows/ci.yml/runs?head_sha=%s"
+                        % (repo, c["id"]))
+        if code != 200 or runs.get("total_count") or when > old:
+            continue
+        code, _ = gh("/repos/%s/actions/workflows/ci.yml/dispatches" % repo,
+                     "POST", {"ref": ref})
+        log("missed push %s %s@%s: HTTP %s" % (repo, ref, c["id"][:8], code))
+
+
+def cmd_switch():
+    if not os.environ.get("GITLAB_TOKEN"):
+        log("no GITLAB_STATUS_TOKEN")
+        return 0
+    now = datetime.datetime.now(datetime.timezone.utc)
+    month = now.strftime("%Y-%m")
+    since = (now - datetime.timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M")
+    recent = (now - datetime.timedelta(hours=2)).timestamp()
+    ps = projects()
+    spent, failed = False, {}
+    for p in ps:
+        failed[p] = quota_failed(p, since=since)
+        for f in failed[p]:
+            t = datetime.datetime.fromisoformat(
+                f["updated_at"].replace("Z", "+00:00")).timestamp()
+            if t >= recent:
+                log("quota exceeded in %s (%s)" % (p, f["ref"]))
+                spent = True
+    states = {p: switch_state(p) for p in ps}
+    ours = [p for p, d in states.items() if d and d.startswith(MARK)]
+    # once in three hours, while on, whether the minutes are back (bought,
+    # or renewed), by a job of one second
+    if ours and now.hour % 3 == 0 and now.minute < 15:
+        back = probe()
+        log("probe: %s" % {True: "the minutes are back",
+                           False: "the minutes are still spent",
+                           None: "no answer"}[back])
+        if back:
+            spent = False
+            for p in ours:
+                gl("/projects/%s/variables/CI_ON_GITHUB" % enc(p), "DELETE")
+                log("off  " + p)
+            return 0
+    if spent:
+        switch_on(month)
+    else:
+        for p in ours:
+            if states[p] != "%s %s" % (MARK, month):
+                code, _ = gl("/projects/%s/variables/CI_ON_GITHUB" % enc(p),
+                             "DELETE")
+                log(("off  " if code == 204 else "FAIL ") + p)
+    # the commits left red by the minutes before the switch, run on GitHub
+    if os.environ.get("GH_TOKEN") and (spent or ours):
+        for p in ps:
+            seen = set()
+            for f in failed[p]:
+                if f["ref"] not in seen:
+                    seen.add(f["ref"])
+                    rerun(p, f)
+    # the pushes of the mirror that started no run on GitHub
+    if os.environ.get("GH_TOKEN"):
+        for p in ps:
+            missed(p, states[p] is not None or spent, since)
+    return 0
+
+
+# ----------------------------- plan ---------------------------------------- #
+
+def gate(ctx):
+    v, project, event = ctx["vars"], ctx["project"], ctx["event"]
+    ref = v["CI_COMMIT_REF_NAME"]
+    month = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m")
+    if event == "workflow_dispatch":
+        return True, "run by hand"
+    if not os.environ.get("GITLAB_TOKEN"):
+        return (event == "push" and ref in ("develop", "master"),
+                "no GITLAB_STATUS_TOKEN: develop and master only")
+    on = is_on(project)
+    always = event == "push" and ref in ("develop", "master") and \
+        "CI_COMMIT_TAG" not in v
+    if on:
+        return True, "CI_ON_GITHUB is 1"
+    if event == "schedule":
+        return False, "a schedule, which GitLab runs"
+    # the pipeline of GitLab of the commit, if it failed for the minutes;
+    # GitLab creates it as soon as it has the push, before the mirror has it
+    for i in range(1 if always else 6):
+        code, ps = gl("/projects/%s/pipelines?sha=%s" % (enc(project),
+                                                        v["CI_COMMIT_SHA"]))
+        if code == 200 and ps:
+            break
+        time.sleep(10)
+    if quota_failed(project, sha=v["CI_COMMIT_SHA"]):
+        switch_on(month)
+        return True, "its pipeline of GitLab failed for the minutes"
+    if always:
+        return True, "a push to " + ref
+    return False, "GitLab runs it"
+
+
+def cmd_plan():
+    ctx = context()
+    run, why = gate(ctx)
+    log("run here: %s (%s)" % (run, why))
+    out = {"run": json.dumps(run), "ctx": json.dumps(ctx)}
+    stages = []
+    if run:
+        cfg = Config()
+        pipe = Pipeline(ctx)
+        wf = cfg.c.get("workflow", {}).get("rules")
+        env = dict(pipe.env)
+        env.update(cfg.variables())
+        env["CI_ON_GITHUB"] = "0"      # this is the pipeline it stands for
+        if wf is not None:
+            r = pipe.rules(wf, env)
+            if r is None or r.get("when") == "never":
+                log("the workflow of GitLab creates no pipeline here")
+                wf = False
+        if wf is not False:
+            order = cfg.stages()
+            by = {s: [] for s in order}
+            for name in cfg.jobs():
+                j, when, why, _ = pipe.decide(cfg, name)
+                st = j.get("stage", "test")
+                if when == "run":
+                    by.setdefault(st, []).append(entry(cfg, pipe, name, j))
+                log("  %-28s %-8s %s %s" % (name, st, when, why))
+            stages = [by[s] for s in order if by.get(s)]
+    if len(stages) > 6:
+        sys.exit("more than 6 stages with jobs")
+    for i in range(6):
+        out["s%d" % (i + 1)] = json.dumps(stages[i] if i < len(stages)
+                                          else [])
+    with open(os.environ.get("GITHUB_OUTPUT", "/dev/stdout"), "a") as f:
+        for k, val in out.items():
+            f.write("%s<<__END__\n%s\n__END__\n" % (k, val))
+    return 0
+
+
+def minutes(t):
+    if t is None:
+        return 360
+    t, m = str(t), 0
+    for n, u in re.findall(r"(\d+)\s*([a-z]*)", t):
+        m += int(n) * {"h": 60, "hr": 60, "hours": 60, "hour": 60, "d": 1440,
+                       "s": 0}.get(u, 1)
+    return max(10, min(m, 360))
+
+
+def cache_of(j, env):
+    c = j.get("cache")
+    if isinstance(c, list):
+        c = c[0] if c else None
+    if not c or not c.get("paths"):
+        return {"cache_key": "", "cache_paths": "", "cache_restore": "",
+                "cache_policy": "", "cache_when": ""}
+    k = c.get("key", "default")
+    if isinstance(k, dict):
+        h = hashlib.sha1()
+        for f in k.get("files", []):
+            try:
+                h.update(open(f, "rb").read())
+            except OSError:
+                pass
+        k = (expand(k.get("prefix", ""), env) + "-" if k.get("prefix")
+             else "") + h.hexdigest()[:16]
+    k = slug(expand(str(k), env)) or "default"
+    fb = [slug(expand(x, env)) for x in c.get("fallback_keys", [])]
+    return {"cache_key": "gl-" + k,
+            "cache_paths": "\n".join(expand(p, env) for p in c["paths"]),
+            "cache_restore": "\n".join("gl-%s-" % x for x in [k] + fb),
+            "cache_policy": c.get("policy", "pull-push"),
+            "cache_when": c.get("when", "on_success")}
+
+
+def entry(cfg, pipe, name, j):
+    img = j.get("image") or "ruby:3.1"
+    if isinstance(img, dict):
+        img = img["name"]
+    env = dict(pipe.env)
+    env.update(cfg.variables())
+    env.update(values(j.get("variables")))
+    e = {"job": name, "image": expand(img, env),
+         "timeout": minutes(j.get("timeout")),
+         "allow_failure": bool(j.get("allow_failure") is True),
+         "art": "art-" + slug(name),
+         "big": "smspp-project" in img}
+    e.update(cache_of(j, env))
+    return e
+
+
+# ----------------------------- run ----------------------------------------- #
+
+def script_lines(x):
+    if x is None:
+        return []
+    return [x] if isinstance(x, str) else [str(s) for s in x]
+
+
+PRELUDE = r"""
+(set -o pipefail) 2>/dev/null && set -o pipefail
+# a job tried again (retry) runs again only the tests that failed, in the
+# same build, e.g., those refused by the licence of Gurobi
+if [ -n "$GL_RERUN_FAILED" ]; then
+  ctest() {
+    d=.; p=
+    for a in "$@"; do [ "$p" = --test-dir ] && d=$a; p=$a; done
+    if [ -s "$d/Testing/Temporary/LastTestsFailed.log" ]; then
+      command ctest "$@" --rerun-failed
+    else
+      command ctest "$@"
+    fi
+  }
+fi
+if [ -n "$BASH_VERSION" ] && [ -z "$SMSPP_DEPLOY_KEY" ]; then
+  eval 'ssh-add() { :; }'
+fi
+"""
+
+
+def write_script(path, lines, errexit=True):
+    with open(path, "w") as f:
+        f.write("set -e\n" if errexit else "")
+        f.write(PRELUDE)
+        for c in lines:
+            f.write("printf '%%s\\n' %s\n" % shlex.quote(
+                "$ " + c.splitlines()[0] + (" ..." if "\n" in c else "")))
+            f.write(c + "\n")
+
+
+def cmd_run(name):
+    ctx = json.loads(os.environ["GL_CTX"])
+    secrets = json.loads(os.environ.get("GL_SECRETS") or "{}")
+    cfg = Config()
+    pipe = Pipeline(ctx)
+    j, when, _, rvars = pipe.decide(cfg, name)
+    order = cfg.stages()
+    stage = j.get("stage", "test")
+    ws = os.environ.get("GITHUB_WORKSPACE", os.getcwd())
+    tmp = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "gl")
+    os.makedirs(tmp, exist_ok=True)
+    out = os.environ.get("GITHUB_OUTPUT", "/dev/null")
+
+    # the artifacts of the jobs it depends upon, from the earlier stages,
+    # each in arts/ under the name of its artifact: download-artifact puts
+    # a single artifact matched by the pattern straight into arts/, not in a
+    # folder of its own, hence the archives are named after their job
+    if "needs" in j:
+        deps = [n if isinstance(n, str) else n["job"] for n in j["needs"]
+                if isinstance(n, str) or n.get("artifacts", True)]
+    elif "dependencies" in j:
+        deps = j["dependencies"]
+    else:
+        deps = [n for n in cfg.jobs() if order.index(
+            cfg.job(n).get("stage", "test")) < order.index(stage)]
+    arts = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "arts")
+    for d in deps:
+        t = os.path.join(arts, "art-" + slug(d) + ".tar")
+        if os.path.exists(t):
+            log("artifacts of " + d)
+            subprocess.run(["tar", "-xf", t, "-C", ws], check=True)
+
+    env = {k: v for k, v in secrets.items()
+           if k not in SECRETS_KEPT_OUT and isinstance(v, str)}
+    env.update(ctx["vars"])
+    # the checkout, owned by the runner, is safe for the git of the image,
+    # which may be installed by the job itself; the deploy key of GitLab is
+    # not on GitHub, and the projects of the group, which are public, are
+    # cloned by https
+    git_cfg = [("safe.directory", "*")]
+    if not env.get("SMSPP_DEPLOY_KEY"):
+        git_cfg.append(("url.https://gitlab.com/.insteadOf",
+                        "git@gitlab.com:"))
+    env["GIT_CONFIG_COUNT"] = str(len(git_cfg))
+    for n, (k, v) in enumerate(git_cfg):
+        env["GIT_CONFIG_KEY_%d" % n], env["GIT_CONFIG_VALUE_%d" % n] = k, v
+    env.update({"CI_JOB_NAME": name, "CI_JOB_STAGE": stage,
+                "CI_JOB_ID": os.environ.get("GITHUB_RUN_ID", ""),
+                "CI_ON_GITHUB": "0"})
+    vs = dict(cfg.variables())
+    vs.update(values(j.get("variables")))
+    vs.update(rvars)
+    env.update(expand_all(vs, env))
+
+    img = j.get("image") or "ruby:3.1"
+    img = expand(img["name"] if isinstance(img, dict) else img, env)
+    write_script(os.path.join(tmp, "script.sh"),
+                 script_lines(j.get("before_script")) +
+                 script_lines(j.get("script")))
+    write_script(os.path.join(tmp, "after.sh"),
+                 script_lines(j.get("after_script")), errexit=False)
+    pdir = env["CI_PROJECT_DIR"]
+    base = ["docker", "run", "--rm", "--entrypoint", "",
+            "-v", "%s:%s" % (ws, pdir), "-v", "%s:/gl" % tmp, "-w", pdir]
+    for k, v in env.items():
+        base += ["-e", "%s=%s" % (k, v)]
+    shell = ("if command -v bash >/dev/null 2>&1; then exec bash %s; "
+             "else exec sh %s; fi")
+    for i in range(3):
+        if subprocess.run(["docker", "pull", "-q", img]).returncode == 0:
+            break
+        time.sleep(20)
+    marker = os.path.join(tmp, "started")
+    open(marker, "w").close()
+    retry = j.get("retry", 0)
+    tries = 1 + (retry.get("max", 0) if isinstance(retry, dict) else
+                 int(retry))
+    rc = 1
+    for t in range(tries):
+        if t:
+            log("again, attempt %d of %d" % (t + 1, tries))
+        run = base + (["-e", "GL_RERUN_FAILED=1"] if t else [])
+        rc = subprocess.run(run + [img, "sh", "-c",
+                                    shell % (("/gl/script.sh",) * 2)]
+                            ).returncode
+        if rc == 0:
+            break
+    if j.get("after_script"):
+        subprocess.run(base + [img, "sh", "-c",
+                               shell % (("/gl/after.sh",) * 2)])
+    subprocess.run(["sudo", "chown", "-R", "%d:%d" % (os.getuid(),
+                                                      os.getgid()), ws])
+
+    # the artifacts, kept with their paths for the jobs of the next stages
+    a = j.get("artifacts") or {}
+    aw = a.get("when", "on_success")
+    keep = a.get("paths") and (aw == "always" or
+                               (aw == "on_success") == (rc == 0))
+    has = False
+    if keep:
+        os.makedirs(os.path.join(tmp, "art"), exist_ok=True)
+        r = subprocess.run(
+            "shopt -s globstar nullglob; set -- %s; "
+            "files=(); for f in \"$@\"; do [ -e \"$f\" ] && files+=(\"$f\"); "
+            "done; [ ${#files[@]} -gt 0 ] && tar -cf %s \"${files[@]}\""
+            % (" ".join(expand(p, env) for p in a["paths"]),
+               shlex.quote(os.path.join(tmp, "art",
+                                        "art-" + slug(name) + ".tar"))),
+            shell=True, executable="/bin/bash", cwd=ws)
+        has = r.returncode == 0
+    days = 7
+    m = re.match(r"(\d+)\s*(day|week|month|hour)", str(a.get("expire_in",
+                                                                "")))
+    if m:
+        days = int(m.group(1)) * {"day": 1, "week": 7, "month": 30,
+                                  "hour": 1}[m.group(2)]
+    # the cache is saved again only if the job wrote into it, since a key
+    # of GitHub cannot be overwritten and each save is a new copy
+    c = cache_of(j, env)
+    newer = False
+    for p in c["cache_paths"].split():
+        r = subprocess.run(["find", p, "-newer", marker, "-print", "-quit"],
+                           capture_output=True, text=True, cwd=ws)
+        newer = newer or bool(r.stdout.strip())
+    w = c["cache_when"]
+    save = newer and "push" in c["cache_policy"] and (
+        w == "always" or (w == "on_success") == (rc == 0))
+    with open(out, "a") as f:
+        f.write("rc=%d\nart=%s\ndays=%d\ncache_save=%s\n" % (
+            rc, json.dumps(has), max(1, min(days, 90)), json.dumps(save)))
+    return 0
+
+
+# ----------------------------- status -------------------------------------- #
+
+def cmd_status(state, name):
+    if not os.environ.get("GITLAB_TOKEN"):
+        log("no GitLab token: the status is not posted")
+        return 0
+    ctx = json.loads(os.environ["GL_CTX"])
+    v = ctx["vars"]
+    state = {"success": "success", "running": "running",
+             "cancelled": "canceled", "canceled": "canceled"}.get(state,
+                                                                 "failed")
+    url = "https://github.com/%s/actions/runs/%s" % (
+        ctx["repo"], os.environ.get("GITHUB_RUN_ID", ""))
+    ref = v.get("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME") or \
+        v["CI_COMMIT_REF_NAME"]
+    # a job of GitLab of the same name, which failed for the minutes in the
+    # pipeline of the commit, keeps its name: this one takes another
+    for n in (name, name + " (GitHub)"):
+        code, r = gl("/projects/%s/statuses/%s" % (enc(ctx["project"]),
+                                                   v["CI_COMMIT_SHA"]),
+                     "POST", {"state": state, "name": n, "ref": ref,
+                              "target_url": url,
+                              "description": "GitHub Actions"})
+        if code in (200, 201):
+            log("%s: %s on %s@%s" % (n, state, ctx["project"],
+                                     v["CI_COMMIT_SHA"][:8]))
+            return 0
+        if "already been taken" not in str(r):
+            break
+    print("::warning::GitLab status not posted (HTTP %s): %s"
+          % (code, str(r)[:300]))
+    return 0
+
+
+def main(a):
+    if a[:1] == ["plan"]:
+        return cmd_plan()
+    if a[:1] == ["run"] and len(a) == 2:
+        return cmd_run(a[1])
+    if a[:1] == ["status"] and len(a) == 3:
+        return cmd_status(a[1], a[2])
+    if a[:1] == ["switch"]:
+        return cmd_switch()
+    sys.exit(__doc__ or "usage: gitlab-on-github plan|run JOB|"
+             "status STATE JOB|switch")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

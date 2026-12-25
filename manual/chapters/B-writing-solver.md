@@ -132,7 +132,9 @@ clear the list and recompute from scratch. Either way, the `:Solver` is
 responsible for emptying its own list. It does so through the protected
 methods `pop()`, `front()`, `pop_front()` and `mod_clear()` of `Solver`,
 which take the lock that guards the list against the `Modification`s arriving
-meanwhile from other threads.
+meanwhile from other threads; `mod_back()` and `mods_after()` give those that
+arrived after a point, say while the `:Block` generates its dynamic
+`Constraint`s ([§17.1](17-parallel.md#sec-17-1)).
 
 Which `Modification`s reach the list at all is decided by the `:Solver`
 itself, by overriding `concerned_by()`: this returns the

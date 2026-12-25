@@ -182,7 +182,7 @@ only in the `Block` to which it is attached. In fact,
 father, which does the same, recursively up to the root, and only then gives
 it to each `:Solver` registered with the `Block` whose `concerned_by()`
 accepts that kind of `Modification`
-([`Block.cpp:797-843`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L808-854));
+([`Block.cpp:809-855`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L809-855));
 hence, the `:Solver`s of an ancestor receive it before those of the `Block`.
 The "anyone listening" flag `f_at` ([§4.6](04-block.md#sec-4-6), [Lemma
 4.1](04-block.md#lem-4-1)) records at each `Block` whether some ancestor has
@@ -332,7 +332,7 @@ the `LagrangianDualSolver` puts each of them inside a `LagBFunction` only
 while it needs the complete Lagrangian dual (in `compute()`,
 `get_var_solution()` and `get_dual_solution()`), giving it back to `cfl`
 otherwise
-([`LagrangianDualSolver.h:1413-1426`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1417-1430)).
+([`LagrangianDualSolver.h:1443-1458`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1443-1458)).
 Hence, a `Modification` that `bk0` issues meanwhile reaches `cfl` directly,
 and the `LagrangianDualSolver` hands it to the `LagBFunction` (which turns it
 into a change of the dual function, [Chapter

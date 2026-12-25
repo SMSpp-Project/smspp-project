@@ -64,6 +64,26 @@ installers:
   script:
     - ./installers check --repo .
 
+# The copies of deps.tsv, packages.tsv and toolchains.tsv that SMS++
+# carries in lib/ and installs for the installers of the modules are those
+# of the umbrella [see packaging/gen_class_map.py]; the map of the classes
+# needs all the modules, and is checked by nightly:build.
+class-map-tables:
+  stage: check
+  image: alpine
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $SMSPP_MODULE
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  before_script:
+    - apk add --no-cache git python3
+  script:
+    - git submodule update --init --depth 1 SMS++
+    - python3 packaging/gen_class_map.py --tables --check
+
 # What INSTALL.sh and INSTALL.ps1 would install, and how they would
 # configure SMS++, for each toolchain of toolchains.tsv on the system it
 # names, by their dry runs, which have to give the plans of ci/plans [see
@@ -81,6 +101,27 @@ installers-plan:
   before_script: []
   script:
     - ci/installers-plan
+
+# The pages of docs/wiki, manual/install and manual/guides against the
+# umbrella [see ci/guide-check]: the options of INSTALL.sh and INSTALL.ps1
+# against the table of the installation guide, the files and the syntax of
+# its checked blocks, which the jobs packaging:* below and the workflow
+# Platforms of the GitHub mirror run, and the links between the pages and to
+# their sections. It takes seconds.
+wiki-check:
+  stage: check
+  image: alpine
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $SMSPP_MODULE
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  before_script:
+    - apk add --no-cache bash python3
+  script:
+    - ci/guide-check check
 
 # The pins of the sources of third parties that the build fetches (FastFlow,
 # RECORD, PBeFS, ADS, the ports of the vcpkg registry, the releases and the
@@ -201,6 +242,9 @@ nightly:build:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
     - cmake --build build -j$(nproc)
     - ccache --show-stats
+    # the map of the classes in SMS++ is the one that the sources give, and
+    # has every class of the tables of the build, in its target
+    - python3 packaging/gen_class_map.py --check build
 
 # The C++20 modules [see SMS++/cmake/CheckModule.cmake], which the build
 # above leaves out, since its compiler is GCC, which does not build them, and
@@ -585,6 +629,8 @@ integration:rest:
         - CMakeLists.txt
         - vcpkg-registry
         - .gitlab-ci.yml
+        - manual/install/Installing-SMS++.md
+        - ci/guide-check
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "develop"
       changes: *packaging-changes
     # a branch with a merge request is checked by the pipeline of the latter
@@ -699,10 +745,15 @@ packaging:spack:
             prefix: /usr
       END
     - spack config get packages
-    - spack repo add packaging/spack/spack_repo/smspp
     - !reference [.packaging:off, script]
-    - spack spec -I smspp $(printf ' ~%s' $OFF)
-    - spack install --fail-fast smspp $(printf ' ~%s' $OFF)
+    # the commands of the section Spack of the installation guide, with the
+    # modules left out as variants
+    - ci/guide-check script spack --set smspp-project="$CI_PROJECT_DIR"
+        --replace "spack install smspp"
+                  "spack install --fail-fast smspp $(printf ' ~%s' $OFF)"
+        > guide.sh
+    - cat guide.sh
+    - bash -ex guide.sh
     - spack test run smspp
     - eval "$(spack load --sh smspp)"
     - P=$(spack location -i smspp)
@@ -741,9 +792,15 @@ packaging:conan:
     # packages of its graph, where the consumer finds what it needs
     # the binaries that the graph would skip are those of the static
     # libraries, which the consumer links too
-    - conan install --requires="smspp/$V@smspp/stable" $S $O
-                    -c tools.graph:skip_binaries=False --format=json
-                    > graph.json
+    # the commands of the section Conan of the installation guide, which
+    # finds in the cache the package just made, with the modules left out
+    - ci/guide-check script conan --set version="$V"
+        --replace "-s compiler.cppstd=20"
+                  "$S $O -c tools.graph:skip_binaries=False --format=json
+                   > graph.json"
+        > guide.sh
+    - cat guide.sh
+    - bash -ex guide.sh
     - |
       eval "$(python3 - << 'END'
       import json
@@ -924,17 +981,47 @@ packaging:homebrew:
     - CMAKE_PREFIX_PATH=$(brew --prefix)
     - !reference [.packaging:check, script]
 
+# The pages of docs/wiki published to the wiki of the project [see
+# ./wiki-publish], by itself when a push to develop changes them, by hand
+# otherwise; the token that pushes to the wiki is the variable
+# WIKI_PUSH_TOKEN, without which the job does not run. It stops if the wiki
+# holds a change that docs/wiki has not.
+wiki:
+  stage: deploy
+  image: alpine
+  variables:
+    GIT_DEPTH: 0                     # the commit of the last publication
+    GIT_SUBMODULE_STRATEGY: none
+  rules:
+    - if: $WIKI_PUSH_TOKEN == null || $WIKI_PUSH_TOKEN == ""
+      when: never
+    - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
+      changes:
+        - docs/wiki/**/*
+    - if: $CI_COMMIT_BRANCH == "develop"
+      when: manual
+      allow_failure: true
+  before_script:
+    - apk add --no-cache bash git tar diffutils findutils
+  script:
+    - bash wiki-publish
+
+# The documentation of a version (the API reference, the User Manual and the
+# Sphinx reference) built into public/<version>, latest on develop and the
+# tag on a tag, and published with those of the other versions, which the
+# generic package smspp-docs keeps [see ci/docs-versions]: a version is
+# built once, and the old addresses, which had no version, go to latest/.
 pages:
   stage: deploy
   variables:
     GIT_DEPTH: 0                       # the tags, for the version of Sphinx
   script:
+    - V=${CI_COMMIT_TAG:-latest}
     - git submodule sync --recursive
     - git submodule update --init --recursive
-    - if [ "$CI_COMMIT_BRANCH" == "master" ]; then git submodule foreach --recursive "git checkout master || git checkout main"; fi
     - if [ "$CI_COMMIT_BRANCH" == "develop" ]; then git submodule foreach --recursive "git checkout develop || git checkout master || git checkout main"; fi
-    - apk add --no-cache python3 py3-pip
-    # --- Doxygen site served at /smspp-project/ ---
+    - apk add --no-cache python3 py3-pip curl tar
+    # --- Doxygen site served at /smspp-project/<version>/ ---
     # a first run writes the XML alone, from which sphinx/apiref.py (called
     # by pages.py) writes the pages of the Sphinx reference and the groups
     # of the Topics in doxygen/modules.dox, with the filters that put the
@@ -952,16 +1039,17 @@ pages:
     - test "$(grep -c 'textContent = escapeHtml' doc/html/navtree.js)" = 0
     # the overloads in the outline with the types of their parameters
     - cat doxygen/outline-overloads.js >> doc/html/navtree.js
-    - mv doc/html/ public/
-    # --- User Manual (MkDocs) served at /smspp-project/manual/ ---
+    - mkdir public && mv doc/html/ "public/$V"
+    # --- User Manual (MkDocs) served at /smspp-project/<version>/manual/ ---
     - pip install --no-cache-dir --break-system-packages mkdocs-material
                   mkdocs-glightbox
     # the dark variant of each figure [see manual/build/svg-dark.py]
     - for f in manual/figures/*.svg; do case "$f" in *-dark.svg) ;;
         *) python3 manual/build/svg-dark.py "$f" "${f%.svg}-dark.svg";;
       esac; done
-    - mkdocs build -f manual/build/mkdocs.yml -d "$CI_PROJECT_DIR/public/manual"
-    # --- Sphinx site served at /smspp-project/sphinx/ ---
+    - mkdocs build -f manual/build/mkdocs.yml
+                   -d "$CI_PROJECT_DIR/public/$V/manual"
+    # --- Sphinx site served at /smspp-project/<version>/sphinx/ ---
     # the same reference, read by Breathe from the XML that the Doxyfile
     # writes into doc/xml in the tree of pages that sphinx/apiref.py writes,
     # with the pages from the Markdown files
@@ -969,17 +1057,20 @@ pages:
                   -r sphinx/requirements.txt
     # the doctrees of Sphinx stay out of the site
     - sphinx-build -b html -d doc/doctrees sphinx
-                   "$CI_PROJECT_DIR/public/sphinx"
+                   "$CI_PROJECT_DIR/public/$V/sphinx"
+    # --- the other versions, the index and the redirects ---
+    - ci/docs-versions "$V"
   artifacts:
     paths:
       - public
-  # the site is published from develop (or master) only: by itself when a
-  # push changes the User Manual, by hand otherwise
+  # latest is published from develop, by itself when a push changes the User
+  # Manual and by hand otherwise, and each version from its tag
   rules:
+    - if: $CI_COMMIT_TAG
     - if: $CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"
       changes:
         - manual/**/*
-    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"
+    - if: $CI_COMMIT_BRANCH == "develop"
       when: manual
 
 release_job:

@@ -6,10 +6,10 @@
 
 We are concerned in this chapter with how one obtains SMS++ and builds
 it for the first time, and we keep it deliberately short, since the
-[SMS++ Wiki](https://gitlab.com/smspp/smspp-project/-/wikis/home) is
-the authoritative source of the detailed installation steps. We give
-here an orientation, together with the one idea that a newcomer most
-needs before consulting the Wiki, i.e., that two build systems coexist,
+detailed installation steps are those of the installation guide, i.e.,
+[Appendix E](E-installing.md#app-E). We give here an orientation,
+together with the one idea that a newcomer most needs before consulting
+the guide, i.e., that two build systems coexist,
 each made for a different use. We list the dependencies and the binary
 distributions ([§2.1](02-installation.md#sec-2-1)), and describe the
 umbrella project
@@ -58,8 +58,15 @@ functionality is not needed:
   `MILPSolver_USE_<X>` (e.g., `MILPSolver_USE_OSQP`) is on, as it is by
   default, while `FASTQPAMILPSolver` (since SMS++ 0.9.0), a
   native branch-and-bound for convex MIQPs, needs no library and is
-  always built. With `MILPSolver_GUROBI_RUNTIME` (off by default, since
-  SMS++ 0.9.0) `GRBMILPSolver` is built also where Gurobi is not there,
+  always built. An option stays on when the library is not found, so
+  that a later run of CMake builds the back-end once the library is
+  installed, and the back-ends built are listed by the property
+  `MILPSolver_BACKENDS` of the target `SMS++::MILPSolver` (since SMS++
+  0.9.0), which a module or a test reads with a generator expression,
+  e.g.,
+  `$<IN_LIST:GUROBI,$<TARGET_PROPERTY:SMS++::MILPSolver,MILPSolver_BACKENDS>>`.
+  With `MILPSolver_GUROBI_RUNTIME` (off by default, since SMS++ 0.9.0)
+  `GRBMILPSolver` is built also where Gurobi is not there,
   since it does not link Gurobi but opens the library of Gurobi 11 to 14
   when the first one is constructed (as the packages that cannot depend
   on Gurobi do), looking for it in the file of `SMSpp_GUROBI_LIBRARY`, in
@@ -77,7 +84,11 @@ functionality is not needed:
   12.10 to 22.2, whose library is also looked for in
   `CPLEX_STUDIO_DIR<version>` and `CPLEX_ROOT` (and in `SMSpp_CPLEX_LIBRARY`
   and `CONDA_PREFIX`, where the package `cplex` of the channel of IBM puts
-  it);
+  it). Where the library is there but its license is not,
+  `Solver::has_Solver()` also answers false for `GRBMILPSolver`,
+  `CPXMILPSolver` and `MOSEKMILPSolver` (since SMS++ 0.9.0), which are
+  constructed all the same but cannot solve, so that the tests and whoever
+  picks the first usable `:Solver` of a configuration pass over them;
 - `MCFSolver` wraps the algorithms of the
   [MCFClass](https://github.com/frangio68/Min-Cost-Flow-Class)
   library, and `MCFLemonSolver` those of
@@ -88,11 +99,10 @@ functionality is not needed:
 - the `:Solver`s of `SATBlock` wrap CaDiCaL and MiniSat, those of
   `SVMBlock` LIBSVM and LIBLINEAR, and two of those of
   `BinaryKnapsackBlock` the RECORD and COMBO codes;
-- `BundleSolverML`, `LagrangianDualRelaxationSolverML` and the
-  branching rule `GQSATBranchRule` of `SATBlock` use Torch; each of them
-  is in a separate library (`SMS++::BundleSolverML`,
-  `SMS++::LagrangianDualSolverML` and `SMS++::SATBlockML`, respectively),
-  built only if Torch is found, and hence a program that does not use
+- `BundleSolverML` and `LagrangianDualRelaxationSolverML` use Torch;
+  each of them is in a separate library (`SMS++::BundleSolverML` and
+  `SMS++::LagrangianDualSolverML`, respectively), built only if Torch is
+  found, and hence a program that does not use
   them does not load Torch (with the makefiles too, since SMS++ 0.9.0,
   where `BundleSolverML` and `LagrangianDualRelaxationSolverML` are the
   plugins `libBundleSolverML` and `libLagrangianDualSolverML` of their
@@ -133,126 +143,36 @@ functionality is not needed:
   the CMake build of the umbrella stops if their pins differ, unless
   `FETCHCONTENT_SOURCE_DIR_PBEFS` gives the source tree.
 
-For a first installation, the project provides two scripts that fetch
-and install the dependencies in default locations, and then build and
-install SMS++:
+For a first installation, the project provides two scripts that install
+the dependencies in default locations and then build and install SMS++:
 [`INSTALL.sh`](https://gitlab.com/smspp/smspp-project/-/blob/develop/INSTALL.sh)
 on Debian, Ubuntu and their derivatives and on macOS, and `INSTALL.ps1` on
-Windows. The two scripts have the same options, one to one (since SMS++
-0.9.0), in the GNU form in the first and in the PowerShell form in the
-second: the toolchain (`--toolchain`, `-toolchain`), the method
-(`--method=build`, the default, which builds the dependencies and SMS++,
-or `--method=package`, which installs the binary package of the channel of
-the toolchain and builds nothing), the root of the installation
-(`--install-root`, `-installRoot`), the parallel jobs of the builds
-(`--jobs`, `-jobs`), and one `--without-<dependency>` (`-without<Dependency>`)
-for each dependency that can be skipped (`--without-cplex`,
-`--without-gurobi`, `--without-highs`, `--without-stopt`,
-`--without-ablemon`, `--without-flatzinc`, `--without-fastdownward` and so
-on, and `--without-smspp` for the dependencies alone). Both refuse an
-argument that is none of their options, and an option that has no meaning
-for the toolchain or the method chosen (e.g., `--latest-build-tools` in
-`INSTALL.sh`, a `--without-<dependency>` with `--method=package`), print
-the options with `--help` (`-help`), and with `--dry-run` (`-dryRun`)
-print what they would install and how they would configure SMS++,
-installing nothing. A toolchain is the compilers, the generator of CMake
-and the package manager of the libraries, and only the programs and the
-libraries of the one chosen are installed:
+Windows. Each installs only the programs and the libraries of the
+*toolchain* chosen, i.e., the compilers, the generator of CMake and the
+package manager of the libraries (a record of `toolchains.tsv` of the
+umbrella), or, with `--method=package`, the binary package of SMS++ of the
+channel of that toolchain. Since SMS++ 0.9.0 the two scripts have the same
+options, one to one, install the Build Tools of the latest Visual Studio
+when Windows has none, write no version of what they download, which is
+taken at run time within the caps of `deps.tsv`, and leave a dependency
+that only one module needs (the back-ends of `MILPSolver`, the solvers of
+`SATBlock`, the MiniZinc bundle of `CSPBlock`, Fast Downward of
+`PlanningBlock`, and so on) to an installer in the `tools/` of that
+module, which they call.
 
-| toolchain | system | compilers | libraries | `--method=package` |
-|---|---|---|---|---|
-| `gcc` | Debian, Ubuntu | `gcc`, `g++` | apt | the PPA (Ubuntu) |
-| `appleclang` | macOS | the Clang of Xcode | Homebrew | the tap of Homebrew |
-| `msvc` | Windows | MSVC of Visual Studio | vcpkg, Chocolatey | none |
-
-(the first of a system is its default, and on a terminal, with no
-`--toolchain`, the scripts offer those of the system in a menu).
-What changes from a toolchain to another is a record of `toolchains.tsv`,
-and how each manager gives each dependency (its packages, the installer of
-the module that installs it, or none) is a record of `packages.tsv`, which
-also names the modules that are turned off when the dependency is not
-installed (e.g., `SDDPBlock` without StOpt), both in the umbrella. On
-Windows, the open-source dependencies that vcpkg builds are the features
-of `vcpkg.json`, one per dependency, all on by default, and a
-`-without<Dependency>` turns its feature off; HiGHS among them is built
-with its HiPO interior point solver (and hence with OpenBLAS), as the
-installer of `MILPSolver` does on Linux and macOS. The compiler of `msvc`
-is that of Visual Studio 2022 or later, or of its Build Tools, with the
-C++ tools: `INSTALL.ps1` uses the installation it finds (the latest, if
-there are more) and, when there is none, installs (since SMS++ 0.9.0)
-the Build Tools of the latest Visual Studio from the bootstrapper of its
-Stable channel, which always installs the latest release; with
-`-latestBuildTools` it installs them, or brings them up to date, and
-builds with them even when another Visual Studio is there. SMS++ is then
-configured by the generator of CMake for that Visual Studio, whatever
-its version, and vcpkg builds its ports with the same one.
-When run again, the scripts install anew a dependency whose installed
-version differs from the one they require, and leave the others as they
-are. No version is written in a script (since SMS++ 0.9.0): what the
-scripts and the installers of the modules download, its repository, its
-files and how its version is found are the records of `deps.tsv`, and
-each dependency is taken at its latest release at run time, within the
-cap of its record where a newer major version would break SMS++ (an API,
-or a license that holds for one major version), at the fallback of its
-record when the latest cannot be read, and at the commit of its record
-when it has no release (RECORD, Scorpion); `--version` (`-Version`) of an
-installer asks for another one. The minimum versions that SMS++ needs
-are those given below for each dependency (e.g., Gurobi 11.0.0). On
-Windows, the ports of vcpkg are those of the latest vcpkg, whose commit
-`INSTALL.ps1` writes as the builtin-baseline of `vcpkg.json`
-(`-vcpkgBaseline` names another one). A weekly job of the CI proposes
-the new fallbacks, the new caps and the new baseline, each by a merge
-request that the CI tries, so that no version is edited by hand (a
-source that is pinned also in a submodule, as a port of the vcpkg
-registry, is listed there with the command that moves it).
-
-A dependency that only one module needs may be installed (since SMS++
-0.9.0) by an installer in the `tools/` of that module
-(`install_<what>.sh` and `install_<what>.ps1`), which the two scripts
-call. This is the case of the MiniZinc bundle of `CSPBlock`, of Fast
-Downward of `PlanningBlock`, and of the back-ends of `MILPSolver` other
-than CPLEX, one per call of its `install_milp_backends.sh` (on Windows,
-Gurobi, SCIP, MOSEK and Clarabel, which vcpkg does not provide, by its
-`install_milp_backends.ps1`). It is also the case of CaDiCaL and MiniSat
-of `SATBlock` (`install_sat_solvers.sh`), of RECORD of
-`BinaryKnapsackBlock` (`install_record.sh`), of StOpt of `SDDPBlock`
-(`install_stopt.sh`) and of abLEMON of `MCFLemonSolver`
-(`install_ablemon.sh`), which on Windows come from vcpkg or are not
-installed. The scripts take each installer from the submodule, at the
-commit that the umbrella pins, or, with no checkout, from the `develop`
-of the repository of the module. Every installer takes the same
-arguments (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`,
-`--backend`, which chooses one of the back-ends of `MILPSolver` or
-of `SATBlock`, and `--toolchain`, whose compilers build the dependency
-and whose package manager installs the packages that it needs, as
-`packages.tsv` says), installs the version of `deps.tsv` said above,
-unless
-`--version` asks for another one, keeps the version it has
-installed, and sets the old installation aside until the new one is in
-place. Installing the
-licenses of Gurobi and of MOSEK is left to the user, to whom the
-installer of `MILPSolver` prints where they go. Both the exact invocations and the
-full table of the options are in the [installation
-guide](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#one-shot-install-scripts)
-of the Wiki, whose [requirements
-section](https://gitlab.com/smspp/smspp-project/-/wikis/Installing-SMS++#requirements)
-has the details of each dependency.
-
-SMS++ is also distributed in binary form: as Ubuntu packages from the
-PPA `ppa:smspp-project/smspp` (one package per module and per tool,
-plus the metapackage `smspp-project`), on conda-forge
-(`smspp-project`), in the Homebrew tap `SMSpp-Project/smspp`, and as a
-vcpkg port (with one feature per module) in the [SMS++ vcpkg
-registry](https://gitlab.com/smspp/vcpkg-registry). For Conan, Spack,
-Nix, the AUR, MSYS2 and xmake, the recipes are in the `packaging/`
-directory of the umbrella. The PPA, Homebrew and vcpkg packages carry the
-HiGHS, DAQP and qpOASES back-ends of `MILPSolver` (vcpkg also ProxQP, PIQP,
-OSQP and qpmad), and the conda-forge one HiGHS, qpOASES, ProxQP and OSQP
-(DAQP is not yet a conda-forge package). Each of the other channels
-carries those that it has, i.e., HiGHS always, SCIP in Nix, in the AUR and as
-an option in Conan, qpOASES in Conan, Nix and xmake, and ProxQP and OSQP
-in Nix (cf. the
-[`packaging/README.md`](https://gitlab.com/smspp/smspp-project/-/blob/develop/packaging/README.md)).
+SMS++ is also distributed in binary form, by the PPA
+`ppa:smspp-project/smspp` (one package per module and per tool), by
+conda-forge, by the Homebrew tap `SMSpp-Project/smspp` and by the
+[SMS++ vcpkg registry](https://gitlab.com/smspp/vcpkg-registry), while
+the `packaging/` directory of the umbrella has the recipes of Conan,
+Spack, Nix, the AUR, MSYS2 and xmake; the back-ends of `MILPSolver` that
+each channel carries are listed in
+[`packaging/README.md`](https://gitlab.com/smspp/smspp-project/-/blob/develop/packaging/README.md).
+The build from the source tree, the two scripts with all their options
+and each of these channels are the sections of the installation guide,
+i.e., [Appendix E](E-installing.md#app-E) (since SMS++ 0.9.0), which
+ends with the details of each dependency, for a build by hand [see
+[Building the dependencies](../install/Building-the-dependencies.md)].
 No package carries CPLEX, Gurobi or MOSEK, which cannot be
 redistributed. Yet, the recipes of Conan, Spack and Nix can build the
 back-ends against a local installation of each, while any other
@@ -310,9 +230,9 @@ A module that is not checked out is fetched when
 its option is turned on, while the core `SMS++` is always built (also
 in a clone with no other submodule checked out). Unless one is given, the build type is
 `Release`. Several options of the configuration are
-described in the [customization
-page](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration)
-of the Wiki, and we describe two of them here.
+described in the guide
+[Customize the configuration](../guides/Customize-the-Configuration.md),
+and we describe two of them here.
 
 - The umbrella builds each module as a shared library, as set in its
   `CMakeSettings.txt`; a build with static libraries, obtained with
@@ -443,7 +363,8 @@ directly.
 ## 2.5 Troubleshooting {#sec-2-5}
 
 Two failures are common enough to be mentioned here, both covered in
-detail elsewhere in this manual or in the Wiki. First, an error at run
+detail elsewhere in this manual or in the guide
+[Troubleshooting](../guides/Troubleshooting.md). First, an error at run
 time of the form "XXXX not present in YYYY factory", although the
 class is in the source tree, means that no library of the program
 has registered the class. With static libraries this is usually due to
@@ -455,9 +376,11 @@ wraps an optional external library, by the makefiles), instead, it
 means that no plugin table names the class: either the module was not
 built or installed, or its directory is neither one of those searched
 by default nor in the environment variable `SMSpp_PLUGIN_PATH` (cf.
-[§18.8](18-factories-netcdf.md#sec-18-8)). Second, a dependency that
+[§18.8](18-factories-netcdf.md#sec-18-8)); when the class is in a module
+of SMS++, the line that precedes the error (since SMS++ 0.9.0) names the
+module and says how to build or install it. Second, a dependency that
 the build cannot find is usually due to a wrong `*_ROOT` path, to be
 corrected as described in [§2.3](02-installation.md#sec-2-3).
 
-For anything else, see the
-[SMS++ Wiki](https://gitlab.com/smspp/smspp-project/-/wikis/home).
+For anything else, see the guide
+[Troubleshooting](../guides/Troubleshooting.md).

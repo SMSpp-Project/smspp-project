@@ -1,0 +1,38 @@
+###############################################################################
+#                                 tables.yml                                  #
+#                                                                             #
+# On every push, the copies of deps.tsv, packages.tsv and toolchains.tsv that #
+# SMS++ carries in lib/ and installs for the installers of the modules are    #
+# those of the umbrella [see packaging/gen_class_map.py], as the job          #
+# class-map-tables of GitLab checks; it needs SMS++ alone, so that it takes   #
+# seconds. The map of the classes, which needs all the modules, is checked by #
+# linux-plugins of Platforms and by nightly:build.                            #
+###############################################################################
+
+name: Tables
+
+on:
+  push:
+  workflow_dispatch:
+
+# the last commit of a branch only, as the check takes seconds
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  copies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
+      - uses: actions/checkout@v4
+      - name: SMS++, at the commit pinned
+        run: git submodule update --init --depth 1 SMS++
+      - name: the copies in SMS++, up to date
+        run: python3 packaging/gen_class_map.py --tables --check
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}

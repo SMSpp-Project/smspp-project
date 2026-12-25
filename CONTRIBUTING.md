@@ -64,6 +64,19 @@ private `smspp-develop` group of the SMS++ developers): its
    alters (`grep -rn` on `manual/chapters` finds them), with the note
    "since SMS++ x.y.z" when it comes after the last release.
 
+   The pages of the wiki, which do not change with the version, are
+   written in `docs/wiki` of the umbrella, by a merge request like the
+   code, and the job `wiki` of the pipeline of `develop` publishes them; a
+   page edited from the browser of the wiki stops the publication until
+   the change is copied into `docs/wiki`, by a commit whose message ends
+   with `Wiki-copied: <commit of the wiki>` [see `wiki-publish`]. The
+   installation guide (`manual/install`) and the other guides
+   (`manual/guides`) change with the version, and are published with the
+   manual. A command block of the installation guide marked
+   by a line `<!-- check: <name> -->` is run by the CI as it is written,
+   and `ci/guide-check check` says whether the guide still agrees with
+   the scripts, the files of the umbrella and the other pages.
+
 3. Write the code and the configurations in the style of SMS++, which the
    pipeline of a merge request checks, failing until they are in it.
    From the umbrella,
@@ -111,22 +124,40 @@ private `smspp-develop` group of the SMS++ developers): its
    request that has to keep a layout of its own says so with
    `[skip style]` in its title.
 
-4. The pipelines run on GitLab, and the workflows of the mirrors on GitHub
-   (`.github/workflows` of the umbrella and `ci.yml` of each module) run
-   the same builds and tests. When GitLab cannot run them, e.g., when the
-   minutes of CI of the group are spent, an Owner of the group sets its
-   variable `CI_ON_GITHUB` to 1 (Settings > CI/CD > Variables): GitLab
-   creates no pipeline, and each job of GitHub posts its state on the
-   commit of GitLab, so that the commit and the merge request show the
-   outcome with a link to the run. Deleting the variable brings the
-   pipelines back; a single pipeline is run anyway with `CI_ON_GITHUB` set
-   to 0 among its variables. The jobs of GitHub post with the access token
-   of GitLab in the secret `GITLAB_STATUS_TOKEN` of the organization, and
-   post nothing without it.
+4. The pipelines run on GitLab; on GitHub, the workflow `CI` of each mirror
+   runs the same pipeline, i.e., the jobs of its `.gitlab-ci.yml`, each in
+   its image, with its rules, variables, caches and artifacts
+   (`ci/gitlab-on-github`, by the workflow `gitlab-ci.yml` of the umbrella
+   that every `ci.yml` calls). It runs on every push to develop and master,
+   and on any other push when GitLab cannot run it, i.e., when the variable
+   `CI_ON_GITHUB` is 1 in the project, or when the pipeline of GitLab of the
+   same commit failed because the minutes of CI of the group are spent; in
+   the latter case it also sets `CI_ON_GITHUB` to 1 in every project, as the
+   workflow `ci-quota-switch.yml` of the umbrella does every quarter of an
+   hour. With `CI_ON_GITHUB` at 1, GitLab creates no pipeline, and each job
+   of GitHub posts its state on the commit of GitLab under its name of
+   GitLab, so that the commit and the merge request show the outcome with a
+   link to the run; a branch with an open merge request runs the pipeline
+   of the merge request, and the schedules of the umbrella (the nightly
+   build and test, the CHANGELOG of every module) run on GitHub too. The
+   switch also starts the workflow on the last commit of a branch whose push
+   started no run on the mirror (develop and master always, every branch while
+   it is on). The switch gives the minutes back to GitLab when they return: it
+   tries a job of one second every three hours, and deletes the variables it
+   set in the next month anyway; one set by hand is left alone, and a single
+   pipeline is run on GitLab anyway with `CI_ON_GITHUB` set to 0 among its
+   variables. The jobs that act on GitLab itself (releases, tags) and those of
+   a runner of their own do not run on GitHub, and Pages builds the manual
+   there only as a check, without publishing it. The jobs of GitHub read the
+   access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of the
+   organization `SMSpp-Project`, which every mirror inherits, a new one
+   included, so that a mirror needs no secret of its own.
 
 5. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:
-   cutting a release is just tagging the release commit, e.g. `git tag x.y.z`.
+   cutting a release is just tagging the release commit, e.g. `git tag x.y.z`,
+   whose pipeline publishes its documentation at `/x.y.z/` of GitLab Pages,
+   and adding its row to `docs/wiki/Releases.md`.
    This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 6. You may merge the Merge Request in once you have the sign-off of one 

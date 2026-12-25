@@ -532,7 +532,7 @@ columns that its fixings purge ([§16.12](16-change.md#sec-16-12)).
 ## 16.8 Branch-and-X: formulation and correctness {#sec-16-8}
 
 We now state the B&X as the code does (cf. the class comment,
-[`BranchAndXSolver.h:99-304`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L101-313)).
+[`BranchAndXSolver.h:101-313`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L101-313)).
 Its `Block` encodes the problem $$ z^* = \max \{ f(x) : x
 \in X \} $$ (a minimization being the mirror image, which the sense of the
 `Objective` selects). It is solved by recursively partitioning $X$ and
@@ -757,7 +757,7 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:605-860`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L618-881).
+[`BranchAndXSolver.cpp:650-913`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L650-913).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a
@@ -825,7 +825,7 @@ exploration).
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and
-`explore()` in [`BranchAndXSolver.cpp:2619-3291`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2673-3345),
+`explore()` in [`BranchAndXSolver.cpp:2759-3431`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2759-3431),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. If a
 cutoff of `BranchAndXSolver` is set (`dblLwCutOff` for a maximization,
 `dblUpCutOff` for a minimization; since SMS++ 0.9.0), the exploration starts
@@ -891,7 +891,7 @@ other partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:2727-2797`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2749-2819)).
+([`BranchAndXSolver.h:2804-2874`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2804-2874)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -991,7 +991,7 @@ received in the meantime is examined separately (those in a
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
 of the `Objective`, makes the next `compute()` solve from scratch. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:4582-4607`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4641-4666))
+([`BranchAndXSolver.cpp:4736-4761`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4736-4761))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -1084,7 +1084,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:2386-2615`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2440-2669)).
+([`BranchAndXSolver.cpp:2526-2755`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2526-2755)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1122,13 +1122,29 @@ depth (`OCRBlockConfig::get_right_BlockConfig()`) before its abstract
 representation is generated, so that it has the same formulation, e.g., the
 same `Variable`s and `Objective` (since SMS++ 0.9.0; before, it had the
 default formulation, e.g., a `ThermalUnitBlock` of a `UCBlock` configured to
-have the reserve terms in its `Objective` had none in the copies). The
-`Change`s apply to any of the copies, since they
+have the reserve terms in its `Objective` had none in the copies). The copy
+is also given, once its abstract `Variable`s are generated (since some
+sub-`Block`s may only appear then) and before any `:Solver` is registered to
+it, the weight of the
+`Objective` and the constraints weight of the `Block` and of each of its
+sub-`Block`s at any depth (`Block::set_objective_weight()` and
+`Block::set_constraints_weight()`), which `get_R3_Block()` does not carry
+(since SMS++ 0.9.0; before, only those of the `Block` itself, and the workers
+solved a problem in which every sub-`Block` counted once); a copy whose
+sub-`Block`s are not those of the `Block` where a weight is not 1 is refused.
+The copy is made with the `Block` `read_lock()`-ed with the identity of
+`BranchAndXSolver`, unless it owns it already (since SMS++ 0.9.0; before,
+with no lock), and `compute()` throws `std::runtime_error` if it cannot.
+The `Change`s apply to any of the copies, since they
 identify what they change by indices or by `AbstractPath`s relative to the
-`Block`; a `Block` that gives no copy is copied as an `AbstractBlock` mirroring
-its abstract representation (`AbstractBlock::mirror()`), and only if the mirror
+`Block`; a `Block` that gives no copy, or whose `get_R3_Block()` throws
+`std::invalid_argument` (as the default `Block::get_R3_Block()` does for a
+`Block` with sub-`Block`s and no base, e.g., a `StochasticBlock`), is copied
+as an `AbstractBlock` mirroring its abstract representation
+(`AbstractBlock::mirror()`), and only if the mirror
 misses something, being then a relaxation of the `Block`, it cannot be explored
-in parallel and `compute()` throws. An inner `:Solver` that throws during any
+in parallel and `compute()` throws, saying why there is no R3 copy and what the
+mirror misses (since SMS++ 0.9.0). An inner `:Solver` that throws during any
 exploration does not leave the `Block` at a node, since the inner `:Solver`s
 are taken back to the root and the tree is deleted before the exception
 leaves `compute()`, and in the parallel explorations (across the tree or across
@@ -1172,7 +1188,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:3297-4087`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3351-4141).
+[`BranchAndXSolver.cpp:3437-4236`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3437-4236).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound and its branching `Change`s already
@@ -1332,7 +1348,12 @@ that may do both makes the bounds of the leaves and the incumbent unknown.
 A change of the `Objective`, in turn, leaves the bounds valid if it cannot
 make the objective better, and otherwise moves them by the constant it adds
 or, for a change of the coefficients of a `LinearFunction`, by the least value
-of the change over the box of the node. To this end each node keeps the bounds of
+of the change over the box of the node, both times the weight of the
+`Objective` within the `Block` (`Block::get_objective_weight()`, which is not
+negative), so that the change of the `Objective` of a sub-`Block` that counts
+twice moves the bounds twice as much and one that counts for nothing (weight
+0, or an `Objective` that every `RelaxationSolver` ignores) moves nothing.
+For the change of the coefficients each node keeps the bounds of
 the `ColVariable`s of the `OneVarConstraint`s, read in the `Block` when it is
 evaluated, as a difference from those of its father, so that a restriction
 of the bounds of a `ColVariable` concerns only the nodes whose bounds of it

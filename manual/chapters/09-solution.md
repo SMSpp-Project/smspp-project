@@ -210,6 +210,24 @@ done by `Block::is_sol_feasible()` (cf.
 global pools of `LagBFunction` and `BendersBFunction` use this to keep the
 `Solution`s they store in step with their inner `Block`.
 
+A third part (since SMS++ 0.9.0) concerns a `Modification` that changes only
+the sides of some `Constraint` of the `Block`
+(`Modification::changes_only_sides()`): `follow_sides( block , mod )` asks the
+`Solution` for a copy moved to the point that the same structure gives for
+the new sides, which the `Block` already holds. For a basic solution of a
+Linear Program, with the nonbasic columns $N$ at their bounds $x_N$, this is
+$x_B = B^{-1} ( b' - N x_N )$, which for the flow of a `MCFBlock` is the flow
+of the same spanning forest for the new deficits. Unlike `adapt()`, which
+keeps the values and only drops those of elements that are gone, this gives
+another point; whether it is feasible is again for `Block::is_sol_feasible()`
+to say. The method returns `nullptr`, copying nothing, if the `Solution` does
+not know how its point depends on the sides (the base class), if it holds a
+direction, or if nothing changes, so that it can be called once for each of
+the `Modification`s that say the same change. The global pool of
+`LagBFunction` uses it with the parameter `intPoolSides` (cf.
+[§14.2](14-lag-benders-bfunction.md#sec-14-2)), since any point of the new
+feasible region gives a valid linearization of the Lagrangian function.
+
 ## 9.4 The abstract Solutions of the core {#sec-9-4}
 
 Three concrete `:Solution`s of the core work on the *abstract*
@@ -331,7 +349,7 @@ multipliers that its algorithm produces. A `:MILPSolver`, for instance,
 obtains from its back-end one multiplier $\pi_i$ per row with the sign of
 the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
-([`MILPSolver.cpp:5276-5278`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5274-5276)). In the same way, it writes
+([`MILPSolver.cpp:6384-6386`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6384-6386)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
 constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
 than one `OneVarConstraint`, only one of them receives it (all the others
@@ -341,7 +359,7 @@ $r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
 `BoxConstraint`, which is the tightest bound of both sides, takes it whatever
 its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
 it is the one the sign points to
-([`MILPSolver.cpp:5337-5385`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L5335-5383)). For a fixed `ColVariable` it is
+([`MILPSolver.cpp:6435-6498`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6435-6498)). For a fixed `ColVariable` it is
 the `OneVarConstraint` whose two sides are both equal to its value. A reduced
 cost whose sign points to a side with no `OneVarConstraint`, while the other
 side has one, is dropped if it is below $10^{-6}$ in absolute value (the sign
@@ -434,7 +452,7 @@ $( F^\top d )_j$) is still to be decided.
 A concrete `:Block` typically defines a `:Solution`, which stores the
 solution in terms of its *physical* representation, usually far more
 compactly than the abstract one; each of the three running examples
-has one. `MCFSolution` ([`MCFBlock.h:2693`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2696)) stores the flows of the
+has one. `MCFSolution` ([`MCFBlock.h:2698`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2698)) stores the flows of the
 arcs and/or the potentials of the nodes, i.e., the natural primal and
 dual data of a min-cost flow problem (the potentials with the signs of
 `get_pi()`).
@@ -511,7 +529,7 @@ concerns the `:Solver`s is already in the interface:
 `:Block` (an `MCFSolution`, a `BinaryKnapsackSolution`, and so on), whose
 ownership passes to the caller.
 Its default implementation goes through the `Variable`s
-([`SMS++/src/Solver.cpp:216-233`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Solver.cpp#L216-233)):
+([`SMS++/src/Solver.cpp:216-236`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Solver.cpp#L216-236)):
 it `lock()`s the `Block`, calls `get_var_solution()` (or
 `get_var_direction()`, if only a direction is available), then
 `Block::get_Solution()`, and `unlock()`s it, while it returns `nullptr` if
@@ -549,7 +567,7 @@ solution, together with the data of the problem it belongs to, out of
 `Solver::get_solution_Block()`, i.e., out of the `Block` of the `:Solver`, or
 out of the copy of it on which the `compute()` solves each problem, if it does
 so
-([`Solver.h:1938-1957`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1938-1957)).
+([`Solver.h:1945-1964`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solver.h#L1945-1964)).
 
 Until that step is taken, code that uses SMS++ should follow the
 convention of [§7.7](07-physical-abstract.md#sec-7-7): although the
@@ -574,6 +592,7 @@ channel.
 | `is_direction()`, `is_direction(bool)` | whether it holds a direction rather than a solution |
 | `adapt(block, mod, dropped)`, `adapts()` | follow a `Modification` of the `Block` |
 | `drop_dynamic_values(...)`, `drop_physical_values(...)` | drop the values of what a `Modification` removes (called by `adapt()`) |
+| `follow_sides(block, mod)` | a copy moved to the new sides of the `Constraint`s, or `nullptr` (since SMS++ 0.9.0) |
 
 On the side of the `Block` the entry point is
 `Block::get_Solution( Configuration * solc , bool emptys )`

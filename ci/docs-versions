@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+
+###############################################################################
+#                               docs-versions                                 #
+#                                                                             #
+# Makes the site of GitLab Pages out of the documentation of every version,   #
+# from the one just built. GitLab Pages publishes one site and replaces it    #
+# whole at each run, so the documentation of each version is kept in the      #
+# generic package smspp-docs of the project, as <version>/site.tar.gz: the    #
+# script stores there the one built in public/<version>, takes back those of  #
+# latest (develop) and of the tags, which no run builds again, and writes:    #
+#                                                                             #
+#   public/<version>/     the documentation of each version, i.e., the API    #
+#                         reference, manual/ and sphinx/                      #
+#   public/versions.json  the versions, latest first                          #
+#   public/index.html     the move to latest/, and 404.html                   #
+#   public/_redirects     the old addresses, which had no version, moved to   #
+#                         latest/ (a file that is there wins over the rule)   #
+#                                                                             #
+# Run by the job pages, from the directory of the umbrella, with curl, tar    #
+# and the variables of a GitLab job:                                          #
+#                                                                             #
+#     ci/docs-versions <version>    # latest on develop, the tag on a tag     #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+###############################################################################
+
+set -eu
+
+V=$1
+PKG="${CI_API_V4_URL:-}/projects/${CI_PROJECT_ID:-}/packages/generic/smspp-docs"
+AUTH="JOB-TOKEN: ${CI_JOB_TOKEN:-}"
+[ -d "public/$V" ] || { echo "docs-versions: no public/$V" >&2; exit 1; }
+
+# without the token of a job of GitLab (e.g., when the pipeline runs on
+# GitHub, as a check) the other versions are neither stored nor taken back
+store=1
+if [ -z "${CI_JOB_TOKEN:-}" ]; then
+  echo "docs-versions: no CI_JOB_TOKEN, public/$V alone" >&2
+  store=0
+fi
+
+if [ "$store" = 1 ]; then
+  tar -czf site.tar.gz -C "public/$V" .
+  curl --fail --silent --show-error --header "$AUTH" \
+       --upload-file site.tar.gz "$PKG/$V/site.tar.gz"
+  rm site.tar.gz
+fi
+
+# the versions: latest, then the tags, the newest first; one that has no
+# documentation stored (those before 0.9.0) is left out
+list=latest
+for t in $(git tag --list '[0-9]*' --sort=-version:refname); do
+  list="$list $t"
+done
+versions=()
+for v in $list; do
+  if [ "$v" != "$V" ]; then
+    if [ "$store" = 1 ] && curl --fail --silent --location --header "$AUTH" \
+            --output site.tar.gz "$PKG/$v/site.tar.gz"; then
+      mkdir -p "public/$v"
+      tar -xzf site.tar.gz -C "public/$v"
+    else
+      continue
+    fi
+  fi
+  versions+=("$v")
+done
+rm -f site.tar.gz
+
+printf '%s\n' "${versions[@]}" |
+  sed 's/.*/"&"/' | paste -sd, - | sed 's/.*/[&]/' > public/versions.json
+
+cat > public/index.html <<HTML
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SMS++</title>
+<meta http-equiv="refresh" content="0; url=latest/">
+<link rel="canonical" href="latest/">
+<a href="latest/">latest</a>
+HTML
+
+cat > public/404.html <<HTML
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SMS++: page not found</title>
+<p>No such page: see the documentation of <a href="/">SMS++</a>.</p>
+HTML
+
+# the path of the site on the default domain, which every rule carries; an
+# address of a version that is not there is not found, not moved again
+P=$(echo "${CI_PAGES_URL:-}" | sed -E 's#^https?://[^/]+##')
+sed -i "s#href=\"/\"#href=\"$P/latest/\"#" public/404.html
+for v in "${versions[@]}"; do
+  echo "$P/$v/* $P/404.html 200"
+done > public/_redirects
+echo "$P/* $P/latest/:splat 302" >> public/_redirects

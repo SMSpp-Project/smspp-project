@@ -251,7 +251,9 @@ The restricted problems of the recovery are solved on a copy of the `Block`
 configured by the `BlockConfig` of `strRecoveryBCfg` (say, with the rows that
 the formulation of the Lagrangian dual leaves out), if it is not empty, rather
 than on the `Block` itself; the fixings are carried over to the copy by
-position, and its solution is mapped back. With `intRecoveryStart` the best
+position, as are the weights of the `Block` and of its sub-`Block`s at any
+depth, once the abstract `Variable`s of the copy are generated (since SMS++
+0.9.0; before, the copy had none), and its solution is mapped back. With `intRecoveryStart` the best
 solution found is written into the `Variable`s that a stage of the recovery
 does not fix before its `:Solver` is called (in the stage that fixes nothing
 whatever the `:Solver` is, in the other two only when it is not a

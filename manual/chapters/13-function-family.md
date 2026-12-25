@@ -360,7 +360,7 @@ For a `C05Function`, reusing *values* is not enough: one would like to reuse
 `C05FunctionModVarsAddd` (respectively, `C05FunctionModVarsRngd` and
 `C05FunctionModVarsSbst` for a removal) declares that the change is *strongly*
 quasi-additive
-([`C05Function.h:2213-2250`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2213-2250)),
+([`C05Function.h:2214-2252`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05Function.h#L2214-2252)),
 which means that the linearizations in the global pool can be updated to
 linearizations of the new function: for an addition, by computing the $N$ new
 entries of their vector $g$ with `get_linearization_coefficients()`, for a
@@ -469,7 +469,12 @@ following concrete leaf classes.
   `compute( false )` then computes it even though the `Variable`s have not
   changed (since SMS++ 0.9.0). The value of a `QuadFunction`, which
   `get_lower_estimate()` and `get_upper_estimate()` also return, includes its
-  off-diagonal part.
+  off-diagonal part. A `QuadFunction` answers `is_convex()` and
+  `is_concave()` out of an $LDL^T$ factorization of its Hessian, which it
+  keeps until the quadratic part changes: any change does, whether made by
+  the methods of `QuadFunction` or by those of `DQuadFunction` (e.g., a
+  negative diagonal term set by `modify_term()`), and a zero Hessian is both
+  convex and concave (since SMS++ 0.9.0).
 - [`PolyhedralFunction`](https://smspp.gitlab.io/smspp-project/de/da6/class_s_m_spp__di__unipi__it_1_1_polyhedral_function.html)
   is the pointwise maximum (convex case) or minimum (concave case) of a finite
   set of affine pieces, possibly with a bound and with "vertical" pieces that
@@ -530,9 +535,15 @@ following concrete leaf classes.
   `C05Function`s, its members, which it neither owns nor changes, and which
   must be all convex or all concave. Its active `Variable`s are the union of
   theirs, its value, global bounds and Lipschitz constant are the sums of
-  theirs, and a linearization of the group is the sum of linearizations stored
-  under the same name in the global pools of the members (a member at its
-  global bound taking part with the horizontal linearization at that bound).
+  theirs, and a linearization of the group is the sum of linearizations of
+  the members, its entries, which the group stores in their global pools (a
+  member at its global bound taking part with the horizontal linearization
+  at that bound). Those pools are shared with the other `:Solver`s of the
+  `Block` of the members and with other groups on them, and the group keeps
+  to its own entries: the entry of a member has the name of the
+  linearization of the group if the member has nothing there, and the first
+  name the member has nothing at otherwise, a `Modification` of a member
+  concerning the group only through its entries (since SMS++ 0.9.0).
   It is, by default, the `Observer` of its members, whence what happens to
   them is seen as happening to the sum, while the `Observer` that each member
   had keeps receiving its `Modification`s, passed on by the sum; the members
@@ -542,8 +553,13 @@ following concrete leaf classes.
   `dblUpCutOff` and `dblLwCutOff`, which are not, and for `dblMaxTime` and the
   absolute accuracies `dblAbsAcc`, `dblAAccLin` and `dblAAccMlt`, which the
   group keeps and shares out among them, and which `get_dbl_par()` returns as
-  they were given to the group (since SMS++ 0.9.0). `BundleSolver`
-  uses it to put several components of its function into one.
+  they were given to the group (since SMS++ 0.9.0). The share of a member is
+  proportional to the absolute value of its last evaluation, raised to at
+  least $1 / (10 |J|)$ before the shares are normalized, or the same for all
+  with `set_equal_shares()` (since SMS++ 0.9.0) and until each member has a
+  finite value. `BundleSolver` uses it to put several components of its
+  function into one, giving each group the tightest absolute accuracies of
+  its members ([§19.3](19-nondifferentiable.md#sec-19-3)).
 
 That the sum of linearizations is a linearization of the sum is the
 following elementary fact, stated for the convex case (the concave one

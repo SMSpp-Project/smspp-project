@@ -32,10 +32,11 @@ develops, together with two results on their decompositions that follow from
 | Typing a `Modification` by `memo_cast()` (since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§8](08-modification-janus.md#ch-8), [§A.6](A-writing-block.md#sec-A-6) |
 | `Solution` (`Block`-specific, physical and abstract) | `MCFSolution`, `BinaryKnapsackSolution` | [§9](09-solution.md#ch-9) |
 | Reduced cost of a `ColVariable` out of the dual values, `reduced_cost()` (since SMS++ 0.9.0) | the abstract representation of any `Block` | [§9.4](09-solution.md#sec-9-4) |
+| A `Solution` moved to new sides of the `Constraint`s, `follow_sides()`, and the global pool of `LagBFunction` that follows them (`intPoolSides`) (since SMS++ 0.9.0) | `MCFSolution`, the flow of the same spanning forest for new deficits | [§9](09-solution.md#ch-9), [§14.2](14-lag-benders-bfunction.md#sec-14-2) |
 | R3 Block (non-trivial relaxation) | CFL, `MCFBlock` flow relaxation | [§10](10-r3block.md#ch-10), [R3](R3-cfl-three-ways.md#rec-R3) |
 | The LP dual of an `AbstractBlock`, or of the mirror of any `Block`, as an R3 Block that follows the changes of the costs and of the sides (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4) |
 | The primal solution of an `AbstractBlock` solved through its LP dual, by the `R3BSolver` with `intR3BDualSol` (since SMS++ 0.9.0) | any `AbstractBlock` that is an LP | [§10.4](10-r3block.md#sec-10-4), [§10.9](10-r3block.md#sec-10-9) |
-| The copy as R3 Block through the netCDF group in memory (since SMS++ 0.9.0) | `UCBlock`, `UnitBlock`, `NetworkBlock` | [§10.4](10-r3block.md#sec-10-4) |
+| The copy as R3 Block through the netCDF group in memory, and the physical `Modification` mapped to it by `map_forward_Modification()` (since SMS++ 0.9.0) | `UCBlock`, `UnitBlock`, `NetworkBlock` | [§10.4](10-r3block.md#sec-10-4) |
 | Keeping an R3 Block in sync (`UpdateSolver`), and solving a `Block` through it (`R3BSolver`, since SMS++ 0.9.0) | CFL, `MCFBlock` flow relaxation | [§10.6](10-r3block.md#sec-10-6), [§10.9](10-r3block.md#sec-10-9), [R3](R3-cfl-three-ways.md#rec-R3), [R4](R4-cfl-lagrangian.md#rec-R4), [R5](R5-cfl-benders.md#rec-R5) |
 | `Configuration` tree, `[C/O/R]BlockConfig` | CFL formulations | [§11](11-configuration.md#ch-11) |
 | Sub-`Block` composition and recursive `Modification` flow | CFL / KskForm with `BinaryKnapsackBlock` sub-`Block`s | [§12](12-sub-block.md#ch-12), [R4](R4-cfl-lagrangian.md#rec-R4) |
@@ -47,12 +48,16 @@ develops, together with two results on their decompositions that follow from
 | Parallel / asynchronous computation (`lock`, `compute_async`, `State`) | CFL / KskForm with a parallel `BundleSolver` | [§17](17-parallel.md#ch-17) |
 | Factories and netCDF [de]serialization | all three `Block`s | [§18](18-factories-netcdf.md#ch-18), [R3](R3-cfl-three-ways.md#rec-R3) |
 | Factories across shared libraries, and plugins (the latter since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§18.7](18-factories-netcdf.md#sec-18-7), [§18.8](18-factories-netcdf.md#sec-18-8), [§A.2](A-writing-block.md#sec-A-2) |
+| The map of the classes of the modules, and the line on a class of a module that is not there (since SMS++ 0.9.0) | `ClassMap_test` of the core, the job `linux-plugins` of the workflow `Platforms` | [§18.8](18-factories-netcdf.md#sec-18-8), [§2.5](02-installation.md#sec-2-5) |
 | `LagrangianDualSolver` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
+| The `ComputeConfig` of all the `LagBFunction`s of a `LagrangianDualSolver` (`str_LagBF_CCfg`), and the log of their global pools (`intPoolLog`) (since SMS++ 0.9.0) | `MMCFBlock`, with the global pools following the deficits of the commodities | [§14.2](14-lag-benders-bfunction.md#sec-14-2) |
 | `PrimalProximalHeur` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
 | The duals of the components that the inner `BundleSolver` of a `LagrangianDualSolver` handles as easy, read by `int_InnerS_WVarSCfg` (since SMS++ 0.9.0) | the `UCBlock` inside the `InvestmentFunction` of `investmentblock_solver`, `easy_duals_test` of `LagrangianDualSolver` | [§14.2](14-lag-benders-bfunction.md#sec-14-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
 | The nondifferentiable `:Solver`s (bundle, subgradient, Frank-Wolfe) | CFL / KskForm, `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | [§19](19-nondifferentiable.md#ch-19), [R4](R4-cfl-lagrangian.md#rec-R4), [§D.2](D-concept-block-map.md#sec-D-2) |
 | The aggregate that replaces the rows of a full bundle (`MasterProblemBlock::get_aggregate_combination()`, since SMS++ 0.9.0) | `aggregation_test` of `BundleSolver` | [§19.2](19-nondifferentiable.md#sec-19-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
+| The vertical rows kept in the bundle (`intVrtMng` of `BundleSolver`, since SMS++ 0.9.0), and what happens to them (`get_vertical_stats()`, `MasterProblemBlock::get_vertical_count()`, also per component) | `aggregation_test` of `BundleSolver`, `tests/SMS++/MasterProblemBlock` | [§19.2](19-nondifferentiable.md#sec-19-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
 | The estimate [ lo , up ] of the optimal value for the next `compute()`, `set_value_estimate()` (since SMS++ 0.9.0), which `BundleSolver` gives each hard component out of its model at the point | the knapsack of `test_value_estimate` of `MILPSolver`, `value_estimate_test` of `BundleSolver` | [§6.4](06-solver.md#sec-6-4), [§6.10](06-solver.md#sec-6-10), [§14](14-lag-benders-bfunction.md#ch-14), [§19](19-nondifferentiable.md#ch-19) |
+| The components computed at the stability centre at the start of `compute()` (bit 2 of `intFrcLstSS`) and a cutoff reached by the centre within a margin (`dblCutOffGap`) of `BundleSolver` (since SMS++ 0.9.0) | the Newton method of `MMCFMaxMinSolver` on the Lagrangian decomposition of `MMCFBlock`, `center_reeval_test` and `cutoff_gap_test` of `BundleSolver` | [§19.3](19-nondifferentiable.md#sec-19-3) |
 | Benders cuts generated on the request of the master `:MILPSolver` | CFL / BenForm | [R5](R5-cfl-benders.md#rec-R5) |
 | `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock`; the Benders forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
 | The no-good cuts of a `BendersBFunction` on binary outer `Variable`s, in both regimes of `BendersDecompositionSolver`, also for mixed-integer subproblems (since SMS++ 0.9.0) | the two-stage `AbstractBlock` of `AbstractBlock_BDS_test` with binary design | [§14.3](14-lag-benders-bfunction.md#sec-14-3), [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
@@ -89,7 +94,7 @@ named in the configuration of the `:Solver` that uses them.
 | `MultiKnapsackAssignBlock` | `MultiKnapsackAssignBlock` | |
 | `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | `GeneralizedAssignmentBlock` | `RepairGeneralizedAssignmentSolver` |
 | `CapacitatedFacilityLocationBlock` | `CapacitatedFacilityLocationBlock` | |
-| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver` |
+| `UCBlock` | `UCBlock`, `UnitBlock`, `ThermalUnitBlock`, `NuclearUnitBlock`, `HydroUnitBlock`, `HydroSystemUnitBlock`, `BatteryUnitBlock`, `IntermittentUnitBlock`, `SlackUnitBlock`, `ConversionUnitBlock`, `DCNetworkBlock`, `ACNetworkBlock`, `OTSNetworkBlock`, `ECNetworkBlock`, `DesignNetworkBlock` | `ThermalUnitDPSolver`, `ThermalUnitExtDPSolver`, `NuclearUnitDPSolver` (since SMS++ 0.9.0), `NuclearUnitExtDPSolver`, `BatteryUnitDPSolver` (since SMS++ 0.9.0), `ConversionUnitDPSolver` (since SMS++ 0.9.0), `ConversionUnitExtDPSolver` (since SMS++ 0.9.0) |
 | `InvestmentBlock` | `InvestmentBlock`, `InvestmentFunction` (also a `C05Function`) | |
 | `StochasticBlock` | `StochasticBlock`, `ScenarioReductionBlock` | |
 | `TwoStageStochasticBlock` | `TwoStageStochasticBlock` | |
@@ -99,7 +104,7 @@ named in the configuration of the `:Solver` that uses them.
 | `LukFiBlock` | `LukFiBlock` | |
 | `SVMBlock` | `SVCBlock`, `SVRBlock` | `SMOSolver`, `LIBSVMSolver`, `LIBLINEARSolver` |
 | `SingleFlowDCRBlock` | `SingleFlowDCRBlock`, `MultiFlowDCRBlock` | `SingleFlowDCRBendersSolver` |
-| `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver`; the branching rule `GQSAT` in the library `SATBlockML`, built where Torch is |
+| `SATBlock` | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver` |
 | `CSPBlock` (since SMS++ 0.9.0) | `CSPBlock` | `FlatZincCSPSolver`, `TableCSPSolver` |
 | `PlanningBlock` (since SMS++ 0.9.0) | `PlanningBlock` | `PlanningRelaxationSolver`, `FastDownwardSolver`, `PlanningSearchSolver` |
 | `SatellitesBlock` | `SatelliteBlock`, `SingleTargetBlock`, `MultiTargetBlock`, `MultiTargetBlockv2`, `ConstellationBlock`, `DiscreteSatelliteBlock`, `DiscreteConstellationBlock` | `SatelliteSolver`, `DiscreteSatelliteSolver` |
@@ -146,13 +151,11 @@ sets the proximal parameter $t$ by a small neural network
 ([§19.4](19-nondifferentiable.md#sec-19-4)), and
 `LagrangianDualRelaxationSolverML` a `LagrangianDualRelaxationSolver`
 that learns its branching rule while the branch-and-bound proceeds
-([§16.12](16-change.md#sec-16-12)). We describe the branching rule `GQSAT` of
-`SATBlock` with that module below. All three need Torch:
-each is in a separate library (`BundleSolverML`,
-`LagrangianDualSolverML`, `SATBlockML`), built only where Torch is
-found, which a program has to link in order to use them (with the
-makefiles, since SMS++ 0.9.0, the first two are plugins of their modules,
-loaded when they are asked for).
+([§16.12](16-change.md#sec-16-12)). Both need Torch: each is in a
+separate library (`BundleSolverML`, `LagrangianDualSolverML`), built only
+where Torch is found, which a program has to link in order to use them
+(with the makefiles, since SMS++ 0.9.0, they are plugins of their
+modules, loaded when they are asked for).
 
 *`BDMinQuadSolver`.* A `:Solver` of the `MasterProblemBlock` of
 `BundleSolver`, in its primal and (since SMS++ 0.9.0) in its dual form
@@ -239,13 +242,11 @@ in its reason (the restart and the kept cores are our construction). Both
 `:Solver`s are also `:RelaxationSolver`s ([Chapter 16](16-change.md#ch-16))
 for a `BranchAndXSolver` that fixes the variables. They may also delegate the
 choice of the branching variable to a branching rule given by name
-(`strBranchRule`), such as the `GQSAT` of the library `SATBlockML`, a policy
-learned after [Kurin et al. 2020](Z-bibliography.md#ref-kurin2020) and run by
-Torch. CaDiCaL and MiniSat
-are optional dependencies, each `:Solver` being built with its library, in
-a plugin of its own when the libraries are shared (since SMS++ 0.9.0,
-[Table 18.1](18-factories-netcdf.md#tab-18-1)). In the
-battery of `SATBlock`,
+(`strBranchRule`). CaDiCaL and MiniSat are optional dependencies, each
+`:Solver` being built with its library, in a plugin of its own when the
+libraries are shared (since SMS++ 0.9.0,
+[Table 18.1](18-factories-netcdf.md#tab-18-1)). In the battery of
+`SATBlock`,
 [`BPar-R.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SATBlock/BPar-R.txt)
 and
 [`BPar-D.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SATBlock/BPar-D.txt)
@@ -474,8 +475,12 @@ override (since SMS++ 0.9.0). The parameters of `:Solver` are flags of FlatZinc
 int parameter `intFZFreeSearch` of value 1 is `-f`, `intMaxSol` is `-n`
 for a problem without an objective, and `-i` and `-s` are passed;
 the driver is given only the flags that its solver declares in the
-`stdFlags` that it lists with `--solvers-json`, and the time limit
-`dblMaxTime` as its `--time-limit`; a FlatZinc solver called directly,
+`stdFlags` that it lists with `--solvers-json` (`-i` also to a solver
+that declares only `-a`), and the time limit `dblMaxTime` as its
+`--time-limit`, or, for a solver that it runs as a process, as the `-t`
+of that solver by `--fzn-flags` if it declares `-t`, since the driver
+stops such a solver at its own limit by a Ctrl-C to the whole console on
+Windows, which would stop the caller too; a FlatZinc solver called directly,
 whose flags are not known, gets only those that a parameter asks for, the
 time limit as `-t`, and neither `-i` nor `-s`. The backend thus stops by
 itself and
@@ -682,7 +687,12 @@ heuristic of a state is the bound of an inner `:Solver` (the
 `BlockSolverConfig` of the file `str_PSS_BSCfg`) of a copy of the
 `PlanningBlock` with that state as its initial state, reoptimized from one
 state to the next, so that the same relaxations that bound the prefixes of
-`PlanningRelaxationSolver` guide the search. A state whose relaxation has
+`PlanningRelaxationSolver` guide the search. The copy is made with the
+`PlanningBlock` `read_lock()`-ed with the identity of the
+`PlanningSearchSolver`, unless it owns it already (since SMS++ 0.9.0; before,
+with no lock), and `compute()` throws `std::runtime_error` if it cannot; it
+has no weights, since those of the sub-`Block`s, which the `PlanningBlock`
+never gives, are not in the task that the search solves. A state whose relaxation has
 no solution is a dead end, and one where the inner `:Solver` returns
 `kLowPrecision` (e.g., a bundle method short of its accuracy) takes its
 lower bound, which is still a bound. The parameter `intPSSHeur` selects
@@ -927,6 +937,22 @@ subproblem is solved again, up to $k$ times, before the warm start is given
 up, the repaired solution being taken under the same test of its objective;
 with `intWarmStart` 2 the shifted subproblem is taken only if it needs no
 repair.
+With `intSplit` 1 (since SMS++ 0.9.0, 0 by default), the recursion of each
+subproblem is split by the subsystems of the dynamics, i.e., the connected
+components of the columns that its rows link (`HQPBlock::get_subsystems()`),
+grouped as `intSplitGroup` says: $k > 0$ (1 by default) puts $k$ consecutive
+subsystems into a group, and 0 the subsystems that the same rows of the levels
+couple. With $K_c$ the last stage of a row coupling two groups, among the rows
+of the higher levels and the tasks of the current one, the stages after $K_c$
+run a recursion for each group, and the stages up to $K_c$ one on all the
+columns, whose cost-to-go and constraint-to-go at stage $K_c + 1$ are those
+that the groups give; this is a primal Schur complement on the state of that
+stage, which needs no factorization besides those of the recursions. With
+`intIncremental` 1, a change of the working set at a stage after $K_c$ then
+recomputes the recursion of its group only (e.g., of one robot of a
+multi-robot Model Predictive Control). If $K_c \geq N - 1$, or if there is a
+single group, the recursion is that of `intSplit` 0, bit by bit; otherwise the
+solution is the same but for rounding.
 
 `HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
 with `daqp_set_soft_weights()`, in a plugin of its own when the libraries are
@@ -1013,7 +1039,10 @@ initialization, 0 by default (since SMS++ 0.9.0; before, the default
 was 1, and a reset to the defaults threw), which is also the only value
 that `RelaxIV` accepts unless it has been compiled with it, and
 `MCFSolver<MCFCplex>` has `kQPMethod`, the algorithm of CPLEX for
-a quadratic problem (from 0, automatic, to 4, barrier; 1 by default). A
+a quadratic problem (from 0, automatic, to 4, barrier; 1 by default),
+and passes `intMaxThread` to CPLEX as `Threads`, whose default 0 it
+takes, as `CPXMILPSolver` does (since SMS++ 0.9.0; before, it ignored
+it). A
 deleted arc, to which `MCFBlock` gives a NaN cost, is loaded in the
 `:MCFClass` with cost 0 and then deleted (since SMS++ 0.9.0; before, the NaN
 cost was passed on, and the network simplex of CPLEX did not end on it).
@@ -1164,7 +1193,9 @@ solution that gives at least $t_{lo}$ to these pairs, by $t_{lo} + (
 \kappa^\top \mu - \sum_{k \in F} \bar s_k w_k - t_{lo} \sum_{k \in U'}
 w_k ) / w_h$, with $F$ the frozen pairs and $U'$ the others, and the pairs
 whose bound is within `dblFreezeTol` $\max\{ 1 , t_{lo} \}$ of $t_{lo}$
-are frozen there (and `compute()` fails if none is); with an exact level
+are frozen there; if none is, the multipliers of $t_{hi}$ being those of
+a step at a larger $t$, one more step is done at $t_{hi}$ (since SMS++
+0.9.0), and `compute()` fails if still none is; with an exact level
 this is the rule of [Nace et al.
 2008](Z-bibliography.md#ref-nace2008), a pair being blocked when each of
 its paths crosses an arc of positive price, which is the water-filling of
@@ -1184,6 +1215,35 @@ the exact rates on small instances of NCFlow, which `tools/ncflow2nc4.py`
 of the module converts, the Newton method with HiGHS and with the
 Lagrangian decomposition of the capacities whose master problem is solved
 by `BDMinQuadSolver`.
+The steps of this Newton method can be inexact (since SMS++ 0.9.0; all the
+parameters are 0 by default, the exact method above). With `dblNewtonAcc`
+$\alpha$ each step asks the `CDASolver` for an accuracy proportional to
+$\alpha$, `dblLevelTol` and the weight of the best certificate, and with
+`dblNewtonSigma` $\sigma \in (0, 1)$ it gives it the cutoff $L_j = 2 \cdot
+10^{-9} \max\{ 1 , 2 \sum_h \tilde d_h \}$ and the margin `dblCutOffGap`
+$(1 - \sigma)/\sigma$ of `BundleSolver` ([§19.3](19-nondifferentiable.md#sec-19-3)),
+so that the step stops at a certificate $\ell_\mu(t_j) > 0$ worth about
+$\sigma$ times what the model predicts. A certificate is used only if
+$\ell_\mu(t_j)$ agrees with the dual value `get_lb()` within $(4 \cdot
+10^{-9} + \epsilon_c) \max\{ 1 , s \}$, $s = \kappa^\top \mu + \sum_h
+\tilde d_h w_h$, with $\epsilon_c$ the `dblRelAcc` of the `CDASolver` as
+configured plus the largest one of the `Solver`s of the components, both
+values being computed by them at the same multipliers only up to their
+accuracy; after a stop at the cutoff $L$ the tolerance also has $g |
+\ell_\mu(t_j) - L |$, $g$ the `dblCutOffGap` the `CDASolver` used, within
+which its bound is that of the multipliers (since SMS++ 0.9.0;
+`get_rejected_certificates()` counts the others). The last
+`intNewtonArchive` certificates are kept: each level starts from the
+lowest of their roots, a pair is frozen if any of them freezes it, and a
+level is closed only once some pair is frozen. A step with no progress is
+repeated at most `intNewtonRetry` times and followed by at most
+`intNewtonBisect` bisection steps; a level whose budgets are spent fails
+(`intNewtonClose` 0), is closed at its lower bound with `compute()`
+returning `kLowPrecision` (1), or is closed by the linear program of the
+linear algorithm given the frozen pairs (2), solved by the `Solver` of
+`strFallbackBSC`, which `get_level_closings()` reports. `max_level()`
+solves that program with any pairs fixed, and with it `MMCFMaxMin_test
+-k` checks every level of a run against its max-min value.
 
 *`UCBlock`.* This `Block` represents the Unit Commitment problem of a
 power system over $T$ instants, and its sub-`Block`s are the units (all
@@ -1433,6 +1493,41 @@ travels in it, so that a convex combination of `Solution`s, as a
 costs. A deep decrease fixed to 1 is honored, keeping only the deep moves
 at that instant (since SMS++ 0.9.0).
 
+`BatteryUnitDPSolver` (since SMS++ 0.9.0) solves a `BatteryUnitBlock`
+without the binary variables of the charge exactly, by a dynamic program on
+the level: the cost of reaching each level is convex and piecewise linear,
+the infimal convolution of the cost of an instant (the value function of
+its LP in the energy it moves, with the reserves, the converter, the
+reference schedule and any price that a `LagBFunction` writes in the
+`Objective`) with that of the previous instant scaled by the standing loss.
+The cyclic level is handled by the dual of the row that closes the cycle,
+maximized by intersecting tangents, and a change of the coefficients of the
+`Objective` resumes the recursion at the first instant whose price changed.
+A unit with ramps, a design variable or the binary variables of the charge
+is refused with an exception.
+
+`ConversionUnitDPSolver` and `ConversionUnitExtDPSolver` (since SMS++
+0.9.0) solve exactly a `ConversionUnitBlock` with no continuous design
+whose ramps cannot bind. The cost of an instant at each position in a run
+(inside it, at its start-up, last before its shut-down, alone) is the
+minimum of the current prices over the vertices of the region of the
+instant, read off the rows of the unit and enumerated once (at most
+`intMaxVertices`, 1000 by default), and the commitment is then solved by
+`ThermalUnitDPSolver` or by `ThermalUnitExtDPSolver`, respectively, on a
+`ThermalUnitBlock` of unit power whose costs carry those values; the
+parameters of the two `:Solver`s are those of the inner one, plus
+`intMaxVertices`. Modules with no start-up or shut-down limit are split
+into those on and those off before the horizon, and a binary or integer
+design is chosen among the ends of its range. With a minimum up time of 1,
+a run of one instant that costs more than the `ThermalUnitBlock` can say is
+handled by a best-first branching on the commitment around it. A ramp row
+is dropped if no vertex of the regions of two consecutive instants can
+violate it at any transition of one module (on at both, a start-up, a
+shut-down, off at both), which is exact, e.g., for the ramps of PyPSA-Eur
+(one `p_nom` per hour); a ramp that can bind, a continuous design, a
+quadratic cost with several generators, modules or reserves, and modules
+with start-up or shut-down limits are refused with `std::logic_error`.
+
 *`InvestmentBlock`.* Its `InvestmentFunction` is the value
 $$
 \mathcal F(x) = \sum_{i=1}^m \bigl( c_i (x_i - \bar x_i)^+
@@ -1648,7 +1743,9 @@ threads of `ParallelSDDPSolver` and of `SDDPSimulationSolver` are those
 of the OpenMP loops (of StOpt for the former); hence, their number is set
 by `OMP_NUM_THREADS` instead of an `intMaxThread`. Those of
 `ParallelSDDPSolver` work in parallel only if `NumSubBlocksPerStage` (the
-`-n` of the tool) is larger than 1, while under MPI StOpt splits the
+`-n` of the tool) is larger than 1, a thread that finds all the sub-Blocks
+taken sleeping until another one gives its sub-Block back (since SMS++
+0.9.0, before which it polled them), while under MPI StOpt splits the
 simulations of a pass among the ranks.
 
 *`StochasticBlock` and `ScenarioReductionSolver`.* The
