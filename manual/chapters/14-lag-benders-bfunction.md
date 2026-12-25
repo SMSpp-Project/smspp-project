@@ -683,7 +683,11 @@ the component there, so it gives a subgradient of the bound with respect to
 data that multiply the component (e.g., the number of copies of a unit of
 `UCBlock`, `get_replicate_linearization()`), but it need not satisfy the
 relaxed constraints. As the other parameters of the sub-`Block`s, the choice
-is by class, and all the sub-`Block`s of a listed class get it.
+is by class, and all the sub-`Block`s of a listed class get it. For the easy
+components of those classes `get_dual_solution()` also writes the duals at
+the multipliers of the bound, found by the same `:Solver`, rather than those
+of the last master problem, which are left (and the log says so) if that
+`:Solver` gives none.
 
 <span id="tab-14-2"></span>**Table 14.2.** The parameters of
 `LagrangianDualSolver` and their defaults.
