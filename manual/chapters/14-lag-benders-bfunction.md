@@ -1159,7 +1159,11 @@ and builds one `BendersBFunction` per subproblem. The master is assembled
 differently in the two regimes, since they add different things to $(B)$. In
 the MILP regime the master is a `Block` of the `:Solver`, holding the epigraph
 `Variable`s and the cuts, in which $(B)$ is grafted as the only sub-`Block`,
-and any `Block` can be the root. In the convex regime the value functions are
+and any `Block` can be the root. $(B)$ stays a sub-`Block` of its father, if
+it has one, and the master passes it the `Modification`s of $(B)$ (not those
+of the cuts), so that the `:Solver`s above $(B)$, e.g., those of a Benders
+decomposition of which $(B)$ is a subproblem, hear them as before (since
+SMS++ 0.9.0). In the convex regime the value functions are
 carried by sub-`Block`s of the `Block` that holds the $x$, which (since SMS++
 0.9.0) is always the copy of the abstract representation of $(B)$
 ([§10.4](10-r3block.md#sec-10-4)), the sub-`Block`s that `vintMasterBlock`

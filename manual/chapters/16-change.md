@@ -1690,8 +1690,10 @@ is at least `dblUpCutOff` for a minimization), `compute()` returns
 `kCutOff` at once, with $z + \delta$ as the bound and no solution. This holds
 only as long as the feasible region has not changed, and therefore a
 `Modification` that may change it (`Modification::may_shrink_region()` or
-`may_grow_region()`), unless it is issued by the solver, makes the recorded
-bounds unusable, while an `Objective` of a sub-`Block` that is not an
+`may_grow_region()`), unless the solver issues it on the thread of its own
+`compute()`, `apply()` or `branch()`, makes the recorded bounds unusable (one
+that another thread issues meanwhile, say a solver working in parallel on the
+same `Block`, does count), while an `Objective` of a sub-`Block` that is not an
 `FRealObjective` with a
 `LinearFunction` turns the test off. The intended use is a B&B within a
 Lagrangian relaxation, where only the costs of the sub-problem change between
