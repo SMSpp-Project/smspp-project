@@ -349,8 +349,10 @@ happens on a machine under heavy load). Since SMS++ 0.9.0,
 `BendersDecompositionSolver`, `PrimalProximalHeur`, `FrankWolfeSolver`,
 `BranchAndXSolver` and the parallel build of the inner `Block`s of
 `MultiStageStochasticBlock` then run on the threads that could be created,
-the calling one included, and `ParallelBundleSolver` runs its sequential
-inner loop, evaluating the members of its groups one at a time; before, the
+the calling one included, and `ParallelBundleSolver` runs on the threads of
+its pool that could be created, whose number it keeps and asks no more of
+until `intMaxThread` is set again, or with none its sequential inner loop,
+evaluating the members of its groups one at a time; before, the
 `std::system_error` thrown by `std::thread` ended the process. Likewise, an
 exception thrown by a member of a `C05SumFunction` evaluated in parallel
 reaches the caller only after all the other members that have been started

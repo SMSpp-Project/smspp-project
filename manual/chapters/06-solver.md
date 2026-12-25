@@ -868,7 +868,11 @@ MOSEK does, unless the pool is known to have as many already, and if they
 cannot be created it runs MOSEK on one thread and then gives `NUM_THREADS`
 back (since SMS++ 0.9.0). The check that both `HiGHSMILPSolver` and
 `MOSEKMILPSolver` make is the protected `MILPSolver::can_create_threads()`,
-which creates the threads and keeps them alive together, as in a pool.
+which creates the threads and keeps them alive together, as in a pool; once
+a number of threads has failed, that number or more are taken to fail for
+the rest of the process with no thread created (since SMS++ 0.9.0; before,
+they were created and joined again at every solve, which could take most of
+the time of a run).
 PETSc is not thread-safe: hence `PERMONMILPSolver` initializes it once in
 the process, and the calls to PETSc of all the `PERMONMILPSolver`
 (the initialization, the solve and the destruction of the objects of
