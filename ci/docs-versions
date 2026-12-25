@@ -30,14 +30,24 @@
 set -eu
 
 V=$1
-PKG="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/smspp-docs"
-AUTH="JOB-TOKEN: $CI_JOB_TOKEN"
+PKG="${CI_API_V4_URL:-}/projects/${CI_PROJECT_ID:-}/packages/generic/smspp-docs"
+AUTH="JOB-TOKEN: ${CI_JOB_TOKEN:-}"
 [ -d "public/$V" ] || { echo "docs-versions: no public/$V" >&2; exit 1; }
 
-tar -czf site.tar.gz -C "public/$V" .
-curl --fail --silent --show-error --header "$AUTH" \
-     --upload-file site.tar.gz "$PKG/$V/site.tar.gz"
-rm site.tar.gz
+# without the token of a job of GitLab (e.g., when the pipeline runs on
+# GitHub, as a check) the other versions are neither stored nor taken back
+store=1
+if [ -z "${CI_JOB_TOKEN:-}" ]; then
+  echo "docs-versions: no CI_JOB_TOKEN, public/$V alone" >&2
+  store=0
+fi
+
+if [ "$store" = 1 ]; then
+  tar -czf site.tar.gz -C "public/$V" .
+  curl --fail --silent --show-error --header "$AUTH" \
+       --upload-file site.tar.gz "$PKG/$V/site.tar.gz"
+  rm site.tar.gz
+fi
 
 # the versions: latest, then the tags, the newest first; one that has no
 # documentation stored (those before 0.9.0) is left out
@@ -48,7 +58,7 @@ done
 versions=()
 for v in $list; do
   if [ "$v" != "$V" ]; then
-    if curl --fail --silent --location --header "$AUTH" \
+    if [ "$store" = 1 ] && curl --fail --silent --location --header "$AUTH" \
             --output site.tar.gz "$PKG/$v/site.tar.gz"; then
       mkdir -p "public/$v"
       tar -xzf site.tar.gz -C "public/$v"
@@ -81,7 +91,7 @@ HTML
 
 # the path of the site on the default domain, which every rule carries; an
 # address of a version that is not there is not found, not moved again
-P=$(echo "$CI_PAGES_URL" | sed -E 's#^https?://[^/]+##')
+P=$(echo "${CI_PAGES_URL:-}" | sed -E 's#^https?://[^/]+##')
 sed -i "s#href=\"/\"#href=\"$P/latest/\"#" public/404.html
 for v in "${versions[@]}"; do
   echo "$P/$v/* $P/404.html 200"
