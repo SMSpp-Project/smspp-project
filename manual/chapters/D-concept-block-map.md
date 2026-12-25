@@ -690,8 +690,13 @@ state to the next, so that the same relaxations that bound the prefixes of
 `PlanningRelaxationSolver` guide the search. The copy is made with the
 `PlanningBlock` `read_lock()`-ed with the identity of the
 `PlanningSearchSolver`, unless it owns it already (since SMS++ 0.9.0; before,
-with no lock), and `compute()` throws `std::runtime_error` if it cannot; it
-has no weights, since those of the sub-`Block`s, which the `PlanningBlock`
+with no lock), and `compute()` throws `std::runtime_error` if it cannot. The
+copy (`PlanningBlock::get_configured_copy()`) has the structure and the
+options that the `PlanningBlock` has when it is made, also when they have
+been changed after its `BlockConfig` was applied, and a clone of the
+`BlockConfig` that is not applied, so that the structure is not decided
+again from it (since SMS++ 0.9.0; before, the copy applied the clone and
+took its structure); it has no weights, since those of the sub-`Block`s, which the `PlanningBlock`
 never gives, are not in the task that the search solves. A state whose relaxation has
 no solution is a dead end, and one where the inner `:Solver` returns
 `kLowPrecision` (e.g., a bundle method short of its accuracy) takes its
