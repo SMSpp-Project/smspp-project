@@ -116,6 +116,10 @@ pkgname = libsmspp-csp
 	pkgdesc = SMS++: SMS++ Block for constraint programming (CP) problems
 	depends = libsmspp
 
+pkgname = libsmspp-planning
+	pkgdesc = SMS++: Classical planning Block, with flow structures for decomposition
+	depends = libsmspp-mcf
+
 pkgname = libsmspp-milp
 	pkgdesc = SMS++: MILP Solvers, on the open-source solvers of the channel
 	depends = libsmspp
@@ -279,6 +283,7 @@ pkgname = smspp-project
 	depends = libsmspp-gab
 	depends = libsmspp-hqp
 	depends = libsmspp-csp
+	depends = libsmspp-planning
 	depends = libsmspp-milp
 	depends = libsmspp-bundle
 	depends = libsmspp-subgrad

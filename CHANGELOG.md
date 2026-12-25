@@ -204,7 +204,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finite-domain representation, read from the file `output.sas` of Fast
   Downward, with one `MCFBlock` per state variable linked by the operators;
   the user manual has it in the introduction and in Appendix D, and the
-  README among the modules; the packages will have it from the next release;
+  README among the modules, and `packaging/modules.py` with the recipes
+  written again, so that the packages have it from the next release;
   its `PlanningRelaxationSolver` lets `BranchAndXSolver` enumerate the plans
   by their prefixes, with the cost of the prefix plus the bound of an inner
   `:Solver` from the state it reaches, which section 16.12 and Table 16.4 of

@@ -67,6 +67,8 @@ _MODULES = [
      'SMS++ Block and Solver for hierarchical (lexicographic) quadratic programs'),
     ('CSPBlock', 'csp', ['core'], [], [],
      'SMS++ Block for constraint programming (CP) problems'),
+    ('PlanningBlock', 'planning', ['mcf'], [], [],
+     'Classical planning Block, with flow structures for decomposition'),
     ('MILPSolver', 'milp', ['core'], [],
      ['highs', 'scip', 'daqp', 'qpoases', 'proxsuite', 'piqp', 'osqp',
       'qpmad'],

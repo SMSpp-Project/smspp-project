@@ -31,6 +31,7 @@ pkgname=(
   libsmspp-gab
   libsmspp-hqp
   libsmspp-csp
+  libsmspp-planning
   libsmspp-milp
   libsmspp-bundle
   libsmspp-subgrad
@@ -281,6 +282,12 @@ package_libsmspp-csp() {
   DESTDIR="$pkgdir" cmake --install build/CSPBlock
 }
 
+package_libsmspp-planning() {
+  pkgdesc="SMS++: Classical planning Block, with flow structures for decomposition"
+  depends=(libsmspp-mcf)
+  DESTDIR="$pkgdir" cmake --install build/PlanningBlock
+}
+
 package_libsmspp-milp() {
   pkgdesc="SMS++: MILP Solvers, on the open-source solvers of the channel"
   depends=(libsmspp highs scip)
@@ -495,6 +502,7 @@ package_smspp-project() {
     libsmspp-gab
     libsmspp-hqp
     libsmspp-csp
+    libsmspp-planning
     libsmspp-milp
     libsmspp-bundle
     libsmspp-subgrad
