@@ -141,6 +141,48 @@ groups        SimpleConfiguration<std::pair<int,int>>  2 1  # SYS2, labels
 choice_ratio  SimpleConfiguration<double>  1.2  # h_G >= 1.2 h_S
 choice_arcs   SimpleConfiguration<double>  1e3  # at most 1000 arcs"""
 
+MAP_OVR_NO_EXTRA = """SimpleConfiguration<std::map<std::string,Configuration*>>
+
+2  # the number of elements in the map
+
+BundleSolver
+
+*BaseCfg.txt +
+
+1  # f_diff
+
+1  # number of integer parameters
+
+# now all the integer parameters
+intMaxIter  5
+
+0  # number of double parameters
+
+# now all the double parameters
+# [none]
+
+0  # number of string parameters
+
+# now all the string parameters
+# [none]
+
+0  # number of vector-of-int parameters
+
+# now all the vector-of-int parameters
+# [none]
+
+0  # number of vector-of-double parameters
+
+# now all the vector-of-double parameters
+# [none]
+
+0  # number of vector-of-string parameters
+
+# now all the vector-of-string parameters
+# [none]
+
+ThermalUnitBlock  *TUBCfg.txt"""
+
 CASES = [
     # name, file name, text, lines that the result must contain, and must
     # not, None if it must be left as it is
@@ -180,6 +222,10 @@ CASES = [
     ('an override of a BlockConfig in a container of Configuration',
      'OvrVec.txt', boxed('OvrVec.txt', OVR_IN_VECTOR), [OVR_IN_VECTOR],
      []),
+    ('an override of a ComputeConfig in a map, without the extra slot and '
+     'followed by the next key', 'MapOvr.txt',
+     boxed('MapOvr.txt', MAP_OVR_NO_EXTRA),
+     ['ThermalUnitBlock  *TUBCfg.txt', 'intMaxIter  5'], []),
     ('the pairs of a map with the Configuration on the line of the key',
      'MapRows.txt', boxed('MapRows.txt', MAP_ROWS), [MAP_ROWS], []),
 ]

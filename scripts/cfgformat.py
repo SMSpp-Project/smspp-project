@@ -52,6 +52,14 @@ WIDTH = 77
 # configurations of SMS++; for any other type the spacing written is kept
 TYPE_COL = {'BlockSolverConfig': 22, 'ComputeConfig': 14,
             'BlockConfig': 12, 'OBlockConfig': 14}
+# the :Configuration in the factory of the core, as the type of a
+# Configuration written out [see Configuration::f_factory()]; the
+# SimpleConfiguration< T > are any SimpleConfiguration<...>
+CONF_CLASSES = {'ComputeConfig', 'BlockConfig', 'OBlockConfig',
+                'CBlockConfig', 'RBlockConfig', 'OCBlockConfig',
+                'ORBlockConfig', 'CRBlockConfig', 'OCRBlockConfig',
+                'MetaBlockConfig', 'BlockSolverConfig',
+                'RBlockSolverConfig', 'MetaBlockSolverConfig'}
 RULE = '# ' + '- ' * 37 + '-'
 assert len(RULE) == WIDTH
 
@@ -252,7 +260,7 @@ class Parser:
 
     def body(self, cls, override=False):
         if cls == 'ComputeConfig':
-            self.compute()
+            self.compute(override)
         elif re.match(r'(O?C?R?)BlockConfig$', cls):
             if override:
                 self.blockconfig_override()
@@ -269,7 +277,7 @@ class Parser:
     KINDS = ['integer', 'double', 'string', 'vector-of-int',
              'vector-of-double', 'vector-of-string']
 
-    def compute(self):
+    def compute(self, override=False):
         r = self.r
         if not is_int(r.peek()):
             return
@@ -290,9 +298,17 @@ class Parser:
                 else:
                     rows.append(r.take(2, 'a parameter'))
             self.emit('table', cnt, kind, rows)
-        if not r.eof():
-            self.emit('extra')
-            self.conf()
+        if r.eof():
+            return
+        # in an override the extra slot is there only if the next token is
+        # a * or the name of a Configuration in the factory, else it is of
+        # the container [see ComputeConfig::merge_overrides()]; load()
+        # takes whatever follows
+        t = r.peek()
+        if override and not t.startswith('*') and not is_conf_class(t):
+            return
+        self.emit('extra')
+        self.conf()
 
     SLOTS = 10   # the Configurations of a BlockConfig, structure to extra
 
@@ -511,6 +527,13 @@ def is_scalar(t):
     return t.strip() in ('int', 'double', 'std::string', 'float', 'long',
                          'unsigned int', 'bool', 'char', 'unsigned long',
                          'long long', 'unsigned long long')
+
+
+def is_conf_class(t):
+    """Whether t is the name of a Configuration in the factory."""
+    t = t.replace(' ', '')
+    return t in CONF_CLASSES or (t.startswith('SimpleConfiguration<') and
+                                 t.endswith('>'))
 
 
 def is_conf(t):

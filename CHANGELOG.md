@@ -475,6 +475,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Configuration`, whose `Configuration` is on its line stays a row as
   written, and `test_cfgformat.py` checks these cases
 
+- `scripts/cfgformat.py` takes the extra slot of an override of a
+  `ComputeConfig` only if the next token is a `*` or the name of a
+  `Configuration` of the factory, as `ComputeConfig::merge_overrides()`
+  does: before, the next key of the map that held the override was read as
+  the extra slot, and the file was left as it was
+
 - the installation guide runs `INSTALL.sh` by `bash`, since the script is
   not executable in a clone, and two links of the page Using SMS++ with
   vcpkg have the anchor that GitLab gives to their section
