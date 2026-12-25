@@ -26,9 +26,13 @@ on:
       - .github/workflows/module-all.yml
   workflow_dispatch:
 
+# a branch runs its last commit only; develop and master run each commit,
+# one after the other, unless a newer one is waiting
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: >-
+    ${{ github.ref != 'refs/heads/develop' &&
+        github.ref != 'refs/heads/master' }}
 
 # every job posts its state on the commit of GitLab, by its first and its
 # last step [see .github/actions/gitlab-status]

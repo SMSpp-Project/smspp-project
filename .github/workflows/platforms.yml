@@ -31,9 +31,13 @@ on:
   push:
     branches: [ 'ci/**' ]
 
+# a branch runs its last commit only; on develop, where the schedule runs,
+# a run is never cancelled, and the next waits for it
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: >-
+    ${{ github.ref != 'refs/heads/develop' &&
+        github.ref != 'refs/heads/master' }}
 
 env:
   # the unit tests of the modules, which need no solver the platforms lack,

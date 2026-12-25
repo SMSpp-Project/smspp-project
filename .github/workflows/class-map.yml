@@ -19,10 +19,11 @@ on:
     branches: [develop]
   workflow_dispatch:
 
-# the last pin only, the map of an earlier one being superseded
+# one run at a time, as every run writes the same merge request: the one
+# running ends, and of those waiting only the last pin runs after it
 concurrency:
   group: ${{ github.workflow }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   map:

@@ -25,6 +25,12 @@ on:
     - cron: '17 * * * *'   # hourly, off the full hour, when GitHub delays less
   workflow_dispatch:
 
+# one run at a time, as two would push and delete the same branches: the
+# one running ends, and of those waiting only the last runs after it
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   reconcile:
     runs-on: ubuntu-latest

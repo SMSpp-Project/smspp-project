@@ -531,6 +531,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- on `develop` and `master` of the mirror on GitHub, the workflows `Class
+  map`, `Module all`, `Platforms` and `Tables`, as `CI` already did, never
+  cancel a run that has started: the next push waits for it, and of the
+  runs waiting only the last is kept, while a branch still runs its last
+  commit only; `Docker image` and `Mirror reconcile` run one at a time,
+  so that an older image never overwrites a newer one and two runs never
+  push and delete the same branches
+
 - the packages `smspp-ucblock` and `smspp-mmcf` of `packaging/modules.py`
   need `libsmspp-lds` and `libsmspp-bundle`, which `ucblock_solver` and
   `mmcfblock_solver` link, and the recipes are written again

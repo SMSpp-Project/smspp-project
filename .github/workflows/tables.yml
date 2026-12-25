@@ -17,10 +17,13 @@ on:
   push:
   workflow_dispatch:
 
-# the last commit of a branch only, as the check takes seconds
+# a branch runs its last commit only; develop and master run each commit,
+# one after the other, unless a newer one is waiting
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: >-
+    ${{ github.ref != 'refs/heads/develop' &&
+        github.ref != 'refs/heads/master' }}
 
 jobs:
   copies:
