@@ -864,7 +864,11 @@ Since SMS++ 0.11.0 all of them are kept in a differential `ComputeConfig`
 that `compute()` gives to the `:Solver`, as in `LagBFunction`: they can be
 given before $(B)$ has a `:Solver`, `set_ComputeConfig()` sets them after the
 `BlockSolverConfig` that registers it, and the `:Solver` that
-`intSolverIndex` chooses gets them all.
+`intSolverIndex` chooses, or one that replaces the `:Solver` of $(B)$, gets
+them all. One of the `:Solver` itself given while $(B)$ has no `:Solver`,
+by index or by a name, is kept until there is one, as in `LagBFunction`: a
+name it does not know is then ignored if the `ComputeConfig` is relaxed,
+while `compute()` throws if it is not.
 
 Every dual value of $(B)$ is NaN before its `:Solver` is asked for the dual
 solution or the dual direction (since SMS++ 0.11.0), and `compute()` asks
