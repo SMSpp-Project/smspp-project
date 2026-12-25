@@ -28,9 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   merge request of SMS++ that the one of the umbrella pins; an external
   that a class needs at run time only is written `<name>:run`, i.e., one
   that a branch of the `CMakeLists.txt` of the module builds the target
-  without, under an option `*_RUNTIME` (`cplex:run` of `CPXMILPSolver` and
-  `gurobi:run` of `GRBMILPSolver`, which open the library when they are
-  used, while `MOSEKMILPSolver`, which links MOSEK, keeps `mosek`), and a
+  without, under an option `*_RUNTIME`, which the record names
+  (`cplex:run=MILPSolver_CPLEX_RUNTIME` of `CPXMILPSolver` and
+  `gurobi:run=MILPSolver_GUROBI_RUNTIME` of `GRBMILPSolver`, which open the
+  library when they are used, while `MOSEKMILPSolver`, which links MOSEK, keeps `mosek`), and a
   record of `packages.tsv` that the installer of the module installs and
   its `CMakeLists.txt` does not name, given to the class whose name begins
   with it (`flatzinc:run` of `FlatZincCSPSolver`, the bundle of MiniZinc,

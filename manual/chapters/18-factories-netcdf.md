@@ -766,10 +766,13 @@ that has it (whose option is `BUILD_<module>`), the target of its library
 external libraries that the class needs, by the names of `packages.tsv`
 (e.g., `highs`), and whether the repository of the module is private. An
 external that the class needs at run time only, i.e., one without which its
-target is built all the same, is written `<name>:run`: such are the
-libraries of CPLEX and Gurobi for `CPXMILPSolver` and `GRBMILPSolver`
-(`cplex:run`, `gurobi:run`), which open them when they are used under the
-options `MILPSolver_CPLEX_RUNTIME` and `MILPSolver_GUROBI_RUNTIME`, and the
+target is built all the same, is written `<name>:run`, followed by
+`=<option>` when the target is so only with an option of CMake on: such
+are the libraries of CPLEX and Gurobi for `CPXMILPSolver` and
+`GRBMILPSolver` (`cplex:run=MILPSolver_CPLEX_RUNTIME`,
+`gurobi:run=MILPSolver_GUROBI_RUNTIME`), which open them when they are used
+under those options, so that whoever builds the module reads in the map the
+option to turn on, and the
 programs that a class runs, the bundle of MiniZinc for `FlatZincCSPSolver`
 (`flatzinc:run`) and Fast Downward, or Scorpion, for `FastDownwardSolver`
 (`fastdownward:run`), while `MOSEKMILPSolver`, which links MOSEK, has

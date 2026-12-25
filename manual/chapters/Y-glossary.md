@@ -268,7 +268,8 @@ by `packaging/gen_class_map.py` of the umbrella out of the sources of the
 modules, each line of which gives a class, its module, the target of its
 library, the acronym of the packages of the module, the modules it needs
 and its external libraries (`<name>:run` for those that it needs at run
-time only, e.g., `gurobi:run`), and which the workflow `Class map` brings
+time only, e.g., `flatzinc:run`, with the option of CMake that makes them
+so, if any, e.g., `gurobi:run=MILPSolver_GUROBI_RUNTIME`), and which the workflow `Class map` brings
 up to date when a module adds or removes a class; by it,
 `SMSpp_resolve_class()` says how to get a class of a module that is not
 there (since SMS++ 0.9.0;

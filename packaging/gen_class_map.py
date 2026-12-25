@@ -17,14 +17,15 @@ packaging/modules.py requires for the module and the records of
 packages.tsv that the conditions of its backend or of its source name, the
 modules it needs those of SMSPP_MODULE_DEPENDENCIES in CMakeLists.txt, and a
 module is private if .gitmodules does not clone it. An external is needed
-at run time only (<name>:run) when a branch of the CMakeLists.txt builds the
-target without it, under an option *_RUNTIME by which the class opens the
-library when it is used (e.g., GRBMILPSolver with MILPSolver_GUROBI_RUNTIME),
-or when it is a record of packages.tsv that the installer of the module
-installs and that its CMakeLists.txt does not name (a program that the class
-runs), which goes to the class whose name begins with it (e.g., flatzinc to
-FlatZincCSPSolver). A module whose sources are not there (a private one)
-keeps its lines.
+at run time only when a branch of the CMakeLists.txt builds the target
+without it, under an option *_RUNTIME by which the class opens the library
+when it is used, which the record names (gurobi:run=MILPSolver_GUROBI_RUNTIME
+of GRBMILPSolver, so that whoever builds it knows the option to turn on), or
+(<name>:run) when it is a record of packages.tsv that the installer of the
+module installs and that its CMakeLists.txt does not name (a program that
+the class runs), which goes to the class whose name begins with it (e.g.,
+flatzinc to FlatZincCSPSolver). A module whose sources are not there (a
+private one) keeps its lines.
 
     ./gen_class_map.py                  writes the map and the copies
     ./gen_class_map.py --check [<dir>]  fails if the map or a copy is not
@@ -78,7 +79,8 @@ HEADER = r"""
 #   externals  the dependencies that the class needs, by the names of         #
 #              packages.tsv, as <name>:run if it needs it only at run time    #
 #              (its target is built without it, and the class finds it when   #
-#              it is used)                                                    #
+#              it is used), <name>:run=<option> if the target is so only      #
+#              with the option <option> of CMake on                           #
 #   access     private if the repository of the module is not public          #
 ###############################################################################
 """.lstrip("\n")
@@ -190,10 +192,21 @@ def definitions(text):
 
 
 def run_time(conds):
-    """Whether the conditions hold under an option *_RUNTIME, by which the
+    """The option *_RUNTIME under which the conditions hold, by which the
     target opens the library of its externals when it is used instead of
-    linking it."""
-    return any(re.search(r"(?<!NOT )\b\w+_RUNTIME\b", c) for c in conds)
+    linking it, None if none."""
+    for c in conds:
+        m = re.search(r"(?<!NOT )\b(\w+_RUNTIME)\b", c)
+        if m:
+            return m.group(1)
+    return None
+
+
+def opened(runtime, key, exts, opt):
+    """Records in runtime[key] the externals exts as opened at run time
+    under the option opt."""
+    if opt:
+        runtime.setdefault(key, {}).update({e: opt for e in exts})
 
 
 def targets(module, text, externals):
@@ -219,8 +232,7 @@ def targets(module, text, externals):
         elif cmd == "smspp_backend" or cmd in wrappers:
             current = words[1] if cmd == "smspp_backend" else words[0]
             needs[current] = set(names(externals, conds))
-            if run_time(conds):
-                runtime.setdefault(current, set()).update(needs[current])
+            opened(runtime, current, needs[current], run_time(conds))
         elif cmd in ("target_sources", "add_library",
                      "target_link_libraries") and words:
             tgt = words[0]
@@ -242,9 +254,8 @@ def targets(module, text, externals):
                     of[w] = tgt
                     of_src.setdefault(w, set()).update(
                         names(externals, conds))
-                    if run_time(conds):
-                        runtime.setdefault(w, set()).update(
-                            names(externals, conds))
+                    opened(runtime, w, names(externals, conds),
+                           run_time(conds))
     return of, needs, of_src, runtime
 
 
@@ -359,17 +370,18 @@ def generate(old):
                 continue
             tgt = of[rel]
             ext = set(req) | backend.get(tgt, set()) | of_src.get(rel, set())
-            run = runtime.get(tgt, set()) | runtime.get(rel, set())
+            run = {**runtime.get(tgt, {}), **runtime.get(rel, {})}
             for n in names:
                 found[n] = (tgt, ext, run)
         programs = run_time_programs(mod, cml.read_text(), records, found)
         for n, (tgt, ext, run) in found.items():
-            run = run | programs.get(n, set())
-            ext = sorted(ext | run)
+            run = {**{e: "" for e in programs.get(n, set())}, **run}
+            ext = sorted(ext | set(run))
             recs[n] = [n, mod, tgt, acr,
                        ",".join(deps.get(mod, [])) or "-",
-                       ",".join(e + ":run" if e in run else e
-                                for e in ext) or "-",
+                       ",".join(e if e not in run else
+                                e + ":run=" + run[e] if run[e] else
+                                e + ":run" for e in ext) or "-",
                        "private" if mod in private else "-"]
     if missing:
         sys.exit("gen_class_map.py: no target has " + ", ".join(missing))
