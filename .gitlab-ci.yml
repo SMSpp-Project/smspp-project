@@ -2,9 +2,17 @@
 # ci/gitlab-on-github of the umbrella]: while CI_ON_GITHUB is on, the switch
 # starts this pipeline once every three hours, and if its job runs, instead
 # of failing with ci_quota_exceeded, the minutes of CI of GitLab are back.
-# This branch holds nothing else, and nothing else runs it.
+# The job may fail, so that a probe that finds the minutes still spent is a
+# pipeline passed with a warning and not a failed one, which GitLab would
+# notify by mail; a push to this branch starts nothing. This branch holds
+# nothing else, and nothing else runs it.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "api"
 
 probe:
   image: alpine
+  allow_failure: true
   script:
     - echo "the minutes of CI of GitLab are there"
