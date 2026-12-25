@@ -584,8 +584,9 @@ jobs:
                        --without-mosek --without-scip --without-pips \
                        --without-torch
           sudo chown -R "$(id -u):$(id -g)" "$ROOT"
-      # the map of the classes in SMS++ is the one that the sources give,
-      # and has every class of the tables of the build, in its target
+      # the map of the classes that the sources give has every class of the
+      # tables of the build, in its target, and the one in SMS++ is that map
+      # (a warning only, until Class map proposes it for a new class)
       - name: the map of the classes, up to date
         working-directory: smspp-project
         run: python3 packaging/gen_class_map.py --check build

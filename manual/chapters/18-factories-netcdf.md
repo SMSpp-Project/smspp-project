@@ -781,8 +781,11 @@ programs that a class runs, the bundle of MiniZinc for `FlatZincCSPSolver`
 registration an `#ifdef` of a macro that the `CMakeLists.txt` of the module
 does not define skips (e.g., `MCFSolver<CS2>` without `HAVE_CSCL2`), so that
 the map never sends one to build a module that would not give it; its
-`--check <build>` fails when the map is not the one that the sources give,
-or when a table of the build has a class that the map has not. Nobody
+`--check <build>` fails when a table of the build has a class that the map
+written from the sources has not, or has it in another target, and warns
+when the map in `SMS++` is not that one, as it is between the pin of a
+module with a new class and the merge of the merge request below (its
+`--check` with no build fails then). Nobody
 writes the map by hand: on every push to `develop` of the umbrella, i.e.,
 when a module that adds or removes a class is pinned, the workflow
 `Class map` (the job `class-map` when GitLab runs the pipeline) writes it

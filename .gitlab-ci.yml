@@ -261,8 +261,9 @@ nightly:build:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
     - cmake --build build -j$(nproc)
     - ccache --show-stats
-    # the map of the classes in SMS++ is the one that the sources give, and
-    # has every class of the tables of the build, in its target
+    # the map of the classes that the sources give has every class of the
+    # tables of the build, in its target, and the one in SMS++ is that map
+    # (a warning only, until Class map proposes it for a new class)
     - python3 packaging/gen_class_map.py --check build
 
 # The C++20 modules [see SMS++/cmake/CheckModule.cmake], which the build

@@ -47,7 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, an open one with the same map being left alone and one with another
   map closed (`ci/class-map`), by `ci/gitlab-mr`, which also makes the
   merge requests of `Deps bump`; the job `class-map` of GitLab does the
-  same when GitLab runs the pipeline and has the variable `GITLAB_TOKEN`
+  same when GitLab runs the pipeline and has the variable `GITLAB_TOKEN`;
+  meanwhile `--check <build>` checks the tables of the build against the
+  map written from the sources, and a map of SMS++ that lags behind it is
+  a warning, so that `linux-plugins` and `nightly:build` do not go red
+  between the pin of a module with a new class and the merge
 
 - `channels.tsv`, the channels of the core and what gets a module in each,
   out of which `SMSpp_resolve_class()` writes its line, rather than out of
