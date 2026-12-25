@@ -1343,7 +1343,12 @@ that may do both makes the bounds of the leaves and the incumbent unknown.
 A change of the `Objective`, in turn, leaves the bounds valid if it cannot
 make the objective better, and otherwise moves them by the constant it adds
 or, for a change of the coefficients of a `LinearFunction`, by the least value
-of the change over the box of the node. To this end each node keeps the bounds of
+of the change over the box of the node, both times the weight of the
+`Objective` within the `Block` (`Block::get_objective_weight()`, which is not
+negative), so that the change of the `Objective` of a sub-`Block` that counts
+twice moves the bounds twice as much and one that counts for nothing (weight
+0, or an `Objective` that every `RelaxationSolver` ignores) moves nothing.
+For the change of the coefficients each node keeps the bounds of
 the `ColVariable`s of the `OneVarConstraint`s, read in the `Block` when it is
 evaluated, as a difference from those of its father, so that a restriction
 of the bounds of a `ColVariable` concerns only the nodes whose bounds of it
