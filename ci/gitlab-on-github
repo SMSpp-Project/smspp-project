@@ -264,6 +264,27 @@ def expand(s, env):
                   lambda m: env.get(m.group(1) or m.group(2), ""), s)
 
 
+def expand_all(vs, env):
+    """The variables vs expanded as GitLab does, whatever their order: a
+    variable may name one defined after it (a job that adds a variable to
+    those of an included template names it in a value of the template, which
+    comes first), and a name it does not define is taken from env."""
+    out = {}
+
+    def get(k, seen):
+        if k in out:
+            return out[k]
+        if k in vs and k not in seen:
+            out[k] = re.sub(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))",
+                            lambda m: get(m.group(1) or m.group(2),
+                                          seen | {k}), vs[k])
+            return out[k]
+        return env.get(k, "")
+    for k in vs:
+        get(k, frozenset())
+    return out
+
+
 # ----------------------------- the rules ----------------------------------- #
 
 TOK = re.compile(r"""\s*(?:
@@ -982,9 +1003,10 @@ def cmd_run(name):
     env.update({"CI_JOB_NAME": name, "CI_JOB_STAGE": stage,
                 "CI_JOB_ID": os.environ.get("GITHUB_RUN_ID", ""),
                 "CI_ON_GITHUB": "0"})
-    for k, v in list(cfg.variables().items()) + \
-            list(values(j.get("variables")).items()) + list(rvars.items()):
-        env[k] = expand(v, env)
+    vs = dict(cfg.variables())
+    vs.update(values(j.get("variables")))
+    vs.update(rvars)
+    env.update(expand_all(vs, env))
 
     img = j.get("image") or "ruby:3.1"
     img = expand(img["name"] if isinstance(img, dict) else img, env)

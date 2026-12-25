@@ -468,6 +468,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `ci/gitlab-on-github` expands the variables of a job as GitLab does,
+  whatever their order, so that a value may name a variable defined after
+  it; the job `style` of every module, whose `STYLE_SETUP` (first, from the
+  template of code-style) names `SMSPP_RAW` (added after it by
+  `ci/style.yml`), fetched `/scripts/cfgformat.py` on GitHub, failed on
+  every branch other than `develop`, and skipped the build and the tests
+
 - `scripts/cfgformat.py` reads the body of an override `*file.txt +` of a
   `BlockConfig` (also `OBlockConfig`, `CBlockConfig`, `RBlockConfig` and
   their combinations) as `BlockConfig::merge_overrides()` does, i.e., the
