@@ -1035,12 +1035,14 @@ it, and a bundle full of vertical rows leaves no room for the diagonal ones
 that make the model; `intVrtMng` 2 shows whether either happens. With
 `intLogVerb` $\geq 1$ the summary of a `compute()` that has met a vertical
 row or a full bundle says (since SMS++ 0.9.0) how many vertical rows have
-been generated, how many of them again after leaving the bundle, how many
-have been removed for age, freed and aggregated, the largest share of the
-slots they have held, how often a bundle has been full and in how many
-components, and the longest run of NSs with the vertical rows among the
-rows it has generated; `get_vertical_stats()` returns the same counts. The
-aggregate given back to the component is the combination of
+been generated, how many of them are equal to one that has left the bundle
+(each row gone matching one new row at most), how many have been removed
+(for age, or to save a failed MP), freed, deleted by their component (a
+`Modification` or a reset of the bundle) and aggregated, the largest share
+of the slots they have held, how often a bundle has been full and in how
+many components, and the longest run of NSs with the vertical rows among
+the rows it has generated; `get_vertical_stats()` returns the same counts.
+The aggregate given back to the component is the combination of
 its diagonal rows divided by their mass, i.e., by $\lambda - \gamma_k$ up to
 the accuracy of the `:Solver` of the MP, or, when these have no mass, that of
 its vertical rows divided by theirs
