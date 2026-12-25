@@ -5,7 +5,8 @@
 #                                                                             #
 # Discovers every project in the GitLab `smspp` group (not just the ones      #
 # in the umbrella) and, for each, idempotently:                               #
-#   1. creates the matching public GitHub repo if it does not exist;          #
+#   1. creates the matching GitHub repo, as public as the project, if it      #
+#      does not exist;                                                        #
 #   2. keeps the GitHub description in sync with the GitLab one;              #
 #   3. configures a native GitLab push mirror to it (Settings ->              #
 #      Repository -> Mirroring repositories) through the GitLab API;          #
@@ -19,7 +20,9 @@
 #                                                                             #
 # Skipped: archived projects, projects pending deletion, `pysmspp` (itself    #
 # a mirror of the GitHub-hosted pySMSpp) and `moduletemplate` (moved to the   #
-# private `smspp-develop` group, which is not mirrored).                      #
+# private `smspp-develop` group, which is not mirrored). The private          #
+# projects are skipped too, but those in PRIVATE below, each mirrored to a    #
+# private repo, whose creation needs an owner of the organization.            #
 #                                                                             #
 # Prerequisites:                                                              #
 #   - gh (GitHub CLI) authenticated:  gh auth login -h github.com             #
@@ -51,9 +54,12 @@ gh auth token >/dev/null 2>&1 || { echo "run 'gh auth login -h github.com' first
 API="https://gitlab.com/api/v4"
 GROUP="smspp"
 GH_ORG="SMSpp-Project"
+# the private projects mirrored, each to a private repo of the same name
+PRIVATE="bdminquadsolver"
 
-# Emit, per non-archived group project, a TSV line:
-#   <gitlab/path>\t<github-repo-name>\t<gitlab-description>
+# Emit, per non-archived group project, public or in PRIVATE, a TSV line:
+#   <gitlab/path>\t<github-repo-name>\t<visibility>\t<gitlab-description>
+# (the description last, since read merges the tabs around an empty field)
 # GitHub repo names use the GitLab project name (CamelCase) for modules, with a
 # few hand-mapped special cases; `pysmspp` is skipped (it is itself a mirror),
 # and so is `moduletemplate` (moved to the private `smspp-develop` group).
@@ -62,15 +68,19 @@ list_projects() {
   [ "${WIKI_ONLY:-0}" = "1" ] && return
 
   curl -sf -H "PRIVATE-TOKEN: $GITLAB_TOKEN" \
-    "$API/groups/$GROUP/projects?per_page=100&include_subgroups=true&archived=false&visibility=public" \
-  | jq -r '
+    "$API/groups/$GROUP/projects?per_page=100&include_subgroups=true&archived=false" \
+  | jq -r --arg private "$PRIVATE" '
       { smspp: "SMSpp", "smspp-project": "smspp-project",
         tests: "tests", tools: "tools", "vcpkg-registry": "vcpkg-registry" } as $special
+      | ($private | split(" ")) as $priv
       | .[]
+      | select(.visibility == "public" or
+               (.visibility == "private" and (.path | IN($priv[]))))
       | select(.path != "pysmspp" and .path != "moduletemplate")
       | select(.marked_for_deletion_on == null and .marked_for_deletion_at == null)
       | [ .path_with_namespace,
           ($special[.path] // .name),
+          .visibility,
           ((.description // "") | gsub("[\t|\n]"; " ") | gsub("(^ +| +$)"; "")) ]
       | @tsv'
 }
@@ -117,7 +127,7 @@ prune_refs() {
   done <<< "$ghr"
 }
 
-while IFS=$'\t' read -r gl gh desc; do
+while IFS=$'\t' read -r gl gh vis desc; do
   [ -n "$gl" ] || continue
   enc="${gl/\//%2F}"
   echo "== $gl -> $GH_ORG/$gh"
@@ -143,7 +153,7 @@ while IFS=$'\t' read -r gl gh desc; do
   elif [ "${DRY_RUN:-0}" = "1" ]; then
     echo "   repo:   would create"
   else
-    gh repo create "$GH_ORG/$gh" --public --description "$want" >/dev/null \
+    gh repo create "$GH_ORG/$gh" --"$vis" --description "$want" >/dev/null \
       && echo "   repo:   created" || { echo "   repo:   FAILED"; continue; }
   fi
 

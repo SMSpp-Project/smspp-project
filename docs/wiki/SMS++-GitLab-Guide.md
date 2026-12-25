@@ -73,8 +73,10 @@ Repository > Mirroring repositories) to the GitHub repository of the same
 name, which receives every branch and tag at each push, with no CI job
 involved. The script `mirror-to-github` of the umbrella creates the GitHub
 repositories and the push mirrors that are missing (it skips the archived
-projects, `pysmspp`, itself a mirror of the GitHub-hosted pySMSpp, and
-`moduletemplate`) and copies the project wiki, which the push mirror does not
+projects, `pysmspp`, itself a mirror of the GitHub-hosted pySMSpp,
+`moduletemplate`, and the private projects but those it names, today
+BDMinQuadSolver, each mirrored to a private repository that an owner of the
+organization creates) and copies the project wiki, which the push mirror does not
 cover, into the Wiki tab of the GitHub umbrella. Two workflows of the GitHub
 umbrella run it: `Mirror reconcile` once a day, so that a new project of the
 group shows up on GitHub by itself, and `Wiki sync` every hour, on the wiki
@@ -133,7 +135,8 @@ The workflows read the secret `GITLAB_STATUS_TOKEN` of the organization
 `SMSpp-Project`, a GitLab token with the `api` scope and the Maintainer role
 on the projects (to read and set `CI_ON_GITHUB`), which every mirror inherits,
 a new one included; a repository secret of the same name would take its
-place, so no mirror has one. Without it (in a fork) a mirror runs its
+place, so no mirror has one, but the private one of BDMinQuadSolver, which
+on the free plan of GitHub inherits no secret of the organization. Without it (in a fork) a mirror runs its
 pipeline on develop and master only and posts nothing. The switch also reads
 `MIRROR_PAT`, to run the workflows of the mirrors again. A mirror whose
 pushes start no run, though its workflow `CI` is there and active, has

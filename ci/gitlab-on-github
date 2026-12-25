@@ -546,6 +546,7 @@ def context():
          "CI_PROJECT_ID": str(p.get("id", "")),
          "CI_PROJECT_PATH_SLUG": slug(project),
          "CI_PROJECT_URL": "https://gitlab.com/" + project,
+         "CI_PROJECT_VISIBILITY": p.get("visibility", "public"),
          "CI_REPOSITORY_URL": "https://gitlab.com/%s.git" % project,
          "CI_DEFAULT_BRANCH": p.get("default_branch", "develop"),
          "CI_BUILDS_DIR": "/builds",
@@ -998,6 +999,17 @@ def cmd_run(name):
     if not env.get("SMSPP_DEPLOY_KEY"):
         git_cfg.append(("url.https://gitlab.com/.insteadOf",
                         "git@gitlab.com:"))
+    # a private project is read by https with the job token of GitLab, which
+    # a job here does not have: it is read from its mirror, which has the
+    # same commits, with the token of this job of GitHub
+    tok = secrets.get("github_token")
+    if env.get("CI_PROJECT_VISIBILITY") == "private" and tok:
+        mirror = "https://x-access-token:%s@github.com/%s.git" % (
+            tok, ctx["repo"])
+        for u in ("https://gitlab-ci-token:@gitlab.com/%s.git",
+                  "https://gitlab.com/%s.git"):
+            git_cfg.append(("url.%s.insteadOf" % mirror,
+                            u % ctx["project"]))
     env["GIT_CONFIG_COUNT"] = str(len(git_cfg))
     for n, (k, v) in enumerate(git_cfg):
         env["GIT_CONFIG_KEY_%d" % n], env["GIT_CONFIG_VALUE_%d" % n] = k, v

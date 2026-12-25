@@ -153,7 +153,10 @@ private `smspp-develop` group of the SMS++ developers): its
    publishing it. The jobs of GitHub read the access token of GitLab in the
    secret `GITLAB_STATUS_TOKEN` of the organization `SMSpp-Project`, which
    every mirror inherits, a new one included, so that a mirror needs no
-   secret of its own.
+   secret of its own; the exception is the private mirror of a private
+   project (BDMinQuadSolver), which on the free plan of GitHub inherits no
+   secret of the organization and has that secret of its own, and whose jobs
+   read the project from the mirror, with the token of the job of GitHub.
 
 5. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:
