@@ -571,6 +571,9 @@ otherwise, it is only the innermost group, which is removed from its father.
 In both cases nobody receives anything. Instead, `clear_channel( c )` empties
 the current group of the channel and leaves it open, which keeps a long
 sequence of changes known to have no net effect from piling up in it.
+A channel still open when the `Block` in which it is defined is destroyed
+ends with it: its groups are deleted, nobody receives them, and its name
+becomes available again, as after `close_channel()`.
 
 ### Nesting
 
