@@ -165,7 +165,11 @@ conditions of their own, in that `eChgObj` needs an `FRealObjective` whose
 quadratic coefficient is given as well) and adds to the `Function` a variable
 that is not yet in it, while `eChgLB` and `eChgUB` write the new bound in the
 left- or right-hand side of the first `BoxConstraint`, `LBConstraint` or
-`UBConstraint` active on the variable, and throw if there is none. Finally,
+`UBConstraint` active on the variable that is a bound of it in the `Block`
+the `Change` is applied to, i.e., that is not relaxed and is of that
+`Block` or of one of its sub-`Block`s, and throw if there is none (since
+SMS++ 0.9.0; before, the first one of any `Block`, even if relaxed, was
+written). Finally,
 `eFixX` on a variable fixed at another value unfixes it first, and whoever
 reads the fixings receives both steps. Only `issueAMod` is used, since the
 change is made on the abstract representation.
