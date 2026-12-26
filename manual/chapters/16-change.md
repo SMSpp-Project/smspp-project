@@ -303,7 +303,7 @@ with their types and the UndoChange that `apply()` returns.
 | [`SATBlockChange`](https://smspp.gitlab.io/smspp-project/d9/d02/class_s_m_spp__di__unipi__it_1_1_s_a_t_block_change.html) | `SATBlock` | `eFixX`, `eUnfixX` of some $x$ | the other type, at the previous values |
 | [`CSPBlockChange`](https://smspp.gitlab.io/smspp-project/d2/d63/class_s_m_spp__di__unipi__it_1_1_c_s_p_block_change.html) | `CSPBlock` | `eAssign`, `eRemove`, `eSplitLE`, `eSplitGT`, `eSetDomain` of some domains | `eSetDomain` with the previous domains and the whole previous state of their view |
 | [`LagrangianChange`](https://smspp.gitlab.io/smspp-project/d7/da2/class_s_m_spp__di__unipi__it_1_1_lagrangian_change.html) | `LagrangianDualSolver` | those of `AbstractChange` | as `AbstractChange`, or as in [Remark 16.1](16-change.md#rem-16-1) |
-| `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign` with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
+| `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign`, `eChgBudget` (since SMS++ 0.9.0) with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
 | `PlanningStepChange` | `PlanningBlock` | `eChgInit` by an operator, forward or backward | the other direction |
 
 `CSPBlockChange` (since SMS++ 0.9.0) restricts or restores the current domains
@@ -1855,12 +1855,19 @@ and one is empty when no operator applies to its state, when the inner
 prefix has reached the same state before, which prunes the duplicates of the
 graph of the states as the closed list of A* does (the table being that of
 one solver, i.e., of one worker of a parallel exploration, and emptied when
-the goal, the costs or the available operators change, since the cost of a
-state then changes too). An empty node returns `kInfeasible` with the lower
+the goal, the costs, the available operators or the budgets change other
+than by a step, since the cost of a state then changes too; with finite
+budgets of the operators, a state is the initial state together with the
+budgets left). An empty node returns `kInfeasible` with the lower
 bound $+\infty$, by which `BranchAndXSolver` fences it, since a `kInfeasible`
 with no bound proves nothing ([§16.7](16-change.md#sec-16-7)). Its
 `branch()` gives a child per available operator that applies to the state,
-so that the children partition the plans with the prefix. The battery of
+and whose budget is not 0, so that the children partition the plans with
+the prefix; the `PlanningStepChange` of a child takes 1 from the finite
+budget of its operator, and its undo gives it back (since SMS++ 0.9.0),
+adding 1 to the budget as it is then: a budget changed from outside
+between a step and its undo (finite to $+\infty$ or back) is not
+tracked, which `BranchAndXSolver` never does. The battery of
 `tests/PlanningBlock` runs `BranchAndXSolver` over it, best-first,
 depth-first and depth-first on two workers, against `PlanningSearchSolver`.
 
