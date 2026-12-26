@@ -209,11 +209,11 @@ RECORD = {
 # the release tarball carries them, without what a build does not use [see
 # third_party.py]
 PBEFS = {
-    "commit": "f2c68a0cb7bf4b719e18bd7f00b789a12e68fa31",
+    "commit": "96bdaebc42a7cc08d651586d37bae17d646236fc",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
-           "f2c68a0cb7bf4b719e18bd7f00b789a12e68fa31.tar.gz",
-    "sha256": "8697328e94250fd2c08a2de1846047f5"
-              "63d5536d3afb9f8b2182346aa46d3f70",
+           "96bdaebc42a7cc08d651586d37bae17d646236fc.tar.gz",
+    "sha256": "c2e199b591936d60356e2f18e29a0aa9"
+              "f605249cab1b3140b3c467ebe26d6fcf",
     "drop": ["data", "docs", "manual", "packaging", "test"],
 }
 ADS = {
