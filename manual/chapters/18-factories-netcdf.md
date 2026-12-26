@@ -684,7 +684,12 @@ change what is in those that he has not made: `INSTALL.ps1` closes the root
 that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
 full control to the user, the administrators and the system and the right
 to read to the Users, and closes again a root that it finds open, as
-`INSTALL.sh` does by `chmod o-w`. When a class is named only by tables that
+`INSTALL.sh` does by `chmod o-w`; both close in the same way the
+directories that they install a dependency in (on Windows `C:\vcpkg`,
+`C:\IBM`, `C:\torch` and the prefixes of the installers of the modules,
+e.g., `C:\gurobi`, where the back-ends of `MILPSolver` open their DLLs at
+run time) when they make them, leaving as it is a directory of the user
+that is open (since SMS++ 0.9.0). When a class is named only by tables that
 are not read for this reason, `SMSpp_load_plugin()` throws
 `std::runtime_error`, telling the directory and the command that closes it,
 rather than leaving the factory to say that the class is not there (since

@@ -774,6 +774,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   root, and the loader of SMS++ reads the access list of each directory
   [see Changed]
 
+- on Windows any local user could put a DLL where `CPXMILPSolver`,
+  `GRBMILPSolver` and the other back-ends open their libraries at run time,
+  in `C:\IBM`, `C:\gurobi` and the other directories of `C:\` where
+  `INSTALL.ps1` installs a dependency, which inherited from `C:\` the same
+  right: `INSTALL.ps1` closes as the root (`Protect-Dir`) each directory
+  that it installs in (`C:\vcpkg`, `C:\IBM`, `C:\torch` and the prefixes of
+  the installers of the modules) when it makes it or finds it closed
+  (`Install-Into`), leaving as it is one of the user that is open, and
+  `INSTALL.sh` takes the right to write from the others (`chmod -R o-w`)
+  in the directories that it installs in, for an umask that gives it; the
+  job `windows-msvc` of the Platforms workflow checks the prefixes made
+
 ## [0.8.0] - 2026-11-16
 
 ### Added

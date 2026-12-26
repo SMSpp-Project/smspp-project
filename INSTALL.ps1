@@ -1431,39 +1431,55 @@ function Get-OtherWriters
     return ($others | Select-Object -Unique)
 }
 
-# Closes $SMSPP_ROOT to the others [see Get-OtherWriters], which C:\ lets
-# create and change what is in it, so that the loader of the plugins reads
-# the tables of the build tree and of the installation: the entries
-# inherited and those of the others go, the user, the administrators and the
-# system get the full control and the Users the right to read, which what
-# is in it inherits; made so when it is new, closed again when it is not
-function Protect-SMSppRoot
+# Closes $Dir to the others [see Get-OtherWriters], which C:\ lets create
+# and change what is in it, so that the loader of the plugins reads the
+# tables of the build tree and of the installation, and no one else puts a
+# DLL where a program opens it at run time: the entries inherited and those
+# of the others go, the user, the administrators and the system get the
+# full control and the Users the right to read, which what is in it
+# inherits; made so when it is not there, closed again when it is open
+function Protect-Dir
 {
-    if (-not (Test-Path $SMSPP_ROOT)) {
-        New-Item -ItemType Directory -Path $SMSPP_ROOT | Out-Null
-    } elseif (-not (Get-OtherWriters $SMSPP_ROOT)) {
+    param([string]$Dir)
+
+    if (-not (Test-Path $Dir)) {
+        New-Item -ItemType Directory -Path $Dir | Out-Null
+    } elseif (-not (Get-OtherWriters $Dir)) {
         return
     } else {
-        Write-Host "Others may write in ${SMSPP_ROOT}: it is closed to them."
+        Write-Host "Others may write in ${Dir}: it is closed to them."
     }
-    $others = @(Get-OtherWriters $SMSPP_ROOT -ExplicitOnly)
+    $others = @(Get-OtherWriters $Dir -ExplicitOnly)
     $owner = $others | Where-Object { $_ -like 'owner *' }
     if ($owner) {
-        Stop-With ("$SMSPP_ROOT has the $($owner): run takeown /F " +
-                   "`"$SMSPP_ROOT`" as an administrator, then INSTALL.ps1 " +
+        Stop-With ("$Dir has the $($owner): run takeown /F " +
+                   "`"$Dir`" as an administrator, then INSTALL.ps1 " +
                    "again.") 1
     }
     $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     $remove = @()
     foreach ($o in $others) { $remove += @('/remove:g', "*$o") }
-    & icacls $SMSPP_ROOT /inheritance:r @remove `
+    & icacls $Dir /inheritance:r @remove `
         /grant:r "*${me}:(OI)(CI)F" '*S-1-5-32-544:(OI)(CI)F' `
         '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
-    $left = Get-OtherWriters $SMSPP_ROOT
+    $left = Get-OtherWriters $Dir
     if (($LASTEXITCODE -ne 0) -or $left) {
-        Stop-With ("icacls could not close $SMSPP_ROOT to the others " +
+        Stop-With ("icacls could not close $Dir to the others " +
                    "($($left -join ', ')).") 1
     }
+}
+
+# Runs $Action, which installs in $Dir, and closes $Dir to the others
+# afterwards [see Protect-Dir] if $Action makes it or if it was closed
+# before (say, by an earlier run), so that a directory of the user that is
+# open stays as it is
+function Install-Into
+{
+    param([string]$Dir, [scriptblock]$Action)
+
+    $closed = (-not (Test-Path $Dir)) -or (-not (Get-OtherWriters $Dir))
+    & $Action
+    if ($closed -and (Test-Path $Dir)) { Protect-Dir $Dir }
 }
 
 # Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
@@ -1486,7 +1502,7 @@ function Sync-SMSpp
 
     # Check if the SMSpp repository already exists
     $exists = Test-Path $SMSPP_ROOT
-    Protect-SMSppRoot
+    Protect-Dir $SMSPP_ROOT
     if ($exists) {
         Set-Location $SMSPP_ROOT
         # a checkout that is on no branch, or on one with no upstream (say,
@@ -1594,7 +1610,10 @@ function Install-ModuleDeps
     if (-not $withoutSMSpp) { Sync-SMSpp }
     foreach ($i in Get-ModuleInstallers) {
         Write-Host "Installing or updating $($i.Name) by the installer of $($i.Module)..."
-        Invoke-ModuleInstaller -Module $i.Module -Script $i.Script -Extra $i.Extra
+        Install-Into $i.Extra.Prefix {
+            Invoke-ModuleInstaller -Module $i.Module -Script $i.Script `
+                -Extra $i.Extra
+        }
     }
 }
 
@@ -1873,9 +1892,9 @@ if ($dryRun) {
 Set-Location "C:\"
 Write-Host "Starting the installation process with the toolchain $Toolchain..."
 Initialize-Toolchain
-Install-Packages
-Install-Cplex
-Install-Torch
+Install-Into $env:VCPKG_ROOT { Install-Packages }
+Install-Into "C:\IBM" { Install-Cplex }
+Install-Into "C:\torch" { Install-Torch }
 Install-MsMpi
 Write-Host "Installation of the dependencies completed successfully."
 Install-ModuleDeps
