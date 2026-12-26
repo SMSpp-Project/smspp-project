@@ -1047,7 +1047,11 @@ stage, which needs no factorization besides those of the recursions. With
 recomputes the recursion of its group only (e.g., of one robot of a
 multi-robot Model Predictive Control). If $K_c \geq N - 1$, or if there is a
 single group, the recursion is that of `intSplit` 0, bit by bit; otherwise the
-solution is the same but for rounding.
+solution is the same but for rounding. The split recursion keeps its storage
+from a subproblem to the next one, sized at the first subproblem of a level for
+the rows that the hard rows of the level can bring to each stage, so that the
+next subproblems of the level allocate no memory, unless a stage needs a
+singular value decomposition or its reduced Hessian is singular.
 
 `HQPDAQPSolver` (since SMS++ 0.9.0) is built where DAQP is found, in a version
 with `daqp_set_soft_weights()`, in a plugin of its own when the libraries are
