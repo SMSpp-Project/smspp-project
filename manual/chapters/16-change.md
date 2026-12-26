@@ -1746,7 +1746,14 @@ allows, `apply()` writes these bounds in the engine only, with no
 `HiGHSMILPSolver`, `SCIPMILPSolver` and the engines that change their data
 in place); these bounds are intersected with those of the `Block`, so that a
 later `Modification` of a bound keeps the branching, and the undo `Change`
-is the one that the `Block` would give. Any other `Change`, and every
+is the one that the `Block` would give. The bounds that a branching reads
+are those of the problem of the engine: a `OneVarConstraint` of a `Block`
+out of it ([§6](06-solver.md#ch-6)), or relaxed, does not turn a change of
+a bound into a fixing, nor does the undo of a branching bring its side
+into the column (since SMS++ 0.9.0; before, the undo took the side of the
+first `BoxConstraint`, `LBConstraint` or `UBConstraint` of the variable,
+whatever its `Block`, and wrote it in the column if tighter, cutting off
+the solutions of the rest of the tree). Any other `Change`, and every
 `Change` for an engine that cannot write the bounds, is applied to the
 `Block`, which sends the engine the `Modification`s: there an integer
 variable needs a `BoxConstraint` (with infinite sides, if it has no bound),

@@ -606,10 +606,11 @@ Likewise, a `OneVarConstraint` of such a `Block` on a column of the
 problem is not a bound of it, as an `FRowConstraint` of it is not a row of
 it: it is not in the bounds of the column, hence neither in the check of
 the optimality conditions nor in the safe bound, it does not count for
-`intSingleBound`, and `get_dual_solution()` leaves its dual as it is
-(since SMS++ 0.9.0; before, it entered the bounds at the load and stayed
-there whatever its changes, whose `Modification`s are dropped, and its
-dual was written).
+`intSingleBound`, the branching of `MILPRelaxationSolver` neither reads
+it nor brings it into the column ([§16.12](16-change.md#sec-16-12)), and
+`get_dual_solution()` leaves its dual as it is (since SMS++ 0.9.0;
+before, it entered the bounds at the load and stayed there whatever its
+changes, whose `Modification`s are dropped, and its dual was written).
 
 <span id="tab-6-2"></span>**Table 6.2.** The derived classes of
 `MILPSolver`. "Relaxed" means that the integer `ColVariable`s are accepted
