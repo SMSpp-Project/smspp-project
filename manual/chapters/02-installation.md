@@ -123,9 +123,13 @@ functionality is not needed:
   Chuffed of the [MiniZinc](https://www.minizinc.org) bundle, which is
   needed only at run time and which the installation scripts below
   install unless they are given `--without-flatzinc`
-  (`-withoutFlatzinc`). Since the process is run by the header-only
-  Process library of Boost, `CSPBlock` needs Boost 1.80 or later (with
-  vcpkg, the port `boost-process`, which `vcpkg.json` lists);
+  (`-withoutFlatzinc`). The process is run by the Process library of
+  Boost (with vcpkg, the port `boost-process`, which `vcpkg.json` lists),
+  which is header-only from Boost 1.80, while an older Boost (e.g., 1.74
+  of Debian 12 and Ubuntu 22.04, or 1.75 of RHEL 9) needs its compiled
+  Filesystem library as well (`libboost-filesystem-dev` on Debian and
+  Ubuntu), which the build then links: `CSPBlock` takes any Boost that
+  the core takes;
 - `FastDownwardSolver` of `PlanningBlock` (since SMS++ 0.9.0) runs the
   planner [Fast Downward](https://www.fast-downward.org) (or one built
   on it, such as Scorpion) as a separate process, which is needed only
@@ -133,10 +137,11 @@ functionality is not needed:
   release unless they are given `--without-fastdownward`
   (`-withoutFastdownward`); `PlanningBlock/tools/install_fast_downward.sh`
   builds it, and Scorpion with `--with-scorpion`, under a chosen prefix.
-  As in `CSPBlock`, the process is run by the header-only Process library
-  of Boost, with its arguments one by one and no shell in between (each
-  word of `strFDOptions` one argument), so that `PlanningBlock` needs
-  Boost 1.80 or later;
+  As in `CSPBlock`, the process is run by the Process library of Boost,
+  with its arguments one by one and no shell in between (each word of
+  `strFDOptions` one argument), and with the same requirement: the
+  compiled Filesystem library of Boost below Boost 1.80, and nothing more
+  from 1.80 on;
 - `BranchAndXSolver`, `PlanningBlock` and `UCBlock` use (since SMS++
   0.9.0) the headers of two libraries: `BranchAndXSolver` may explore its
   tree by the parallel branch-and-bound of

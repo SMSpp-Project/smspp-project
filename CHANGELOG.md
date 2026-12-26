@@ -531,6 +531,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `CSPBlock` and `PlanningBlock` build again with any Boost that the core
+  takes, and not only with Boost 1.80 or later: below 1.80 they link the
+  compiled Filesystem library of Boost, on which Boost.Process then works,
+  and `packages.tsv` installs it on Debian and Ubuntu
+  (`libboost-filesystem-dev`, needed by Boost 1.74 of Debian 12 and Ubuntu
+  22.04); chapter 2 of the manual says so
+
 - `extlib/makefile-libBoost` adds `-ldl` to `libBoostLIB` wherever the
   compiler links it (Linux and macOS, not MinGW), as the CMake build of
   the core links `CMAKE_DL_LIBS`: with a C library older than glibc 2.34
