@@ -520,6 +520,18 @@ another thread (say, another relaxation of a node of a `BranchAndXSolver`,
 which computes them in parallel) waits for the end of the call, rather than
 find the $(B_i)$ under the `LagBFunction`s and with the Lagrangian costs
 (since SMS++ 0.9.0; before, $(B)$ was unlocked while the inner `Solver` ran).
+When it cannot lock $(B)$, since another entity of the calling thread owns
+$(B)$ or one of its sub-`Block`s, it owns the $(B_i)$ one at a time, in the
+pre-order of the tree, and it may wait for one of them while holding those
+before it; this cannot deadlock as long as the $(B_i)$ form a tree under
+$(B)$ and no other father takes them in another order, since then every sweep
+of `lock()` takes them in that same order
+([Lemma 17.1](17-parallel.md#lem-17-1)). It is not so when a $(B_i)$ has
+several fathers, i.e., when a `MasterProblemBlock` or a `LagBFunction` also
+lists it in an order of its own, for then no order need be common to all the
+sweeps; the exclusion above keeps two `LagrangianDualSolver`s off the same
+$(B_i)$, but not off $(B_i)$ that overlap without being equal, and the general
+case is part of the open question of the `Block`s with several fathers.
 A `Solver` of $(B_i)$ may in turn hold it under a `Block` of
 its own, as a `BendersDecompositionSolver` in the MILP regime does with its
 master (see below), which is then where the `LagrangianDualSolver` puts
