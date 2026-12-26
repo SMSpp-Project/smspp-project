@@ -532,7 +532,7 @@ columns that its fixings purge ([§16.12](16-change.md#sec-16-12)).
 ## 16.8 Branch-and-X: formulation and correctness {#sec-16-8}
 
 We now state the B&X as the code does (cf. the class comment,
-[`BranchAndXSolver.h:104-315`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L104-315)).
+[`BranchAndXSolver.h:104-316`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L104-316)).
 Its `Block` encodes the problem $$ z^* = \max \{ f(x) : x
 \in X \} $$ (a minimization being the mirror image, which the sense of the
 `Objective` selects). It is solved by recursively partitioning $X$ and
@@ -602,13 +602,18 @@ The *relevant* `Variable`s of `compute( changedvars )` are the `ColVariable`s
 that the `Constraint`s and the `Objective`s of the `Block` have but that are
 not of the `Block` (nor of an excluded sub-`Block`), which the relaxations
 take as constants at their values (since SMS++ 0.9.0). `BranchAndXSolver`
-finds them by a pass over the `Constraint`s and the `Objective`s, made at the
-first `compute()` and again only after a change that may alter them (an added
-or removed `Variable` or `Constraint`, the `Objective`, a physical change),
-and otherwise only reads their values: with `changedvars`
-true, the next `compute()` solves from scratch if one of them has another
-value than at the last one, dropping the answer of the last solve, the frontier of a solve
-stopped by a budget and the tree kept for reoptimization, while with no such
+finds them by a pass over the `Constraint`s and the `Objective`s at the first
+`compute()`, and keeps the list up to date by the `Modification`s that may
+add some (`Variable`s added to a `Function`, an added `FRowConstraint`, a new
+`Function` of an `FRowConstraint` or of an `FRealObjective`, whose
+`Modification` says only that the coefficients have changed), each read in a
+time linear in what it adds, in `compute()` under the lock of the `:Solver`
+and a read lock of the `Block`; the pass is made again only after a removal,
+a change of everything, or the end of an `inhibit_Modification()`, which may
+have lost some `Modification`s. With `changedvars` true, the next `compute()`
+solves from scratch if one of them has another value than at the last one,
+dropping the answer of the last solve, the frontier of a solve stopped by a
+budget and the tree kept for reoptimization, while with no such
 `ColVariable`, the common case, `changedvars` changes nothing; the inner
 `:Solver`s always have `changedvars` true, since the solutions of the nodes
 are written in the `Block` between their `compute()` calls. For the bound of
@@ -781,7 +786,7 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:644-902`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L644-902).
+[`BranchAndXSolver.cpp:665-925`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L665-925).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a
@@ -849,7 +854,7 @@ exploration).
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and
-`explore()` in [`BranchAndXSolver.cpp:2895-3571`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2895-3571),
+`explore()` in [`BranchAndXSolver.cpp:2918-3594`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2918-3594),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. If a
 cutoff of `BranchAndXSolver` is set (`dblLwCutOff` for a maximization,
 `dblUpCutOff` for a minimization; since SMS++ 0.9.0), the exploration starts
@@ -915,7 +920,7 @@ other partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:3123-3182`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L3123-3182)).
+([`BranchAndXSolver.h:3171-3230`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L3171-3230)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -1015,7 +1020,7 @@ received in the meantime is examined separately (those in a
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
 of the `Objective`, makes the next `compute()` solve from scratch. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:4992-5017`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4992-5017))
+([`BranchAndXSolver.cpp:5119-5144`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L5119-5144))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -1113,7 +1118,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:2642-2891`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2642-2891)).
+([`BranchAndXSolver.cpp:2665-2914`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2665-2914)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1217,7 +1222,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:3577-4376`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3577-4376).
+[`BranchAndXSolver.cpp:3600-4399`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3600-4399).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound and its branching `Change`s already
