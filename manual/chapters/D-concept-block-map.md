@@ -1794,7 +1794,10 @@ the simulation to `strSimulationData`. Its first stage takes the data of
 scenario of `intScenarioId` (unlike the 0 of `SDDPSolver`). Finally, the
 threads of `ParallelSDDPSolver` and of `SDDPSimulationSolver` are those
 of the OpenMP loops (of StOpt for the former); hence, their number is set
-by `OMP_NUM_THREADS` instead of an `intMaxThread`. Those of
+by `OMP_NUM_THREADS` instead of an `intMaxThread`, while `SDDPSolver`,
+whose passes always solve the sub-Block 0 of the stage, runs the loops of
+StOpt with one thread whatever `OMP_NUM_THREADS` says (since SMS++ 0.11.0;
+before, more threads could solve that sub-Block at once). Those of
 `ParallelSDDPSolver` work in parallel only if `NumSubBlocksPerStage` (the
 `-n` of the tool) is larger than 1, a thread that finds all the sub-Blocks
 taken sleeping until another one gives its sub-Block back (since SMS++

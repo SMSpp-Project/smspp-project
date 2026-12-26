@@ -437,3 +437,13 @@ structure that `LagrangianDualSolver` (and hence `ParallelBundleSolver` on
 the dual) requires, while the natural formulation does not, and the Benders
 one has a single (transportation) subproblem, i.e., no evaluations to run in
 parallel.
+
+*The threads of a library.* A library parallelized by OpenMP whose loops
+have no number of threads of their own (e.g., StOpt and PIPS-IPM++) runs
+them with the threads of OpenMP, i.e., `OMP_NUM_THREADS`, by default as many
+as the cores. The `:Solver` that calls it sets the number it wants for the
+call by the scoped `OMPThreadsScope` of `SMSOpenMP.h`, which puts back the
+number of the calling thread when the call returns or throws (since SMS++
+0.11.0): `SDDPSolver` sets 1, since the callbacks that the loops of StOpt
+run always solve the sub-`Block` 0 of the stage, and `PIPSMILPSolver` its
+`intMaxThread`.

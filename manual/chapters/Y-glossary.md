@@ -356,6 +356,13 @@ e.g., for a mixed-integer inner `Block` (since SMS++ 0.9.0,
 **Objective.** The primitive expressing what a `Block` optimizes;
 sub-`Block` objectives are summed into the father's ([Chapter 5](05-variable-constraint-objective.md#ch-5)).
 
+**OMPThreadsScope.** A scope, in `SMSOpenMP.h`, in which the OpenMP regions
+that the calling thread opens have a given number of threads, put back when
+it is left, also by an exception; it serves the `:Solver`s that call a
+library whose loops take the threads of OpenMP, as `SDDPSolver` and
+`PIPSMILPSolver` (since SMS++ 0.11.0,
+[§17.6](17-parallel.md#sec-17-6)).
+
 **Pareto-optimal cut.** A Benders cut not dominated, on the feasible set
 of the master, by any other cut given by optimal dual solutions of the
 same subproblem ([§14.6](14-lag-benders-bfunction.md#sec-14-6)).
