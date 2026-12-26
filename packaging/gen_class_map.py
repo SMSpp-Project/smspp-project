@@ -10,7 +10,8 @@ hold, so that it can say how to get it [see SMSpp_resolve_class() in
 SMS++/include/SMSFactory.h]. It is written out of the sources of the
 umbrella: the classes are the names that the src/ of each module registers
 in the factories (SMSpp_insert_in_factory_cpp_*, also through a macro of the
-file, and only where the #ifdef of a macro that the CMakeLists.txt of the
+file, or SMSpp_record_class() for a class registered by hand, e.g., in two
+factories, only where the #ifdef of a macro that the CMakeLists.txt of the
 module defines keeps it), the target of a class is the backend of
 SMSppModule.cmake that its source goes in (or the library that the
 CMakeLists.txt of the module gives it), its externals are those that
@@ -31,9 +32,12 @@ private one) keeps its lines.
     ./gen_class_map.py                  writes the map and the copies
     ./gen_class_map.py --check [<dir>]  fails if the map or a copy is not
                                         up to date, or if a table of the
-                                        build in <dir> has a class that the
-                                        map written from the sources has
-                                        not, or in another target; with
+                                        plugins of the build in <dir> (its
+                                        SMSpp_PLUGIN_DIR, where the plugins
+                                        of the tests are not) has a class
+                                        that the map written from the
+                                        sources has not, or in another
+                                        target; with
                                         <dir>, a map of SMS++ that is not
                                         up to date is only a warning, the
                                         workflow Class map proposing the new
@@ -61,6 +65,9 @@ sys.path.insert(0, str(ROOT / "packaging"))
 from modules import MODULES  # noqa: E402
 
 REGISTER = re.compile(r"\bSMSpp_insert_in_factory_cpp_[01](?:_t)?\s*\(")
+# the name of a class registered by hand, as a string or as the
+# _private_name() of the class [see SMSpp_record_class() in SMSFactory.h]
+RECORD = re.compile(r"\bSMSpp_record_class\s*\(")
 DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(([^)]*)\)(.*)$",
                     re.M)
 
@@ -169,6 +176,12 @@ def registered(text, defined=frozenset()):
     for m in REGISTER.finditer(body):
         arg, _ = balanced(body, m.end())
         names.append(normalise(arg))
+    for m in RECORD.finditer(body):
+        arg, _ = balanced(body, m.end())
+        arg = re.sub(r"\s+", "", arg)
+        name = re.fullmatch(r'"(\w+)"|(\w+)::_private_name\(\)', arg)
+        if name:
+            names.append(name.group(1) or name.group(2))
     return names
 
 
@@ -404,10 +417,24 @@ def table_target(file, targets):
     return base
 
 
+def plugin_dir(build):
+    """The directory of the plugins of the build tree in build, its
+    SMSpp_PLUGIN_DIR, which holds the tables of all the plugins of the
+    modules and none of those of the tests; the whole tree if its cache does
+    not say it."""
+    cache = pathlib.Path(build) / "CMakeCache.txt"
+    if cache.is_file():
+        m = re.search(r"^SMSpp_PLUGIN_DIR:\w+=(.*)$", cache.read_text(),
+                      re.M)
+        if m and pathlib.Path(m.group(1)).is_dir():
+            return pathlib.Path(m.group(1))
+    return pathlib.Path(build)
+
+
 def check_tables(recs, build):
     errors = []
     targets = {r[2] for r in recs.values()}
-    for table in sorted(pathlib.Path(build).rglob("*.smspp")):
+    for table in sorted(plugin_dir(build).rglob("*.smspp")):
         for line in table.read_text().splitlines():
             f = line.split(None, 1)
             if len(f) < 2:

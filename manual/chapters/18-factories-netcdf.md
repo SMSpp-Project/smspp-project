@@ -862,8 +862,11 @@ programs that a class runs, the bundle of MiniZinc for `FlatZincCSPSolver`
 `packaging/gen_class_map.py` of the umbrella, which leaves out a class whose
 registration an `#ifdef` of a macro that the `CMakeLists.txt` of the module
 does not define skips (e.g., `MCFSolver<CS2>` without `HAVE_CSCL2`), so that
-the map never sends one to build a module that would not give it; its
-`--check <build>` fails when a table of the build has a class that the map
+the map never sends one to build a module that would not give it, and
+takes a class registered by hand by its `SMSpp_record_class()` (e.g.,
+`PrimalDual` of `SubGradSolver`, which is in two factories); its
+`--check <build>` fails when a table of the plugins of the build (those of
+`SMSpp_PLUGIN_DIR`, where no plugin of a test goes) has a class that the map
 written from the sources has not, or has it in another target, and warns
 when the map in `SMS++` is not that one, as it is between the pin of a
 module with a new class and the merge of the merge request below (its

@@ -32,12 +32,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   core installs next to the map for the installers of the modules; its
   `--check <build>` fails if the map in SMS++, or a copy, is not the one
   that the sources give, with the command to run, or if a table of the
-  build has a class that the map has not, and is run by the job
+  plugins of the build (its `SMSpp_PLUGIN_DIR`, which holds no plugin of a
+  test) has a class that the map has not, and is run by the job
   `linux-plugins` of the workflow `Platforms`, which also checks the line
   on a back-end of `MILPSolver` that is not built, and by `nightly:build`;
   `ClassMap_test` is among the unit tests of `Platforms`; a class whose
   registration an `#ifdef` of a macro that the module does not define
-  skips is not in the map; `--tables --check` checks the copies alone, on
+  skips is not in the map, and one registered by hand (`PrimalDual` of
+  `SubGradSolver`, in two factories) is there by its
+  `SMSpp_record_class()`; `--tables --check` checks the copies alone, on
   every push by the workflow `Tables` and by the job `class-map-tables`,
   and `Deps bump` brings the copy in SMS++ up to date on a branch and a
   merge request of SMS++ that the one of the umbrella pins; an external
