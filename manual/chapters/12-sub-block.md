@@ -87,8 +87,14 @@ leave the data of the `Block` unchanged: a `:Solver` attached to an
 ancestor multiplies the `Objective` of the `Block` by the product of the
 `Objective` weights along the path up to the ancestor, the latter excluded
 (`get_objective_weight( ancestor )`), and similarly for the constraints
-weights (`get_constraints_weight( cblock )`). A `:Solver` attached to the
-`Block`, instead, does not see its weight. Weights are finite and
+weights (`get_constraints_weight( cblock )`). The `MILPSolver` and the
+`LagBFunction` take the `Objective` weights along the sub-`Block`s, i.e., the
+father of a `Block` is the one among whose sub-`Block`s it is, also while a
+`Solver` has moved it under another father, as a `BendersBFunction` does
+with its subproblem (since SMS++ 0.9.0; before, the `MILPSolver` gave such a
+`Block` its own weight alone), while the two methods above go up along
+`get_f_Block()`. A `:Solver` attached to the `Block`, instead, does not see
+its weight. Weights are finite and
 nonnegative (with 0 the `Block` does not count at all), and
 `std::invalid_argument` is thrown otherwise. A change of a weight issues a
 `BlockWeightMod`, and when this is issued (always, with the default
