@@ -463,6 +463,29 @@ jobs:
           -installRoot "${{ github.workspace }}" -withoutCplex -withoutGurobi
           -withoutMosek -withoutSCIP
           -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+      # the prefixes that the installers of the modules made, which C:\
+      # would let anyone write in, closed by INSTALL.ps1 [see Install-Into]
+      - name: the directories that INSTALL.ps1 made, closed to the others
+        working-directory: smspp-project
+        run: |
+          $text = Get-Content -Raw INSTALL.ps1
+          Invoke-Expression ([regex]::Match($text,
+            '(?ms)^function Get-OtherWriters.*?^}').Value)
+          $plan = ./INSTALL.ps1 -dryRun -toolchain ${{ matrix.toolchain }} `
+            -installRoot "${{ github.workspace }}" -withoutCplex `
+            -withoutGurobi -withoutMosek -withoutSCIP -withoutTorch `
+            -withoutDefenderExclusions
+          $dirs = @($plan | Select-String '-Prefix (.+)$' |
+                    ForEach-Object { $_.Matches[0].Groups[1].Value } |
+                    Where-Object { Test-Path $_ })
+          if (-not $dirs) { throw "no prefix of an installer was made" }
+          $open = $false
+          foreach ($d in $dirs) {
+            $w = Get-OtherWriters $d
+            Write-Host "${d}: $(if ($w) { $w -join ', ' } else { 'closed' })"
+            if ($w) { $open = $true }
+          }
+          if ($open) { exit 1 }
       # the Visual Studio of the runner, found and used, none installed
       - name: SMS++ configured with the Visual Studio of the runner
         working-directory: smspp-project

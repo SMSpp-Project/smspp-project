@@ -240,6 +240,9 @@ PAIRS = {
     "build_smspp": "Build-SMSpp",
     "export_env": "Export-Env",
     "print_plan": "Write-Plan",
+    "other_writers": "Get-OtherWriters",
+    "protect_dir": "Protect-Dir",
+    "install_into": "Install-Into",
 }
 
 # the helpers that only one of the two has, and why

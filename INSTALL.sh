@@ -1243,10 +1243,6 @@ install_torch() {
 
 # ----- 9. the clone of SMS++ -------------------------------------------------
 
-# Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
-# date, at most once per run: it is done before the dependencies that the
-# modules install themselves, so that their installers are taken from the
-# submodules, at the commits that the umbrella pins [see run_module_installer]
 # Whether others may write in $1, i.e., anyone, by the permissions of POSIX,
 # as for the loader of the plugins of SMS++, which does not read a table
 # where they may write [see SMSFactoryDir.h in SMS++]
@@ -1254,22 +1250,43 @@ other_writers() {
   [ -n "$(find "$1" -maxdepth 0 -perm -0002 2> /dev/null)" ]
 }
 
-# Closes $SMSPP_ROOT to the others [see other_writers], so that the loader of
-# the plugins reads the tables of the build tree and of the installation:
-# made so when it is new, closed again when it is not
-protect_smspp_root() {
-  if [ ! -d "$SMSPP_ROOT" ]; then
-    mkdir -p "$SMSPP_ROOT" || stop_with 1 "cannot make $SMSPP_ROOT."
-  elif ! other_writers "$SMSPP_ROOT"; then
+# Closes $1 to the others [see other_writers], what is in it included, so
+# that the loader of the plugins reads the tables of the build tree and of
+# the installation, and no one else puts a library where a program opens it
+# at run time: made so when it is not there, closed again when it is open
+protect_dir() {
+  if [ ! -d "$1" ]; then
+    mkdir -p "$1" || stop_with 1 "cannot make $1."
+  elif ! other_writers "$1"; then
     return 0
   else
-    echo "Others may write in ${SMSPP_ROOT}: it is closed to them."
+    echo "Others may write in $1: it is closed to them."
   fi
-  if ! chmod o-w "$SMSPP_ROOT" || other_writers "$SMSPP_ROOT"; then
-    stop_with 1 "chmod could not close $SMSPP_ROOT to the others."
+  if ! chmod -R o-w "$1" || other_writers "$1"; then
+    stop_with 1 "chmod could not close $1 to the others."
   fi
 }
 
+# Runs the command after $1, which installs in the directory $1, and closes
+# it to the others afterwards [see protect_dir] if the command makes it or if
+# it was closed before (say, by an earlier run), so that a directory of the
+# user that is open stays as it is
+install_into() {
+  local dir=$1 closed=0
+  shift
+  if [ ! -d "$dir" ] || ! other_writers "$dir"; then
+    closed=1
+  fi
+  "$@"
+  if [ "$closed" -eq 1 ] && [ -d "$dir" ]; then
+    protect_dir "$dir"
+  fi
+}
+
+# Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
+# date, at most once per run: it is done before the dependencies that the
+# modules install themselves, so that their installers are taken from the
+# submodules, at the commits that the umbrella pins [see run_module_installer]
 fetch_smspp() {
   [ -z "${smspp_fetched:-}" ] || return 0
   smspp_fetched=1
@@ -1279,7 +1296,7 @@ fetch_smspp() {
   if [ -d "$SMSPP_ROOT" ]; then
     exists=1
   fi
-  protect_smspp_root
+  protect_dir "$SMSPP_ROOT"
   if [ "$exists" -eq 1 ]; then
     cd "$SMSPP_ROOT"
     echo "SMSpp already exists. Pulling latest changes..."
@@ -1464,7 +1481,8 @@ install_module_deps() {
     if [ "$backend" != - ]; then
       args+=( --backend="$backend" )
     fi
-    run_module_installer "$module" "$script" "${args[@]}"
+    install_into "$prefix" run_module_installer "$module" "$script" \
+      "${args[@]}"
   done 3< <(module_installers)
 }
 
@@ -1742,8 +1760,12 @@ fi
   $AS_ROOT mkdir -p "$INSTALL_ROOT"
 bootstrap_toolchain
 install_packages
-install_cplex
-install_torch
+if [ "$OS" = "Linux" ]; then
+  install_into "${INSTALL_ROOT}/ibm" install_cplex
+else
+  install_into "${INSTALL_ROOT}/CPLEX_Studio" install_cplex
+fi
+install_into "$(resolve_dep_root torch)" install_torch
 install_module_deps
 echo "Installation of the dependencies completed successfully."
 if [ "$install_smspp" -eq 1 ]; then
