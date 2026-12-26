@@ -61,6 +61,8 @@ develops, together with two results on their decompositions that follow from
 | Benders cuts generated on the request of the master `:MILPSolver` | CFL / BenForm | [R5](R5-cfl-benders.md#rec-R5) |
 | `BendersDecompositionSolver` | CFL as a two-level `AbstractBlock`; the Benders forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [R5](R5-cfl-benders.md#rec-R5) |
 | The no-good cuts of a `BendersBFunction` on binary outer `Variable`s, in both regimes of `BendersDecompositionSolver`, also for mixed-integer subproblems (since SMS++ 0.9.0) | the two-stage `AbstractBlock` of `AbstractBlock_BDS_test` with binary design | [§14.3](14-lag-benders-bfunction.md#sec-14-3), [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
+| The stop of the cut loop of the MILP regime of `BendersDecompositionSolver` when the master value is within `dblRelAcc` of the best upper bound, at the solution of that bound (since SMS++ 0.11.0) | the master with an optimal face of more than one point of `AbstractBlock_BDS_test` (`BSPar-BDS-Gap.txt`) | [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
+| The coupling $u - z \le 0$ of the Benders forms, exact only under monotone recourse | the forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [§D.2](D-concept-block-map.md#sec-D-2) |
 | Writing a new `:Block`, `:Solver`, `:Modification` / `:Change` from scratch | `BinPackingBlock` (pedagogical) | Appendices [A](A-writing-block.md#app-A), [B](B-writing-solver.md#app-B), [C](C-writing-modification.md#app-C) |
 
 The table may be read in either direction, since a reader following a
@@ -1691,7 +1693,11 @@ $2 - 2\cos(k\pi/S)$, $k = 1, \dots, S - 1$, and hence the condition
 numbers are $S$ and about $4S^2/\pi^2$. Its
 `get_Benders_form()` gives the same problem in the form of the L-shaped
 method of [Van Slyke and Wets 1969](Z-bibliography.md#ref-vanslyke1969)
-([§14.6](14-lag-benders-bfunction.md#sec-14-6)). The inner `Block` may be of
+([§14.6](14-lag-benders-bfunction.md#sec-14-6)), provided that the recourse
+is monotone, i.e., that raising a here-and-now `Variable` never increases the
+value of a scenario, since the copy in a scenario is coupled to its master by
+$u - z \le 0$; otherwise the form is a relaxation of the problem, and this is
+not checked. The inner `Block` may be of
 any class that registers in the methods factory the setters its scenarios
 name ([§15.3](15-methods-factory.md#sec-15-3)); for instance, a `SATBlock`
 (since SMS++ 0.9.0), whose scenarios change the weights of its clauses, the
@@ -1714,7 +1720,9 @@ keeping its reformulation, the copy that is its master following the sides
 of the rows that the value function of the level above changes at each
 evaluation ([§14.6](14-lag-benders-bfunction.md#sec-14-6)), and the
 leaves go back to the `MultiStageStochasticBlock` with
-`give_back_Benders_form()`.
+`give_back_Benders_form()`. As for `TwoStageStochasticBlock`, the coupling
+$u - z \le 0$ makes the form the problem only if the recourse is monotone at
+every stage, a relaxation otherwise.
 
 *`SDDPBlock`.* This `Block` represents a multistage stochastic program
 whose stages are sub-`Block`s, each with a polyhedral approximation of its

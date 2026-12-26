@@ -1256,7 +1256,13 @@ the subproblems by HiGHS), both on the form that a `TwoStageStochasticBlock`
 gives through `get_Benders_form()`, while the test of `AbstractBlock` sets them
 (`BSPar-BDS-Keep.txt`). The `:Solver` then finds, in each subproblem, the rows
 that are linear in $x$, takes the term $F^k x$ out of them (recording $F^k$),
-and builds one `BendersBFunction` per subproblem. The master is assembled
+and builds one `BendersBFunction` per subproblem, which becomes the father of
+the subproblem; all this is done with $(B)$ `lock()`-ed by the `:Solver`
+(since SMS++ 0.11.0), so that whoever reads the tree of `Block`s under a lock
+never finds a half-changed father, and the lock is given back before the
+`:Solver`s of the subproblems, which lock them in turn, are attached, while a
+$(B)$ that cannot be locked makes `compute()` return `kBlockLocked` and
+`set_Block()` throw. The master is assembled
 differently in the two regimes, since they add different things to $(B)$. In
 the MILP regime the master is a `Block` of the `:Solver`, holding the epigraph
 `Variable`s and the cuts, in which $(B)$ is grafted as the only sub-`Block`,
@@ -1346,7 +1352,9 @@ regime, with the trust region).
 12        if no cut has been added then
 13           if not box then return x̂
 14           if the box is not binding at x̂ or not serious then box ← false
-15     until int_BDSlv_MaxRounds rounds, or dblMaxTime, have been used
+15        else if not box and f* − v ≤ dblRelAcc · max{1, |v|} then
+16           return x*
+17     until int_BDSlv_MaxRounds rounds, or dblMaxTime, have been used
 ```
 
 This is `solve_MILP_master()` in
@@ -1361,7 +1369,19 @@ $f(\hat x)$ when the master is solved exactly; a loop stopped by a budget
 reports none (the log prints the best $f(\hat x)$ over the rounds in which
 every subproblem has a value). A master that returns the solution of the
 previous round gets no optimality cut at line 7, and, if every subproblem is
-feasible there, that round is the last one. On
+feasible there, that round is the last one. At line 15 (since SMS++ 0.11.0),
+$f^*$ is the least $f(\hat x)$ over the rounds so far in which every
+subproblem has a value, and $x^*$ the $\hat x$ of that round: when the lower
+bound $v$ is within `dblRelAcc` of it, the loop stops with `kOK` even if some
+cut is still violated at $\hat x$, which happens when the master has an
+optimal face of more than one point and returns, round after round, points of
+it where the model is not exact yet, all of value $v$; the solution is then
+put back to that of $x^*$ (the $x$, the other `Variable`s of $(B)$ in the
+master and the epigraph `Variable`s, which take the values of the $v^k$),
+where the value functions are evaluated once more, and the upper bound is
+$f^*$. The loop of the unified cuts (`int_BDSlv_Unified`) stops at the same
+test, but it has an $f(\hat x)$ only in the rounds where their separation
+finds no cut and the value functions are evaluated. On
 continuous $x$ the box keeps the cuts where the solution is while few cuts
 bound the $x$ (e.g., unbounded $x$ in the first rounds), and with integer $x$
 it is a heuristic phase, after which the loop is the ordinary one. A
@@ -1509,6 +1529,23 @@ configurations `BSPar-NBDS.txt` (two levels) and `BSPar-NBDS-4.txt` (one per
 level of four stages) of the suite `tests/TwoStageStochasticBlock` are
 examples, used by `batch-planning` of the suite
 `tests/MultiStageStochasticBlock`.
+
+*The coupling of the Benders forms.* In the forms of `TwoStageStochasticBlock`
+and `MultiStageStochasticBlock` the copy $u$ of a here-and-now `Variable` in a
+subproblem is coupled to its master $z$ by $u - z \le 0$
+(`TwoStageStochasticBlock::add_Benders_link()`), not by $u - z = 0$, so that
+the value of a subproblem is the least value of its leaf over all the $u \le
+z$. This is the problem only under the hypothesis of *monotone recourse*:
+raising $z$ never increases the value of the stages below, i.e., a capacity
+that is not used costs nothing, as for the design of a network or of a
+facility. Where the hypothesis does not hold (e.g., a commitment whose
+imbalance is paid both ways, or a leaf whose rows bound $u$ from below), the
+non-anticipativity of that `Variable` is relaxed, and the value of the form is
+a lower bound on that of the stochastic `Block`, not the value itself; on a
+three-stage energy-community instance, where the declarations are of this
+kind, the form gives 3617419 against the 3637574 of the problem, which the
+coupling $u - z = 0$ gives. The hypothesis is not checked, and it is up to
+whoever uses the form to know that it holds.
 
 <span id="tab-14-1"></span>**Table 14.1.** The parameters of
 `BendersDecompositionSolver` and their defaults.
