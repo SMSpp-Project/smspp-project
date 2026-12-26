@@ -221,7 +221,17 @@ unlock it, since the lender still assumes it is locked. A `lock()` with the
 lent identity would equally return `true` at once, without changing
 anything. Hence, the outer `:Solver` can delegate work on a part of the
 tree it holds without releasing the lock, and therefore without letting
-another entity in before the atomic computation is finished.
+another entity in before the atomic computation is finished. An entity whose
+own identity has been lent passes it on to the `:Solver`s it drives on the
+same `Block` with the static `Solver::lend_id( solvers , id )`, which calls
+`set_id( id )` of each `:Solver` of a range (and takes the identity back with
+`nullptr`): `LagBFunction` and `BendersBFunction` do so with the `:Solver`s of
+their inner `Block`, and `BranchAndXSolver` with its relaxation and heuristic
+`:Solver`s, which get the identity also when they are created afterwards and
+give it back when they are detached (since SMS++ 0.11.0; before,
+`BranchAndXSolver` kept its identity to itself, and those of its `:Solver`s
+that lock the `Block`, such as `BoxSolver`, found a `Block` owned by its
+lender locked by someone else).
 
 Of course, the mechanism only solves the *locking* side of delegation. It is
 the responsibility of the lending `:Solver` to ensure, by other means,

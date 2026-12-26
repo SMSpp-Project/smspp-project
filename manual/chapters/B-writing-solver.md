@@ -84,7 +84,21 @@ the following:
   `kBlockLocked`, which `compute()` of every `:MILPSolver` returns with no
   solution, after releasing the lock of the `:Solver` (since SMS++ 0.9.0;
   before, it threw and kept that lock, and the next `compute()` waited
-  forever).
+  forever). Both locks are best taken by scoped objects, i.e., a
+  `std::unique_lock< Solver >` on the `:Solver` and a `BlockLock`
+  ([§17.1](17-parallel.md#sec-17-1)) on the `Block`, which give them back
+  also when an exception leaves `compute()`; the lock of the `Block` is
+  given back (by `BlockLock::unlock()`) before an inner `:Solver` that locks
+  the same `Block`, or a part of it, is attached or run, unless the
+  identity of the `:Solver` is lent to it (with `set_id()`, see
+  [§17.1](17-parallel.md#sec-17-1)). This is what the `:Solver`s of the
+  catalog do since SMS++ 0.11.0, e.g., `SATSolver`, `FlatZincCSPSolver` and
+  `PlanningSearchSolver`, which `read_lock()` their `Block` for the whole
+  call, `PlanningRelaxationSolver`, which gives it back before its inner
+  `:Solver` runs, `BoxSolver`, which `lock()`s it since it writes its
+  `Variable`s, and `SDDPSimulationSolver` and `IntegralityBarrierSolver`,
+  which `lock()` it and lend their identity to the `:Solver`s they run on
+  it.
 - record the solution for later reading: `compute()` keeps it in the
   `:Solver`, and `get_var_solution()`, the one method besides `compute()`
   that a `:Solver` must implement, deposits it into the `Block` on request
