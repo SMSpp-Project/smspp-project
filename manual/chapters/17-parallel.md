@@ -42,18 +42,32 @@ provides a locking protocol on `Block`, made of the following methods:
   the `Block` is free. It also returns `false` if a sub-`Block` cannot be
   locked, in which case the sub-`Block`s it had locked are released. It throws `std::logic_error` for a
   null or reserved `owner`.
-- `void unlock( const void * owner )` releases it, and the sub-tree.
-- `bool read_lock( void )` and `read_unlock()` acquire and release a *shared*
-  (read) lock. Any number of concurrent readers are allowed, as long as no
-  writer holds the `Block`.
+- `void unlock( const void * owner )` releases it, and the sub-tree, except
+  the sub-`Block`s that `lock()` found held by `owner` already, which stay
+  held, and those that `owner` does not hold, e.g., one added after the
+  `lock()`, which are left alone (since SMS++ 0.9.0).
+- `bool read_lock( const void * owner = nullptr )` and `read_unlock()`
+  acquire and release a *shared* (read) lock. Any number of concurrent
+  readers are allowed, as long as no writer holds the `Block`. The
+  sub-`Block`s that `owner` holds are skipped, as `lock()` does, so that an
+  entity that holds a sub-`Block` can read the `Block` that includes it;
+  `read_unlock()` leaves alone the sub-`Block`s that the thread has not
+  read-locked (since SMS++ 0.9.0). A task that the entity runs in another
+  thread, and that reads the `Block` or one of its sub-`Block`s, passes the
+  same owner: without it, it sleeps on a sub-`Block` that the entity holds,
+  while the entity may be waiting for the task.
 
-Besides taking a `std::mutex`, the lock records an *owner*, since the same
-entity may need to re-enter a `Block` it already holds (say, a `Solver`
-recursing into a sub-`Block`), and a plain mutex would deadlock on re-entry.
-By comparing the caller with the recorded owner, `lock()` distinguishes a
-`Block` held by another entity from one that the caller already holds. The
-thread of the owner is recorded as well, once the sub-`Block`s are locked,
-and `unlock()` forgets it, so that a `lock()` or `read_lock()` from the
+Besides taking a mutex (a `std::binary_semaphore`, since it can be given back
+by another thread than the one that has taken it: `unlock()` is
+thread-independent, and the last reader that `read_unlock()`s need not be the
+first one, which took it; since SMS++ 0.9.0, before which it was a
+`std::mutex`, whose unlock by another thread is undefined), the lock records an
+*owner*, since the same entity may need to re-enter a `Block` it already holds
+(say, a `Solver` recursing into a sub-`Block`), and a plain mutex would
+deadlock on re-entry. By comparing the caller with the recorded owner, `lock()`
+distinguishes a `Block` held by another entity from one that the caller already
+holds. The thread of the owner is recorded as well, once the sub-`Block`s are
+locked, and `unlock()` forgets it, so that a `lock()` or `read_lock()` from the
 thread of a former owner, made while a new owner of another thread is still
 locking the sub-`Block`s, sleeps on the mutex rather than failing.
 
@@ -123,7 +137,12 @@ guarantee of fairness.
 to a waiting writer
 ([`Block.h:2207-2313`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2207-2313)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
-another thread then sleeps. A `read_lock()` on a `Block` that is already
+another thread then sleeps; it takes it before the `Block` is seen as
+read-locked, so that such a `lock()` finds it taken (since SMS++ 0.9.0;
+before, it could take the mutex in the meanwhile, and then had to give it
+back and try again). The mutex is given back by the last reader, which may
+run in another thread than the first one. A `read_lock()` on a `Block`
+that is already
 read-locked, instead, joins the readers at once without the mutex, since it
 only updates the count of the readers of its thread (under a short active wait
 on the atomic field that records the owner). Hence, a steady stream of overlapping readers
