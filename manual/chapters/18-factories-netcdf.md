@@ -464,7 +464,10 @@ under the shared lock of the factories of the core (`SMSpp_factory_mutex()`,
 see [§18.8](18-factories-netcdf.md#sec-18-8)), and the object is constructed
 out of it, as `new_Block()` and `new_Solver()` do (since SMS++ 0.9.0), since
 a plugin that registers one of their classes may be loaded meanwhile by
-another thread.
+another thread; those of `NetworkData`, `Stepsize`, `Deflection` and
+`ScenarioGenerator` (whose map `MultiStageScenarioGenerator` shares) read it
+by `SMSpp_find_or_load()`, and therefore load the plugin of a class that the
+program does not link, as those of the core do (since SMS++ 0.11.0).
 
 *Keeping a library.* For each non-template class, the macros
 `SMSpp_insert_in_factory_cpp_0` and `_1` define the empty function `extern "C"
@@ -527,8 +530,14 @@ static std::vector< std::string > X::get_factory_names( void );
 
 where `X` is any of `Block`, `Solver`, `Configuration`, `Solution`,
 `Change` and `State` (the last four since SMS++ 0.11.0), and the three
-templates are what their factories call on their own map (since SMS++
-0.11.0).
+templates are what their factories, and any other one made with the macros
+of [§18.1](18-factories-netcdf.md#sec-18-1) (e.g., those of the modules),
+call on their own map (since SMS++ 0.11.0); the last parameter of
+`SMSpp_find_or_load()`, `bool resolve = true`, leaves out RESOLVE for a
+caller that only asks whether a name is a class of the factory, as
+`ComputeConfig` does with the token after an override block, which may be
+the name of its extra `Configuration` or the next item of the enclosing
+container.
 
 *Tables.* The plugin that registers a class is found in the *tables*, the
 files with extension `.smspp`, each line of which is the name of a class and
@@ -536,8 +545,12 @@ the file of its plugin, relative to the directory of the table. The build
 writes them after the link, by the tool `smspp_plugin_names` of the core,
 which loads the shared libraries that the plugin links (whose classes are
 not its own) and then the plugin, and lists each class that the plugin has
-added to the six factories (only each `:Block` and `:Solver` before SMS++
-0.11.0). This tool runs with OpenBLAS on one
+registered in any factory (only each `:Block` and `:Solver` before SMS++
+0.11.0): the macros of [§18.1](18-factories-netcdf.md#sec-18-1) record
+each class they register by `SMSpp_record_class()`, whatever its factory
+(that of `Block` or that of `Stepsize` of a module), and the tool writes
+those that the plugin adds to `SMSpp_recorded_classes()`, so that it knows
+no factory by name. This tool runs with OpenBLAS on one
 thread, since a plugin linked to OpenBLAS would otherwise start one thread
 per core, whose buffers may not fit under a limit on the address space
 (`ulimit -v`) of a machine with many cores.
@@ -774,7 +787,12 @@ is kept. Furthermore, the same static initialization writes the methods
 factory and the factories of the modules of
 [§18.1](18-factories-netcdf.md#sec-18-1) (e.g., of `ScenarioGenerator` and
 `Stepsize`), which are read under the shared lock as well; hence, (i) also
-holds for them.
+holds for them. Of course, RESOLVE only writes a line and builds nothing,
+and LOAD-PLUGIN and RESOLVE are called with no lock of the factories held;
+thus, `NEW` may be called anywhere, also in the `compute()` of a `:Solver`
+whose `Block` is `read_lock()`-ed, but not in the static initialization of
+a class, which runs at line 13 of [Algorithm
+18.1](18-factories-netcdf.md#alg-18-1) under the exclusive lock.
 
 Consequently, a program linked to the core alone can construct any object
 of the six factories (a `:Block`, a `:Solver`, a `:Configuration`, a
