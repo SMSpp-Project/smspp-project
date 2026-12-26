@@ -471,10 +471,11 @@ jobs:
           $text = Get-Content -Raw INSTALL.ps1
           Invoke-Expression ([regex]::Match($text,
             '(?ms)^function Get-OtherWriters.*?^}').Value)
+          # the plan is written to the host, taken here by 6>&1
           $plan = ./INSTALL.ps1 -dryRun -toolchain ${{ matrix.toolchain }} `
             -installRoot "${{ github.workspace }}" -withoutCplex `
             -withoutGurobi -withoutMosek -withoutSCIP -withoutTorch `
-            -withoutDefenderExclusions
+            -withoutDefenderExclusions 6>&1 | ForEach-Object { "$_" }
           $dirs = @($plan | Select-String '-Prefix (.+)$' |
                     ForEach-Object { $_.Matches[0].Groups[1].Value } |
                     Where-Object { Test-Path $_ })
