@@ -336,7 +336,10 @@ of them read (since SMS++ 0.9.0) with the convention of the solvers of MILP:
 1 by default, i.e., a sequential run, $k > 1$ for at most $k$ threads, the
 calling one included, and 0 for one per core. `C05SumFunction`, which is not
 a `:Solver`, does not read it, and the number of members it evaluates at once
-is set by whoever drives it (`set_members_at_once()`).
+is set by whoever drives it (`set_members_at_once()`); it passes
+`intMaxThread` on to its members, which spend it on themselves when they are
+evaluated one at a time and are given 1 each when they are evaluated
+together, so that the two levels do not multiply (since SMS++ 0.11.0).
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
   reads `intMaxThread` in both regimes for attaching the `:Solver`s of the
