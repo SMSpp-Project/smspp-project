@@ -47,15 +47,6 @@ provides a locking protocol on `Block`, made of the following methods:
   (read) lock. Any number of concurrent readers are allowed, as long as no
   writer holds the `Block`.
 
-If `lock()` or `read_lock()` throws (say, a `std::bad_alloc`, or a `lock()`
-of a sub-`Block` that throws), the `Block` and its sub-`Block`s are left as
-they were before the call. The class `BlockLock` of `Block.h` takes the
-`lock()` (or the `read_lock()`) on behalf of an owner unless the owner
-already owns the `Block`, as `is_owned_by()` advises, and gives it back
-exactly once, by its `unlock()` or by its destructor, hence also when an
-exception leaves the scope; `operator bool()` tells whether the `Block` can
-be used.
-
 Besides taking a `std::mutex`, the lock records an *owner*, since the same
 entity may need to re-enter a `Block` it already holds (say, a `Solver`
 recursing into a sub-`Block`), and a plain mutex would deadlock on re-entry.
@@ -65,6 +56,27 @@ thread of the owner is recorded as well, once the sub-`Block`s are locked,
 and `unlock()` forgets it, so that a `lock()` or `read_lock()` from the
 thread of a former owner, made while a new owner of another thread is still
 locking the sub-`Block`s, sleeps on the mutex rather than failing.
+
+Every lock that is taken has to be given back, also when an exception leaves
+the code that took it, and the protocol gives no help in this: a `Block`
+whose `unlock()` is skipped stays locked forever, and every later `lock()`
+by another entity either fails or sleeps for good. The scheme of a lock
+taken only when the caller does not hold the `Block` already, and given
+back only in that case, is implemented by the class `BlockLock` (since
+SMS++ 0.9.0), whose constructor `BlockLock( block , owner , read = false )`
+`lock()`s `block` on behalf of `owner` (or `read_lock()`s it) unless
+`owner` already owns it, and which gives the lock it has taken back exactly
+once, either by an explicit `unlock()` or by its destructor, hence also
+when an exception crosses its scope; its `operator bool()` tells whether
+the `Block` can be used, and `owns_lock()` whether a lock has still to be
+given back. The explicit `unlock()` serves when the `Block` has to be given
+back at a precise point, say before a mutex of the caller is released or
+before another entity has to lock it in turn
+([`Block.h:9002-9110`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9002-9110)).
+Of course, the methods of the protocol themselves give back what they have
+taken when they throw (say, a `std::bad_alloc` while the sub-`Block`s are
+locked), leaving the `Block` and its sub-tree as they were before the call
+(since SMS++ 0.9.0).
 
 A single rule of *direction* is left to the user: an entity that owns a
 sub-`Block` never tries to own a `Block` that includes it, and no entity tries

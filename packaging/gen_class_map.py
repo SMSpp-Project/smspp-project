@@ -32,7 +32,13 @@ private one) keeps its lines.
     ./gen_class_map.py --check [<dir>]  fails if the map or a copy is not
                                         up to date, or if a table of the
                                         build in <dir> has a class that the
-                                        map has not, or in another target
+                                        map written from the sources has
+                                        not, or in another target; with
+                                        <dir>, a map of SMS++ that is not
+                                        up to date is only a warning, the
+                                        workflow Class map proposing the new
+                                        one once a module with a new class
+                                        is pinned
     ./gen_class_map.py --tables [--check]  the same on the copies alone,
                                         which needs only SMS++ and no other
                                         module (as deps-bump.yml does)
@@ -428,13 +434,23 @@ def main():
         for t, text in files.items():
             (ROOT / t).write_text(text)
         return 0
-    errors = []
+    errors, warnings = [], []
     for t, text in files.items():
         if not (ROOT / t).is_file() or (ROOT / t).read_text() != text:
-            errors.append(f"{t} is not up to date: run "
-                          "packaging/gen_class_map.py and commit it in SMS++")
+            msg = (f"{t} is not up to date: run packaging/gen_class_map.py "
+                   "and commit it in SMS++")
+            # the map lags behind a module pinned with a new class until the
+            # merge request of Class map is merged: the build is checked
+            # against the map written here
+            if t == MAP and args.check:
+                warnings.append(msg + " (or merge the merge request of the "
+                                "workflow Class map)")
+            else:
+                errors.append(msg)
     if args.check and not args.tables:
         errors += check_tables(read_map(files[MAP]), args.check)
+    for w in warnings:
+        print("gen_class_map.py: warning: " + w, file=sys.stderr)
     for e in errors:
         print("gen_class_map.py: " + e, file=sys.stderr)
     return 1 if errors else 0

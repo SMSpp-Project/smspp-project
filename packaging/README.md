@@ -28,7 +28,8 @@ never CPLEX, Gurobi or MOSEK.
                       (FastFlow, RECORD, PBeFS, ADS), which the tarball
                       carries, and the check and the move of their pins
     tarball.sh        the tarball of a release, made out of a checkout of
-                      the umbrella, which the release job publishes
+                      the umbrella, which the release job publishes, with
+                      the pins of the submodules in smspp-pins.tsv
     consumer/         a program that finds UCBlock and MILPSolver by CMake
                       and makes a UCBlock and a HiGHSMILPSolver by the
                       factories, built against each channel by the CI
@@ -292,7 +293,8 @@ be proposed first, by themselves.
 
 `init.sh --umbrella` of the ModuleTemplate adds the row of a new module to
 `MODULES` in `modules.py` and runs `gen_recipes.py`; a new tool is one row of
-`TOOLS`, written by hand. The external dependencies of the module are also
+`TOOLS`, written by hand, with in `TOOL_LINKS` the modules that it links only
+when the build has them. The external dependencies of the module are also
 left to the hand. An external is named in `modules.py` by an abstract name
 (e.g., `highs` or `stopt`), which goes into the required or the optional
 list of the row; a new one is mapped to its package in each channel, i.e.,

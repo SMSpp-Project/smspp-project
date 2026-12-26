@@ -225,7 +225,12 @@ that keep the registration reachable rests. When built as a shared library,
 the CMake target of a module of the same name (as `init.sh` makes it) has
 each program that links it call this function (since SMS++ 0.9.0, cf.
 `smspp_keep_module()`; before, it only told the linker to keep it). Hence,
-no linker drops the unit holding the registration. Static
+no linker drops the unit holding the registration. The first call of
+`smspp_keep_module()` in a module also defines the target `<module>_all`
+(since SMS++ 0.9.0), which builds every library and program of the module
+but those of its `test/` directory, i.e., what its install rules install, so
+that `cmake --build <build> --target <module>_all` followed by `cmake
+--install <build>/<module>` installs the whole module. Static
 libraries are instead linked whole by `smspp_keep_modules()` (since SMS++
 0.9.0), while the makefiles pass `--no-as-needed`, or `-u` of the same
 function on Windows ([§18.7](18-factories-netcdf.md#sec-18-7)). The second

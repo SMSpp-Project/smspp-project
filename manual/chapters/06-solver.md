@@ -602,6 +602,15 @@ quadratic `Objective` and in a `ConeConstraint` (since SMS++ 0.9.0;
 before, its coefficient in the `Objective` was written out of the vector
 of the costs, and in the rows of an LP it counted as 0).
 
+Likewise, a `OneVarConstraint` of such a `Block` on a column of the
+problem is not a bound of it, as an `FRowConstraint` of it is not a row of
+it: it is not in the bounds of the column, hence neither in the check of
+the optimality conditions nor in the safe bound, it does not count for
+`intSingleBound`, and `get_dual_solution()` leaves its dual as it is
+(since SMS++ 0.9.0; before, it entered the bounds at the load and stayed
+there whatever its changes, whose `Modification`s are dropped, and its
+dual was written).
+
 <span id="tab-6-2"></span>**Table 6.2.** The derived classes of
 `MILPSolver`. "Relaxed" means that the integer `ColVariable`s are accepted
 only with `intRelaxIntVars` nonzero; "rays" and "Farkas" indicate whether the
@@ -873,6 +882,44 @@ a number of threads has failed, that number or more are taken to fail for
 the rest of the process with no thread created (since SMS++ 0.9.0; before,
 they were created and joined again at every solve, which could take most of
 the time of a run).
+
+`dblMaxTime` bounds the whole `compute()` of a `:MILPSolver`, not each
+solve of the back-end in it: the time counts from the start of
+`compute()`, so that the load of the problem and the processing of the
+`Modification` are in it, and each solve that `compute()` runs (the one
+again without the estimate of the optimal value, a pass of the cut
+separation, and those that a back-end runs within one call, as the solve
+of Gurobi with `DualReductions` 0 that tells an infeasible model from an
+unbounded one, the solve from scratch after numerical troubles, or the
+barrier after the simplex of `intIPMFallback`) is given what is left of it
+by the protected `MILPSolver::time_left()` (since SMS++ 0.9.0; before, each
+of them was given the whole `dblMaxTime`, and a `compute()` could last
+several times it). The same holds for the `compute()` of a
+`MILPRelaxationSolver` that runs the feasibility pump, all of whose solves
+count from its start ([§16.12](16-change.md#sec-16-12)).
+
+A continuous QP that the solve of `GRBMILPSolver` calls infeasible, or
+infeasible or unbounded, is solved again from scratch by the primal simplex,
+whose phase 1 finds a solution if there is one, and the first answer stands
+only if the primal simplex does not overturn it (since SMS++ 0.9.0): the
+proof of the dual simplex is a ray of the dual, which the round-off of data
+spanning many orders of magnitude can fake, as on the master problem of a
+`BundleSolver` whose subgradients have components from $10^{-11}$ to
+$10^{2}$, which the dual simplex of Gurobi 13.0 calls infeasible or
+unbounded after 24787 iterations, from the previous basis and from scratch
+alike, while the primal simplex solves it in 964. An LP is not solved again, so that an
+infeasible subproblem of a decomposition is not solved twice.
+
+The certificate of a continuous problem that `GRBMILPSolver` finds
+infeasible or unbounded comes from a solve of its own, with `InfUnbdInfo`
+on, which may take as long as the one that has found the status: it is run
+by the first of `has_dual_direction()`, `get_dual_direction()`,
+`has_var_direction()` and `get_var_direction()` that is called after
+`compute()`, unless the problem has changed since, and it is given what
+that `compute()` had left of `dblMaxTime` (since SMS++ 0.9.0; before,
+`compute()` ran it whether or not anyone asked for the certificate, and the
+master problem of a `BundleSolver` above, which only reads the status,
+gave to it the rest of its `dblMaxTime`).
 PETSc is not thread-safe: hence `PERMONMILPSolver` initializes it once in
 the process, and the calls to PETSc of all the `PERMONMILPSolver`
 (the initialization, the solve and the destruction of the objects of
@@ -1138,9 +1185,21 @@ column, which these five engines read without writing it in the `Block`;
 the others write it in the `Variable`s of the `Block` and read it back, with
 the `Block` locked with the identity of the `:Solver` unless it owns it
 already (since SMS++ 0.9.0; before, with no lock).
+The costs of the columns may be written in the engine only as well, with no
+`Modification`, by `write_obj_coefs()` (since SMS++ 0.9.0), which
+`GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver` do
+in place (`can_write_obj_coefs()`); the costs of the `Block` come back by
+`give_back_obj_coefs()`. In between, `compute()` leaves the `Modification`s
+in the queue, since one that gives a difference (a `C05FunctionModLin` of the
+`Objective`, which every engine adds to its coefficients) would be added to
+costs that are not those of the `Block`; the first `compute()` after
+`give_back_obj_coefs()` applies them to the costs of the `Block`. Meanwhile
+`compute()` does no separation either, and its check of `dblKKTTol` is that
+of the primal residual only, the duals being those of other costs.
 Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
 nodes of `BranchAndXSolver`, which all the engines have from their common
-base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)).
+base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)), whose
+feasibility pump changes the costs so.
 
 With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
 simplex of a continuous problem is stopped after $k$ iterations, and the

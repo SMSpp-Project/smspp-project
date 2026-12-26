@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `packaging/tarball.sh` writes at the root of the tarball, which has no
+  `.git`, the pins of the submodules, `smspp-pins.tsv`, by
+  `SMS++/cmake/SMSppPins.cmake`, which the core then installs next to the
+  map of the classes; it needs `cmake`, which the jobs `packaging:tarball`
+  and `release_job` install
+
+- the workflow `Module all`, which builds and installs SMS++ alone in a
+  prefix, checks that the pins it installs are those of the gitlinks and
+  that a tree with no `.git` copies the same from the file of
+  `tarball.sh`, then builds `BinaryKnapsackBlock` out of the umbrella
+  against the installed core by its target `BinaryKnapsackBlock_all` alone,
+  without its tests, and installs it with `cmake --install`, with the
+  static and with the shared libraries; it runs when `SMS++`,
+  `BinaryKnapsackBlock`, `tarball.sh` or the workflow change
+
 - `packaging/gen_class_map.py`, which writes `SMS++/lib/smspp-classes.tsv`,
   the map of the classes of the modules by which the core says, when a
   program asks for a class of a module that is not there, which module has
@@ -47,7 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, an open one with the same map being left alone and one with another
   map closed (`ci/class-map`), by `ci/gitlab-mr`, which also makes the
   merge requests of `Deps bump`; the job `class-map` of GitLab does the
-  same when GitLab runs the pipeline and has the variable `GITLAB_TOKEN`
+  same when GitLab runs the pipeline and has the variable `GITLAB_TOKEN`;
+  meanwhile `--check <build>` checks the tables of the build against the
+  map written from the sources, and a map of SMS++ that lags behind it is
+  a warning, so that `linux-plugins` and `nightly:build` do not go red
+  between the pin of a module with a new class and the merge
 
 - `channels.tsv`, the channels of the core and what gets a module in each,
   out of which `SMSpp_resolve_class()` writes its line, rather than out of
@@ -303,6 +322,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `INSTALL.ps1` closes the root of SMS++ (`C:\smspp-project` by default)
+  to the others when it makes it, and again when it finds it open: by
+  `icacls` it takes away the entries inherited from `C:\` (which let every
+  authenticated user change what is in it) and those of the others, and
+  grants the full control to the user, the administrators and the system
+  and the right to read to the Users; a root owned by someone else stops
+  it, telling to run `takeown` first; `INSTALL.sh` does the same by
+  `chmod o-w`, so that the loader of the plugins of SMS++ reads the tables
+  there [see `SMSpp_dir_open_to_others()` in `SMS++/include/SMSFactoryDir.h`];
+  the Platforms workflow of GitHub runs `PluginDirPerms_test` with the unit
+  tests, in `windows-plugins` too, and `PluginBuildDir_test` in
+  `windows-msvc`
+
 - the installers of the modules (the `tools/install_*.sh` and `.ps1` of
   `MILPSolver`, `SATBlock`, `CSPBlock`, `MCFLemonSolver`, `PlanningBlock`,
   `SDDPBlock` and `BinaryKnapsackBlock`) take `--toolchain`
@@ -499,6 +531,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `extlib/makefile-libBoost` adds `-ldl` to `libBoostLIB` wherever the
+  compiler links it (Linux and macOS, not MinGW), as the CMake build of
+  the core links `CMAKE_DL_LIBS`: with a C library older than glibc 2.34
+  (e.g., RHEL 8), where `dlopen()` and `dlsym()` are in `libdl`, a program
+  built by the makefiles failed to link the loader of the plugins
+
+- the package `smspp-ucblock`, and `smspp-mmcf`, is written also when the
+  modules of the recipe have neither `LagrangianDualSolver` nor
+  `BundleSolver`, which its tool links only when the build has them
+  (`TOOL_LINKS` of `packaging/modules.py`), so that the PKGBUILD of the
+  job `packaging:aur` installs `smspp_ucblock_solver` again; the check of
+  the packaging jobs stops with a message when the tool or its example is
+  not in the installation
+
+- `ci/docs-versions` is a POSIX `sh` script, as the image `alpine` of the
+  job `pages` has no `bash`, with which the job stopped at its last line
+
+- on `develop` and `master` of the mirror on GitHub, the workflows `Class
+  map`, `Module all`, `Platforms` and `Tables`, as `CI` already did, never
+  cancel a run that has started: the next push waits for it, and of the
+  runs waiting only the last is kept, while a branch still runs its last
+  commit only; `Docker image` and `Mirror reconcile` run one at a time,
+  so that an older image never overwrites a newer one and two runs never
+  push and delete the same branches
+
+- the packages `smspp-ucblock` and `smspp-mmcf` of `packaging/modules.py`
+  need `libsmspp-lds` and `libsmspp-bundle`, which `ucblock_solver` and
+  `mmcfblock_solver` link, and the recipes are written again
+
 - `ci/gitlab-on-github` expands the variables of a job as GitLab does,
   whatever their order, so that a value may name a variable defined after
   it; the job `style` of every module, whose `STYLE_SETUP` (first, from the
@@ -615,6 +676,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warnings are not shown, but those of CPLEX, which MCFClass looks for among
   the `-I`, and `makefile-libStOpt` silences the deprecation of
   `std::is_pod` in geners, which a system header does not hide
+
+### Security
+
+- on Windows any local user could make the programs of SMS++ of the others
+  load a library of his, through a table of the plugins put in the root of
+  `INSTALL.ps1`, which inherited from `C:\` the right of every
+  authenticated user to change what is in it, and which the loader read as
+  it looked only at the permissions of POSIX: `INSTALL.ps1` closes the
+  root, and the loader of SMS++ reads the access list of each directory
+  [see Changed]
 
 ## [0.8.0] - 2026-11-16
 

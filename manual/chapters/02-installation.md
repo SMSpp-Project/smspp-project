@@ -305,6 +305,10 @@ classes that wrap an optional external library (e.g., the back-ends of
 library (see [§18.8](18-factories-netcdf.md#sec-18-8)), while a program
 that calls `SMSppSOload` after `SMSppSOlib` links only the core and the
 modules whose classes it names, the others being loaded by the factory.
+The loader calls `dlopen()`, which a C library older than glibc 2.34 (e.g.,
+that of RHEL 8) keeps in `libdl`: `extlib/makefile-libBoost` adds `-ldl`
+to the libraries of Boost wherever the compiler links it (since SMS++
+0.11.0), as CMake does with `CMAKE_DL_LIBS`.
 
 The dependencies between modules rest on three include files that the
 modules other than the core provide in their root directory. Of these, the
@@ -388,7 +392,10 @@ of SMS++, the line that precedes the error (since SMS++ 0.9.0) names the
 module and the external libraries that the class needs, saying which of
 them it needs at run time only (e.g., the bundle of MiniZinc of
 `FlatZincCSPSolver`, which the module is built without), and says how to
-build or install it. Second, a dependency that
+build or install it, and an error saying that the class is only in tables
+that are not read means that others may write in their directory, which
+the command given in the error closes (on Windows, running `INSTALL.ps1`
+again closes its root). Second, a dependency that
 the build cannot find is usually due to a wrong `*_ROOT` path, to be
 corrected as described in [§2.3](02-installation.md#sec-2-3).
 

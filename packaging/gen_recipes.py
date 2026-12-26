@@ -178,6 +178,12 @@ def channel_tools(mods):
     return [t for t in M.TOOLS if all(n in mods for n in t[2])]
 
 
+def tool_needs(t, mods):
+    """The modules of the package of tool t, those it links among mods."""
+    return M.closure(t[2] + [n for n in M.TOOL_LINKS.get(t[0], [])
+                             if n in mods])
+
+
 # ----- AUR ---------------------------------------------------------------- #
 
 def bash_array(name, items, indent="  "):
@@ -320,8 +326,9 @@ def gen_aur(rel, base):
         if helpers.get(acr):
             w("  rmdir --ignore-fail-on-non-empty \"$pkgdir/usr/bin\"")
         w("}")
-    for tacr, dirs, needs, desc in tools:
-        deps = [arch_pkg(n) for n in M.closure(needs)]
+    for t in tools:
+        tacr, dirs, _, desc = t
+        deps = [arch_pkg(n) for n in tool_needs(t, mods)]
         w("")
         w(f"package_smspp-{tacr}() {{")
         w(f"  pkgdesc=\"SMS++: {desc}\"")
@@ -358,7 +365,7 @@ def gen_aur(rel, base):
                       for a in mods},
                    **{f"smspp-{t[0]}":
                       {"pkgdesc": f"SMS++: {t[3]}",
-                       "depends": [arch_pkg(n) for n in M.closure(t[2])]}
+                       "depends": [arch_pkg(n) for n in tool_needs(t, mods)]}
                       for t in tools},
                    "smspp-project":
                       {"pkgdesc": "SMS++: every module, with its headers, "

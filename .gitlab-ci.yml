@@ -261,8 +261,9 @@ nightly:build:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
     - cmake --build build -j$(nproc)
     - ccache --show-stats
-    # the map of the classes in SMS++ is the one that the sources give, and
-    # has every class of the tables of the build, in its target
+    # the map of the classes that the sources give has every class of the
+    # tables of the build, in its target, and the one in SMS++ is that map
+    # (a warning only, until Class map proposes it for a new class)
     - python3 packaging/gen_class_map.py --check build
 
 # The C++20 modules [see SMS++/cmake/CheckModule.cmake], which the build
@@ -670,7 +671,7 @@ packaging:tarball:
   image: alpine
   timeout: 30m
   before_script:
-    - apk add --no-cache git python3 tar
+    - apk add --no-cache cmake git python3 tar
   script:
     - V=$(python3 -c 'import json; f = open("packaging/release.json");
                       print(json.load(f)["version"])')
@@ -708,6 +709,9 @@ packaging:tarball:
            head -n 1)
     - EX=$(find "$P"/ -path '*ucblock_solver/examples/Bus_Test.nc4' |
            head -n 1)
+    - test -n "$UC" || { echo "no smspp_ucblock_solver in $P" >&2; exit 1; }
+    - test -n "$EX" || { echo "no Bus_Test.nc4 of ucblock_solver in $P" >&2;
+                         exit 1; }
     - '"$UC" "$EX" | tee uc.log'
     # the bound is compared as a number, whatever the digits printed
     - awk '/^Upper bound = / { ub = $4 }
@@ -1102,7 +1106,7 @@ release_job:
   variables:
     GIT_DEPTH: 0                       # all the tags, for git describe
   script:
-    - apk add --no-cache curl git python3 tar zip bzip2
+    - apk add --no-cache cmake curl git python3 tar zip bzip2
     - echo "Creating GitLab Release..."
     - glab auth login --hostname gitlab.com --token $ANTONIO_PERSONAL_ACCESS_TOKEN --api-protocol https --git-protocol https
     - glab auth status

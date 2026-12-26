@@ -164,6 +164,24 @@ the setters `"UCBlock::set_active_power_demand"`,
 that a name may be registered in several families: there is one factory per
 type, and a name has to be unique only within one of them.
 
+`SATBlock` (since SMS++ 0.9.0) registers `"SATBlock::chg_weights"` and
+`"SATBlock::chg_costs"`, for the weights of the clauses and the costs of the
+variables, in the two families `MS_sp_dbl_*`, and `"SATBlock::chg_active"`,
+which switches clauses off (0) and on (1), in the two families `MS_sp_int_*`
+([`SATBlock.cpp`](https://gitlab.com/smspp/satblock/-/blob/develop/src/SATBlock.cpp),
+`static_initialization()`); the getters `"SATBlock::get_weights"`,
+`"SATBlock::get_costs"` and `"SATBlock::get_active"` are in the four query
+families `MS_qry_dbl_*` and `MS_qry_int_*` of the same shapes. A clause that
+is off behaves as a soft clause of weight 0, and it keeps the weight that
+`chg_weights` gives it, which comes back when the clause is switched on; the
+presence of a clause and its weight are thus two data with two writers, as the
+first point of the contract of [§15.4](15-methods-factory.md#sec-15-4) asks,
+and two `SimpleDataMapping`s that write them give the same `SATBlock` in
+either order. The indicator serves the scenarios in which a hard clause is
+absent: written as an infinite weight in the data of the scenario, it would
+make the distances between scenarios, on which the scenario reduction works,
+infinite or undefined, while a 0/1 datum keeps them finite.
+
 ## 15.4 `register_method`, `get_method`, `get_method_name` {#sec-15-4}
 
 The three operations on the factory are static members of `Block`:

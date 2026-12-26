@@ -120,6 +120,13 @@ TOOLS = [
      "generic solver and configuration editor"),
 ]
 
+# the modules that a tool links only when the build has them: its package
+# needs those of the channel, and the tool is there without the others
+TOOL_LINKS = {
+    "ucblock": ["lds", "bundle"],
+    "mmcf": ["lds", "bundle"],
+}
+
 # the name by which the CMake of the modules finds an optional external, so
 # that a recipe can turn off the search of one its channel does not carry
 # (or carries in a form that cannot be used)

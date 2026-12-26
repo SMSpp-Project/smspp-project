@@ -77,7 +77,10 @@ the following:
   error when a field of state already holds `kStillRunning`.
 - if it needs the `Block` to stay unchanged while it works, lock it (or
   `read_lock()` it, as `MILPSolver` does) unless the `:Solver` already owns
-  the lock; the code foreseen for a lock that cannot be acquired is
+  the lock, most simply with a `BlockLock`, which gives the lock back on
+  every way out of `compute()`, an exception included (since SMS++ 0.9.0;
+  [§17.1](17-parallel.md#sec-17-1)); the code foreseen for a lock that
+  cannot be acquired is
   `kBlockLocked`, which `compute()` of every `:MILPSolver` returns with no
   solution, after releasing the lock of the `:Solver` (since SMS++ 0.9.0;
   before, it threw and kept that lock, and the next `compute()` waited

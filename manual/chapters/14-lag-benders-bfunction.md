@@ -114,7 +114,12 @@ it the global pool, stay the same (since SMS++ 0.9.0; before, a change after
 a `compute()` took the Lagrangian costs as the original ones). A change of the weights inside $(B)$ reaches the hybrid as a
 `BlockWeightMod`, which a `LagBFunction` turns into new Lagrangian costs and
 an `AlphaChanged` `LagBFunctionMod`, the constants of its global pool
-following the weights ([§14.2](14-lag-benders-bfunction.md#sec-14-2)).
+following the weights ([§14.2](14-lag-benders-bfunction.md#sec-14-2)); the
+weight of a sub-`Block` multiplies that of the `Block` among whose sub-`Block`s
+it is, also while a `Solver` of the latter has moved it under another father,
+as a `LagrangianDualSolver` inside the one of the hybrid does with its
+components and a `BendersDecompositionSolver` with its subproblems (since
+SMS++ 0.9.0; before, such a change threw `std::out_of_range`).
 
 ## 14.2 `LagBFunction`: the Lagrangian function of a `Block` {#sec-14-2}
 
@@ -502,7 +507,22 @@ waits until it is given back, or throws `std::runtime_error` if waiting
 could deadlock, i.e., if its caller owns $(B)$ or the other one runs in the
 same thread (since SMS++ 0.9.0; before, the second took $(B_i)$ from the
 `LagBFunction` of the first, which then recorded the wrong father when it
-gave it back). If
+gave it back). The `LagrangianDualSolver` keeps $(B)$ locked for the whole
+`compute()`, and only unlocks the $(B_i)$ while its inner `Solver` runs, for
+their `LagBFunction`s to lock them, so that another `Solver` of $(B)$ in
+another thread (say, another relaxation of a node of a `BranchAndXSolver`,
+which computes them in parallel) waits for the end of the call, rather than
+find the $(B_i)$ under the `LagBFunction`s and with the Lagrangian costs
+(since SMS++ 0.9.0; before, $(B)$ was unlocked while the inner `Solver` ran).
+A `Solver` of $(B_i)$ may in turn hold it under a `Block` of
+its own, as a `BendersDecompositionSolver` in the MILP regime does with its
+master (see below), which is then where the `LagrangianDualSolver` puts
+$(B_i)$ back when it holds it; if that `Solver` is unregistered while $(B_i)$
+is given back (suspended by another `LagrangianDualSolver`, or unregistered by
+whoever changes the `BlockSolverConfig` of $(B_i)$), its `Block` goes with
+it, and $(B_i)$ is held by its `LagBFunction`, where the `Solver` finds it if
+it is registered again (since SMS++ 0.9.0; before, $(B_i)$ was made the son of
+the deleted `Block`). If
 something requires the original father-son relation to be kept, the parameter
 `int_LDSlv_iBCopy` makes the `LagBFunction` wrap a copy of $(B_i)$ instead,
 kept in sync by an `UpdateSolver` ([§10.6](10-r3block.md#sec-10-6)), which
@@ -850,13 +870,40 @@ The `:Solver` of $(B)$ is the one in position `intSolverIndex` (0 by default)
 among those registered to it, which has to be a `CDASolver` for the
 linearizations to come from its dual solution (since SMS++ 0.9.0 it may be
 any `:Solver`, whose linearizations are then the no-good cuts below). The
-`BendersBFunction` forwards several of its own parameters to it: `intMaxIter`,
-`dblMaxTime` and `dblRelAcc` as they are, `dblAbsAcc`, `dblUpCutOff` and
-`dblLwCutOff` divided by the weight (cf.
-[§14.1](14-lag-benders-bfunction.md#sec-14-1)), `intLPMaxSz` as
-`intMaxDSol`, and `dblRAccLin` and `dblAAccLin` as `dblRAccDSol` and
-`dblAAccDSol`, since the linearization comes from the dual solution; the last
-three do nothing on a `:Solver` that is not a `CDASolver`.
+`BendersBFunction` forwards several of its own parameters to it: those of
+`ThinComputeInterface` (`intMaxIter`, `intMaxThread`, `intEverykIt`,
+`dblMaxTime`, `dblEveryTTm`) and `dblRelAcc` as they are, `dblAbsAcc`,
+`dblUpCutOff` and `dblLwCutOff` divided by the weight (cf.
+[§14.1](14-lag-benders-bfunction.md#sec-14-1)), a NaN cutoff being no
+cutoff, `intLPMaxSz` as `intMaxDSol`, and `dblRAccLin` and `dblAAccLin` as
+`dblRAccDSol` and `dblAAccDSol`, since the linearization comes from the dual
+solution; the last three do nothing on a `:Solver` that is not a
+`CDASolver`. Those of the `:Solver` itself are reached by name, and by an
+index past `intLastBendersBFPar` (`dblLastBendersBFPar` for the double ones).
+Since SMS++ 0.9.0 all of them are kept in a differential `ComputeConfig`
+that `compute()` gives to the `:Solver`, as in `LagBFunction`: they can be
+given before $(B)$ has a `:Solver`, `set_ComputeConfig()` sets them after the
+`BlockSolverConfig` that registers it, and the `:Solver` that
+`intSolverIndex` chooses, or one that replaces the `:Solver` of $(B)$, gets
+them all. One of the `:Solver` itself given while $(B)$ has no `:Solver`,
+by index or by a name, is kept until there is one, as in `LagBFunction`: a
+name it does not know is then ignored if the `ComputeConfig` is relaxed,
+while `compute()` throws if it is not. In the same way,
+`set_inner_log()` gives a log stream
+([§6.8](06-solver.md#sec-6-8)) to the `:Solver` of $(B)$, now if there is
+one and to each new one at the first `compute()` that uses it, as
+`BendersDecompositionSolver` does with its own log (since SMS++ 0.9.0).
+
+Every dual value of $(B)$ is NaN before its `:Solver` is asked for the dual
+solution or the dual direction (since SMS++ 0.9.0), and `compute()` asks
+for it right after the solve. A dual value that the `:Solver` does not write,
+as a `LagrangianDualSolver` does with the `Constraint`s of a component solved
+by a dynamic programming or by a MILP, makes `compute()` return `kError` if
+the optimality cut reads it, i.e., if it belongs to a row of the mapping, or
+to any `Constraint` when the constant is computed from the dual values (bit 0
+of `intLinComp` off); with the constant from the bound, the cut is stored in
+the global pool with its coefficients, as the no-good cuts are. A dual
+direction with a dual value left unwritten is taken as no dual direction.
 
 ### The phase one and the global lower bound
 
@@ -1010,7 +1057,10 @@ drops one of the equations of dual feasibility), the value changing
 unpredictably. Adding a `Constraint` keeps the pool (its multiplier being 0),
 and removing one keeps the entries in which its multiplier is zero. Any other
 change of the model of $(B)$ may take away the feasibility of the dual
-solutions, and it is reported as the "nuclear" `FunctionMod`; the mapping is
+solutions, and it is reported as the "nuclear" `FunctionMod`, save a changed
+constant of an `Objective` of $(B)$, which moves $\varphi$ by a known amount
+and is reported with that shift, the constants of the optimality cuts of the
+pool moving by it (since SMS++ 0.9.0); the mapping is
 therefore coarser than that of `LagBFunction` for changes of the
 coefficients and of the `Objective` of $(B)$. The no-good cuts of the pool,
 instead, are written with the values of $\varphi$, and they are deleted (with
@@ -1374,13 +1424,17 @@ end, the solution being written in the `Variable`s of $(B)$ before. This is
 needed when the `BendersDecompositionSolver` is registered beside other
 `Solver`s, as in a cross-check, and it costs the reformulation at each
 `compute()` and the cuts, which are not kept. With 0, the default, the
-reformulation stays until the `:Solver` is unregistered; since SMS++ 0.9.0, a
-subproblem that changes in between two calls to `compute()` makes the next
-one do it again, in the MILP regime and in the convex one with a phase one,
-since the cuts of the master and the replicas of the phase one were built on
-the subproblem as it was (in the convex regime without a phase one, the
-master `Solver` is told of the change by the value function, and keeps its
-bundle). Two `BendersDecompositionSolver`s that keep their reformulation
+reformulation stays until the `:Solver` is unregistered, and then (since
+SMS++ 0.9.0) $(B)$ goes back to the father it had when it was grafted only if
+it is still in the master: whoever has taken it meanwhile, as a
+`LagrangianDualSolver` does with its components in between two calls to
+`compute()`, keeps it. Also since SMS++ 0.9.0, a subproblem that changes in
+between two calls to `compute()` makes the next one do it again, in the MILP
+regime and in the convex one with a phase one, since the cuts of the master
+and the replicas of the phase one were built on the subproblem as it was (in
+the convex regime without a phase one, the master `Solver` is told of the
+change by the value function, and keeps its bundle). Two
+`BendersDecompositionSolver`s that keep their reformulation
 cannot share $(B)$, the second one reformulating what the first one has
 already changed: an `HQPSolver` with one of them as its inner `Solver` wants
 `intOneInner` 1 and all its levels on the same `BlockSolverConfig` (no

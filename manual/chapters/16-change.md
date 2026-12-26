@@ -1694,7 +1694,9 @@ only as long as the feasible region has not changed, and therefore a
 `may_grow_region()`), unless the solver issues it on the thread of its own
 `compute()`, `apply()` or `branch()`, makes the recorded bounds unusable (one
 that another thread issues meanwhile, say a solver working in parallel on the
-same `Block`, does count), while an `Objective` of a sub-`Block` that is not an
+same `Block`, does count, and so does a `GroupModification`, which the thread
+that closes its channel delivers whoever has issued what it holds), even while
+`intDeltaCutOff` is 0, while an `Objective` of a sub-`Block` that is not an
 `FRealObjective` with a
 `LinearFunction` turns the test off. The intended use is a B&B within a
 Lagrangian relaxation, where only the costs of the sub-problem change between
@@ -1764,6 +1766,48 @@ and its value is not better than the bound of the node; the node is solved
 all the same, the rounded point only being an incumbent for
 `BranchAndXSolver`. `intRoundRelaxation` 0 turns it off, e.g., when a bound
 is already known or the rounding is known to fail on the problem.
+
+With `intRoundRelaxation` 2 (since SMS++ 0.9.0), when the rounding $\tilde{x}$
+is not a true solution, `compute()` runs the feasibility pump of [Fischetti
+et al. 2005](Z-bibliography.md#ref-fischetti2005), with the objective of
+[Achterberg and Berthold 2007](Z-bibliography.md#ref-achterberg2007fp), on
+the relaxation of the node. Each iteration solves it with the costs of
+$(1 - \alpha) \Delta(x) + \alpha ( \sqrt{|L| + |U|} / \| c \| ) c^\top x$,
+where $\Delta(x) = \sum_{j \in L} ( x_j - l_j ) + \sum_{j \in U} ( u_j -
+x_j )$ is the distance from $\tilde{x}$ of the integer variables that are at
+their lower bound $l_j$ (the set $L$) or at their upper one $u_j$ (the set
+$U$) in $\tilde{x}$, $c$ are the costs of the `Objective` as minimized, and
+$\alpha$ starts at `dblPumpAlpha` and is multiplied by `dblPumpAlphaDecay` at
+each iteration; an integer variable rounded strictly within its bounds is out
+of $\Delta$, and is rounded anew at each iteration. The solution is rounded
+and checked as above, against the bound of the node before the pump; a
+rounding that repeats the previous one moves its `intPumpPerturb` components
+farthest from the solution by one towards it, one that repeats an older one
+(with an $\alpha$ within 0.005 of that of then) restarts from a random
+perturbation of fixed seed, and the pump ends at the first true solution or
+after `intPumpIter` iterations. The costs are written in the engine only,
+with no `Modification` (`MILPSolver::write_obj_coefs()`, which
+`GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`
+have), and the solves of the pump have no cutoff; afterwards the costs and
+the `State` of the engine are given back (`MILPSolver::give_back_obj_coefs()`)
+and the relaxation is solved again, warm, so that the bound, the solution,
+the duals and the `State` of the node are those of the relaxation. A
+`Modification` that comes during the pump, say a change of the costs of the
+`Block`, waits in the queue and is applied by that last solve to the costs of
+the `Block`, not to those of the pump; the solves of the pump check only the
+primal residual of `dblKKTTol`, and the pump does not start if a
+`Modification` has come since the solve of the node. The pump and the solve
+of the relaxation after it are within the `dblMaxTime` $T$ of `compute()`,
+all their solves counting from its start: with $s$ the seconds `compute()`
+has taken when the pump starts and $r = \max \{ s , T / 10 \}$, the solves
+of the pump are given what is left of $T - r$, the $r$ seconds being kept
+for the solve of the relaxation, which starts from its `State`, and the pump
+does not start if no more than $r$ seconds are left (since SMS++ 0.9.0;
+before, each solve of the pump had the whole of $T$). The pump runs at the
+root, or with `intPumpFreq` $k > 0$ at the nodes whose depth is a multiple
+of $k$; the depth is carried by the `MILPRelaxationChange`s of `branch()` and
+by the undo `Change`s that `apply()` gives of them. Another engine, and an
+`Objective` that is not linear, take 2 as 1, which the log says once.
 
 ### `SATSolver`
 
@@ -1873,7 +1917,9 @@ catalog and their parameters, with their defaults.
 | `:MILPSolver` (`MILPRelaxationSolver`) | `intBranchStrategy` | `eMostFractional` (0); `eStrongBranching` (1), `eLearned` (2) |
 | | `intStrongCands` | 10 |
 | | `intBranchEstimate` | 0 |
-| | `intRoundRelaxation` | 1 |
+| | `intRoundRelaxation` | 1; 0 (none), 2 (the feasibility pump, since SMS++ 0.9.0) |
+| | `intPumpIter`, `intPumpFreq`, `intPumpPerturb` | 50, 0 (the root only), 10 |
+| | `dblPumpAlpha`, `dblPumpAlphaDecay` | 1, 0.9 |
 | | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
 | `SATSolver` | `strBranchRule`, `strBranchRuleFile` | `""` |
 | `PlanningRelaxationSolver` | `intPRSTransp` | 0 |
@@ -1904,6 +1950,10 @@ product score of its candidates comes from [Achterberg
 2007](Z-bibliography.md#ref-achterberg2007). Learning a branching rule from
 the data of strong branching is proposed in [Khalil et al.
 2016](Z-bibliography.md#ref-khalil2016), and the listwise loss used to fit it
-online in [Cao et al. 2007](Z-bibliography.md#ref-cao2007). Finally, the
-convexification argument behind [Proposition 16.5](16-change.md#prop-16-5) is
-that of [Geoffrion 1974](Z-bibliography.md#ref-geoffrion1974).
+online in [Cao et al. 2007](Z-bibliography.md#ref-cao2007). The feasibility
+pump of `MILPRelaxationSolver` is that of [Fischetti et al.
+2005](Z-bibliography.md#ref-fischetti2005), with the objective of
+[Achterberg and Berthold 2007](Z-bibliography.md#ref-achterberg2007fp).
+Finally, the convexification argument behind [Proposition
+16.5](16-change.md#prop-16-5) is that of [Geoffrion
+1974](Z-bibliography.md#ref-geoffrion1974).
