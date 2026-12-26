@@ -120,6 +120,19 @@ it is, also while a `Solver` of the latter has moved it under another father,
 as a `LagrangianDualSolver` inside the one of the hybrid does with its
 components and a `BendersDecompositionSolver` with its subproblems (since
 SMS++ 0.9.0; before, such a change threw `std::out_of_range`).
+The Lagrangian costs are written, and the original ones given back, with
+$(B)$ owned by the `LagBFunction` for the whole sweep over its sub-`Block`s,
+unless another entity of the calling thread owns it, so that a `Solver` of
+one of them in another thread cannot change a cost halfway; the
+`LagBFunction` ignores the `Modification`s of $(B)$ only while it writes
+them, also when writing throws (since SMS++ 0.9.0; before, $(B)$ was not
+owned for the whole sweep, and an exception while giving back the original
+costs left every later change of $(B)$ ignored until the next
+`compute()`).
+With `intPushCostToOwner` 0, a change of the constant of the `Objective`
+of a sub-`Block` that another `Solver` has moved under another father is an
+unpredictable one, since its weight in the function is not known (since
+SMS++ 0.9.0; before, it shifted the function by a wrong amount).
 
 ## 14.2 `LagBFunction`: the Lagrangian function of a `Block` {#sec-14-2}
 
@@ -532,6 +545,15 @@ lists it in an order of its own, for then no order need be common to all the
 sweeps; the exclusion above keeps two `LagrangianDualSolver`s off the same
 $(B_i)$, but not off $(B_i)$ that overlap without being equal, and the general
 case is part of the open question of the `Block`s with several fathers.
+A $(B_i)$ that `lock()` refuses because the calling thread read-locks it is
+not written, and `compute()` throws `std::logic_error`, since readers in
+other threads may be there too; one owned for writing by another entity of
+the calling thread is left to it, as that entity is not running (since
+SMS++ 0.9.0). `PrimalProximalHeur` owns the $(B_i)$ in the same way while
+it writes its proximal term and the true costs in them and moves their
+`LagBFunction`s, and the `LagrangianDualSolver` locks the $(B_i)$ again
+before their `LagBFunction`s give them back their original costs (since
+SMS++ 0.9.0; before, both happened with the $(B_i)$ unlocked).
 A `Solver` of $(B_i)$ may in turn hold it under a `Block` of
 its own, as a `BendersDecompositionSolver` in the MILP regime does with its
 master (see below), which is then where the `LagrangianDualSolver` puts
