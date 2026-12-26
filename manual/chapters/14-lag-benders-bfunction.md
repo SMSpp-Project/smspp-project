@@ -409,7 +409,10 @@ value of $\varphi$ changes by an amount between the minimum and the maximum
 of $w \sum_j \Delta c_j x_j$ over the box of the $x$ in $(B)$, $w$ being the
 weight of the `Objective`, and the box is read by `BoxSolver::get_box()` from
 the bounds of each `ColVariable` and from the `OneVarConstraint`s on it that
-are not relaxed. An end is infinite if some $x_j$ whose cost changes is
+are not relaxed, with its extremes not made integer, since the inner
+`:Solver` may solve the continuous relaxation of $(B)$ (since SMS++ 0.9.0;
+before, the box of an integer $x_j$ was made integer, and the interval
+missed what such a `:Solver` gives). An end is infinite if some $x_j$ whose cost changes is
 unbounded on the side that matters, and both are if the quadratic
 coefficients change too; a `:Solver` of the outer problem that reads the
 interval may then keep its lower bound moved by the lower end, as
