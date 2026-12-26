@@ -1909,6 +1909,18 @@ over the candidate representatives $j$), which with uniform probabilities is
 the $\frac{1}{N} \sum_j |\sum_{i} (V_{ji} - V_{jj}) x_{ij}|$ of the
 reference; the MILP is solved by the `Solver` of
 `set_milp_config()` within `set_milp_time_limit()` (120 s by default).
+It can be attached by a `BlockSolverConfig`, e.g., the one that
+`init_representative_pool()` applies once `DiscreteScenarioSet::set_Block()`
+has given it the `TwoStageStochasticBlock`: the `BlockSolverConfig` of the
+MILPs is the "extra" `Configuration` of its `ComputeConfig`, the time limit
+and the way the data of a scenario reach the `Solver` of the inner `Block`
+are its parameters `dblMILPTimeLim` and `intFixWithMod` (0 for a file,
+since without the callable of `set_data_injector()` that `Solver` is told
+nothing in the default 1), and the data are written by its own copy, with
+no father, of the `StochasticBlock` of the `TwoStageStochasticBlock`, unless
+`ScenarioReductionBlock::set_scenario_applicator()` gives one (since SMS++
+0.9.0; before, only code could give the MILPs and the applicator, without
+which `set_Block()` threw).
 Its `get_var_value()` is $D(R)$, for comparison with the other methods,
 instead of the value of the MILP, and each representative gets the
 probability of its cluster (since SMS++ 0.9.0; before, the probabilities of
