@@ -359,6 +359,10 @@ together, so that the two levels do not multiply (since SMS++ 0.11.0).
   sub-`Block`s, one per sub-`Block`, in parallel on at most as many threads,
   lending its identity to their `:Solver`s
   ([§17.1](17-parallel.md#sec-17-1)), and hence their locks never contend;
+  the `Modification`s each of them issues go into a channel of its
+  sub-`Block`, opened in the father and shipped after them, since a
+  `GroupModification` is not thread-safe
+  ([§19.7](19-nondifferentiable.md#sec-19-7));
 - `C05SumFunction` ([§13.5](13-function-family.md#sec-13-5)), a `Function`
   instead of a `:Solver`, can evaluate its members in parallel
   (`set_members_at_once()`), possibly on the threads of whoever drives it,

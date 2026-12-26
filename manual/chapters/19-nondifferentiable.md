@@ -2128,7 +2128,18 @@ a product of convex hulls).
 `FrankWolfeSolver::compute()`. At line 5 the LMOs run on at most `intMaxThread`
 threads, each `:Solver` with the identity that `FrankWolfeSolver` lends it
 ([§17.1](17-parallel.md#sec-17-1)); the gradient is divided by the weight of
-the `Objective` of the sub-`Block`, which its `:Solver` does not see. Under
+the `Objective` of the sub-`Block`, which its `:Solver` does not see. The
+changes of the costs of lines 6 and 10 go into a channel of the father
+([§8.6](08-modification-janus.md#sec-8-6)), which is discarded at the end if
+the costs are back to those at the beginning, so that the other `:Solver`s
+of the father see none of them. While the LMOs run, the father has back the
+default channel it had before `compute()`, and what an LMO changes in its
+sub-`Block` (say, the constraints that a `:MILPSolver` separates) reaches
+them as it would without `FrankWolfeSolver`. Since a `GroupModification` is
+not thread-safe, on more than one thread each sub-`Block` has as default
+channel one of its own, opened in the father so that its `Modification`s
+still reach its LMO, which `compute()` ships once the LMOs are done; they run
+one after the other if a sub-`Block` already has a default channel. Under
 (P2) below, the terms $h_j(x_j)$ of line 8 are replaced by the convex
 combination of the costs of the vertices that make up $x$. At line 9,
 $\varepsilon$ is `dblRelAcc`, and the gap is also compared with `dblAbsAcc` if
