@@ -4,7 +4,8 @@
 #                                                                            #
 #   makefile of libBoost                                                     #
 #                                                                            #
-#   Input:  (BOOST_ROOT), the directory where boost is installed             #
+#   Input:  $(Boost_ROOT), the directory where Boost is installed, as the    #
+#           makefile-default-paths-* set it, or else $(BOOST_ROOT)           #
 #   Output: accordingly, there is no *H and *OBJ in output, since there is   #
 #           no need to check for changes in the .h and rebuild the .o / .a   #
 #                                                                            #
@@ -27,7 +28,7 @@ include $(dir $(lastword $(MAKEFILE_LIST)))makefile-sysinc
 # internal macros - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 # basic BOOST directory without quotes, if any
-libBOOSTBSCDIR = $(subst $\",,$(BOOST_ROOT))
+libBOOSTBSCDIR = $(subst $\",,$(or $(Boost_ROOT),$(BOOST_ROOT)))
 
 # -ldl, if the compiler links it, tried once
 libBoostDL = $(eval libBoostDL := $$(shell echo 'int main(){}' \

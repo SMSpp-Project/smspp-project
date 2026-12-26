@@ -586,6 +586,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `extlib/makefile-libBoost` takes the directory of Boost from
+  `Boost_ROOT`, which the `extlib/makefile-default-paths-*` set, and from
+  `BOOST_ROOT` only where that is not set: it read only `BOOST_ROOT`, so
+  that the makefiles of `CSPBlock` and `PlanningBlock` did not find the
+  headers of Boost of MSYS2, took it for one older than 1.80 and linked a
+  `boost_filesystem` that is not there
+
 - `CSPBlock` and `PlanningBlock` build again with any Boost that the core
   takes, and not only with Boost 1.80 or later: below 1.80 they link the
   compiled Filesystem library of Boost, on which Boost.Process then works,
