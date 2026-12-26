@@ -283,6 +283,8 @@ PS1_ONLY = {
     "Add-ToSystemPath": "the PATH of the machine in the registry",
     "Update-EnvironmentVariables": "the variables of the machine in the "
                                    "registry",
+    "Invoke-Native": "the stop on the exit code of a native command, by "
+                     "set -e and the trap on ERR in INSTALL.sh",
 }
 
 # the options of INSTALL.sh and the parameters of INSTALL.ps1 that only one

@@ -222,6 +222,22 @@ function Stop-With
     exit $Code
 }
 
+# A native command (git, choco, vcpkg, CMake), whose non-zero exit code
+# PowerShell lets pass, as set -e does not in INSTALL.sh: the run stops
+# with that code and what failed, instead of going on to a later step that
+# fails for it with a message of its own (say, an install after a build
+# that did not link)
+function Invoke-Native
+{
+    param([string]$What, [scriptblock]$Command)
+
+    $global:LASTEXITCODE = 0
+    & $Command
+    if ($LASTEXITCODE -ne 0) {
+        Stop-With "$What failed (exit code $LASTEXITCODE)." $LASTEXITCODE
+    }
+}
+
 
 # Whether the dependency installed in $Root is not at the version $Version
 # (or is not there at all): an installation older than this check has no
@@ -664,10 +680,15 @@ function Install-Pkg
         switch ($Manager) {
             "choco" {
                 if ($p -match '^([^\[]+)\[(.*)\]$') {
-                    choco install $Matches[1] --installargs $Matches[2] -y `
-                        --limit-output
+                    $n = $Matches[1]
+                    $a = $Matches[2]
+                    Invoke-Native "choco install $n" {
+                        choco install $n --installargs $a -y --limit-output
+                    }
                 } else {
-                    choco install $p -y --limit-output
+                    Invoke-Native "choco install $p" {
+                        choco install $p -y --limit-output
+                    }
                 }
             }
             "vcpkg" { }
@@ -1139,7 +1160,9 @@ function Initialize-Toolchain
         Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
         refreshenv
     }
-    choco feature disable -n=showDownloadProgress
+    Invoke-Native "choco feature disable" {
+        choco feature disable -n=showDownloadProgress
+    }
     Install-Pkg choco ((Get-TcField $Toolchain tools) -split ',')
     if (Test-Installed fastdownward) {
         $hasPython = $false
@@ -1162,14 +1185,15 @@ function Install-Packages
 {
     Write-Host "Installing vcpkg..."
     if (-not (Test-Path $env:VCPKG_ROOT)) {
-        git clone https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
-        Set-Location $env:VCPKG_ROOT
-        .\bootstrap-vcpkg.bat
+        Invoke-Native "the clone of vcpkg" {
+            git clone https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+        }
     } else {
         Set-Location $env:VCPKG_ROOT
-        git pull
-        .\bootstrap-vcpkg.bat
+        Invoke-Native "the pull of vcpkg" { git pull }
     }
+    Set-Location $env:VCPKG_ROOT
+    Invoke-Native "the bootstrap of vcpkg" { .\bootstrap-vcpkg.bat }
     $env:VCPKG_FEATURE_FLAGS = 'manifests,registries'
 }
 
@@ -1353,7 +1377,13 @@ function Ensure-MsMpiVersion {
     }
 
     Write-Host "Installing Microsoft MPI from: $($candidate.FullName)"
-    Start-Process -FilePath $candidate.FullName -ArgumentList "-unattend","-force" -Wait
+    $p = Start-Process -FilePath $candidate.FullName `
+        -ArgumentList "-unattend","-force" -Wait -PassThru
+    # 3010: installed, a restart pending
+    if (($p.ExitCode -ne 0) -and ($p.ExitCode -ne 3010)) {
+        throw ("The installer of Microsoft MPI failed (exit code " +
+               "$($p.ExitCode)).")
+    }
     Write-Host "Microsoft MPI installed successfully (expected $ExpectedVersion)."
 }
 
@@ -1513,22 +1543,37 @@ function Sync-SMSpp
             # the submodules are updated below, to the commits pinned
             # the builtin-baseline that a run wrote [see vcpkgBaseline] is
             # put back before the pull, which takes the one of the repository
-            git checkout -- vcpkg.json
-            git @skipExperiments -c fetch.recurseSubmodules=false pull
+            Invoke-Native "the pull of SMS++" {
+                git checkout -- vcpkg.json
+                if ($LASTEXITCODE -eq 0) {
+                    git @skipExperiments -c fetch.recurseSubmodules=false pull
+                }
+            }
         } else {
             Write-Host "SMSpp is on no branch with an upstream: left at its commit."
         }
     } else {
         Write-Host "Repository not found locally. Cloning SMSpp..."
-        git clone --branch develop https://gitlab.com/smspp/smspp-project.git $SMSPP_ROOT
+        Invoke-Native "the clone of SMS++" {
+            git clone --branch develop `
+                https://gitlab.com/smspp/smspp-project.git $SMSPP_ROOT
+        }
         Set-Location $SMSPP_ROOT
     }
     # the submodules, the private experiments left out unless asked for
-    git submodule sync --recursive
-    git @skipExperiments submodule update --init --recursive
+    Invoke-Native "the sync of the submodules" {
+        git submodule sync --recursive
+    }
+    Invoke-Native "the update of the submodules" {
+        git @skipExperiments submodule update --init --recursive
+    }
     if ($withExperiments) {
-        git config submodule.experiments.update checkout
-        git submodule update --init experiments
+        Invoke-Native "the update of experiments" {
+            git config submodule.experiments.update checkout
+            if ($LASTEXITCODE -eq 0) {
+                git submodule update --init experiments
+            }
+        }
     }
     Set-Location $here
 }
@@ -1560,7 +1605,14 @@ function Invoke-ModuleInstaller
     }
     $envFile = Join-Path $env:TEMP "$Module-$Script.env"
     Remove-Item $envFile -ErrorAction SilentlyContinue
+    # 3 is a dependency that the installer does not give on this system,
+    # which it says, as in INSTALL.sh; any other failure stops the run
+    $global:LASTEXITCODE = 0
     & $installer -Toolchain $Toolchain -Jobs $MAX_JOBS -EnvFile $envFile @Extra
+    if (($LASTEXITCODE -ne 0) -and ($LASTEXITCODE -ne 3)) {
+        Stop-With "$Module\tools\$Script failed (exit code $LASTEXITCODE)." `
+            $LASTEXITCODE
+    }
     if (Test-Path $envFile) {
         foreach ($line in Get-Content $envFile) {
             $key, $value = $line -split '=', 2
@@ -1721,9 +1773,11 @@ function Build-SMSpp
     # installed, which keeps the disk taken by the build to the installed
     # ports
     $flags = @(Get-SMSppCmakeArgs)
-    & $cmakeExe -S . -B 'build' -G $vsGenerator `
-        "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
-        '-DVCPKG_INSTALL_OPTIONS=--clean-after-build' @flags
+    Invoke-Native "the configuration of SMS++" {
+        & $cmakeExe -S . -B 'build' -G $vsGenerator `
+            "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
+            '-DVCPKG_INSTALL_OPTIONS=--clean-after-build' @flags
+    }
     # run cmake-gui
     $cmakeGuiCmd = Get-Command cmake-gui -ErrorAction SilentlyContinue
     if (-not $cmakeGuiCmd) {
@@ -1735,8 +1789,12 @@ function Build-SMSpp
     }
 
     # Build Release
-    & $cmakeExe '--build' 'build' '--config' 'Release' "-j $MAX_JOBS"
-    & $cmakeExe '--install' 'build' '--config' 'Release'
+    Invoke-Native "the build of SMS++" {
+        & $cmakeExe '--build' 'build' '--config' 'Release' "-j $MAX_JOBS"
+    }
+    Invoke-Native "the installation of SMS++" {
+        & $cmakeExe '--install' 'build' '--config' 'Release'
+    }
 }
 
 # ----- 12. the environment ---------------------------------------------------

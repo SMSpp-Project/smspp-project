@@ -586,6 +586,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `INSTALL.ps1` stops at the first native command that fails (git, choco,
+  the bootstrap of vcpkg, the configuration, build and installation of
+  SMS++ by CMake, an installer of a module, the installer of MS-MPI) with
+  its exit code and what failed, as `INSTALL.sh` does by `set -e`: it went
+  on, so that a build that did not link was reported by the installation
+  after it as a missing file
+
 - `extlib/makefile-libBoost` takes the directory of Boost from
   `Boost_ROOT`, which the `extlib/makefile-default-paths-*` set, and from
   `BOOST_ROOT` only where that is not set: it read only `BOOST_ROOT`, so
