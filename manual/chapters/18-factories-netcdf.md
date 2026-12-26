@@ -946,7 +946,8 @@ Paths are quoted as the shell of the system wants them. The line is written
 once per class and run, and nothing is written for a class that the map has
 not (e.g., one of the program, which is no module of SMS++), nor for a
 record whose module, target, acronym or lists have characters other than
-letters, digits and `_+-` (and the `:run` of an external), since they go into commands and the map may come
+ASCII letters, digits and `_+-` (and the `:run` of an external), whatever
+the locale of the program, since they go into commands and the map may come
 from any directory of `SMSpp_PLUGIN_PATH`, nor by
 `has_Solver()`, whose caller asks whether a `:Solver` is there and goes on
 without it. `ClassMap_test` checks the line of each case, and
