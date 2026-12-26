@@ -1921,7 +1921,13 @@ Its `get_var_value()` is $D(R)$, for comparison with the other methods,
 instead of the value of the MILP, and each representative gets the
 probability of its cluster (since SMS++ 0.9.0; before, the probabilities of
 the pool were ignored, the MILP and $D(R)$ were those of the uniform ones,
-and the representatives had uniform probabilities).
+and the representatives had uniform probabilities). While it solves the
+scenarios, it `lock()`s the scenario applicator, i.e., the
+`StochasticBlock` that writes each of them into one inner `Block`, and
+lends its identity to the `Solver` of that `Block`
+([section 17.1](17-parallel.md#sec-17-1)); it returns `kBlockLocked` if
+the applicator cannot be locked (since SMS++ 0.9.0; before, it wrote the
+applicator with no lock).
 
 *`SingleFlowDCRBlock`.* This `Block` represents the delay-constrained
 routing of a single flow

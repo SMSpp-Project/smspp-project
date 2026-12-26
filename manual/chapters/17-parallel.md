@@ -241,7 +241,10 @@ each `:Solver` back the identity it had when it goes out of scope, also
 when an exception leaves, as the `BoxSolver` of `LagBFunction` and of
 `LagrangianDualSolver`, `IntegralityBarrierSolver`, `SDDPSimulationSolver`,
 `InvestmentFunction` and `BendersDecompositionSolver` do (since SMS++
-0.11.0).
+0.11.0); `CSSCScenarioReductionSolver` does so with the `:Solver` of the
+inner `Block` of its scenario applicator, which it `lock()`s while it
+writes its data (since SMS++ 0.9.0; before, it wrote the applicator with
+no lock).
 
 Of course, the mechanism only solves the *locking* side of delegation. It is
 the responsibility of the lending `:Solver` to ensure, by other means,
