@@ -47,15 +47,6 @@ provides a locking protocol on `Block`, made of the following methods:
   (read) lock. Any number of concurrent readers are allowed, as long as no
   writer holds the `Block`.
 
-If `lock()` or `read_lock()` throws (say, a `std::bad_alloc`, or a `lock()`
-of a sub-`Block` that throws), the `Block` and its sub-`Block`s are left as
-they were before the call. The class `BlockLock` of `Block.h` takes the
-`lock()` (or the `read_lock()`) on behalf of an owner unless the owner
-already owns the `Block`, as `is_owned_by()` advises, and gives it back
-exactly once, by its `unlock()` or by its destructor, hence also when an
-exception leaves the scope; `operator bool()` tells whether the `Block` can
-be used.
-
 Besides taking a `std::mutex`, the lock records an *owner*, since the same
 entity may need to re-enter a `Block` it already holds (say, a `Solver`
 recursing into a sub-`Block`), and a plain mutex would deadlock on re-entry.
