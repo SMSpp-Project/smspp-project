@@ -678,7 +678,20 @@ and the installer of Windows (TrustedInstaller), if he owns the directory or
 an entry of its access list grants him the right to write, to append, to
 delete a child, to delete the directory itself (by which he renames it and
 puts another at its path; since SMS++ 0.11.0), or to change the list or the
-owner. This matters on
+owner. Nor is a directory read, whatever the directory of the tables, if
+others may replace it or a directory above it, i.e., rename it and put
+another at its path (since SMS++ 0.11.0; `SMSpp_dir_replaced_through()`):
+under POSIX, if anyone may write in its parent and the parent has not the
+sticky bit (with which, as in `/tmp`, only the owner of an entry, the one
+of the parent and the superuser may rename the entry); on Windows, if the
+others just said own it, or may delete it or change its list or owner, or
+own its parent, or may delete an entry of the parent or change its list
+or owner (the right to add a directory, which every
+authenticated user has in `C:\`, does not suffice to take away the one
+there); the root of a file system (`/`, or `C:\` and every other volume
+of Windows), whose rights are the system's, is not asked as a parent; the
+error then tells the parent, or the directory itself, and the
+command that closes it. This matters on
 Windows, where `C:\` lets every authenticated user create a directory and
 change what is in those that he has not made: `INSTALL.ps1` closes the root
 that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
@@ -689,7 +702,8 @@ are not read for this reason, `SMSpp_load_plugin()` throws
 `std::runtime_error`, telling the directory and the command that closes it,
 rather than leaving the factory to say that the class is not there (since
 SMS++ 0.9.0; `PluginBuildDir_test` checks both layouts, and
-`PluginDirPerms_test` a directory of the search path).
+`PluginDirPerms_test` a directory of the search path, also through its
+parent).
 
 <span id="alg-18-1"></span>**Algorithm 18.1** (loading the plugin of a
 class).
@@ -701,7 +715,8 @@ class).
  4        for each directory d of the search path, in order do
  5           for each table t in d do
  6              for each line (name, file) of t do
- 7                 if others may write in d (or above it) then
+ 7                 if others may write in d (or above it), or replace d
+                       or a directory above it, then
  8                    if name ∉ R then R[name] ← d
  9                 else if name ∉ T then T[name] ← the file, as a path in d
 10        mark the tables as read
