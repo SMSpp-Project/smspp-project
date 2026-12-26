@@ -507,7 +507,14 @@ waits until it is given back, or throws `std::runtime_error` if waiting
 could deadlock, i.e., if its caller owns $(B)$ or the other one runs in the
 same thread (since SMS++ 0.9.0; before, the second took $(B_i)$ from the
 `LagBFunction` of the first, which then recorded the wrong father when it
-gave it back). A `Solver` of $(B_i)$ may in turn hold it under a `Block` of
+gave it back). The `LagrangianDualSolver` keeps $(B)$ locked for the whole
+`compute()`, and only unlocks the $(B_i)$ while its inner `Solver` runs, for
+their `LagBFunction`s to lock them, so that another `Solver` of $(B)$ in
+another thread (say, another relaxation of a node of a `BranchAndXSolver`,
+which computes them in parallel) waits for the end of the call, rather than
+find the $(B_i)$ under the `LagBFunction`s and with the Lagrangian costs
+(since SMS++ 0.9.0; before, $(B)$ was unlocked while the inner `Solver` ran).
+A `Solver` of $(B_i)$ may in turn hold it under a `Block` of
 its own, as a `BendersDecompositionSolver` in the MILP regime does with its
 master (see below), which is then where the `LagrangianDualSolver` puts
 $(B_i)$ back when it holds it; if that `Solver` is unregistered while $(B_i)$
