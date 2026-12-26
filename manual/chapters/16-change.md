@@ -1372,10 +1372,15 @@ changed `RowConstraint`s and the `Variable`s made integer; the scheme then
 searches
 again only the leaves that the changes reopen, or the whole tree when these
 are more than the nodes of its last search from the root, and
-`get_kept_tree_repair()` gives the numbers of the leaves that the last
-`compute()` has kept, searched again and found not concerned. With a cutoff
-(`dblUpCutOff`, or `dblLwCutOff` when maximizing) every search is from the
-root all the same. The option is off by default, as it has not been
+`get_kept_tree_repair()` gives what the last `compute()` has done of the
+tree: the leaves it has kept, searched again, left closed and found not
+concerned, the bounds it has corrected and made unknown, the events told
+by class (with those that have no test of the leaves or no correction of
+the bounds, and the `Modification`s that no rule has refined), the
+evaluations of the seeds apart from those of the new nodes, the nodes of
+the last search from the root and the time of the repair alone. With a
+cutoff (`dblUpCutOff`, or `dblLwCutOff` when maximizing) every search is
+from the root all the same. The option is off by default, as it has not been
 convenient on the sequences we have tried, i.e., sequences of random changes
 of the capacity, of the weights and of the profits of the knapsacks, on which
 the re-solves out of the kept tree evaluated 1.2 to 6.6 times the nodes of a
