@@ -231,7 +231,17 @@ their inner `Block`, and `BranchAndXSolver` with its relaxation and heuristic
 give it back when they are detached (since SMS++ 0.11.0; before,
 `BranchAndXSolver` kept its identity to itself, and those of its `:Solver`s
 that lock the `Block`, such as `BoxSolver`, found a `Block` owned by its
-lender locked by someone else).
+lender locked by someone else). Since none of their `lock()` changes
+anything, `:Solver`s sharing a lent identity must not write the `Block` at
+once: with an identity lent, `BranchAndXSolver` computes the `:Solver`s of a
+node one at a time, also with `intThreadForDifferentSolvers` > 1. A lending
+that lasts only for a piece of code is best made by the scoped
+`Solver::LentId( solvers , id )` (or `LentId( solver , id )`), which gives
+each `:Solver` back the identity it had when it goes out of scope, also
+when an exception leaves, as the `BoxSolver` of `LagBFunction` and of
+`LagrangianDualSolver`, `IntegralityBarrierSolver`, `SDDPSimulationSolver`,
+`InvestmentFunction` and `BendersDecompositionSolver` do (since SMS++
+0.11.0).
 
 Of course, the mechanism only solves the *locking* side of delegation. It is
 the responsibility of the lending `:Solver` to ensure, by other means,
