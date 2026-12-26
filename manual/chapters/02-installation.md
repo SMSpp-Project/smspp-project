@@ -132,7 +132,11 @@ functionality is not needed:
   at run time, and which the installation scripts below build from its
   release unless they are given `--without-fastdownward`
   (`-withoutFastdownward`); `PlanningBlock/tools/install_fast_downward.sh`
-  builds it, and Scorpion with `--with-scorpion`, under a chosen prefix;
+  builds it, and Scorpion with `--with-scorpion`, under a chosen prefix.
+  As in `CSPBlock`, the process is run by the header-only Process library
+  of Boost, with its arguments one by one and no shell in between (each
+  word of `strFDOptions` one argument), so that `PlanningBlock` needs
+  Boost 1.80 or later;
 - `BranchAndXSolver`, `PlanningBlock` and `UCBlock` use (since SMS++
   0.9.0) the headers of two libraries: `BranchAndXSolver` may explore its
   tree by the parallel branch-and-bound of
