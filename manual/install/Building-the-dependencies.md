@@ -272,6 +272,10 @@ brew install boost
 # core library only:
 sudo apt install libboost-dev
 
+# for CSPBlock and PlanningBlock with a Boost older than 1.80 (e.g.,
+# Debian 12 and Ubuntu 22.04) also:
+sudo apt install libboost-filesystem-dev
+
 # for StOpt (SDDPBlock) also:
 sudo apt install libboost-timer-dev libboost-random-dev libboost-mpi-dev
 ```

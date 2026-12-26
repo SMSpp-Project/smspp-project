@@ -87,8 +87,14 @@ leave the data of the `Block` unchanged: a `:Solver` attached to an
 ancestor multiplies the `Objective` of the `Block` by the product of the
 `Objective` weights along the path up to the ancestor, the latter excluded
 (`get_objective_weight( ancestor )`), and similarly for the constraints
-weights (`get_constraints_weight( cblock )`). A `:Solver` attached to the
-`Block`, instead, does not see its weight. Weights are finite and
+weights (`get_constraints_weight( cblock )`). The `MILPSolver` and the
+`LagBFunction` take the `Objective` weights along the sub-`Block`s, i.e., the
+father of a `Block` is the one among whose sub-`Block`s it is, also while a
+`Solver` has moved it under another father, as a `BendersBFunction` does
+with its subproblem (since SMS++ 0.9.0; before, the `MILPSolver` gave such a
+`Block` its own weight alone), while the two methods above go up along
+`get_f_Block()`. A `:Solver` attached to the `Block`, instead, does not see
+its weight. Weights are finite and
 nonnegative (with 0 the `Block` does not count at all), and
 `std::invalid_argument` is thrown otherwise. A change of a weight issues a
 `BlockWeightMod`, and when this is issued (always, with the default
@@ -97,7 +103,15 @@ changes, if a `:Solver` attached to an ancestor does not handle it
 (`Solver::handles_weight_change()`, `false` by default). Only the ancestors
 up to the first one that is a `Function` are examined, i.e., a `LagBFunction` or
 a `BendersBFunction` of which the `Block` is the inner `Block`, which reports
-the change to those above it as a change of the `Function`. The signatures
+the change to those above it as a change of the `Function`. Under `eModBlck`
+the `BlockWeightMod` also reaches the `add_Modification()` of the `Block`
+itself as an abstract `Modification`; it changes no data, and a `:Block`
+that keeps a physical representation passes it on rather than refusing it
+as one it does not know (`CapacitatedFacilityLocationBlock`, `MCFBlock`,
+`CSPBlock` and `PolyhedralFunctionBlock` threw on it before SMS++ 0.11.0).
+A `Block` that nobody listens to yet, such as each scenario that
+`TwoStageStochasticBlock::deserialize()` builds and weighs by its
+probability, is given its weights with `eNoMod`. The signatures
 are
 
 ```cpp

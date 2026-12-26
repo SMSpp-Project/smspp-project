@@ -120,6 +120,19 @@ it is, also while a `Solver` of the latter has moved it under another father,
 as a `LagrangianDualSolver` inside the one of the hybrid does with its
 components and a `BendersDecompositionSolver` with its subproblems (since
 SMS++ 0.9.0; before, such a change threw `std::out_of_range`).
+The Lagrangian costs are written, and the original ones given back, with
+$(B)$ owned by the `LagBFunction` for the whole sweep over its sub-`Block`s,
+unless another entity of the calling thread owns it, so that a `Solver` of
+one of them in another thread cannot change a cost halfway; the
+`LagBFunction` ignores the `Modification`s of $(B)$ only while it writes
+them, also when writing throws (since SMS++ 0.9.0; before, $(B)$ was not
+owned for the whole sweep, and an exception while giving back the original
+costs left every later change of $(B)$ ignored until the next
+`compute()`).
+With `intPushCostToOwner` 0, a change of the constant of the `Objective`
+of a sub-`Block` that another `Solver` has moved under another father is an
+unpredictable one, since its weight in the function is not known (since
+SMS++ 0.9.0; before, it shifted the function by a wrong amount).
 
 ## 14.2 `LagBFunction`: the Lagrangian function of a `Block` {#sec-14-2}
 
@@ -466,6 +479,12 @@ is fixed when its multiplier is created. A change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
 ([`LagrangianDualSolver.h:365-377`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L365-377)).
+Any other change of the relaxed rows (of their sides or coefficients, or a
+row added or removed) is translated for the Lagrangian dual at the next
+`compute()`, by `PrimalProximalHeur` and `LagrangianDualRelaxationSolver`
+as well (since SMS++ 0.9.0; before, these two lost it whenever the proximal
+term had binary `Variable`s to work on, and solved the dual of the rows as
+they had been built).
 Finally, no sub-`Block` of $(B)$
 may make any assumption on the type of $(B)$, or refer to its data, and this
 allows the following arrangement.
@@ -514,6 +533,27 @@ another thread (say, another relaxation of a node of a `BranchAndXSolver`,
 which computes them in parallel) waits for the end of the call, rather than
 find the $(B_i)$ under the `LagBFunction`s and with the Lagrangian costs
 (since SMS++ 0.9.0; before, $(B)$ was unlocked while the inner `Solver` ran).
+When it cannot lock $(B)$, since another entity of the calling thread owns
+$(B)$ or one of its sub-`Block`s, it owns the $(B_i)$ one at a time, in the
+pre-order of the tree, and it may wait for one of them while holding those
+before it; this cannot deadlock as long as the $(B_i)$ form a tree under
+$(B)$ and no other father takes them in another order, since then every sweep
+of `lock()` takes them in that same order
+([Lemma 17.1](17-parallel.md#lem-17-1)). It is not so when a $(B_i)$ has
+several fathers, i.e., when a `MasterProblemBlock` or a `LagBFunction` also
+lists it in an order of its own, for then no order need be common to all the
+sweeps; the exclusion above keeps two `LagrangianDualSolver`s off the same
+$(B_i)$, but not off $(B_i)$ that overlap without being equal, and the general
+case is part of the open question of the `Block`s with several fathers.
+A $(B_i)$ that `lock()` refuses because the calling thread read-locks it is
+not written, and `compute()` throws `std::logic_error`, since readers in
+other threads may be there too; one owned for writing by another entity of
+the calling thread is left to it, as that entity is not running (since
+SMS++ 0.9.0). `PrimalProximalHeur` owns the $(B_i)$ in the same way while
+it writes its proximal term and the true costs in them and moves their
+`LagBFunction`s, and the `LagrangianDualSolver` locks the $(B_i)$ again
+before their `LagBFunction`s give them back their original costs (since
+SMS++ 0.9.0; before, both happened with the $(B_i)$ unlocked).
 A `Solver` of $(B_i)$ may in turn hold it under a `Block` of
 its own, as a `BendersDecompositionSolver` in the MILP regime does with its
 master (see below), which is then where the `LagrangianDualSolver` puts
@@ -680,7 +720,10 @@ checks the file at once, throwing `std::invalid_argument` and keeping the
 previous one if it is wrong. With `intPoolLog` (since SMS++ 0.9.0) each
 `compute()` ends with one line of the log giving the entries of the global
 pools that followed a change of the sides and those deleted since the
-previous line. Finally,
+previous line, i.e., all those that a change of the inner `Block` made
+invalid (a change of the sides, of the data or of the weights, a `Variable`
+or a `Constraint` removed).
+Finally,
 `int_InnerS_WVarSCfg` and `int_InnerS_WDualSCfg` pick, in the same list, the
 `Configuration` with which the multipliers and the convex multipliers are
 read from the inner `:Solver` (e.g., to read only a part of them)

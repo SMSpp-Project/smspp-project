@@ -422,7 +422,13 @@ of a `Solver` registered with a father whose $f_{at}$ is `true`, or by
 the `set_Block()` of a `Solver` that `replace_Solver()` puts in place of
 another, would keep `f_at == false`. The `Modification`s that it issues
 would then be dropped by `Block::add_Modification()`, which returns at
-once when `anyone_there()` is `false`.
+once when `anyone_there()` is `false`. A sub-`Block` that a `Block` has
+borrowed, i.e., that is in its `v_Block` while its father is another `Block`
+(as the `TwoStageStochasticBlock` of a `ScenarioReductionBlock`), is also
+outside of the lemma: when no one listens to the borrower any longer, it is
+told whether anyone listens to its own father, where its `Modification`s go,
+rather than that no one listens to it (since SMS++ 0.9.0; before, it was
+silenced, and its `Modification`s dropped, while its father still listened).
 
 Hence, the implementer of a `:Block` usually checks `anyone_there()`
 before paying the cost of constructing a `Modification`; a finer test is

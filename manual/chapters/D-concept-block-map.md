@@ -633,8 +633,30 @@ two, `chg_goal()` throws. These options are given by the extra
 `SimpleConfiguration<std::pair<int,int>>` for the groups only or a map
 from the name of each option (`groups`, `landmarks`, `h2`, `h2_time`,
 `h2_memory`, `h2_disambiguation`, `bisimulation`, `pairs`, `pairs_eps`,
-`choice_solver`, `choice_ratio`, `choice_arcs`, `choice_time`) to its
-`Configuration`. In these three
+`choice_solver`, `choice_ratio`, `choice_arcs`, `choice_time`, `visits`,
+`cover`) to its `Configuration`; `cover` (since SMS++ 0.9.0) completes the
+systematic groups of `kGroups` by a group for each variable in none of
+them. `visits` (`set_visit_rows()`, since SMS++ 0.9.0) adds to the
+`AbstractBlock` of the counts, in `kStatic` and `kGroups`, a binary
+variable $y_{v,d}$ (continuous in $[0, 1]$ in the continuous relaxation)
+for each fact $v = d$ that some operator needs, which a plan that never
+reaches the fact holds at 0, and the rows
+$y_{v,d} - \sum_{o \in E(v,d)} Y_o \le [ s(v) = d ]$, with $E(v,d)$ the
+operators that enter $v = d$, and $Y_o - U_o\, y_{v,d} \le 0$ for each
+operator $o$ that needs it, with $U_o$ the bound on $Y_o$ below; these
+big-M rows are active when $U_o$ is finite, i.e., with a bound $\bar C$
+on the optimal cost ($U_o = \lfloor \bar C / c_o \rfloor$), a soft
+goal or a finite budget, and inactive otherwise. For a
+variable $u$ that a plan enters each value of at most once (one with no
+effect from any value, and either an acyclic domain transition graph or
+no operator that needs it and whose operators change it alone), they are
+also $\sum_{o \in E(u,b)} Y_o \le 1 - [ s(u) = b ]$, and the operators
+that need $v = d$ and change $u$ from $b$ have the single row
+$\sum_o Y_o - y_{v,d} \le 0$ in place of their big-M rows, and further
+rows that tie those of them that set $u$ to the same value to a second
+variable, whether $v = d$ is entered again. These rows hold for some
+optimal plan, hence the relaxation is still a lower bound, and their
+right-hand sides follow the initial state. In these three
 structures the father has the shape that `LagrangianDualSolver`
 decomposes, with each `MCFBlock` solved by an `MCFSolver` or an
 `MCFLemonSolver`. The fourth (`kStar`) takes the second to the star
@@ -647,7 +669,17 @@ a leaf is exact once the master is integer.
 
 The initial state, the goal, the costs and the availability of the
 operators can be changed in place (`chg_init()`, `chg_goal()`,
-`chg_costs()`, `open_ops()`, `close_ops()`). The change goes to the
+`chg_costs()`, `open_ops()`, `close_ops()`), and so can the budgets of the
+operators, the most times a plan may apply each of them (+INF by
+default; `set_operator_budgets()`, `chg_operator_budgets()`, since SMS++
+0.9.0), which are in netCDF as the optional variable `Budget`, are checked
+by `is_plan()` and bound the counts of `kStatic` and `kGroups` as
+$U_o = \min\{ \lfloor \bar C / c_o \rfloor , b_o \}$; the structures
+over a horizon refuse finite budgets, `write_sas()` leaves out the
+operators of budget 0 and refuses a positive finite one, and the
+`PlanningStepChange` of a child of `PlanningRelaxationSolver` takes 1
+from the budget of its operator, an operator of budget 0 having no
+child. The change goes to the
 `MCFBlock`s as a moved supply and as arcs closed and opened, and to the
 `AbstractBlock` as `Variable`s fixed to 0 and new coefficients of the
 `Objective`, so that the `Solver`s of the sub-`Block`s see it as
@@ -751,7 +783,17 @@ states it selects whose look-ups (the cost partitionings, the potentials)
 do not already give the heuristic; since the state enters the relaxation
 only by right-hand sides, `intPSSLPMemo` (0 by default) keeps per worker
 that many values of the relaxation by the key of its right-hand sides,
-and a state of a key already met is not solved again. The
+and a state of a key already met is not solved again. The search keeps
+with each state the counts of the operators of finite budget and applies
+none beyond its budget, with the strong stubborn sets off; with
+`intPSSFrontier` 1 (0 by default, since SMS++ 0.9.0) the heuristic is
+that of the task without budgets, and when no plan is found
+`get_blocked_operators()` gives the operators whose budgets have blocked a
+successor, a set within whose budgets alone there is no plan either among
+the operators available (one closed by `close_ops()` is never blocked,
+hence an operator meant to be in the conflict is closed by a budget of 0)
+and, if the copy of the heuristic has a bound $\bar C$ on the optimal
+cost, among the plans of cost at most $\bar C$. The
 tests of the module are in its `test/` directory, and the battery in the
 suite `tests/PlanningBlock`.
 

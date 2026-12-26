@@ -303,7 +303,7 @@ with their types and the UndoChange that `apply()` returns.
 | [`SATBlockChange`](https://smspp.gitlab.io/smspp-project/d9/d02/class_s_m_spp__di__unipi__it_1_1_s_a_t_block_change.html) | `SATBlock` | `eFixX`, `eUnfixX` of some $x$ | the other type, at the previous values |
 | [`CSPBlockChange`](https://smspp.gitlab.io/smspp-project/d2/d63/class_s_m_spp__di__unipi__it_1_1_c_s_p_block_change.html) | `CSPBlock` | `eAssign`, `eRemove`, `eSplitLE`, `eSplitGT`, `eSetDomain` of some domains | `eSetDomain` with the previous domains and the whole previous state of their view |
 | [`LagrangianChange`](https://smspp.gitlab.io/smspp-project/d7/da2/class_s_m_spp__di__unipi__it_1_1_lagrangian_change.html) | `LagrangianDualSolver` | those of `AbstractChange` | as `AbstractChange`, or as in [Remark 16.1](16-change.md#rem-16-1) |
-| `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign` with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
+| `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign`, `eChgBudget` (since SMS++ 0.9.0) with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
 | `PlanningStepChange` | `PlanningBlock` | `eChgInit` by an operator, forward or backward | the other direction |
 
 `CSPBlockChange` (since SMS++ 0.9.0) restricts or restores the current domains
@@ -380,7 +380,7 @@ on the objects whose class derives from both.
 personalities, and it refuses (by an exception) a `BlockSolverConfig`
 describing a `Solver` that is not a `:ChangeSolver`. We list below the public
 methods of the two traits
-([`ChangeSolver.h:144-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-505)).
+([`ChangeSolver.h:144-512`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-512)).
 
 ```cpp
 // ChangeSolver
@@ -532,7 +532,7 @@ columns that its fixings purge ([§16.12](16-change.md#sec-16-12)).
 ## 16.8 Branch-and-X: formulation and correctness {#sec-16-8}
 
 We now state the B&X as the code does (cf. the class comment,
-[`BranchAndXSolver.h:101-313`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L101-313)).
+[`BranchAndXSolver.h:104-316`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L104-316)).
 Its `Block` encodes the problem $$ z^* = \max \{ f(x) : x
 \in X \} $$ (a minimization being the mirror image, which the sense of the
 `Objective` selects). It is solved by recursively partitioning $X$ and
@@ -587,7 +587,36 @@ its `Block` without registering them. It forwards to each of them the
 `Modification`s it receives that are of its concern, as the `Block` would do,
 and accordingly its `concerned_by()` is the union of theirs, but for
 `eVariableOp` ([§8.7](08-modification-janus.md#sec-8-7)), which it declares only
-if each of them that reads `eModVarSet` declares it. For the bound of
+if each of them that reads `eModVarSet` declares it. It passes on to them,
+also to those of the copies of the `Block` of a parallel exploration, the
+sets of `set_excluded_blocks()` and `set_excluded_objectives()`
+([§6.8](06-solver.md#sec-6-8)), as it reads nothing of the `Block` itself
+and branches as they say (since SMS++ 0.9.0). In a copy, each excluded
+`Block` is the one in the same position of the tree, found by descending the
+sub-`Block`s of the `Block` rather than by climbing the fathers, since a
+sub-`Block` that a `:Solver` holds for a time under a `Block` of its own (as
+`LagrangianDualSolver` does with its components) has that `Block` as father.
+A set other than the one `BranchAndXSolver` has, given after a solve, counts
+as a change of everything: the next `compute()` solves from scratch.
+The *relevant* `Variable`s of `compute( changedvars )` are the `ColVariable`s
+that the `Constraint`s and the `Objective`s of the `Block` have but that are
+not of the `Block` (nor of an excluded sub-`Block`), which the relaxations
+take as constants at their values (since SMS++ 0.9.0). `BranchAndXSolver`
+finds them by a pass over the `Constraint`s and the `Objective`s at the first
+`compute()`, and keeps the list up to date by the `Modification`s that may
+add some (`Variable`s added to a `Function`, an added `FRowConstraint`, a new
+`Function` of an `FRowConstraint` or of an `FRealObjective`, whose
+`Modification` says only that the coefficients have changed), each read in a
+time linear in what it adds, in `compute()` under the lock of the `:Solver`
+and a read lock of the `Block`; the pass is made again only after a removal,
+a change of everything, or the end of an `inhibit_Modification()`, which may
+have lost some `Modification`s. With `changedvars` true, the next `compute()`
+solves from scratch if one of them has another value than at the last one,
+dropping the answer of the last solve, the frontier of a solve stopped by a
+budget and the tree kept for reoptimization, while with no such
+`ColVariable`, the common case, `changedvars` changes nothing; the inner
+`:Solver`s always have `changedvars` true, since the solutions of the nodes
+are written in the `Block` between their `compute()` calls. For the bound of
 the node one takes the tightest of those of the relaxations,
 $$
 D(\nu) = \min \{ D(p(\nu)) , \min \{ D_R(\nu) : R \in \mathcal{R} \} \} ,
@@ -757,7 +786,7 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:650-913`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L650-913).
+[`BranchAndXSolver.cpp:665-925`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L665-925).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a
@@ -825,7 +854,7 @@ exploration).
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and
-`explore()` in [`BranchAndXSolver.cpp:2759-3431`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2759-3431),
+`explore()` in [`BranchAndXSolver.cpp:2918-3594`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2918-3594),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. If a
 cutoff of `BranchAndXSolver` is set (`dblLwCutOff` for a maximization,
 `dblUpCutOff` for a minimization; since SMS++ 0.9.0), the exploration starts
@@ -891,7 +920,7 @@ other partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:2804-2874`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2804-2874)).
+([`BranchAndXSolver.h:3171-3230`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L3171-3230)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -991,7 +1020,7 @@ received in the meantime is examined separately (those in a
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
 of the `Objective`, makes the next `compute()` solve from scratch. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:4736-4761`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4736-4761))
+([`BranchAndXSolver.cpp:5119-5144`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L5119-5144))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -1020,15 +1049,20 @@ false) gets the `Modification`s, and its `shifted_bound()` turns the
 certificate of each node into a bound valid under the new data, by weak
 duality and by the coordinate-wise minimization of a linear function over the
 box of the node, or returns NaN when it knows none
-([`ChangeSolver.h:444-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L444-505)).
+([`ChangeSolver.h:451-512`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L451-512)).
 The node takes the tightest of these bounds, and it is fenced at once if the
 bound cannot improve the incumbent, or as infeasible if the bound proves it
 empty; otherwise, it is evaluated when the bounding protocol prescribes
 (`intBoundingProtocol`), i.e., at once with the eager protocol and when it is
 extracted with the lazy one. A node that no `RelaxationSolver` can bound is
 evaluated as with 1, and hence the frontier is never evaluated more than with
-1. When the old bounds stay valid, the shifted bound is the one with which
-the nodes enter the open set. Among the `RelaxationSolver`s of the library,
+1. A certificate refers to the data under which it has been given or last
+shifted, and so the driver drops it at a change that does not shift it (all
+of them with 1, and those of an infeasible node that stays fenced), and when
+its node is evaluated again without asking for a new one: a later change
+never shifts a certificate of older data (since SMS++ 0.9.0). When the old
+bounds stay valid, the shifted bound is the one with which the nodes enter
+the open set. Among the `RelaxationSolver`s of the library,
 only `GreedyRelaxationBinaryKnapsackSolver` of `BinaryKnapsackBlock` can bound
 a node in this way at present, and we now make precise the requirement that a
 retained tree has to satisfy.
@@ -1084,7 +1118,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:2526-2755`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2526-2755)).
+([`BranchAndXSolver.cpp:2665-2914`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2665-2914)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1188,7 +1222,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:3437-4236`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3437-4236).
+[`BranchAndXSolver.cpp:3600-4399`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3600-4399).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound and its branching `Change`s already
@@ -1354,8 +1388,11 @@ negative), so that the change of the `Objective` of a sub-`Block` that counts
 twice moves the bounds twice as much and one that counts for nothing (weight
 0, or an `Objective` that every `RelaxationSolver` ignores) moves nothing.
 For the change of the coefficients each node keeps the bounds of
-the `ColVariable`s of the `OneVarConstraint`s, read in the `Block` when it is
-evaluated, as a difference from those of its father, so that a restriction
+the `ColVariable`s of the `OneVarConstraint`s, read in the `Block` and in its
+sub-`Block`s that are not excluded (those of an excluded one, which the
+relaxations ignore, would make the box of the node narrower than the region
+its bound is of) when it is evaluated, as a difference from those of its
+father, so that a restriction
 of the bounds of a `ColVariable` concerns only the nodes whose bounds of it
 are not within the new ones. The incumbent stays, with its value computed
 again if the `Objective` has changed, when its `Solution` satisfies the
@@ -1363,10 +1400,15 @@ changed `RowConstraint`s and the `Variable`s made integer; the scheme then
 searches
 again only the leaves that the changes reopen, or the whole tree when these
 are more than the nodes of its last search from the root, and
-`get_kept_tree_repair()` gives the numbers of the leaves that the last
-`compute()` has kept, searched again and found not concerned. With a cutoff
-(`dblUpCutOff`, or `dblLwCutOff` when maximizing) every search is from the
-root all the same. The option is off by default, as it has not been
+`get_kept_tree_repair()` gives what the last `compute()` has done of the
+tree: the leaves it has kept, searched again, left closed and found not
+concerned, the bounds it has corrected and made unknown, the events told
+by class (with those that have no test of the leaves or no correction of
+the bounds, and the `Modification`s that no rule has refined), the
+evaluations of the seeds apart from those of the new nodes, the nodes of
+the last search from the root and the time of the repair alone. With a
+cutoff (`dblUpCutOff`, or `dblLwCutOff` when maximizing) every search is
+from the root all the same. The option is off by default, as it has not been
 convenient on the sequences we have tried, i.e., sequences of random changes
 of the capacity, of the weights and of the profits of the knapsacks, on which
 the re-solves out of the kept tree evaluated 1.2 to 6.6 times the nodes of a
@@ -1746,7 +1788,14 @@ allows, `apply()` writes these bounds in the engine only, with no
 `HiGHSMILPSolver`, `SCIPMILPSolver` and the engines that change their data
 in place); these bounds are intersected with those of the `Block`, so that a
 later `Modification` of a bound keeps the branching, and the undo `Change`
-is the one that the `Block` would give. Any other `Change`, and every
+is the one that the `Block` would give. The bounds that a branching reads
+are those of the problem of the engine: a `OneVarConstraint` of a `Block`
+out of it ([§6](06-solver.md#ch-6)), or relaxed, does not turn a change of
+a bound into a fixing, nor does the undo of a branching bring its side
+into the column (since SMS++ 0.9.0; before, the undo took the side of the
+first `BoxConstraint`, `LBConstraint` or `UBConstraint` of the variable,
+whatever its `Block`, and wrote it in the column if tighter, cutting off
+the solutions of the rest of the tree). Any other `Change`, and every
 `Change` for an engine that cannot write the bounds, is applied to the
 `Block`, which sends the engine the `Modification`s: there an integer
 variable needs a `BoxConstraint` (with infinite sides, if it has no bound),
@@ -1848,12 +1897,19 @@ and one is empty when no operator applies to its state, when the inner
 prefix has reached the same state before, which prunes the duplicates of the
 graph of the states as the closed list of A* does (the table being that of
 one solver, i.e., of one worker of a parallel exploration, and emptied when
-the goal, the costs or the available operators change, since the cost of a
-state then changes too). An empty node returns `kInfeasible` with the lower
+the goal, the costs, the available operators or the budgets change other
+than by a step, since the cost of a state then changes too; with finite
+budgets of the operators, a state is the initial state together with the
+budgets left). An empty node returns `kInfeasible` with the lower
 bound $+\infty$, by which `BranchAndXSolver` fences it, since a `kInfeasible`
 with no bound proves nothing ([§16.7](16-change.md#sec-16-7)). Its
 `branch()` gives a child per available operator that applies to the state,
-so that the children partition the plans with the prefix. The battery of
+and whose budget is not 0, so that the children partition the plans with
+the prefix; the `PlanningStepChange` of a child takes 1 from the finite
+budget of its operator, and its undo gives it back (since SMS++ 0.9.0),
+adding 1 to the budget as it is then: a budget changed from outside
+between a step and its undo (finite to $+\infty$ or back) is not
+tracked, which `BranchAndXSolver` never does. The battery of
 `tests/PlanningBlock` runs `BranchAndXSolver` over it, best-first,
 depth-first and depth-first on two workers, against `PlanningSearchSolver`.
 

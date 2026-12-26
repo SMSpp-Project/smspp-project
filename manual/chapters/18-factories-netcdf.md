@@ -676,7 +676,9 @@ POSIX, anyone, if the permissions of the directory let anyone write in it;
 on Windows, anyone but the user that runs, the administrators, the system
 and the installer of Windows (TrustedInstaller), if he owns the directory or
 an entry of its access list grants him the right to write, to append, to
-delete a child, or to change the list or the owner. This matters on
+delete a child, to delete the directory itself (by which he renames it and
+puts another at its path; since SMS++ 0.11.0), or to change the list or the
+owner. This matters on
 Windows, where `C:\` lets every authenticated user create a directory and
 change what is in those that he has not made: `INSTALL.ps1` closes the root
 that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
@@ -887,14 +889,17 @@ such), and how to get it where the core runs:
 
 - in a program that a static core is linked into, the library to link,
   `SMS++::<target>`;
-- with the core of a build tree of the umbrella, the commands that build
-  the module there,
+- with the core of a build tree of the umbrella (the subdirectory `SMS++`
+  of the project `SMS++_project`, not a core that another project takes
+  by `FetchContent` or `add_subdirectory`, which gets the line of the
+  last case; since SMS++ 0.11.0), the commands that build the module there,
   `cmake -DBUILD_<module>=ON <tree> && cmake --build <tree> --config
   <type> --target <target>`, where `<type>` is the type of the build of the
   core (a generator of several configurations, such as the one of Visual
   Studio, would otherwise build the module as Debug next to a Release
   core);
-- with the core of an umbrella built by the makefiles, the command that
+- with the core of an umbrella built by the makefiles (a checkout of git
+  whose `CMakeLists.txt` makes the project `SMS++_project`), the command that
   gets the sources of the module, `git -C <umbrella> submodule update
   --init --recursive <module>` (`--recursive` for the submodules of a
   module, e.g., `MCFClass` in `MCFClassSolver`), and its `lib/makefile-c`

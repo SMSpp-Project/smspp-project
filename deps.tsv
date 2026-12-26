@@ -58,7 +58,7 @@ fastflow      head     {gh}/fastflow/fastflow.git  master  - \
     d476f66ab924d8d122f54b4b90aee00ef979aea8  -  -  -
 # PBeFS and ADS have no release; ADS is at the commit that PBeFS pins
 pbefs         commit   {gh}/dmeoli/PBeFS.git  main  - \
-    96bdaebc42a7cc08d651586d37bae17d646236fc  -  -  -
+    920e22eff79e7cc0847bcb86f6e1a56dd2bc4b75  -  -  -
 ads           commit   {gh}/dmeoli/ADS.git    main  - \
     832fea8bd57fd4559adc950a867afbe8b1e371b2  -  -  -
 netcdf-cxx4   tag      {gh}/Unidata/netcdf-cxx4.git  ^v([0-9.]+)$  -  4.3.1 \

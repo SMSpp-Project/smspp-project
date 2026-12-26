@@ -221,7 +221,27 @@ unlock it, since the lender still assumes it is locked. A `lock()` with the
 lent identity would equally return `true` at once, without changing
 anything. Hence, the outer `:Solver` can delegate work on a part of the
 tree it holds without releasing the lock, and therefore without letting
-another entity in before the atomic computation is finished.
+another entity in before the atomic computation is finished. An entity whose
+own identity has been lent passes it on to the `:Solver`s it drives on the
+same `Block` with the static `Solver::lend_id( solvers , id )`, which calls
+`set_id( id )` of each `:Solver` of a range (and takes the identity back with
+`nullptr`): `LagBFunction` and `BendersBFunction` do so with the `:Solver`s of
+their inner `Block`, and `BranchAndXSolver` with its relaxation and heuristic
+`:Solver`s, which get the identity also when they are created afterwards and
+give it back when they are detached (since SMS++ 0.11.0; before,
+`BranchAndXSolver` kept its identity to itself, and those of its `:Solver`s
+that lock the `Block`, such as `BoxSolver`, found a `Block` owned by its
+lender locked by someone else). Since none of their `lock()` changes
+anything, `:Solver`s sharing a lent identity must not write the `Block` at
+once: with an identity lent, `BranchAndXSolver` computes the `:Solver`s of a
+node one at a time, also with `intThreadForDifferentSolvers` > 1. A lending
+that lasts only for a piece of code is best made by the scoped
+`Solver::LentId( solvers , id )` (or `LentId( solver , id )`), which gives
+each `:Solver` back the identity it had when it goes out of scope, also
+when an exception leaves, as the `BoxSolver` of `LagBFunction` and of
+`LagrangianDualSolver`, `IntegralityBarrierSolver`, `SDDPSimulationSolver`,
+`InvestmentFunction` and `BendersDecompositionSolver` do (since SMS++
+0.11.0).
 
 Of course, the mechanism only solves the *locking* side of delegation. It is
 the responsibility of the lending `:Solver` to ensure, by other means,
@@ -336,7 +356,10 @@ of them read (since SMS++ 0.9.0) with the convention of the solvers of MILP:
 1 by default, i.e., a sequential run, $k > 1$ for at most $k$ threads, the
 calling one included, and 0 for one per core. `C05SumFunction`, which is not
 a `:Solver`, does not read it, and the number of members it evaluates at once
-is set by whoever drives it (`set_members_at_once()`).
+is set by whoever drives it (`set_members_at_once()`); it passes
+`intMaxThread` on to its members, which spend it on themselves when they are
+evaluated one at a time and are given 1 each when they are evaluated
+together, so that the two levels do not multiply (since SMS++ 0.11.0).
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
   reads `intMaxThread` in both regimes for attaching the `:Solver`s of the
@@ -356,6 +379,10 @@ is set by whoever drives it (`set_members_at_once()`).
   sub-`Block`s, one per sub-`Block`, in parallel on at most as many threads,
   lending its identity to their `:Solver`s
   ([§17.1](17-parallel.md#sec-17-1)), and hence their locks never contend;
+  the `Modification`s each of them issues go into a channel of its
+  sub-`Block`, opened in the father and shipped after them, since a
+  `GroupModification` is not thread-safe
+  ([§19.7](19-nondifferentiable.md#sec-19-7));
 - `C05SumFunction` ([§13.5](13-function-family.md#sec-13-5)), a `Function`
   instead of a `:Solver`, can evaluate its members in parallel
   (`set_members_at_once()`), possibly on the threads of whoever drives it,

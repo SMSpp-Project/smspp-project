@@ -548,12 +548,15 @@ following concrete leaf classes.
   them is seen as happening to the sum, while the `Observer` that each member
   had keeps receiving its `Modification`s, passed on by the sum; the members
   can be evaluated in parallel (`set_members_at_once()`), possibly on the
-  threads of whoever drives the group (`set_member_runner()`). The parameters
-  are passed on to the members as they are, but for the cutoffs
-  `dblUpCutOff` and `dblLwCutOff`, which are not, and for `dblMaxTime` and the
-  absolute accuracies `dblAbsAcc`, `dblAAccLin` and `dblAAccMlt`, which the
-  group keeps and shares out among them, and which `get_dbl_par()` returns as
-  they were given to the group (since SMS++ 0.9.0). The share of a member is
+  threads of whoever drives the group (`set_member_runner()`), in which case
+  each of them is given an `intMaxThread` of 1 and gets back the one given
+  to the group when they are evaluated one at a time again (since SMS++
+  0.11.0). The parameters are passed on to the members as they are, but for
+  the cutoffs `dblUpCutOff` and `dblLwCutOff`, which are not, and for
+  `dblMaxTime` and the absolute accuracies `dblAbsAcc`, `dblAAccLin` and
+  `dblAAccMlt`, which the group keeps and shares out among them, and which
+  `get_dbl_par()` returns as they were given to the group (since SMS++
+  0.9.0). The share of a member is
   proportional to the absolute value of its last evaluation, raised to at
   least $1 / (10 |J|)$ before the shares are normalized, or the same for all
   with `set_equal_shares()` (since SMS++ 0.9.0) and until each member has a

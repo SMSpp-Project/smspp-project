@@ -6,7 +6,7 @@ method:     build
 root:       /opt/smspp-plan
 jobs:       4
 programs:   build-essential cmake cmake-curses-gui git curl 
-packages:   libboost-dev libeigen3-dev libnetcdf-c++4-dev netcdf-bin libsvm-dev liblinear-dev 
+packages:   libboost-dev libboost-filesystem-dev libeigen3-dev libnetcdf-c++4-dev netcdf-bin libsvm-dev liblinear-dev 
 cplex:      by INSTALL.sh
 torch:      by INSTALL.sh
 installer:  gurobi by MILPSolver/tools/install_milp_backends.sh --backend=gurobi --prefix=/opt/smspp-plan/gurobi
