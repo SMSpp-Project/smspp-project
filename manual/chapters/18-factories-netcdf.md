@@ -160,8 +160,8 @@ There are four remedies:
    without doing anything; the first two remedies are for a program
    built otherwise.
 4. *Letting the factory load the module.* With shared libraries, a
-   `:Block` or a `:Solver` of a module that the program does not link is
-   constructed all the same if a table of the plugins names it
+   class of a module that the program does not link is constructed all
+   the same if a table of the plugins names it
    ([§18.8](18-factories-netcdf.md#sec-18-8)). The error then means that the
    module has not been built or installed, or that its table is not on the
    search path.
@@ -499,28 +499,45 @@ with the options of remedy 2 of [§18.2](18-factories-netcdf.md#sec-18-2)
 
 ## 18.8 Plugins {#sec-18-8}
 
-A `:Block` or a `:Solver` may also be in a shared library that the program
-does not link at all, a *plugin* (since SMS++ 0.9.0). When `new_Block()` or
-`new_Solver()` is given the name of a class that their factory does not hold, they look for the plugin
-that registers it and load it, which registers its classes as if it were
-linked, and then look again. The entry points are
+A class registered in a factory may also be in a shared library that the
+program does not link at all, a *plugin* (since SMS++ 0.9.0). When
+`new_Block()`, `new_Solver()`, `new_Configuration()`, `new_Solution()`,
+`new_Change()` or `new_State()` is given the name of a class that its
+factory does not hold, it looks for the plugin that registers it and loads
+it, which registers its classes as if it were linked, and then looks again
+(the last four since SMS++ 0.11.0). The entry points are
 
 ```cpp
 bool SMSpp_load_plugin( const std::string & classname );
 std::shared_mutex & SMSpp_factory_mutex( void );
 
+template< class F >
+F SMSpp_find_in_factory( const std::map< std::string , F > & factory ,
+                         const std::string & classname );
+template< class F >
+F SMSpp_find_or_load( const std::map< std::string , F > & factory ,
+                      const std::string & classname );
+template< class F >
+std::vector< std::string > SMSpp_factory_names(
+                            const std::map< std::string , F > & factory );
+
 static bool Solver::has_Solver( const std::string & classname );
-static std::vector< std::string > Block::get_factory_names( void );
-static std::vector< std::string > Solver::get_factory_names( void );
+static std::vector< std::string > X::get_factory_names( void );
 ```
+
+where `X` is any of `Block`, `Solver`, `Configuration`, `Solution`,
+`Change` and `State` (the last four since SMS++ 0.11.0), and the three
+templates are what their factories call on their own map (since SMS++
+0.11.0).
 
 *Tables.* The plugin that registers a class is found in the *tables*, the
 files with extension `.smspp`, each line of which is the name of a class and
 the file of its plugin, relative to the directory of the table. The build
 writes them after the link, by the tool `smspp_plugin_names` of the core,
 which loads the shared libraries that the plugin links (whose classes are
-not its own) and then the plugin, and lists each `:Block` and `:Solver` that
-the plugin has added to the factories. This tool runs with OpenBLAS on one
+not its own) and then the plugin, and lists each class that the plugin has
+added to the six factories (only each `:Block` and `:Solver` before SMS++
+0.11.0). This tool runs with OpenBLAS on one
 thread, since a plugin linked to OpenBLAS would otherwise start one thread
 per core, whose buffers may not fit under a limit on the address space
 (`ulimit -v`) of a machine with many cores.
@@ -680,8 +697,8 @@ class).
 15     record T[c] as loaded;  return true
 ```
 
-<span id="alg-18-2"></span>**Algorithm 18.2** (constructing a `:Block` or a
-`:Solver` by name).
+<span id="alg-18-2"></span>**Algorithm 18.2** (constructing an object of
+a factory by name).
 
 ```text
  1  function NEW(c)
@@ -695,21 +712,25 @@ class).
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:175-322`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L175-322)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
-and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
+([`SMSFactory.cpp:175-322`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L175-322)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by
+`SMSpp_find_or_load()` (lines 3-7), which the six `new_X()` call;
+`Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there and the class is usable (`SMSpp_is_usable()`, since
 SMS++ 0.9.0), and `false` if LOAD-PLUGIN throws. The registration of
 the classes happens at line 13, where loading the library runs its static
 initialization ([§18.1](18-factories-netcdf.md#sec-18-1)). A plugin is never
 unloaded, since its classes may be in use (in the factories and in the
-static objects) until the end of the program. Only the factories of `Block`
-and `Solver` load plugins: the classes of `Configuration`, `Solution`,
-`Change` and `State` are registered when the library that holds them is
-loaded, by linking it or as the plugin of one of its `:Block`s or `:Solver`s.
+static objects) until the end of the program. All the six factories load
+plugins (those of `Configuration`, `Solution`, `Change` and `State` since
+SMS++ 0.11.0; before, their classes were registered only when the library
+that holds them was loaded, by linking it or as the plugin of one of its
+`:Block`s or `:Solver`s), so that, e.g., a program that reads a
+`UCBlockSolution` or a `BundleSolverState` from a file before any `:Block`
+or `:Solver` of its module finds it (`PluginFactories_test`).
 
 The registrations of the classes linked into the program are made before
-`main()`, with no lock. Every other write into the factories of `Block` and
-`Solver` is made at line 10, under the exclusive lock, while their readers
+`main()`, with no lock. Every other write into the six factories is made at
+line 13, under the exclusive lock, while their readers
 (lines 3 and 6 of [Algorithm 18.2](18-factories-netcdf.md#alg-18-2), and `get_factory_names()`) hold the lock
 shared. The construction of the object (line 8) is made out of the lock,
 which therefore protects only the maps. The following statement collects
@@ -722,15 +743,15 @@ tables name $c$ have only one table that names it, and let $f$ be the file
 that this table gives for it, as the tables are when they are first read in
 the run. Then, however the steps of the threads that call `NEW` and
 `has_Solver()` interleave, (i) no thread reads a map of the
-two factories while another one writes it, (ii) $f$ is loaded at most once,
+six factories while another one writes it, (ii) $f$ is loaded at most once,
 and (iii) `NEW`($c$) returns an object of class $c$ if $f$ can be loaded,
 and throws `std::runtime_error` if it cannot.*
 
 *Proof.* (i) After `main()` has started, a map is written only by the static
-initialization of a library, which runs at line 10 of [Algorithm
+initialization of a library, which runs at line 13 of [Algorithm
 18.1](18-factories-netcdf.md#alg-18-1) under the exclusive lock, while every
 read is made under the shared lock, and the two exclude each other. (ii) The
-test of line 9 and the record of line 12 are made in the same critical
+test of line 12 and the record of line 15 are made in the same critical
 section, and the record follows every successful load. (iii) By the choice of
 $f$ and since the tables are read once, $T[c] = f$ at every call. If $c$ is
 found at line 3 of [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) the claim
@@ -739,7 +760,7 @@ of LOAD-PLUGIN at line 5 either loads it, registering $c$ before the lock is
 released, or finds it loaded by another thread, which has registered $c$
 before releasing the lock that this call has acquired afterwards; in both
 cases line 6 finds $c$. If $f$ cannot be loaded, it is never recorded at line
-12, and every call of LOAD-PLUGIN($c$) throws at line 11. $\square$
+15, and every call of LOAD-PLUGIN($c$) throws at line 14. $\square$
 
 If no table names $c$, LOAD-PLUGIN returns `false` and `NEW` throws
 `std::invalid_argument`, as it would without plugins, after RESOLVE, i.e.,
@@ -749,23 +770,23 @@ the next run. Both hypotheses of the lemma are needed, since a class
 registered by two libraries is constructed by the one of them that has been
 loaded last, whose registration replaces the other; likewise, the tables of a
 directory are read in an unspecified order, and the first one that names $c$
-is kept. Furthermore, the same static initialization writes the factories of
-`Configuration`, `Solution`, `Change` and `State` and the methods factory,
-which are read under the shared lock as well, and those of the modules of
+is kept. Furthermore, the same static initialization writes the methods
+factory and the factories of the modules of
 [§18.1](18-factories-netcdf.md#sec-18-1) (e.g., of `ScenarioGenerator` and
-`Stepsize`), which are read with no lock; hence, a program that loads plugins
-from several threads has to construct the objects of the latter families by
-name only when no plugin is being loaded.
+`Stepsize`), which are read under the shared lock as well; hence, (i) also
+holds for them.
 
-Consequently, a program linked to the core alone can construct any `:Block`
-and any `:Solver` of the modules whose tables are on the search path, e.g.,
+Consequently, a program linked to the core alone can construct any object
+of the six factories (a `:Block`, a `:Solver`, a `:Configuration`, a
+`:Solution`, a `:Change` or a `:State`) of the modules whose tables are on
+the search path, e.g.,
 those built in the same build tree or installed with the core. A program
 that applies a configuration naming a `:Solver` can call `has_Solver()` first,
 and leave out (with a message) one whose module, or external library, is not
 there.
 
-*The class of a module that is not there.* Before throwing, `new_Block()`
-and `new_Solver()` call (since SMS++ 0.9.0)
+*The class of a module that is not there.* Before throwing, the six
+`new_X()` call (since SMS++ 0.9.0, the last four since SMS++ 0.11.0)
 
 ```cpp
 bool SMSpp_resolve_class( const std::string & classname );

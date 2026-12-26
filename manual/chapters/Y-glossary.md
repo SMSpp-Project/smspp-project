@@ -389,8 +389,10 @@ none of them being read where others may write (since SMS++ 0.9.0;
 [§18.8](18-factories-netcdf.md#sec-18-8)).
 
 **Plugin table.** A file with extension `.smspp`, written by the build
-next to a plugin, each of whose lines names a `:Block` or a `:Solver`
-and the plugin that registers it; the tables are looked for first in the
+next to a plugin, each of whose lines names a class of one of the six
+factories (a `:Block` or a `:Solver`, and since SMS++ 0.11.0 also a
+`:Configuration`, a `:Solution`, a `:Change` or a `:State`) and the plugin
+that registers it; the tables are looked for first in the
 directories of `SMSpp_PLUGIN_PATH`
 ([§18.8](18-factories-netcdf.md#sec-18-8)).
 

@@ -141,7 +141,8 @@ to disk and read back independently of its `Block`. The static methods
 `Solution::new_Solution( const netCDF::NcGroup & )` also construct the right
 `:Solution` out of the name of the class stored in the group, through the
 factory of `Solution`s, as the factories of `Block`s and `Solver`s do for
-their hierarchies (cf. [Chapter 18](18-factories-netcdf.md#ch-18)).
+their hierarchies, loading the plugin of a module that the program does not
+link (since SMS++ 0.11.0; cf. [§18.8](18-factories-netcdf.md#sec-18-8)).
 
 Copying: `clone( bool empty = false )` produces a copy of the
 `Solution`, or an empty one of the same type and configuration if

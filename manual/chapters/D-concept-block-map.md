@@ -47,7 +47,7 @@ develops, together with two results on their decompositions that follow from
 | `Change` | `BinaryKnapsackBlockChange` | [§16](16-change.md#ch-16), [R2](R2-knapsack-reopt.md#rec-R2) |
 | Parallel / asynchronous computation (`lock`, `compute_async`, `State`) | CFL / KskForm with a parallel `BundleSolver` | [§17](17-parallel.md#ch-17) |
 | Factories and netCDF [de]serialization | all three `Block`s | [§18](18-factories-netcdf.md#ch-18), [R3](R3-cfl-three-ways.md#rec-R3) |
-| Factories across shared libraries, and plugins (the latter since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§18.7](18-factories-netcdf.md#sec-18-7), [§18.8](18-factories-netcdf.md#sec-18-8), [§A.2](A-writing-block.md#sec-A-2) |
+| Factories across shared libraries, and plugins (the latter since SMS++ 0.9.0, for all six factories since SMS++ 0.11.0) | `BinPackingBlock` (pedagogical) | [§18.7](18-factories-netcdf.md#sec-18-7), [§18.8](18-factories-netcdf.md#sec-18-8), [§A.2](A-writing-block.md#sec-A-2) |
 | The map of the classes of the modules, with the externals needed at run time only, brought up to date when a module adds or removes a class, and the line on a class of a module that is not there (since SMS++ 0.9.0) | `ClassMap_test` of the core, the job `linux-plugins` of the workflow `Platforms`, the workflow `Class map` | [§18.8](18-factories-netcdf.md#sec-18-8), [§2.5](02-installation.md#sec-2-5) |
 | `LagrangianDualSolver` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
 | The `ComputeConfig` of all the `LagBFunction`s of a `LagrangianDualSolver` (`str_LagBF_CCfg`), and the log of their global pools (`intPoolLog`) (since SMS++ 0.9.0) | `MMCFBlock`, with the global pools following the deficits of the commodities | [§14.2](14-lag-benders-bfunction.md#sec-14-2) |
