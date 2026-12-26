@@ -466,6 +466,12 @@ is fixed when its multiplier is created. A change of its sides that changes
 the type makes each following `compute()` throw `std::logic_error`, until the
 row gets its type back
 ([`LagrangianDualSolver.h:365-377`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L365-377)).
+Any other change of the relaxed rows (of their sides or coefficients, or a
+row added or removed) is translated for the Lagrangian dual at the next
+`compute()`, by `PrimalProximalHeur` and `LagrangianDualRelaxationSolver`
+as well (since SMS++ 0.9.0; before, these two lost it whenever the proximal
+term had binary `Variable`s to work on, and solved the dual of the rows as
+they had been built).
 Finally, no sub-`Block` of $(B)$
 may make any assumption on the type of $(B)$, or refer to its data, and this
 allows the following arrangement.
