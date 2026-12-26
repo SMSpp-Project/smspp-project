@@ -305,6 +305,10 @@ classes that wrap an optional external library (e.g., the back-ends of
 library (see [§18.8](18-factories-netcdf.md#sec-18-8)), while a program
 that calls `SMSppSOload` after `SMSppSOlib` links only the core and the
 modules whose classes it names, the others being loaded by the factory.
+The loader calls `dlopen()`, which a C library older than glibc 2.34 (e.g.,
+that of RHEL 8) keeps in `libdl`: `extlib/makefile-libBoost` adds `-ldl`
+to the libraries of Boost wherever the compiler links it (since SMS++
+0.11.0), as CMake does with `CMAKE_DL_LIBS`.
 
 The dependencies between modules rest on three include files that the
 modules other than the core provide in their root directory. Of these, the

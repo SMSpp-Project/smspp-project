@@ -531,6 +531,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `extlib/makefile-libBoost` adds `-ldl` to `libBoostLIB` wherever the
+  compiler links it (Linux and macOS, not MinGW), as the CMake build of
+  the core links `CMAKE_DL_LIBS`: with a C library older than glibc 2.34
+  (e.g., RHEL 8), where `dlopen()` and `dlsym()` are in `libdl`, a program
+  built by the makefiles failed to link the loader of the plugins
+
 - the package `smspp-ucblock`, and `smspp-mmcf`, is written also when the
   modules of the recipe have neither `LagrangianDualSolver` nor
   `BundleSolver`, which its tool links only when the build has them

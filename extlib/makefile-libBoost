@@ -11,6 +11,11 @@
 #           $(libBoostINC) = the -I$(include directories) for Boost          #
 #           $(libBoostLIB) = external libraries + -L< libdirs > for Boost    #
 #                                                                            #
+#   Boost.DLL, by which the core loads the plugins, calls dlopen() and       #
+#   dlsym(), which are in libdl where the C library is older than glibc      #
+#   2.34 (e.g., RHEL 8): -ldl is passed wherever the compiler can link it,   #
+#   as on Linux and macOS, and not where there is no libdl (e.g., MinGW).    #
+#                                                                            #
 #                             Antonio Frangioni                              #
 #                        Dipartimento di Informatica                         #
 #                            Universita' di Pisa                             #
@@ -24,9 +29,14 @@ include $(dir $(lastword $(MAKEFILE_LIST)))makefile-sysinc
 # basic BOOST directory without quotes, if any
 libBOOSTBSCDIR = $(subst $\",,$(BOOST_ROOT))
 
+# -ldl, if the compiler links it, tried once
+libBoostDL = $(eval libBoostDL := $$(shell echo 'int main(){}' \
+	| $$(CC) -x c++ - -ldl -o /dev/null >/dev/null 2>&1 \
+	&& echo -ldl))$(libBoostDL)
+
 # macros to be exported - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 libBoostINC = $(call SMSppSYSINC,$(libBOOSTBSCDIR)/include)
-libBoostLIB = -L"$(libBOOSTBSCDIR)/lib"
+libBoostLIB = -L"$(libBOOSTBSCDIR)/lib" $(libBoostDL)
 
 ######################## End of makefile-libBoost ############################
