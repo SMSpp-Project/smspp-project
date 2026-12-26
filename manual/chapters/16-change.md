@@ -380,7 +380,7 @@ on the objects whose class derives from both.
 personalities, and it refuses (by an exception) a `BlockSolverConfig`
 describing a `Solver` that is not a `:ChangeSolver`. We list below the public
 methods of the two traits
-([`ChangeSolver.h:144-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-505)).
+([`ChangeSolver.h:144-512`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-512)).
 
 ```cpp
 // ChangeSolver
@@ -587,7 +587,11 @@ its `Block` without registering them. It forwards to each of them the
 `Modification`s it receives that are of its concern, as the `Block` would do,
 and accordingly its `concerned_by()` is the union of theirs, but for
 `eVariableOp` ([§8.7](08-modification-janus.md#sec-8-7)), which it declares only
-if each of them that reads `eModVarSet` declares it. For the bound of
+if each of them that reads `eModVarSet` declares it. It passes on to them,
+also to those of the copies of the `Block` of a parallel exploration, the
+sets of `set_excluded_blocks()` and `set_excluded_objectives()`
+([§6.8](06-solver.md#sec-6-8)), as it reads nothing of the `Block` itself
+and branches as they say (since SMS++ 0.9.0). For the bound of
 the node one takes the tightest of those of the relaxations,
 $$
 D(\nu) = \min \{ D(p(\nu)) , \min \{ D_R(\nu) : R \in \mathcal{R} \} \} ,
@@ -1020,15 +1024,20 @@ false) gets the `Modification`s, and its `shifted_bound()` turns the
 certificate of each node into a bound valid under the new data, by weak
 duality and by the coordinate-wise minimization of a linear function over the
 box of the node, or returns NaN when it knows none
-([`ChangeSolver.h:444-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L444-505)).
+([`ChangeSolver.h:451-512`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L451-512)).
 The node takes the tightest of these bounds, and it is fenced at once if the
 bound cannot improve the incumbent, or as infeasible if the bound proves it
 empty; otherwise, it is evaluated when the bounding protocol prescribes
 (`intBoundingProtocol`), i.e., at once with the eager protocol and when it is
 extracted with the lazy one. A node that no `RelaxationSolver` can bound is
 evaluated as with 1, and hence the frontier is never evaluated more than with
-1. When the old bounds stay valid, the shifted bound is the one with which
-the nodes enter the open set. Among the `RelaxationSolver`s of the library,
+1. A certificate refers to the data under which it has been given or last
+shifted, and so the driver drops it at a change that does not shift it (all
+of them with 1, and those of an infeasible node that stays fenced), and when
+its node is evaluated again without asking for a new one: a later change
+never shifts a certificate of older data (since SMS++ 0.9.0). When the old
+bounds stay valid, the shifted bound is the one with which the nodes enter
+the open set. Among the `RelaxationSolver`s of the library,
 only `GreedyRelaxationBinaryKnapsackSolver` of `BinaryKnapsackBlock` can bound
 a node in this way at present, and we now make precise the requirement that a
 retained tree has to satisfy.
