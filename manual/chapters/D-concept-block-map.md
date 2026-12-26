@@ -767,9 +767,13 @@ with tables that disagrees with those kept, which an inexact lower bound can
 give, is not kept instead of being an error. With 3 to 5 it
 is the saturated cost partitioning over the projections of the task on
 its interesting patterns (3), over the Cartesian abstractions of its
-landmark subtasks refined by CEGAR (4), or over both (5); in these, the
-abstract states with no path to the goal also prune the dead ends
-(`intPSSDeadEnds`). The successors of a state may be those of a
+landmark subtasks refined by CEGAR (4), or over both (5); the abstraction
+of a landmark $l$ out of the goal maps a state with a fact that cannot come
+before $l$ to one more abstract goal state, with a self-loop of every
+operator, since otherwise it is not an abstraction of the task and its
+saturated costs may be below 0. In these, the abstract states with no path
+to the goal also prune the dead ends (`intPSSDeadEnds`).
+The successors of a state may be those of a
 strong stubborn set (`intPSSStubborn`, 1 by default). A satisficing search
 may first give a plan of cost $U$ (`intPSSUBSearch`), below which A* then
 searches, proving the plan optimal without expanding the states of
