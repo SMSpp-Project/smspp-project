@@ -698,7 +698,10 @@ checks the file at once, throwing `std::invalid_argument` and keeping the
 previous one if it is wrong. With `intPoolLog` (since SMS++ 0.9.0) each
 `compute()` ends with one line of the log giving the entries of the global
 pools that followed a change of the sides and those deleted since the
-previous line. Finally,
+previous line, i.e., all those that a change of the inner `Block` made
+invalid (a change of the sides, of the data or of the weights, a `Variable`
+or a `Constraint` removed).
+Finally,
 `int_InnerS_WVarSCfg` and `int_InnerS_WDualSCfg` pick, in the same list, the
 `Configuration` with which the multipliers and the convex multipliers are
 read from the inner `:Solver` (e.g., to read only a part of them)
