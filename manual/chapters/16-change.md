@@ -1796,7 +1796,14 @@ the duals and the `State` of the node are those of the relaxation. A
 `Block`, waits in the queue and is applied by that last solve to the costs of
 the `Block`, not to those of the pump; the solves of the pump check only the
 primal residual of `dblKKTTol`, and the pump does not start if a
-`Modification` has come since the solve of the node. The pump runs at the
+`Modification` has come since the solve of the node. The pump and the solve
+of the relaxation after it are within the `dblMaxTime` $T$ of `compute()`,
+all their solves counting from its start: with $s$ the seconds `compute()`
+has taken when the pump starts and $r = \max \{ s , T / 10 \}$, the solves
+of the pump are given what is left of $T - r$, the $r$ seconds being kept
+for the solve of the relaxation, which starts from its `State`, and the pump
+does not start if no more than $r$ seconds are left (since SMS++ 0.9.0;
+before, each solve of the pump had the whole of $T$). The pump runs at the
 root, or with `intPumpFreq` $k > 0$ at the nodes whose depth is a multiple
 of $k$; the depth is carried by the `MILPRelaxationChange`s of `branch()` and
 by the undo `Change`s that `apply()` gives of them. Another engine, and an
