@@ -1018,7 +1018,13 @@ the changes since the last solve leave the tree valid. Each `Modification`
 received in the meantime is examined separately (those in a
 `GroupModification` included). One that `keeps_tree()` rejects, or a physical
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
-of the `Objective`, makes the next `compute()` solve from scratch. The test
+of the `Objective`, makes the next `compute()` solve from scratch. Only the
+`Modification`s received between two `compute()` calls count (since SMS++
+0.9.0): those that come while `compute()` runs are issued by the inner
+`:Solver`s themselves, say by the fixings with which
+`LagrangianDualRelaxationSolver` branches in the sub-`Block`s and which are
+undone before `compute()` returns, and they are passed to the other inner
+`:Solver`s but not kept, also for the tree of the schemes. The test
 `keeps_tree()`
 ([`BranchAndXSolver.cpp:5119-5144`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L5119-5144))
 rejects three kinds of change. The first is a change of the data of the

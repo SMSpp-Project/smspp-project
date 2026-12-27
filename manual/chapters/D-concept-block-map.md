@@ -2076,7 +2076,11 @@ of [Cattrysse and Van Wassenhove 1992](Z-bibliography.md#ref-cattrysse1992)
 ([`GeneralizedAssignmentBlock.h`](https://gitlab.com/smspp/generalizedassignmentblock/-/blob/develop/include/GeneralizedAssignmentBlock.h))
 by one minimization `BinaryKnapsackBlock` per agent $i$, whose items are the
 jobs with weights $A_{ij}$ and profits $C_{ij}$; hence, the father holds
-only the $N$ assignment rows. The second represents the Multiple Knapsack
+only the $N$ assignment rows. Its `chg_costs()` and `chg_capacity()`
+(since SMS++ 0.9.0) change $C_{ij}$ and $B_i$ in the father and in the
+sub-`Block` of $i$; a change of the profits of the sub-`Block` alone (as
+the Lagrangian costs that a `LagrangianDualSolver` writes there) is not one
+of $C$, which `get_Costs()` keeps. The second represents the Multiple Knapsack
 Assignment Problem of [Kataoka and Yamada
 2014](Z-bibliography.md#ref-kataoka2014), in which each of $M$ knapsacks is
 given at most one of $R$ classes of items and holds items of that class only
@@ -2144,7 +2148,8 @@ an assignment walks `intPathRelink` times toward the best one. The best
 point of each walk then starts `intChainRounds` more rounds of the ejection
 chains, as in the path relinking of [Yagiura et al.
 2006](Z-bibliography.md#ref-yagiura2006), and with `intKeepElite` = 1 the pool
-survives from a `compute()` to the next.
+survives from a `compute()` to the next, priced again with the current costs
+(since SMS++ 0.9.0).
 
 The batteries of both modules compare the two approaches
 ([`BSPar.txt`](https://gitlab.com/smspp/tests/-/blob/develop/GeneralizedAssignmentBlock/BSPar.txt):
