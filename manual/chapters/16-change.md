@@ -1837,14 +1837,35 @@ is not a true solution, `compute()` runs the feasibility pump of [Fischetti
 et al. 2005](Z-bibliography.md#ref-fischetti2005), with the objective of
 [Achterberg and Berthold 2007](Z-bibliography.md#ref-achterberg2007fp), on
 the relaxation of the node. Each iteration solves it with the costs of
-$(1 - \alpha) \Delta(x) + \alpha ( \sqrt{|L| + |U|} / \| c \| ) c^\top x$,
-where $\Delta(x) = \sum_{j \in L} ( x_j - l_j ) + \sum_{j \in U} ( u_j -
-x_j )$ is the distance from $\tilde{x}$ of the integer variables that are at
-their lower bound $l_j$ (the set $L$) or at their upper one $u_j$ (the set
-$U$) in $\tilde{x}$, $c$ are the costs of the `Objective` as minimized, and
-$\alpha$ starts at `dblPumpAlpha` and is multiplied by `dblPumpAlphaDecay` at
-each iteration; an integer variable rounded strictly within its bounds is out
-of $\Delta$, and is rounded anew at each iteration. The solution is rounded
+$(1 - \alpha) \Delta(x) + \alpha ( \sqrt{|L| + |U| + |G|} / \| c \| )
+c^\top x$, where $\Delta(x) = \sum_{j \in L} ( x_j - l_j ) + \sum_{j \in U}
+( u_j - x_j ) + \sum_{j \in G} d_j$ is the distance from $\tilde{x}$ of the
+integer variables that are at their lower bound $l_j$ (the set $L$), at
+their upper one $u_j$ (the set $U$) or strictly within them (the set $G$) in
+$\tilde{x}$, $c$ are the costs of the `Objective` as minimized, and $\alpha$
+starts at `dblPumpAlpha` and is multiplied by `dblPumpAlphaDecay` at each
+iteration. For $j \in G$ the column $d_j \geq 0$ and the rows $x_j - d_j
+\leq \tilde{x}_j$ and $- x_j - d_j \leq - \tilde{x}_j$ make $d_j \geq | x_j
+- \tilde{x}_j |$; they are columns and rows of the engine that
+`MILPRelaxationSolver` asks for itself when the problem is loaded
+(`own_slots()`, [§6](06-solver.md#ch-6)), one column and two rows for each
+integer variable whose bounds in the `Block` are more than 1 apart, plus
+one row for the cutoff, if `intRoundRelaxation` is 2, `intRelaxIntVars` 1,
+`intCutSepPar` not set, and the engine can write them
+(`can_write_own_slots()`). Otherwise, as when `intRoundRelaxation` is set
+to 2 after the load (which the log says once) or a dynamic integer variable
+finds no free column, an integer variable rounded strictly within its
+bounds is out of $\Delta$, and is rounded anew at each iteration. When the
+node has a cutoff $\bar{z}$ (`dblUpCutOff`, or `dblLwCutOff` for a
+maximization) the row $c^\top x \leq \bar{z} - \gamma - \delta$, with
+$\gamma$ the constant of the `Objective` and $\delta$ the accuracy of
+`MILPSolver::objective_slack()`, i.e., $\max \{ 10^{-6} \max \{ 1 ,
+|\bar{z}| \} , \varepsilon_r |\bar{z}| , \varepsilon_a \}$ with
+`dblRelAcc` and `dblAbsAcc`, keeps the pump among the solutions better
+than the incumbent, and a solve that it makes empty ends the pump. All of
+them are written at each iteration only where they change, and made inert
+again (a column fixed at 0 and a row with infinite right-hand side) at the
+end of the pump. The solution is rounded
 and checked as above, against the bound of the node before the pump; a
 rounding that repeats the previous one moves its `intPumpPerturb` components
 farthest from the solution by one towards it, one that repeats an older one
@@ -1853,7 +1874,8 @@ perturbation of fixed seed, and the pump ends at the first true solution or
 after `intPumpIter` iterations. The costs are written in the engine only,
 with no `Modification` (`MILPSolver::write_obj_coefs()`, which
 `GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`
-have), and the solves of the pump have no cutoff; afterwards the costs and
+have), and the solves of the pump have no cutoff but the row above;
+afterwards the own rows are emptied, and the costs and
 the `State` of the engine are given back (`MILPSolver::give_back_obj_coefs()`)
 and the relaxation is solved again, warm, so that the bound, the solution,
 the duals and the `State` of the node are those of the relaxation. A

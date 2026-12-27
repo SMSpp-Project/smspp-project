@@ -1197,10 +1197,23 @@ costs that are not those of the `Block`; the first `compute()` after
 `give_back_obj_coefs()` applies them to the costs of the `Block`. Meanwhile
 `compute()` does no separation either, and its check of `dblKKTTol` is that
 of the primal residual only, the duals being those of other costs.
+A class derived from `MILPSolver` may also ask for columns and rows of its
+own when the problem is loaded, by the protected virtual `own_slots()`
+(since SMS++ 0.9.0): they form a block right after the reserved ones of the
+engine, are inert as those ($[0,0]$ columns with no cost, rows $a^\top x
+\leq +\infty$ with no entry) and counted apart (`get_num_own_cols()`,
+`first_own_col()`, `is_own_col()`, and those of the rows), and their
+entries, right-hand sides and column bounds are written in the engine only
+by `write_own_coefs()`, `write_own_rhs()` and `write_own_col_bounds()`, in
+an engine for which `can_write_own_slots()` is `true`: `CPXMILPSolver`,
+`GRBMILPSolver`, `SCIPMILPSolver`, and `HiGHSMILPSolver` as long as its
+interior point cannot run (no `intIPMFallback`, no interior point on an
+LP). Like `write_obj_coefs()`, they do not touch the `Block`.
 Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
 nodes of `BranchAndXSolver`, which all the engines have from their common
 base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)), whose
-feasibility pump changes the costs so.
+feasibility pump changes the costs so, and puts in its own columns and rows
+the distance of the general integer variables and its cutoff.
 
 With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
 simplex of a continuous problem is stopped after $k$ iterations, and the
