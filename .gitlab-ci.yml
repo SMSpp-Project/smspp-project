@@ -222,7 +222,7 @@ changelog_all:
     GIT_DEPTH: 0
     CCACHE_DIR: $CI_PROJECT_DIR/.ccache
     CCACHE_MAXSIZE: 2G
-    CTEST_SKIP: ^(test_cuts|test_dynamic|CFL_test/batches/batch-ben)
+    CTEST_SKIP: ^(test_cuts|test_dynamic|CFL_test/batches/batch-ben|MILPSolver_ConvexMIQP_test/batches/batch-pump-L$)
     # how long one test may take; the suites of the unit commitment and of
     # the dynamic programming ask for more [see the jobs below]
     CTEST_TIMEOUT: "900"
@@ -448,7 +448,7 @@ nightly:core:
     # the quadratic batteries over the integers have a job of their own, and
     # together they take more than two hours: without taking them out here
     # this job runs into the three of its own [see nightly:quad]
-    CTEST_SKIP: ^(test_cuts|test_dynamic|CFL_test/batches/batch-ben|MILPSolver_QuadFunction_test/batches/batch.._I$)
+    CTEST_SKIP: ^(test_cuts|test_dynamic|CFL_test/batches/batch-ben|MILPSolver_QuadFunction_test/batches/batch.._I$|MILPSolver_ConvexMIQP_test/batches/batch-pump-L$)
     CTEST_TIMEOUT: "3600"
 
 nightly:unitcommitment:

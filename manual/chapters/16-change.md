@@ -392,6 +392,7 @@ virtual std::vector< Change * > branch() = 0;
 [[nodiscard]] virtual Solver::OFValue get_true_lb( void );
 [[nodiscard]] virtual Solver::OFValue get_true_ub( void );
 [[nodiscard]] virtual bool has_true_var_solution( void );
+[[nodiscard]] virtual int get_true_solution_source( void );  // since 0.9.0
 [[nodiscard]] virtual bool new_true_var_solution( void );
 virtual void get_true_var_solution( Configuration * solc = nullptr ) = 0;
 virtual Solution * get_true_solution( Configuration * solc = nullptr ) = 0;
@@ -419,15 +420,23 @@ node, and go into the `GlobalInformation` when they are global
 
 A `RelaxationSolver` gives the value of the relaxation, a valid bound on the
 optimal value of the node, through the plain `get_lb()` / `get_ub()` of its
-`Solver` personality. Its true bounds `get_true_lb()` / `get_true_ub()` are
-the values of solutions of the original problem that it has found ($-\infty$
-and $+\infty$ by default). Whether one is available is stated by
+`Solver` personality. Its true bounds `get_true_lb()` / `get_true_ub()` are the
+values of solutions of the original problem that it has found ($-\infty$ and
+$+\infty$ by default). Whether one is available is stated by
 `has_true_var_solution()` (true by default, which suits a relaxation that
 always produces a feasible rounding), and `new_true_var_solution()` (false by
-default) produces another one. Finally, `get_true_var_solution()` writes it in
-the `Variable`s of the `Block`, under the same locking rules as
-`Solver::get_var_solution()`, while `get_true_solution()` returns it as a
-caller-owned `Solution`, possibly without passing through the `Block`.
+default) produces another one. Where it comes from is told by
+`get_true_solution_source()` (since SMS++ 0.9.0), a value of the enum
+`true_solution_source`: `eNoTrueSolution` if there is none, otherwise
+`eRelaxationSolution` if it is the solution of the relaxation itself,
+`eRoundedSolution` if it is a rounding of it and `eHeuristicSolution` if a
+heuristic run along with the relaxation has found it; by default it is
+`eRelaxationSolution` whenever `has_true_var_solution()` holds, which suits a
+relaxation with no rounding and no heuristic. Finally,
+`get_true_var_solution()` writes it in the `Variable`s of the `Block`, under
+the same locking rules as `Solver::get_var_solution()`, while
+`get_true_solution()` returns it as a caller-owned `Solution`, possibly without
+passing through the `Block`.
 
 After `compute()`, the `branch()` of a `RelaxationSolver` returns the
 caller-owned `Change`s each of which, applied in the current state, generates
@@ -946,39 +955,44 @@ boundPruned,infeasible,moves,moveChanges,moveTime
 
 In order, we find the number of the extraction during which the node was
 evaluated (0 for an eager root), the progressive names of the node and of its
-father ($-1$ for the root), its depth, the incumbent and the bound of the
-node. They are followed by the time since the start of the solve, that of the
-evaluation of this node, whether it was fenced or set aside, and whether it
-was found infeasible. The last three columns (since SMS++ 0.9.0) give the
-moves of the `:ChangeSolver`s ([Algorithm 16.3](16-change.md#alg-16-3)) made
-since the previous line, the arcs of their paths (i.e., the `Change`s applied
-to each `:ChangeSolver`) and their time, which tell the time of the moves from
-that of the evaluations; the clock is read only when the log is set. The nodes
-fenced by the lazy protocol without evaluation have no line, nor do the
-leaves of a retained frontier re-evaluated by [Algorithm
-16.4](16-change.md#alg-16-4). Whatever the exploration, the log of
-each `compute()` ends with the line `[BranchAndXSolver] nodes_evaluated=`
-followed by the value of `get_evaluated_nodes()`, i.e., the number of the
-evaluations started by the last `compute()`, and, with `intReoptimize` > 0
-(since SMS++ 0.9.0), by the counts of `get_frontier_counts()`, i.e., the
-nodes of the frontier looked at, those evaluated, those bounded again and
-fenced by the shifted bound, and those fenced unevaluated by the lazy
-protocol. With `intLogVerb` $\geq 1$ (since SMS++ 0.9.0) a few lines follow
-it with the work of the exploration: one for the serial exploration, or else
-one for the serial ramp-up of the parallel depth-first one, one for each
-worker and one with their totals. Each of them gives the nodes evaluated, the
-iterations of their `:RelaxationSolver`s, the time of the evaluations (that
-of the first one also apart), the nodes evaluated after one that is neither
-their father nor a brother, and the moves with their `Change`s and their
-time. The line of a worker also gives the time taken to create its copy of
-the `Block` and its `Solver`s; hence, what a node costs to a worker can be
-compared with what it costs to the serial exploration.
-The log stream is also given (since SMS++ 0.9.0) to the `Solver`s that the
+father ($-1$ for the root), its depth, the incumbent and the bound of the node.
+They are followed by the time since the start of the solve, that of the
+evaluation of this node, whether it was fenced or set aside, and whether it was
+found infeasible. The last three columns (since SMS++ 0.9.0) give the moves of
+the `:ChangeSolver`s ([Algorithm 16.3](16-change.md#alg-16-3)) made since the
+previous line, the arcs of their paths (i.e., the `Change`s applied to each
+`:ChangeSolver`) and their time, which tell the time of the moves from that of
+the evaluations; the clock is read only when the log is set. The nodes fenced
+by the lazy protocol without evaluation have no line, nor do the leaves of a
+retained frontier re-evaluated by [Algorithm 16.4](16-change.md#alg-16-4).
+Whatever the exploration, the log of each `compute()` ends with the line
+`[BranchAndXSolver] nodes_evaluated=` followed by the value of
+`get_evaluated_nodes()`, i.e., the number of the evaluations started by the
+last `compute()`, and, with `intReoptimize` > 0 (since SMS++ 0.9.0), by the
+counts of `get_frontier_counts()`, i.e., the nodes of the frontier looked at,
+those evaluated, those bounded again and fenced by the shifted bound, and those
+fenced unevaluated by the lazy protocol. The true solutions that the
+`:RelaxationSolver`s have given in the last `compute()` are counted by
+`get_incumbent_sources()` (since SMS++ 0.9.0) by their source
+(`get_true_solution_source()`, [§16.7](16-change.md#sec-16-7)), both those
+found and those of them that have bettered the incumbent (that of the worker,
+in the schemes); in a parallel exploration the counts depend on the order in
+which the workers meet the solutions. With `intLogVerb` $\geq 1$ (since SMS++
+0.9.0) a few lines follow it with the work of the exploration: one for the
+serial exploration, or else one for the serial ramp-up of the parallel
+depth-first one, one for each worker and one with their totals. Each of them
+gives the nodes evaluated, the iterations of their `:RelaxationSolver`s, the
+time of the evaluations (that of the first one also apart), the nodes evaluated
+after one that is neither their father nor a brother, and the moves with their
+`Change`s and their time. The line of a worker also gives the time taken to
+create its copy of the `Block` and its `Solver`s; hence, what a node costs to a
+worker can be compared with what it costs to the serial exploration. The log
+stream is also given (since SMS++ 0.9.0) to the `Solver`s that the
 `BranchAndXSolver` creates on its `Block` out of the `BlockSolverConfig`, so
 that what a relaxation writes, e.g., the `PPHSTAT` lines of the
 `LagrangianDualRelaxationSolver` with the time of each part of a node, comes
-out with the line of the node; the `Solver`s of the copies of the `Block` of
-a parallel exploration are not given it.
+out with the line of the node; the `Solver`s of the copies of the `Block` of a
+parallel exploration are not given it.
 
 ## 16.10 Strategies, reoptimization and parallelism {#sec-16-10}
 
@@ -1929,7 +1943,18 @@ before, each solve of the pump had the whole of $T$). The pump runs at the
 root, or with `intPumpFreq` $k > 0$ at the nodes whose depth is a multiple
 of $k$; the depth is carried by the `MILPRelaxationChange`s of `branch()` and
 by the undo `Change`s that `apply()` gives of them. Another engine, and an
-`Objective` that is not linear, take 2 as 1, which the log says once.
+`Objective` that is not linear, take 2 as 1, which the log says once. The
+`get_true_solution_source()` of `MILPRelaxationSolver` (since SMS++ 0.9.0)
+tells an integral solution of the relaxation (`eRelaxationSolution`) from
+its rounding (`eRoundedSolution`) and from a point of the pump
+(`eHeuristicSolution`), which the counts of `get_incumbent_sources()` of
+`BranchAndXSolver` ([§16.9](16-change.md#sec-16-9)) are made of; the battery
+`batch-pump` of the suite `MILPSolver/ConvexMIQP` of `tests` checks, with
+the four engines as the relaxation of `BranchAndXSolver`, that the pump
+leaves the optimum as it is, that no true solution comes from the rounding
+or the pump with `intRoundRelaxation` 0 nor from the pump with 1, and that
+the pump of each engine finds some on equality knapsacks whose rounding
+fails.
 
 ### `SATSolver`
 
