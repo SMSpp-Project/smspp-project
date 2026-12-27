@@ -336,7 +336,12 @@ the optimum is not worse than, `BundleSolver` the one below the function it
 minimizes). The caller is responsible for its validity, as for the bounds of a `Block` (`get_valid_lower_bound()`); a
 `:Solver` that uses it in a way that a wrong estimate would leave with no
 answer (a cutoff that leaves no solution) solves again without it, as
-`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)). The concept is somewhat
+`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)) and so do the dynamic
+programs of the thermal units of UCBlock
+([§D.2](D-concept-block-map.md#sec-D-2)); `get_num_estimate_limits()` and
+`get_num_estimate_retries()` of `Solver` (since SMS++ 0.9.0, 0 in the base
+class) count the `compute()` that the estimate has limited and those that
+have solved again without it. The concept is somewhat
 slanted towards a `:ThinComputeInterface` whose `compute()` is expected to
 produce a single real-valued outcome, such as a real-valued function or a
 single-objective optimization problem; although a `:ThinComputeInterface`

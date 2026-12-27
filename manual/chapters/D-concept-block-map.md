@@ -57,7 +57,7 @@ develops, together with two results on their decompositions that follow from
 | The nondifferentiable `:Solver`s (bundle, subgradient, Frank-Wolfe) | CFL / KskForm, `GeneralizedAssignmentBlock` (since SMS++ 0.9.0) | [§19](19-nondifferentiable.md#ch-19), [R4](R4-cfl-lagrangian.md#rec-R4), [§D.2](D-concept-block-map.md#sec-D-2) |
 | The aggregate that replaces the rows of a full bundle (`MasterProblemBlock::get_aggregate_combination()`, since SMS++ 0.9.0) | `aggregation_test` of `BundleSolver` | [§19.2](19-nondifferentiable.md#sec-19-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
 | The vertical rows kept in the bundle (`intVrtMng` of `BundleSolver`, since SMS++ 0.9.0), and what happens to them (`get_vertical_stats()`, `MasterProblemBlock::get_vertical_count()`, also per component) | `aggregation_test` of `BundleSolver`, `tests/SMS++/MasterProblemBlock` | [§19.2](19-nondifferentiable.md#sec-19-2), [§19.3](19-nondifferentiable.md#sec-19-3) |
-| The estimate [ lo , up ] of the optimal value for the next `compute()`, `set_value_estimate()` (since SMS++ 0.9.0), which `BundleSolver` gives each hard component out of its model at the point | the knapsack of `test_value_estimate` of `MILPSolver`, `value_estimate_test` of `BundleSolver` | [§6.4](06-solver.md#sec-6-4), [§6.10](06-solver.md#sec-6-10), [§14](14-lag-benders-bfunction.md#ch-14), [§19](19-nondifferentiable.md#ch-19) |
+| The estimate [ lo , up ] of the optimal value for the next `compute()`, `set_value_estimate()` (since SMS++ 0.9.0), which `BundleSolver` gives each hard component out of its model at the point, and the dynamic programs of the thermal units use (`intUseEstimate`) | the knapsack of `test_value_estimate` of `MILPSolver`, `value_estimate_test` of `BundleSolver`, `-k 32768` of `TUDPS_test` and `LDCfg-DPe-est.txt` of `tests/UCBlock` | [§6.4](06-solver.md#sec-6-4), [§6.10](06-solver.md#sec-6-10), [§14](14-lag-benders-bfunction.md#ch-14), [§19](19-nondifferentiable.md#ch-19) |
 | The components computed at the stability centre at the start of `compute()` (bit 2 of `intFrcLstSS`) and a cutoff reached by the centre within a margin (`dblCutOffGap`) of `BundleSolver` (since SMS++ 0.9.0) | the Newton method of `MMCFMaxMinSolver` on the Lagrangian decomposition of `MMCFBlock`, `center_reeval_test` and `cutoff_gap_test` of `BundleSolver` | [§19.3](19-nondifferentiable.md#sec-19-3) |
 | The accuracy of the master problem given to its `:Solver` as a fraction of that of the `BundleSolver` (`dblMPAcc`, since SMS++ 0.9.0), tightened only when the master and not the oracle prevents the step from being decided | `master_accuracy_test` of `BundleSolver` | [§19.3](19-nondifferentiable.md#sec-19-3) |
 | Benders cuts generated on the request of the master `:MILPSolver` | CFL / BenForm | [R5](R5-cfl-benders.md#rec-R5) |
@@ -1590,7 +1590,38 @@ states by `dblUpCutOff`, the `Solver` returning `kCutOff` when no schedule
 is as good; all three are off by default. When no schedule of the last run
 is an incumbent, `ThermalUnitExtDPSolver` builds one from the initial
 state by a forward pass guided by its cost-to-go, as soon as the latter is
-built. The `Solution` of the two nuclear `:Solver`s is the one of the
+built. The search by bounds of `ThermalUnitDPSolver` may start with an
+incumbent too (since SMS++ 0.9.0), the least of those that three parameters,
+all 0 by default, ask for: `intUseCutOff` 1 takes `dblUpCutOff`, the
+`Solver` returning `kCutOff` when no schedule is as good, as above;
+`intUseEstimate` 1 takes the upper end of the estimate of
+`set_value_estimate()` ([§6.4](06-solver.md#sec-6-4)), made weaker by the
+accuracy of the `Solver` as in `MILPSolver`; bit 0 of `intIncumbent` takes
+the cost at the current data of the schedule of the last call, on a
+`ThermalUnitBlock` with no labels, until the graph is made again (a change
+of the initial state or of the fixings). With an incumbent above the optimum
+the value and the schedule are those without it, since the nodes of an
+optimal path are not removed; one below it, i.e., a wrong estimate, leaves
+no schedule within it, and the search is then made again without it. With
+`intReuse` $K > 0$ (since SMS++ 0.9.0, 0 by default), on a
+`ThermalUnitBlock` with no labels, the `:Solver` also keeps, from each of
+its last $K$ calls, the cost of the power of the arcs whose dispatch the
+search has solved exactly, with the prices of that call; at the next call,
+the bound of such an arc is also that cost plus the least change of the cost
+of the power from those prices to the current ones, over the output of each
+of its instants in the box that the start-up and shut-down caps and the
+ramps from the initial power leave, lowered by the rounding, while the fixed
+part of the arc is exact. The bound is valid whatever the change, and the
+closer the prices the more nodes it removes, as between the iterations of a
+Lagrangian dual. Bit 1 of `intIncumbent` takes as incumbent the best path on
+the same costs raised by the largest change, the cost of a schedule or more.
+The costs kept are dropped when the graph is made again or the quadratic
+term changes. `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
+bounds its states as `intUseCutOff` does, with the same rule when no
+schedule is within it. Both count, as `MILPSolver` does, the calls that the
+estimate has limited and those made again without it
+(`get_num_estimate_limits()` and `get_num_estimate_retries()` of `Solver`).
+The `Solution` of the two nuclear `:Solver`s is the one of the
 `NuclearUnitBlock` with the schedule written in its `Variable`, hence of
 the same shape as those of the `Block`, and every `Variable` of the rules
 travels in it, so that a convex combination of `Solution`s, as a
