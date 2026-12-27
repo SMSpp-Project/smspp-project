@@ -1765,6 +1765,26 @@ travels in it, so that a convex combination of `Solution`s, as a
 costs. A deep decrease fixed to 1 is honored, keeping only the deep moves
 at that instant (since SMS++ 0.9.0).
 
+`get_fixing_penalties()` of `ThermalUnitDPSolver` (since SMS++ 0.11.0)
+says, after a `compute()` that has found the optimum $z^*$ on a
+`ThermalUnitBlock` with no labels, by how much the optimum rises if a free
+commitment $u_t$ is fixed to 0 or to 1, i.e., $p^s_t = \min \{\,
+\lambda(v) + c(v, w) + \beta(w) : (v, w)$ an arc of state $s$ covering
+$t\,\} - z^*$, with $\lambda$ the cost of the best path from the source and
+$\beta$ that of the best path to the sink; one backward pass and a sweep
+of the arcs by their tail, $O(T^2)$, give them all. On the whole graph
+(`intBoundPrune` 0) they are exact; after a search by the bounds an arc
+whose dispatch has not been solved costs its bound, hence they are lower
+bounds. With a design variable, let $W$ be the value of the unit built
+(the best schedule, the reactive power and the investment cost) and $\phi
+= \min\{0, W\}$ that of the unit; fixing the design to 0 or to 1 costs
+$-\phi$ or $W - \phi$, and a penalty $\delta^s$ of the schedules becomes
+$\delta^1 + W - \phi$ for $s = 1$, which forces the unit built, and
+$\min\{0, \delta^0 + W\} - \phi$ for $s = 0$. `BatteryUnitDPSolver` has no
+binary to give, and `ConversionUnitDPSolver` gives those of its inner
+`ThermalUnitDPSolver` on a unit of one module; the other `:Solver`s of the
+unit give none.
+
 `BatteryUnitDPSolver` (since SMS++ 0.9.0) solves a `BatteryUnitBlock`
 without the binary variables of the charge exactly, by a dynamic program on
 the level: the cost of reaching each level is convex and piecewise linear,
