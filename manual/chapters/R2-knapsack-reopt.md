@@ -360,3 +360,16 @@ pure 0-1 case (no continuous variable) is warm started.
 `COMBOBinaryKnapsackSolver` and `RECORDBinaryKnapsackSolver` derive from
 `CoreDPBinaryKnapsackSolver` and hand its integer core to COMBO and to
 RECORD, with the same `intReopt`.
+
+*A general-purpose MIP solver that keeps its search.* The same re-solves
+can also be left to `SCIPMILPSolver`, which sees the knapsack as a
+mixed-integer program. With `intReoptimize` 1, its default since SMS++
+0.9.0, a change of profits only, or one that only restricts the feasible
+region (a smaller capacity, a larger weight, an item fixed), lets SCIP
+start the next solve from the leaves of the tree of the previous one
+([§6.10](06-solver.md#sec-6-10)), while a larger capacity or a smaller
+weight makes it solve the problem from scratch, since a node pruned as
+infeasible may then be feasible again. The two rows of
+`SCIPMILPSolver` in `BSPar-reopt.txt` of the tests, the one keeping the
+search and the one with `intReoptimize` 0, must give the same optimum
+after every change.

@@ -1048,6 +1048,17 @@ the tree of the schemes (see below), so that the frontier is pruned against
 it from the start, and `get_frontier_counts()` says whether it has been
 (since SMS++ 0.9.0).
 
+The reoptimization of SCIP ([Gamrath, Hiller and Witzig
+2015](Z-bibliography.md#ref-gamrath2015)), which `SCIPMILPSolver` uses with
+its own `intReoptimize` (since SMS++ 0.9.0; 1 by default, see
+[§6.10](06-solver.md#sec-6-10)), follows the same scheme inside the engine:
+the leaves of the last tree, those pruned by bound or found infeasible
+included, are the first nodes of the next solve. It is narrower, though,
+since it accepts only a change of the `Objective` and restrictions of the
+feasible region (`MILPSolver::restricts_only()`), any other change making
+the problem be loaded again, and it re-evaluates every leaf rather than
+shifting its bound without solving, as `intReoptimize` 2 does here.
+
 With `intReoptimize` 2 (since SMS++ 0.9.0) a node of the frontier is first
 bounded again without being evaluated, by the `RelaxationSolver`s that can do
 it. Each of them keeps with the node a `BoundCertificate` of the relaxation it

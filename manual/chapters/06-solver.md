@@ -754,10 +754,13 @@ that SCIP solves is not the one whose duals are required; setting it back to
 0, its default, gives all of them their defaults in SCIP (since SMS++ 0.9.0;
 before, setting it to any value, 0 included, switched them off). Without
 it, `has_dual_solution()` and (since SMS++ 0.9.0) `get_dual_solution()`
-throw `std::runtime_error`. Since SMS++ 0.9.0, a back-end that has no dual
-solution to give (`SCIPMILPSolver` when SCIP says so, `HiGHSMILPSolver`
-after a MIP) throws `std::logic_error` in `get_dual_solution()` rather than
-writing in the `Block` duals that mean nothing, and `HiGHSMILPSolver` does
+throw `std::runtime_error`, save that after a mixed-integer problem solved
+as such, which has no dual solution, `has_dual_solution()` returns false
+(since SMS++ 0.9.0; before, it threw, and so did `get_Solution()`).
+Since SMS++ 0.9.0, a back-end that has no dual solution to give
+(`SCIPMILPSolver` when SCIP says so, `HiGHSMILPSolver` after a MIP) throws
+`std::logic_error` in `get_dual_solution()` rather than writing in the
+`Block` duals that mean nothing, and `HiGHSMILPSolver` does
 the same in `get_var_solution()` when it has no solution. Note that "convex QP"
 includes the Linear Programs, since the
 Hessian is only required to be positive semidefinite, save for three
@@ -852,6 +855,7 @@ pool was not read back, and only the best solution was written in the
 | `dblAAccSol` | `MIP_Pool_AbsGap` | `PoolGapAbs` | -- | -- | -- |
 | `dblFAccSol` | `Simplex_Tolerances_Feasibility` | `FeasibilityTol` | `numerics/feastol` | `primal_feasibility_tolerance` | the four primal feasibility tolerances |
 | `dblIntFeasTol` | `MIP_Tolerances_Integrality` | `IntFeasTol` | -- | `mip_feasibility_tolerance` | `MIO_TOL_ABS_RELAX_INT` |
+| `intReoptimize` | -- | -- | `reoptimization/enable` | -- | -- |
 
 In the table, the names of CPLEX are written without the prefix
 `CPXPARAM_`, and those of MOSEK without `MSK_IPAR_` or `MSK_DPAR_`. A value
@@ -981,7 +985,31 @@ bounds (up to the primal feasibility tolerance of HiGHS) `compute()` returns
 `kOK`, with the dual solution of the last solve; otherwise, it returns
 `kCutOff` if the value of the basic solution, which is a valid bound, reaches
 the cutoff, and else HiGHS solves the problem from that basis (the other
-back-ends ignore the parameter). The time of a `:MILPSolver` is split by
+back-ends ignore the parameter). In the same spirit, with `intReoptimize`
+(since SMS++ 0.9.0; 1 by default) `SCIPMILPSolver` keeps the search of a
+mixed-integer problem from one call to `compute()` to the next, by the
+reoptimization of SCIP ([Gamrath, Hiller and Witzig
+2015](Z-bibliography.md#ref-gamrath2015)), for as long as the
+`Modification`s since have only changed the `Objective` or restricted the
+feasible region (bounds and sides tightened, `Variable`s fixed, rows
+added; `MILPSolver::restricts_only()` says which): the next solve then
+starts from the leaves of the tree of the previous one, those pruned by
+bound included, under the new costs, and SCIP needs not presolve the
+problem again. A tighter bound of a column, which SCIP would undo at the
+next run, is given to SCIP as a row of a single column, and tighter sides
+as a copy of the row; any other `Modification` (a bound or a side relaxed,
+a change of a coefficient of a row or of the integrality of a column, a
+`Variable` added or removed) makes the problem be loaded again, and the
+search start from scratch. The parameter is in force only on a problem
+that is solved as a mixed-integer one (`intRelaxIntVars` 0) with a linear
+`Objective`, linear rows and no lazy constraints; note that it switches off
+in SCIP the dual reductions, the restarts and the multi-aggregation of
+variables, the first solve included, so that a single solve may be slower
+than without it, and that setting it to 0 gives SCIP a problem solved from
+scratch at each call. The parameter `reoptimization/enable` of SCIP is the
+same as `intReoptimize` (before SMS++ 0.9.0, setting it to 1 made SCIP read
+data that it had freed at the first `Modification`). The other back-ends
+ignore the parameter. The time of a `:MILPSolver` is split by
 `get_phase_time()` (since SMS++ 0.9.0) into the wall-clock seconds spent in
 all of `compute()` (`ePhaseCompute`), in loading the problem and processing
 the `Modification`s (`ePhaseModel`), in `guts_of_compute()` (`ePhaseGuts`),

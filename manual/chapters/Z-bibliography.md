@@ -1095,10 +1095,20 @@ project that the text names in words (the last three sections).
      `intRoundRelaxation` 2 of `MILPRelaxationSolver`
      ([§16.12](16-change.md#sec-16-12)).
 
+## Reoptimization
+
+<span id="ref-gamrath2015"></span>
+181. G. Gamrath, B. Hiller, J. Witzig. *Reoptimization techniques for MIP
+     solvers.* Experimental Algorithms (SEA 2015), Lecture Notes in
+     Computer Science **9125**, Springer (2015), 181–192,
+     <https://doi.org/10.1007/978-3-319-20086-6_14>. The reoptimization of
+     SCIP that `intReoptimize` of `SCIPMILPSolver` uses
+     ([§6.10](06-solver.md#sec-6-10)).
+
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-181. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+182. RESILIENT, *Resilient Energy System Infrastructure Layouts for
      Industry, E-Fuels and Network Transition*, a project of the Clean
      Energy Transition Partnership (CETPartnership), which is co-funded by
      the European Union under the Horizon Europe research and innovation
