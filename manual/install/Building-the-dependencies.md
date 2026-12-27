@@ -879,8 +879,7 @@ SDDPBlock+StOpt require an MPI runtime. On Windows that's
 uninstalls any other version automatically (see `Ensure-MsMpiVersion`),
 unless `-withoutStopt` leaves StOpt out: the ports that only SDDPBlock uses
 (Boost.MPI, MS-MPI and the libraries of Boost that StOpt needs) are in the
-feature `stopt` of `vcpkg.json`, as Boost.Process, which only CSPBlock uses,
-is in the feature `flatzinc`.
+feature `stopt` of `vcpkg.json`.
 
 Manually:
 

@@ -7,6 +7,7 @@
     "boost-dll",
     "boost-multi-array",
     "boost-preprocessor",
+    "boost-process",
     "eigen3",
     "getopt",
     "netcdf-cxx4",
@@ -15,7 +16,6 @@
   "default-features": [
     "ablemon",
     "daqp",
-    "flatzinc",
     "highs",
     "liblinear",
     "libsvm",
@@ -42,12 +42,6 @@
       "description": "DAQP, for DAQPMILPSolver",
       "dependencies": [
         "daqp"
-      ]
-    },
-    "flatzinc": {
-      "description": "Boost.Process, by which the FlatZincCSPSolver of CSPBlock runs its backend",
-      "dependencies": [
-        "boost-process"
       ]
     },
     "highs": {
