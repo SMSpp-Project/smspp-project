@@ -1606,13 +1606,16 @@ no schedule within it, and the search is then made again without it. With
 `intReuse` $K > 0$ (since SMS++ 0.9.0, 0 by default), on a
 `ThermalUnitBlock` with no labels, the `:Solver` also keeps, from each of
 its last $K$ calls, the cost of the power of the arcs whose dispatch the
-search has solved exactly, with the prices of that call; at the next call,
-the bound of such an arc is also that cost plus the least change of the cost
-of the power from those prices to the current ones, over the output of each
-of its instants in the box that the start-up and shut-down caps and the
-ramps from the initial power leave, lowered by the rounding, while the fixed
-part of the arc is exact. The bound is valid whatever the change, and the
-closer the prices the more nodes it removes, as between the iterations of a
+search has solved exactly, with the prices of that call, and the bound $h$
+of each node in that search; at the next call, the bound of such an arc is
+also that cost, or for an arc $(v, w)$ whose dispatch is not known
+$h(v) - h(w)$ less its fixed part ($h$ being consistent, until the fixed costs
+change), plus the least change of the cost of the power from those prices to
+the current ones, over the output of each of its instants in the box that
+the start-up and shut-down caps and the ramps from the initial power leave,
+lowered by the rounding, while the fixed part of the arc is exact. The bound
+is valid whatever the change, and the closer the prices the more nodes it
+removes, as between the iterations of a
 Lagrangian dual. Bit 1 of `intIncumbent` takes as incumbent the best path on
 the same costs raised by the largest change, the cost of a schedule or more.
 The costs kept are dropped when the graph is made again or the quadratic
