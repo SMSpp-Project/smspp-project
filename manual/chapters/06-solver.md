@@ -975,17 +975,20 @@ factorization), and retain only the solution, the dual values and the basis.
 This lowers the memory taken by many subproblems kept at once (as in a
 decomposition), at the price of a longer next solve. Conversely, with
 `intCertifyBasis` $k > 0$ (since SMS++ 0.9.0; 0 by default)
-`HiGHSMILPSolver` may answer up to $k$ calls to `compute()` in a row on a
-Linear Program without running HiGHS, provided that the last solve has
-ended optimal and that the `Modification`s since have only changed the sides
-of the rows and the bounds of the columns. In fact, the optimal basis of
-that solve then stays dual feasible, and one solve with the factorization at
-hand gives the new values of its basic variables. If these are within their
-bounds (up to the primal feasibility tolerance of HiGHS) `compute()` returns
-`kOK`, with the dual solution of the last solve; otherwise, it returns
-`kCutOff` if the value of the basic solution, which is a valid bound, reaches
-the cutoff, and else HiGHS solves the problem from that basis (the other
-back-ends ignore the parameter). In the same spirit, with `intReoptimize`
+`HiGHSMILPSolver`, `GRBMILPSolver` and `CPXMILPSolver` may answer up to $k$
+calls to `compute()` in a row on a Linear Program without running the
+engine, provided that the last solve has ended optimal and that the
+`Modification`s since have only changed the sides of the rows and the
+bounds of the columns. In fact, the optimal basis of that solve then stays
+dual feasible, and one solve with the factorization at hand
+(`Highs_getBasisSolve()`, `GRBFSolve()`, `CPXftran()`) gives the new values
+of its basic variables. If these are within their bounds (up to the primal
+feasibility tolerance of the engine) `compute()` returns `kOK`, with the
+dual solution of the last solve; otherwise, it returns `kCutOff` if the
+value of the basic solution, which is a valid bound, reaches the cutoff,
+and else the engine solves the problem from that basis (the other back-ends
+ignore the parameter, and `GRBMILPSolver` and `CPXMILPSolver` answer
+nothing after `intFreeWorkspace` has freed the factorization). In the same spirit, with `intReoptimize`
 (since SMS++ 0.9.0; 1 by default) `SCIPMILPSolver` keeps the search of a
 mixed-integer problem from one call to `compute()` to the next, by the
 reoptimization of SCIP ([Gamrath, Hiller and Witzig
