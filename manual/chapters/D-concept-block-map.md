@@ -2082,7 +2082,9 @@ only the $N$ assignment rows. Its `chg_costs()` and `chg_capacity()`
 (since SMS++ 0.9.0) change $C_{ij}$ and $B_i$ in the father and in the
 sub-`Block` of $i$; a change of the profits of the sub-`Block` alone (as
 the Lagrangian costs that a `LagrangianDualSolver` writes there) is not one
-of $C$, which `get_Costs()` keeps. The second represents the Multiple Knapsack
+of $C$, which `get_Costs()` keeps. The `Modification`s they issue are those
+of the `BinaryKnapsackBlock`, which say the direction of the change when it
+is known (since SMS++ 0.9.0). The second represents the Multiple Knapsack
 Assignment Problem of [Kataoka and Yamada
 2014](Z-bibliography.md#ref-kataoka2014), in which each of $M$ knapsacks is
 given at most one of $R$ classes of items and holds items of that class only
@@ -2104,7 +2106,13 @@ representation, while a `LagrangianDualSolver` relaxes the rows of the father
 and leaves independent knapsacks to the `:Solver`s of `BinaryKnapsackBlock`.
 For the Generalized Assignment Problem its bound is that of the Dantzig-Wolfe
 reformulation ([Dantzig and Wolfe 1960](Z-bibliography.md#ref-dantzig1960)),
-as [Proposition D.2](D-concept-block-map.md#prop-D-2) states.
+as [Proposition D.2](D-concept-block-map.md#prop-D-2) states. Both
+implement `is_feasible()` (since SMS++ 0.9.0), which checks the rows of the
+father, out of the values of the `Variable`s or of the abstract
+representation, and then each sub-`Block`; the base `Block` only checks the
+latter, and a branch-and-bound that keeps its incumbent across a change of
+the problem asks the `Block` whether it is still feasible
+([§16](16-change.md#ch-16)).
 
 The first module also has a heuristic `:Solver`,
 `RepairGeneralizedAssignmentSolver`

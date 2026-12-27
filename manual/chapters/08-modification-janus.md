@@ -711,7 +711,10 @@ or the `Objective` (`eModObj`). Further bits give the possible effect
 (`eRegnShrink` and `eRegnGrow` for the feasible region, `eObjUp` and
 `eObjDown` for the objective). A physical `Modification` may also set the bits
 of the abstract kinds, to describe what it changes of the model (e.g.,
-`ePhysSides` for the capacities of an `MCFBlock`), and it is physical all the
+`ePhysSides` for the capacities of an `MCFBlock`), and only the effect bits
+that the change may have, when it knows which way it goes (a weight of a
+`BinaryKnapsackBlock` that goes up can only shrink the region, its variables
+being binary, since SMS++ 0.9.0); it is physical all the
 same; the bits are to be read through the static methods of `Modification`
 (`is_physical()`, `may_shrink_region()` and the like), not one by one.
 Symmetrically, a `:Solver` declares the kinds it reads by

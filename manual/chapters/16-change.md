@@ -1043,7 +1043,10 @@ old bounds, and a node is evaluated only if, when extracted, it can still
 improve the incumbent. When the whole frontier has to be re-evaluated,
 instead, and it has more nodes than the last solve from scratch has
 evaluated, the tree is discarded and the solve starts from scratch (since
-SMS++ 0.9.0).
+SMS++ 0.9.0). The incumbent of the last solve is kept by the same rule as in
+the tree of the schemes (see below), so that the frontier is pruned against
+it from the start, and `get_frontier_counts()` says whether it has been
+(since SMS++ 0.9.0).
 
 With `intReoptimize` 2 (since SMS++ 0.9.0) a node of the frontier is first
 bounded again without being evaluated, by the `RelaxationSolver`s that can do
@@ -1385,6 +1388,12 @@ one has changed, the `Modification`s being those that `keeps_tree()` accepts
 for the serial explorations. A change that may only shrink the feasible region
 is a restriction, one that may only enlarge it is an enlargement, and one
 that may do both makes the bounds of the leaves and the incumbent unknown.
+A `:Block` says which way a change of its data goes when it knows it: since
+SMS++ 0.9.0 the variables of `BinaryKnapsackBlock` being binary, weights that
+only go up and a capacity that goes down are restrictions, weights that only
+go down and a capacity that goes up are enlargements, and profits that move
+one way only move the objective that way, while weights that move both ways
+are still both.
 A change of the `Objective`, in turn, leaves the bounds valid if it cannot
 make the objective better, and otherwise moves them by the constant it adds
 or, for a change of the coefficients of a `LinearFunction`, by the least value
@@ -1401,11 +1410,22 @@ its bound is of) when it is evaluated, as a difference from those of its
 father, so that a restriction
 of the bounds of a `ColVariable` concerns only the nodes whose bounds of it
 are not within the new ones. The incumbent stays, with its value computed
-again if the `Objective` has changed, when its `Solution` satisfies the
-changed `RowConstraint`s and the `Variable`s made integer; the scheme then
-searches
-again only the leaves that the changes reopen, or the whole tree when these
-are more than the nodes of its last search from the root, and
+again if the `Objective` has changed, when no change may shrink the region
+or when its `Solution` is still feasible after each one that may: a changed
+`RowConstraint` or a `Variable` made integer is checked directly, any other
+change by the `is_feasible()` of its `:Block`, which has to implement it,
+as `BinaryKnapsackBlock`, `GeneralizedAssignmentBlock` and
+`MultiKnapsackAssignBlock` do (since SMS++ 0.9.0; before, the incumbent was
+dropped). The scheme then
+searches again only the leaves that the changes reopen, or the whole tree
+when these are more than all the nodes evaluated by its last search from the
+root, those that the eager protocol evaluates as it generates them included
+(since SMS++ 0.9.0; before, only the nodes branched or extracted were
+counted, about half of them, and the whole tree was searched again as soon
+as every leaf was reopened), and also when the bound of every leaf is lost:
+then each leaf would be evaluated again, about half of the nodes, with no
+bound to choose among them, while the search from the root keeps the
+incumbent and prunes with it (since SMS++ 0.9.0). Then
 `get_kept_tree_repair()` gives what the last `compute()` has done of the
 tree: the leaves it has kept, searched again, left closed and found not
 concerned, the bounds it has corrected and made unknown, the events told
@@ -1417,8 +1437,12 @@ cutoff (`dblUpCutOff`, or `dblLwCutOff` when maximizing) every search is
 from the root all the same. The option is off by default, as it has not been
 convenient on the sequences we have tried, i.e., sequences of random changes
 of the capacity, of the weights and of the profits of the knapsacks, on which
-the re-solves out of the kept tree evaluated 1.2 to 6.6 times the nodes of a
-solve from scratch; the testers of `BinaryKnapsackBlock` and of
+the re-solves out of the kept tree evaluated in all 0.9 to 1.5 times the
+nodes of a solve from scratch with the schemes, and 1.1 to 2.4 times with
+the own exploration (fewer than a tenth of them on the changes of the
+weights or of the profits that leave the bounds valid, but more on those
+that do not, mainly as the local fixing of the relaxation is off with a
+kept tree); the testers of `BinaryKnapsackBlock` and of
 `GeneralizedAssignmentBlock` make such sequences by their option `-K`
 ([`tests/BinaryKnapsackBlock`](https://gitlab.com/smspp/tests/-/blob/develop/BinaryKnapsackBlock/README.md)).
 
