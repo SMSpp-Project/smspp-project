@@ -1254,6 +1254,27 @@ the OSI MP); in SMS++ the `:Solver` of the `MasterProblemBlock` is chosen by
 `strMPBSolverCfg`, and the boxstep is the trust region of `intMPStbl` 4, with
 either form of the MP.
 
+*Accuracy of the master problem.* Before each MP its `:Solver` is given,
+as `dblAbsAcc`, the fraction `dblMPAcc` (0.5 by default, since SMS++ 0.9.0) of
+the accuracy $\varepsilon$ of the stopping test, unless it has a tighter one
+already, so that its configuration (`strMPBSolverCfg`) can ask for more and
+not for less; its `dblRelAcc`, which is relative to the value of the MP and
+not of $f$, is left as it is. With the proximal stabilization the error on
+the value of the MP and the violation of its rows together must stay below
+$\varepsilon$ for the method to stop with that accuracy, hence `dblMPAcc`
+has to be smaller than 1; with the pure level stabilization the value of the
+MP is a squared distance, and it is left to the `:Solver` unless $\lambda$ is
+fixed to 1. The violation allowed to the rows (`dblFAccSol` of the
+`:Solver`) is tightened only when a step can be neither serious nor null and
+the values of the components at the trial point show that the MP, and not
+the oracles, is at fault, i.e., that it has violated rows it knew
+(`master_at_fault()`): then it is divided by 10 until the end of `compute()`
+and the same MP is solved again, while when the oracles are at fault, or the
+tolerance cannot be tightened (e.g., $10^{-9}$ for the feasibility tolerance
+of Gurobi), the noise reduction is done instead, and a final `kLowPrecision`
+says in the log which of the two is inexact. With `dblMPAcc` 0 the
+accuracies of the `:Solver` are left as they are.
+
 *Failures of the master problem.* A failure of the `:Solver` of the MP,
 including a solution that it reports but cannot hand over, or hands over
 infeasible (as may happen with `kLowPrecision`), is answered by removing rows
@@ -1322,6 +1343,7 @@ to the domain, by the same rule.
 | `intRstAlg` | 10 | bit-wise: what a new `Block` resets, the starting point, a reset at each call, the bounds kept through a change in an interval (since SMS++ 0.9.0) |
 | `intFrcLstSS` | 0 | bit-wise: bit 0 hard components evaluated last at the returned point, bit 1 function values of a `State` put back not trusted, bit 2 hard components whose value at the stability center is not known computed there at the start of `compute()` (since SMS++ 0.9.0) |
 | `dblRelAcc`, `dblAbsAcc` | $10^{-6}$, $+\infty$ | accuracy $\varepsilon$ of the stopping test |
+| `dblMPAcc` | 0.5 | error allowed on the value of the MP, as a fraction of $\varepsilon$; 0 leaves the accuracies of its `:Solver` as they are (since SMS++ 0.9.0) |
 | `dbltStar` | 100 | $t^*$ of the stopping test |
 | `dblNZEps`, `intWZNorm` | 0, 2 | when $z^*$ is "0": threshold, norm and scaling |
 | `intBoxLB` | 0 | bound over the box: 0 Hölder on $z^*$, 1 by sign on the rows, 2 also over an enclosure (since SMS++ 0.9.0) |
