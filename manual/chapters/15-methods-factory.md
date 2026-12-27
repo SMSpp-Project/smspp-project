@@ -220,7 +220,8 @@ form takes the family as a final dummy argument, e.g.,
 `register_method()` associates `name` with `function`, and it throws
 `std::invalid_argument` if `name` is empty. The factory takes ownership of
 `function`, which must therefore be allocated with `new` (as the forms with a
-member function do) and never deleted by the caller. A function already held
+member function do) and never deleted by the caller; the factory deletes the
+functions it still holds when the program ends. A function already held
 in the factory, under `name` or under another name, is left where it is, and
 the call does nothing. Otherwise, a later registration under the same name
 replaces the earlier one and then deletes the function it held; hence, a

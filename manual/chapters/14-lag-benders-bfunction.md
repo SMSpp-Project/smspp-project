@@ -1285,7 +1285,10 @@ the subproblem; all this is done with $(B)$ `lock()`-ed by the `:Solver`
 never finds a half-changed father, and the lock is given back before the
 `:Solver`s of the subproblems, which lock them in turn, are attached, while a
 $(B)$ that cannot be locked makes `compute()` return `kBlockLocked` and
-`set_Block()` throw. The master is assembled
+`set_Block()` throw. An exception in the middle of the reformulation (since
+SMS++ 0.11.0) leaves $(B)$ as it was, whatever had been done being dismantled
+as at the end, and `set_Block()` leaves the `:Solver` without a `Block`. The
+master is assembled
 differently in the two regimes, since they add different things to $(B)$. In
 the MILP regime the master is a `Block` of the `:Solver`, holding the epigraph
 `Variable`s and the cuts, in which $(B)$ is grafted as the only sub-`Block`,
