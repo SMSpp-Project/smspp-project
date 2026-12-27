@@ -280,8 +280,10 @@ each entry for the point that the same structure gives for the new sides
 (`Solution::follow_sides()`, cf. [§9.3](09-solution.md#sec-9-3)). If the
 moved point is feasible it replaces the entry, whose linearization is
 computed again there (the dual values held by $(B)$ being kept, as
-`global_pool_to_block()` does), and the entry stays; any other entry is
-checked as it is. The entries moved are named by a `LagBFunctionMod` of type
+`global_pool_to_block()` does), and the entry stays; any other entry,
+also one whose moved point cannot be written in $(B)$, a fixed `Variable`
+having another value, is checked as it was before the move. The entries
+moved are named by a `LagBFunctionMod` of type
 `AllLinearizationChanged` with `shift()` NaN, so that a bundle method keeps
 the other linearizations, all valid for the new function, and those deleted
 by one of type `GlobalPoolRemoved`, the two in one `GroupModification`.
@@ -291,6 +293,21 @@ asked, so that with a nested `MCFBlock` no entry follows. This is the
 counterpart of `BendersBFunction`, whose global pool of dual solutions stays
 feasible when the sides of its sub-`Block` change
 ([§14.3](14-lag-benders-bfunction.md#sec-14-3)).
+
+An entry deleted because infeasible can be taken, before it goes, by a
+handler of the event `eColumnPurged` (`release_current_purged_solution()`)
+and given back later with `restore_purged_solutions()`, as
+`LagrangianDualRelaxationSolver` does for the fixings of a branching
+([§16.12](16-change.md#sec-16-12)). Meanwhile $(B)$ may have changed, and the
+entry has followed none of its `Modification`s, so that its linearization may
+no longer be valid; hence (since SMS++ 0.11.0; before, all were put back as
+they were) one that has missed an addition or removal of `Variable`s or
+`Constraint`s is deleted, a point is written in $(B)$, and deleted if a fixed
+`Variable` has another value, its linearization being computed again there,
+and a convexified one, whose constant is not that of its point, is kept as it
+is only if no constant of the pool has changed since its purge and its point
+can be written. Feasibility is not checked otherwise, the region being
+assumed to be the one of the purge once the later fixings are undone.
 
 The other parameters of `LagBFunction`
 ([`LagBFunction.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/LagBFunction.h),

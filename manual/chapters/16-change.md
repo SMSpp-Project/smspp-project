@@ -1642,10 +1642,20 @@ fixed in its sub-`Block` at $\lfloor v \rfloor$ or $\lceil v \rceil$. In this
 case, the columns of the global pool of the `LagBFunction` that the fixing
 makes infeasible are kept in a `Collection` of the `GlobalInformation`, which
 this strategy needs, and they are given back to the `LagBFunction` when the
-variable is unfixed. As we now show, fixing gives the same bound, since the
-two strategies give the inner `Solver` two Lagrangian Duals with the same
-optimal value; the price of fixing is that the sub-`Block`s are solved with
-the variable fixed, which their `:Solver`s have to support.
+variable is unfixed (`LagBFunction::restore_purged_solutions()`). Since a
+column out of the global pool follows none of the `Modification`s of the
+sub-`Block` (a cost, the weight of an `Objective`, another fixing), its
+linearization may no longer be valid when it comes back: a point is written
+again in the sub-`Block`, and deleted if a fixed variable has another value,
+its constant and subgradient being computed again there, and a convexified
+column (a combination of several points, cf.
+[§14.2](14-lag-benders-bfunction.md#sec-14-2)), whose constant cannot be
+computed so, comes back only if no cost has changed meanwhile (since SMS++
+0.11.0; before, all came back as they had been purged). As we now show,
+fixing gives the same bound, since the two strategies give the inner
+`Solver` two Lagrangian Duals with the same optimal value; the price of
+fixing is that the sub-`Block`s are solved with the variable fixed, which
+their `:Solver`s have to support.
 
 <span id="prop-16-5"></span>**Proposition 16.5** (Fixing in the sub-`Block`
 against relaxing the bound). *Let the `Block` be
