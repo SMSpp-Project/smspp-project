@@ -625,23 +625,30 @@ beyond which the null step (NS) and the serious step (SS), respectively, are
 certain whatever it
 returns, i.e., the targets less what the other components contribute. Bits 2
 and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
-or (almost) the accuracy that the method has currently achieved (bit 3), the
-larger one if both are set
-([`BundleSolver.cpp:7202-7367`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L7202-7367)).
+or the part of the error tolerated by the step that falls to the component
+(bit 3, since SMS++ 0.9.0; (almost) the accuracy that the method had achieved
+before), the larger one if both are set
+([`BundleSolver.cpp:7587-7766`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L7587-7766)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
-f_k$ those of component $k$). With $v^* = \sum_k v_k^*$ and
+f_k$ those of component $k$). With $v^* = \sum_k v_k^*$, where $v_k^*$ is
+the value at the trial point of the model of component $k$, i.e., of its
+rows and lower bounds, and not what the solution of an inexact MP says that
+it is (since SMS++ 0.9.0; see *Accuracy of the master problem* below), with
 $\Delta^* = D^*_{\tilde t}(z^*) + \sigma^*$, with $\tilde t$ the step
 scale above under the quadratic stabilizations (since SMS++ 0.9.0; $t$
 before) and $t$ under the trust region, so that $\Delta^* \le - v^*$ (the
-two are equal under the trust region), component $k$ then gets the cutoffs
+two are equal under the trust region), and with $\Delta = \Delta^*$ if
+$m_1 > 0$ and $\Delta = - v^*$ otherwise, i.e., what multiplies $m_1$ in the
+target of the NS (since SMS++ 0.9.0; $\Delta^*$ in both cases before),
+component $k$ then gets the cutoffs
 $$
 \bar u_k = \max \{\, \bar\tau - ( \bar f(x) - \bar f_k(x) ) \,,\,
            \bar f_k(\bar x) + v_k^* - m_2 \beta_k v^* \,\} , \qquad
 \underline u_k = \min \{\, \underline\tau - ( \underline f(x) -
            \underline f_k(x) ) \,,\, \bar f_k(\bar x) + v_k^* +
-           |m_1| \beta_k \Delta^* \,\} ,
+           |m_1| \beta_k \Delta \,\} ,
 $$
 where $\beta_k$ shares the required decrease among the hard components:
 $\beta_k = 1 / h$, with $h$ their number, by default, and, with bits 5- of
@@ -655,10 +662,23 @@ reach, given the current estimates of the others, and the second is its
 share of the decrease; hence, the SS (NS) test holds when all the
 components meet their share ([van Ackooij and Frangioni
 2018](Z-bibliography.md#ref-vanackooij2018)). No cutoff is set when
-either test already holds, nor while some component has no
+the step is decided already, i.e., when the SS test holds, or the NS one
+does and something has entered the bundle at the trial point (since SMS++
+0.9.0; before, also when the NS test held with nothing inserted, which left
+the remaining components without cutoffs), nor while some component has no
 linearization. The accuracy of bit 2 is $( \bar u_k - \underline
-u_k ) / \max \{ 1 , |\bar f_k(\bar x)| \}$, and that given by either bit
-is never below `dblRelAcc` $/ 1.01$.
+u_k ) / \max \{ 1 , |\bar f_k(\bar x)| \}$, and that of bit 3 is
+$$
+\beta_k ( m_2 - |m_1| ) ( 1 - \chi ) \min \{ 1 , t / |t^*| \} \,
+\Delta^*_{t^*} / \max \{ 1 , |\bar f_k(\bar x)| \} ,
+$$
+with $\chi = \min \{$ `dblMPAcc` $, 0.9 \}$ the part of the margin
+$m_2 - |m_1|$ left to the error of the MP and $\Delta^*_{t^*}$ the
+$\Delta^*$ of the stopping test, i.e., with $|t^*|$ in place of $t$: this is
+what component $k$ may be wrong by for the step to be decided. Neither
+accuracy is ever below the same formula with $\varepsilon$ in place of
+$\Delta^*_{t^*}$, since at that point `compute()` stops (since SMS++ 0.9.0;
+`dblRelAcc` $/ 1.01$ for every component before).
 When some hard component has no linearization there is no model to set the
 targets with: the NS target is then $-\infty$, and the SS one is $f(\bar x)$,
 which is $+\infty$ only while this is unknown, so that a SS always improves on
@@ -1264,16 +1284,31 @@ the value of the MP and the violation of its rows together must stay below
 $\varepsilon$ for the method to stop with that accuracy, hence `dblMPAcc`
 has to be smaller than 1; with the pure level stabilization the value of the
 MP is a squared distance, and it is left to the `:Solver` unless $\lambda$ is
-fixed to 1. The violation allowed to the rows (`dblFAccSol` of the
-`:Solver`) is tightened only when a step can be neither serious nor null and
-the values of the components at the trial point show that the MP, and not
-the oracles, is at fault, i.e., that it has violated rows it knew
-(`master_at_fault()`): then it is divided by 10 until the end of `compute()`
-and the same MP is solved again, while when the oracles are at fault, or the
-tolerance cannot be tightened (e.g., $10^{-9}$ for the feasibility tolerance
-of Gurobi), the noise reduction is done instead, and a final `kLowPrecision`
-says in the log which of the two is inexact. With `dblMPAcc` 0 the
-accuracies of the `:Solver` are left as they are.
+fixed to 1. The predicted decrease $v^*$ that the targets of the step, the
+cutoffs of `intTrgtMng` and the test of the NS use is the value of the model
+at the trial point, i.e., that of the rows and of the lower bounds there,
+and not the one that the solution of the MP gives, which an inexact MP gets
+wrong (since SMS++ 0.9.0): the `:Solver` of the MP gives it if it has it
+(the trait `MasterProblemModelValueSolver`, which `BDMinQuadSolver` has),
+and `MasterProblemBlock::get_model_values()` computes it otherwise. After
+each MP, and before any component is computed, the error that has actually
+been made is measured as the sum of the gap between the bounds of the
+`:Solver` and of how much that value of the model is above the one of the
+solution (since SMS++ 0.9.0). If it is more than `dblMPAcc` times $\Delta^*$,
+or times $\varepsilon \min \{ 1 , t / |t^*| \}$ if this is larger, the
+oracles may be unable to decide the step however accurate they are: then the
+violation allowed to the rows (`dblFAccSol` of the `:Solver`, divided by 10
+until the end of `compute()`), its `dblAbsAcc`, or both, according to where
+the error comes from, are tightened and the same MP is solved again with the
+same $t$; the pure level MP must also give at least $1 -$ `dblMPAcc` times
+the decrease that the level asks for. The rest of the margin of the step is
+left to the oracles (bit 3 of `intTrgtMng`), hence the larger `dblMPAcc`, the
+cheaper the MP and the more accurate the oracles have to be. A step that is
+not decided with an MP accurate enough, or whose `:Solver` cannot be made so
+(e.g., $10^{-9}$ for the feasibility tolerance of Gurobi, or a tightening that
+has not halved the error), calls for the noise reduction, and a final
+`kLowPrecision` says in the log which of the two is inexact. With `dblMPAcc`
+0 the accuracies of the `:Solver` are left as they are.
 
 *Failures of the master problem.* A failure of the `:Solver` of the MP,
 including a solution that it reports but cannot hand over, or hands over
@@ -1343,7 +1378,7 @@ to the domain, by the same rule.
 | `intRstAlg` | 10 | bit-wise: what a new `Block` resets, the starting point, a reset at each call, the bounds kept through a change in an interval (since SMS++ 0.9.0) |
 | `intFrcLstSS` | 0 | bit-wise: bit 0 hard components evaluated last at the returned point, bit 1 function values of a `State` put back not trusted, bit 2 hard components whose value at the stability center is not known computed there at the start of `compute()` (since SMS++ 0.9.0) |
 | `dblRelAcc`, `dblAbsAcc` | $10^{-6}$, $+\infty$ | accuracy $\varepsilon$ of the stopping test |
-| `dblMPAcc` | 0.5 | error allowed on the value of the MP, as a fraction of $\varepsilon$; 0 leaves the accuracies of its `:Solver` as they are (since SMS++ 0.9.0) |
+| `dblMPAcc` | 0.5 | error allowed on the value of the MP, as a fraction of $\varepsilon$ and of $\Delta^*$ at each step; 0 leaves the accuracies of its `:Solver` as they are (since SMS++ 0.9.0) |
 | `dbltStar` | 100 | $t^*$ of the stopping test |
 | `dblNZEps`, `intWZNorm` | 0, 2 | when $z^*$ is "0": threshold, norm and scaling |
 | `intBoxLB` | 0 | bound over the box: 0 Hölder on $z^*$, 1 by sign on the rows, 2 also over an enclosure (since SMS++ 0.9.0) |
