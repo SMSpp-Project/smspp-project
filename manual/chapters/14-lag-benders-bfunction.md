@@ -1520,7 +1520,23 @@ continuous. Since SMS++ 0.9.0 both regimes give this dual solution: the MILP
 one its duals of the rows of $(B)$ divided by the weight of the `Objective` of
 $(B)$ in the master, as the bounds are, and the convex one the duals that the
 `:Solver` of the master problem of the `BundleSolver` writes in the rows of
-the copy of $(B)$, which are written back into $(B)$. The inner `:Solver`
+the copy of $(B)$, which are written back into $(B)$. That `:Solver` writes
+them only when the master problem hosts the copy, i.e., with the primal
+master (`intMPPrimal` 1) and continuous `Variable`s, as in `KelleyCfg.txt`;
+with the dual master the rows of the copy keep the duals they had, since
+`BundleSolver::get_dual_solution()` writes the dual solution of the value
+functions and not that of the rows of its `Block`, and the cut read off them
+is not valid. In both regimes there is no dual solution while the lower
+bound of the inner `:Solver` is not finite (since SMS++ 0.11.0), as that of
+a `BundleSolver` with no lower bound on the value functions (`dblSubLB`) may
+be, since the constant of the cut is that bound; a `BendersBFunction` whose
+constant is computed from a bound that is not finite throws. A subproblem
+that is infeasible at the point of the master above, as one coupled by an
+equality to the stages above may be, has the phase one of its replica solved
+by the inner `:Solver` too, and the `Objective` of the replica keeps the
+`Variable`s of that of the root of the subproblem with a zero cost (since
+SMS++ 0.11.0), as the master of a `BundleSolver` wants its linear part to
+list all the `Variable`s the value functions are active in. The inner `:Solver`
 keeps its reformulation (`int_BDSlv_Restore` 0), or the master would be gone
 when the dual solution is asked for, its copy following the sides of the
 coupling rows that the value function above changes at each evaluation, and
