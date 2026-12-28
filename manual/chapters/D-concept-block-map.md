@@ -1684,7 +1684,23 @@ removes, as between the iterations of a
 Lagrangian dual. Bit 1 of `intIncumbent` takes as incumbent the best path on
 the same costs raised by the largest change, the cost of a schedule or more.
 The costs kept are dropped when the graph is made again or the quadratic
-term changes. `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
+term changes. With `intBoundLag` (since SMS++ 0.9.0, 0 by default) the
+bounds of the search also use the Lagrangian relaxation of the rows of the
+band and of the ramps inside an on run, $r_t + p_t - p_{t-1} \le
+\Delta^+_t$ and $r_t - p_t + p_{t-1} \le \Delta^-_t$, with one pair of
+multipliers $\mu_t \ge 0$ per instant shared by all the arcs: bit 0 raises
+the bound of each arc of an on node to the Lagrangian bound of its run, a
+sum of least costs by instant in which the multipliers shift the linear
+term and the costs of the reserves; bit 1 adds the cost-to-go of the
+relaxation that keeps the ramps computed with the same multipliers, whose
+larger value is taken; bit 2 also stops a dispatch when the Lagrangian
+bound of the rest of its run, from the instant reached, exceeds the
+incumbent. The multipliers are moved at each call by `intBoundLagSteps`
+(10 by default) steps of AdaGrad on the bound of the source, starting
+from those of the last call, and dropped with the costs of `intReuse`; every
+choice is a lower bound whatever the multipliers, so that the value and the
+schedule remain those of `intBoundPrune` 0, and both parameters are
+ignored with `intBoundPrune` 0. `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
 bounds its states as `intUseCutOff` does, with the same rule when no
 schedule is within it. Both count, as `MILPSolver` does, the calls that the
 estimate has limited and those made again without it
