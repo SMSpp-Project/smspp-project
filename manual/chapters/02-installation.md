@@ -323,7 +323,7 @@ modules whose classes it names, the others being loaded by the factory.
 The loader calls `dlopen()`, which a C library older than glibc 2.34 (e.g.,
 that of RHEL 8) keeps in `libdl`: `extlib/makefile-libBoost` adds `-ldl`
 to the libraries of Boost wherever the compiler links it (since SMS++
-0.11.0), as CMake does with `CMAKE_DL_LIBS`.
+0.9.0), as CMake does with `CMAKE_DL_LIBS`.
 
 The dependencies between modules rest on three include files that the
 modules other than the core provide in their root directory. Of these, the

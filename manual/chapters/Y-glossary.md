@@ -390,7 +390,7 @@ none of them being read where others may write (since SMS++ 0.9.0;
 
 **Plugin table.** A file with extension `.smspp`, written by the build
 next to a plugin, each of whose lines names a class that the plugin
-registers in a factory (a `:Block` or a `:Solver`, and since SMS++ 0.11.0
+registers in a factory (a `:Block` or a `:Solver`, and since SMS++ 0.9.0
 any class of the macros of the factories, those of the modules included)
 and the plugin; the tables are looked for first in the
 directories of `SMSpp_PLUGIN_PATH`

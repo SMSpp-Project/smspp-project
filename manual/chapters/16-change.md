@@ -1700,7 +1700,7 @@ its constant and subgradient being computed again there, and a convexified
 column (a combination of several points, cf.
 [§14.2](14-lag-benders-bfunction.md#sec-14-2)), whose constant cannot be
 computed so, comes back only if no cost has changed meanwhile (since SMS++
-0.11.0; before, all came back as they had been purged). As we now show,
+0.9.0; before, all came back as they had been purged). As we now show,
 fixing gives the same bound, since the two strategies give the inner
 `Solver` two Lagrangian Duals with the same optimal value; the price of
 fixing is that the sub-`Block`s are solved with the variable fixed, which

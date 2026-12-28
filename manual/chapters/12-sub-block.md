@@ -108,7 +108,7 @@ the `BlockWeightMod` also reaches the `add_Modification()` of the `Block`
 itself as an abstract `Modification`; it changes no data, and a `:Block`
 that keeps a physical representation passes it on rather than refusing it
 as one it does not know (`CapacitatedFacilityLocationBlock`, `MCFBlock`,
-`CSPBlock` and `PolyhedralFunctionBlock` threw on it before SMS++ 0.11.0).
+`CSPBlock` and `PolyhedralFunctionBlock` threw on it before SMS++ 0.9.0).
 A `Block` that nobody listens to yet, such as each scenario that
 `TwoStageStochasticBlock::deserialize()` builds and weighs by its
 probability, is given its weights with `eNoMod`. The signatures

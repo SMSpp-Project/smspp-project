@@ -467,7 +467,7 @@ a plugin that registers one of their classes may be loaded meanwhile by
 another thread; those of `NetworkData`, `Stepsize`, `Deflection` and
 `ScenarioGenerator` (whose map `MultiStageScenarioGenerator` shares) read it
 by `SMSpp_find_or_load()`, and therefore load the plugin of a class that the
-program does not link, as those of the core do (since SMS++ 0.11.0).
+program does not link, as those of the core do (since SMS++ 0.9.0).
 
 *Keeping a library.* For each non-template class, the macros
 `SMSpp_insert_in_factory_cpp_0` and `_1` define the empty function `extern "C"
@@ -508,7 +508,7 @@ program does not link at all, a *plugin* (since SMS++ 0.9.0). When
 `new_Change()` or `new_State()` is given the name of a class that its
 factory does not hold, it looks for the plugin that registers it and loads
 it, which registers its classes as if it were linked, and then looks again
-(the last four since SMS++ 0.11.0). The entry points are
+(the last four since SMS++ 0.9.0). The entry points are
 
 ```cpp
 bool SMSpp_load_plugin( const std::string & classname );
@@ -529,10 +529,10 @@ static std::vector< std::string > X::get_factory_names( void );
 ```
 
 where `X` is any of `Block`, `Solver`, `Configuration`, `Solution`,
-`Change` and `State` (the last four since SMS++ 0.11.0), and the three
+`Change` and `State` (the last four since SMS++ 0.9.0), and the three
 templates are what their factories, and any other one made with the macros
 of [§18.1](18-factories-netcdf.md#sec-18-1) (e.g., those of the modules),
-call on their own map (since SMS++ 0.11.0); the last parameter of
+call on their own map (since SMS++ 0.9.0); the last parameter of
 `SMSpp_find_or_load()`, `bool resolve = true`, leaves out RESOLVE for a
 caller that only asks whether a name is a class of the factory, as
 `ComputeConfig` does with the token after an override block, which may be
@@ -546,7 +546,7 @@ writes them after the link, by the tool `smspp_plugin_names` of the core,
 which loads the shared libraries that the plugin links (whose classes are
 not its own) and then the plugin, and lists each class that the plugin has
 registered in any factory (only each `:Block` and `:Solver` before SMS++
-0.11.0): the macros of [§18.1](18-factories-netcdf.md#sec-18-1) record
+0.9.0): the macros of [§18.1](18-factories-netcdf.md#sec-18-1) record
 each class they register by `SMSpp_record_class()`, whatever its factory
 (that of `Block` or that of `Stepsize` of a module), and the tool writes
 those that the plugin adds to `SMSpp_recorded_classes()`, so that it knows
@@ -677,10 +677,10 @@ on Windows, anyone but the user that runs, the administrators, the system
 and the installer of Windows (TrustedInstaller), if he owns the directory or
 an entry of its access list grants him the right to write, to append, to
 delete a child, to delete the directory itself (by which he renames it and
-puts another at its path; since SMS++ 0.11.0), or to change the list or the
+puts another at its path; since SMS++ 0.9.0), or to change the list or the
 owner. Nor is a directory read, whatever the directory of the tables, if
 others may replace it or a directory above it, i.e., rename it and put
-another at its path (since SMS++ 0.11.0; `SMSpp_dir_replaced_through()`):
+another at its path (since SMS++ 0.9.0; `SMSpp_dir_replaced_through()`):
 under POSIX, if anyone may write in its parent and the parent has not the
 sticky bit (with which, as in `/tmp`, only the owner of an entry, the one
 of the parent and the superuser may rename the entry); on Windows, if the
@@ -760,7 +760,7 @@ initialization ([§18.1](18-factories-netcdf.md#sec-18-1)). A plugin is never
 unloaded, since its classes may be in use (in the factories and in the
 static objects) until the end of the program. All the six factories load
 plugins (those of `Configuration`, `Solution`, `Change` and `State` since
-SMS++ 0.11.0; before, their classes were registered only when the library
+SMS++ 0.9.0; before, their classes were registered only when the library
 that holds them was loaded, by linking it or as the plugin of one of its
 `:Block`s or `:Solver`s), so that, e.g., a program that reads a
 `UCBlockSolution` or a `BundleSolverState` from a file before any `:Block`
@@ -829,7 +829,7 @@ and leave out (with a message) one whose module, or external library, is not
 there.
 
 *The class of a module that is not there.* Before throwing, the six
-`new_X()` call (since SMS++ 0.9.0, the last four since SMS++ 0.11.0)
+`new_X()` call (since SMS++ 0.9.0, the last four since SMS++ 0.9.0)
 
 ```cpp
 bool SMSpp_resolve_class( const std::string & classname );
@@ -918,7 +918,7 @@ such), and how to get it where the core runs:
 - with the core of a build tree of the umbrella (the subdirectory `SMS++`
   of the project `SMS++_project`, not a core that another project takes
   by `FetchContent` or `add_subdirectory`, which gets the line of the
-  last case; since SMS++ 0.11.0), the commands that build the module there,
+  last case; since SMS++ 0.9.0), the commands that build the module there,
   `cmake -DBUILD_<module>=ON <tree> && cmake --build <tree> --config
   <type> --target <target>`, where `<type>` is the type of the build of the
   core (a generator of several configurations, such as the one of Visual

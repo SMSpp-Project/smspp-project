@@ -300,7 +300,7 @@ and given back later with `restore_purged_solutions()`, as
 `LagrangianDualRelaxationSolver` does for the fixings of a branching
 ([§16.12](16-change.md#sec-16-12)). Meanwhile $(B)$ may have changed, and the
 entry has followed none of its `Modification`s, so that its linearization may
-no longer be valid; hence (since SMS++ 0.11.0; before, all were put back as
+no longer be valid; hence (since SMS++ 0.9.0; before, all were put back as
 they were) one that has missed an addition or removal of `Variable`s or
 `Constraint`s is deleted, a point is written in $(B)$, and deleted if a fixed
 `Variable` has another value, its linearization being computed again there,
@@ -1301,12 +1301,12 @@ gives through `get_Benders_form()`, while the test of `AbstractBlock` sets them
 that are linear in $x$, takes the term $F^k x$ out of them (recording $F^k$),
 and builds one `BendersBFunction` per subproblem, which becomes the father of
 the subproblem; all this is done with $(B)$ `lock()`-ed by the `:Solver`
-(since SMS++ 0.11.0), so that whoever reads the tree of `Block`s under a lock
+(since SMS++ 0.9.0), so that whoever reads the tree of `Block`s under a lock
 never finds a half-changed father, and the lock is given back before the
 `:Solver`s of the subproblems, which lock them in turn, are attached, while a
 $(B)$ that cannot be locked makes `compute()` return `kBlockLocked` and
 `set_Block()` throw. An exception in the middle of the reformulation (since
-SMS++ 0.11.0) leaves $(B)$ as it was, whatever had been done being dismantled
+SMS++ 0.9.0) leaves $(B)$ as it was, whatever had been done being dismantled
 as at the end, and `set_Block()` leaves the `:Solver` without a `Block`. The
 master is assembled
 differently in the two regimes, since they add different things to $(B)$. In
@@ -1415,7 +1415,7 @@ $f(\hat x)$ when the master is solved exactly; a loop stopped by a budget
 reports none (the log prints the best $f(\hat x)$ over the rounds in which
 every subproblem has a value). A master that returns the solution of the
 previous round gets no optimality cut at line 7, and, if every subproblem is
-feasible there, that round is the last one. At line 15 (since SMS++ 0.11.0),
+feasible there, that round is the last one. At line 15 (since SMS++ 0.9.0),
 $f^*$ is the least $f(\hat x)$ over the rounds so far in which every
 subproblem has a value, and $x^*$ the $\hat x$ of that round: when the lower
 bound $v$ is within `dblRelAcc` of it, the loop stops with `kOK` even if some
@@ -1573,7 +1573,7 @@ with the dual master the rows of the copy keep the duals they had, since
 `BundleSolver::get_dual_solution()` writes the dual solution of the value
 functions and not that of the rows of its `Block`, and the cut read off them
 is not valid. In both regimes there is no dual solution while the lower
-bound of the inner `:Solver` is not finite (since SMS++ 0.11.0), as that of
+bound of the inner `:Solver` is not finite (since SMS++ 0.9.0), as that of
 a `BundleSolver` with no lower bound on the value functions (`dblSubLB`) may
 be, since the constant of the cut is that bound; a `BendersBFunction` whose
 constant is computed from a bound that is not finite throws. A subproblem
@@ -1581,7 +1581,7 @@ that is infeasible at the point of the master above, as one coupled by an
 equality to the stages above may be, has the phase one of its replica solved
 by the inner `:Solver` too, and the `Objective` of the replica keeps the
 `Variable`s of that of the root of the subproblem with a zero cost (since
-SMS++ 0.11.0), as the master of a `BundleSolver` wants its linear part to
+SMS++ 0.9.0), as the master of a `BundleSolver` wants its linear part to
 list all the `Variable`s the value functions are active in. The inner `:Solver`
 keeps its reformulation (`int_BDSlv_Restore` 0), or the master would be gone
 when the dual solution is asked for, its copy following the sides of the

@@ -142,7 +142,7 @@ to disk and read back independently of its `Block`. The static methods
 `:Solution` out of the name of the class stored in the group, through the
 factory of `Solution`s, as the factories of `Block`s and `Solver`s do for
 their hierarchies, loading the plugin of a module that the program does not
-link (since SMS++ 0.11.0; cf. [§18.8](18-factories-netcdf.md#sec-18-8)).
+link (since SMS++ 0.9.0; cf. [§18.8](18-factories-netcdf.md#sec-18-8)).
 
 Copying: `clone( bool empty = false )` produces a copy of the
 `Solution`, or an empty one of the same type and configuration if

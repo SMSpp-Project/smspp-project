@@ -92,7 +92,7 @@ the following:
   the same `Block`, or a part of it, is attached or run, unless the
   identity of the `:Solver` is lent to it (with `set_id()`, see
   [§17.1](17-parallel.md#sec-17-1)). This is what the `:Solver`s of the
-  catalog do since SMS++ 0.11.0, e.g., `SATSolver`, `FlatZincCSPSolver` and
+  catalog do since SMS++ 0.9.0, e.g., `SATSolver`, `FlatZincCSPSolver` and
   `PlanningSearchSolver`, which `read_lock()` their `Block` for the whole
   call, `PlanningRelaxationSolver`, which gives it back before its inner
   `:Solver` runs, `BoxSolver`, which `lock()`s it since it writes its

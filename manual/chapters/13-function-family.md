@@ -551,7 +551,7 @@ following concrete leaf classes.
   threads of whoever drives the group (`set_member_runner()`), in which case
   each of them is given an `intMaxThread` of 1 and gets back the one given
   to the group when they are evaluated one at a time again (since SMS++
-  0.11.0). The parameters are passed on to the members as they are, but for
+  0.9.0). The parameters are passed on to the members as they are, but for
   the cutoffs `dblUpCutOff` and `dblLwCutOff`, which are not, and for
   `dblMaxTime` and the absolute accuracies `dblAbsAcc`, `dblAAccLin` and
   `dblAAccMlt`, which the group keeps and shares out among them, and which

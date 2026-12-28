@@ -228,7 +228,7 @@ same `Block` with the static `Solver::lend_id( solvers , id )`, which calls
 `nullptr`): `LagBFunction` and `BendersBFunction` do so with the `:Solver`s of
 their inner `Block`, and `BranchAndXSolver` with its relaxation and heuristic
 `:Solver`s, which get the identity also when they are created afterwards and
-give it back when they are detached (since SMS++ 0.11.0; before,
+give it back when they are detached (since SMS++ 0.9.0; before,
 `BranchAndXSolver` kept its identity to itself, and those of its `:Solver`s
 that lock the `Block`, such as `BoxSolver`, found a `Block` owned by its
 lender locked by someone else). Since none of their `lock()` changes
@@ -241,7 +241,7 @@ each `:Solver` back the identity it had when it goes out of scope, also
 when an exception leaves, as the `BoxSolver` of `LagBFunction` and of
 `LagrangianDualSolver`, `IntegralityBarrierSolver`, `SDDPSimulationSolver`,
 `InvestmentFunction` and `BendersDecompositionSolver` do (since SMS++
-0.11.0); `CSSCScenarioReductionSolver` does so with the `:Solver` of the
+0.9.0); `CSSCScenarioReductionSolver` does so with the `:Solver` of the
 inner `Block` of its scenario applicator, which it `lock()`s while it
 writes its data (since SMS++ 0.9.0; before, it wrote the applicator with
 no lock).
@@ -362,7 +362,7 @@ a `:Solver`, does not read it, and the number of members it evaluates at once
 is set by whoever drives it (`set_members_at_once()`); it passes
 `intMaxThread` on to its members, which spend it on themselves when they are
 evaluated one at a time and are given 1 each when they are evaluated
-together, so that the two levels do not multiply (since SMS++ 0.11.0).
+together, so that the two levels do not multiply (since SMS++ 0.9.0).
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
   reads `intMaxThread` in both regimes for attaching the `:Solver`s of the
