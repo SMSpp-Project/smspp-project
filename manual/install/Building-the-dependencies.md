@@ -465,15 +465,29 @@ cmake -S papilo -B papilo/build -DCMAKE_INSTALL_PREFIX=/opt/scip/papilo
 cmake --build papilo/build -j$(nproc)
 sudo cmake --install papilo/build
 
-# then SCIP with TBB + OpenMP enabled, pointing at PaPILO
+# from SCIP 10 on, SoPlex too (SCIP 9 fetches it by itself), at the
+# version of the SCIP Optimization Suite of SCIP (e.g., v8.1.1 for 10.1)
+git clone --branch v<soplex-ver> https://github.com/scipopt/soplex.git
+cmake -S soplex -B soplex/build -DCMAKE_INSTALL_PREFIX=/opt/scip/soplex \
+      -DPAPILO=OFF
+cmake --build soplex/build -j$(nproc)
+sudo cmake --install soplex/build
+
+# then SCIP with TBB + OpenMP enabled, pointing at PaPILO (and, from
+# SCIP 10 on, at SoPlex)
 cmake -S scip-<ver> -B scip-<ver>/build \
       -DCMAKE_INSTALL_PREFIX=/opt/scip \
       -DAUTOBUILD=ON -DZIMPL=OFF \
       -DPAPILO_DIR=/opt/scip/papilo \
+      -DSOPLEX_DIR=/opt/scip/soplex/lib/cmake/soplex \
       -DTBB=ON -DOPENMP=ON -Wno-dev
 cmake --build scip-<ver>/build -j$(nproc)
 sudo cmake --install scip-<ver>/build
 ```
+
+Since SMS++ 0.9.0, `install_milp_backends.sh` builds SoPlex as above,
+from the record `soplex` of `deps.tsv`, when the version of SCIP is 10
+or later.
 
 > **Linux note:** if SCIP is not found at runtime:
 > ```sh

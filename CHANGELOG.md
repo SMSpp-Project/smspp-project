@@ -377,6 +377,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `deps.tsv` has the record `soplex`, the release of SoPlex that
+  `install_milp_backends.sh` of `MILPSolver` builds for SCIP 10 and later
+  (8.1.x, the one of the SCIP Optimization Suite 10.1), and its comment on
+  the cap of SCIP no longer says that SCIP 10 changes the API that
+  `SCIPMILPSolver` uses, which builds with it unchanged; the manual tells
+  how to build SoPlex before SCIP 10 from the sources
+
 - `INSTALL.ps1` closes the root of SMS++ (`C:\smspp-project` by default)
   to the others when it makes it, and again when it finds it open: by
   `icacls` it takes away the entries inherited from `C:\` (which let every
