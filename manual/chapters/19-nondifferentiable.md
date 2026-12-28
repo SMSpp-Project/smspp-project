@@ -1980,7 +1980,19 @@ optimal value a $\beta$ at 2 makes each step a reflection, which gets
 closer to the optimal set by a factor of only $\beta (2 - \beta)$ while
 the value keeps improving, so that no halving happens. With
 `intPolyakHalve` 0, $\beta_i$ stays at `dblPolyakBeta` (before SMS++
-0.9.0, a constant $10^{-2}$). `ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
+0.9.0, a constant $10^{-2}$). The halvings make the steps summable, and they
+can therefore stop the iterates away from the optimal set; hence
+`dblPolyakBetaMin` (since SMS++ 0.9.0) gives $\beta_i$ a floor, i.e., a
+halving never takes it below the floor, and a floor that rises lifts it.
+With 0 (the default) there is no floor, a positive value is the floor
+itself, and a negative value $-c$ ties it to the accuracy: since, with a
+level $\delta$ below the optimal value $f^*$ and a constant $\beta$, the
+best value gets within $f^* + \beta \delta / (2 - \beta)$, and $\delta
+\le f^{best}_i - f^{lev}_i$, the floor is $\min\{ c \, 2 \varepsilon_i /
+(f^{best}_i - f^{lev}_i + \varepsilon_i) , \beta_0 \}$, where
+$\varepsilon_i$ is the error allowed on $f^{best}_i$ by `dblRelAcc` and
+`dblAbsAcc` and $\beta_0$ is `dblPolyakBeta`.
+`ColorTV` calls an iteration green if $d_i^\top g_i \ge 10^{-6}$ and $f$
 has decreased by a relative $10^{-6}$ at least, yellow if $d_i^\top g_i
 < 10^{-6}$ but $f$ has decreased, and red otherwise. Starting from
 `dblColorBeta0` (1), it doubles $\beta$ after `intColorGreen` (1)
