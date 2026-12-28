@@ -216,19 +216,19 @@ RECORD = {
 # the release tarball carries them, without what a build does not use [see
 # third_party.py]
 PBEFS = {
-    "commit": "920e22eff79e7cc0847bcb86f6e1a56dd2bc4b75",
+    "commit": "048542802ce55aa64dabcc6e9968dcdcbb6d7132",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
-           "920e22eff79e7cc0847bcb86f6e1a56dd2bc4b75.tar.gz",
-    "sha256": "83f1c3bb03021291c7e6cab8c7342f86"
-              "133bbcd81e0cb38af848d7c7e6167a65",
+           "048542802ce55aa64dabcc6e9968dcdcbb6d7132.tar.gz",
+    "sha256": "2ddf1d48ae5a48d1d8abc53638f6aa55"
+              "207e159dddeebe98932d392bf7fa7b35",
     "drop": ["data", "docs", "manual", "packaging", "test"],
 }
 ADS = {
-    "commit": "832fea8bd57fd4559adc950a867afbe8b1e371b2",
+    "commit": "f58eda3dc34365071257d35564eadcfae8a72039",
     "url": "https://github.com/dmeoli/ADS/archive/"
-           "832fea8bd57fd4559adc950a867afbe8b1e371b2.tar.gz",
-    "sha256": "76185399e38f319aea421a02ada8f6ba"
-              "94b19fdab3246412bdc773b52073a9b8",
+           "f58eda3dc34365071257d35564eadcfae8a72039.tar.gz",
+    "sha256": "0f198174b01ccd1af8015cda7267de39"
+              "ae9a42ff9839004fc99186ed5fbe8a8e",
     "drop": [".github", "bench", "docs", "manual", "packaging", "results",
              "test"],
 }
