@@ -1640,7 +1640,8 @@ term changes. `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
 bounds its states as `intUseCutOff` does, with the same rule when no
 schedule is within it. Both count, as `MILPSolver` does, the calls that the
 estimate has limited and those made again without it
-(`get_num_estimate_limits()` and `get_num_estimate_retries()` of `Solver`).
+(`get_num_estimate_limits()` and `get_num_estimate_retries()` of
+`ThermalUnitDPSolverBase`).
 The `Solution` of the two nuclear `:Solver`s is the one of the
 `NuclearUnitBlock` with the schedule written in its `Variable`, hence of
 the same shape as those of the `Block`, and every `Variable` of the rules
