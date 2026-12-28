@@ -907,8 +907,24 @@ cuts of its most violated terms until these cover the fraction $\theta$
 of the excess of its terms, besides those violated beyond $\tau$, within
 the largest number of cuts of a row (0 by default, i.e., only the
 latter); the outer approximation then improves by many terms at a pass, as
-in [Kronqvist et al. 2016](Z-bibliography.md#ref-kronqvist2016). Finally,
-the netCDF variable `IneqTolForm` of an `HQPBlock` (or
+in [Kronqvist et al. 2016](Z-bibliography.md#ref-kronqvist2016). For the
+lifted sum-exp and quadratic rows, three more devices hold since SMS++
+0.9.0, all off by default. A seventh entry $n_t \geq 1$ gives each term
+cut at a separation $n_t$ tangents, at $\bar z + j h$ for $j = 0, -1, 1,
+-2, \dots$, where the eighth entry $h$ is the step, or, if 0, $h = ( 8
+\varepsilon / \phi'' )^{1/2}$ (at most 1 for a sum-exp row), at which the
+gap between the term (of second derivative $\phi''$) and the larger of two
+tangents is within its tolerance $\varepsilon$. With bit 4 of the method,
+a term becomes active once it is cut, a term not active is a candidate
+only if worth at least the ninth entry $\mu$ (1 by default) times the mean
+share of the room of the terms, and the other terms stay in one aggregate
+cut of the row, with the active terms in their columns and the tangents of
+the others in $x$, valid for any set of active terms. With bit 8, $\theta$
+is adaptive for each row: it becomes $( 1 + \theta ) / 2$ when a
+separation removes less than the tenth entry $\kappa$ (0.5) of the excess
+of the terms, and halves when the row has more than the eleventh entry
+$\gamma$ (4) cuts for each term. Finally, the netCDF variable
+`IneqTolForm` of an `HQPBlock` (or
 `set_ineq_tol_form()`) gives each inequality row of the levels the form of
 the margin that it keeps when its slack $w^*$ is fixed: 0, the default,
 fixes the slack at $(1 + \delta) w^* + \tau$; 1, for a row on the logarithm
