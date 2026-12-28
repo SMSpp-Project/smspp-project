@@ -10,8 +10,8 @@ package("netcdf-cxx4")
     add_urls("https://github.com/Unidata/netcdf-cxx4/archive/refs/tags/"
              .. "v$(version).tar.gz")
     -- BEGIN of the table written by gen_recipes.py
-    add_versions("4.3.1",
-        "e3fe3d2ec06c1c2772555bf1208d220aab5fee186d04bd265219b0bc7a978edc")
+    add_versions("4.3.2",
+        "f7afc1a69b5d82b3892a2d4cf2823767657a5e51a8c1170bf14b0fc6648cf2b8")
     -- END of the table written by gen_recipes.py
 
     add_deps("netcdf-c")

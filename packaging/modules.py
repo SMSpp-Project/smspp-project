@@ -258,11 +258,11 @@ ABLEMON = {
 # netCDF-C++, which the core needs and which Conan Center and xmake-repo do
 # not carry
 NETCDF_CXX4 = {
-    "version": "4.3.1",
+    "version": "4.3.2",
     "url": "https://github.com/Unidata/netcdf-cxx4/archive/refs/tags/"
-           "v4.3.1.tar.gz",
-    "sha256": "e3fe3d2ec06c1c2772555bf1208d220a"
-              "ab5fee186d04bd265219b0bc7a978edc",
+           "v4.3.2.tar.gz",
+    "sha256": "f7afc1a69b5d82b3892a2d4cf2823767"
+              "657a5e51a8c1170bf14b0fc6648cf2b8",
 }
 
 HOMEPAGE = "https://smspp.gitlab.io/"

@@ -1,5 +1,5 @@
 # written by packaging/gen_recipes.py of the SMS++ umbrella
 sources:
-  "4.3.1":
-    url: "https://github.com/Unidata/netcdf-cxx4/archive/refs/tags/v4.3.1.tar.gz"
-    sha256: "e3fe3d2ec06c1c2772555bf1208d220aab5fee186d04bd265219b0bc7a978edc"
+  "4.3.2":
+    url: "https://github.com/Unidata/netcdf-cxx4/archive/refs/tags/v4.3.2.tar.gz"
+    sha256: "f7afc1a69b5d82b3892a2d4cf2823767657a5e51a8c1170bf14b0fc6648cf2b8"
