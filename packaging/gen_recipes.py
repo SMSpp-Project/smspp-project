@@ -84,6 +84,18 @@ def write(path, text):
     print(f"wrote {os.path.relpath(path, HERE)}")
 
 
+def replace_once(path, pattern, repl):
+    """Replaces in path the one match of the regular expression pattern."""
+    full = os.path.join(HERE, path)
+    with open(full) as f:
+        src = f.read()
+    src, n = re.subn(pattern, repl, src)
+    if n != 1:
+        sys.exit(f"gen_recipes.py: {path} has {n} matches of {pattern}")
+    with open(full, "w") as f:
+        f.write(src)
+
+
 def replace_table(path, table, comment="#"):
     """Rewrites the lines between the BEGIN and END markers of path."""
     full = os.path.join(HERE, path)
@@ -792,6 +804,17 @@ def gen_conan(rel, base):
               f'  "{d["version"]}":\n'
               f'    url: "{d["url"]}"\n'
               f'    sha256: "{d["sha256"]}"\n')
+    # the references to these recipes in the recipe of smspp, and the
+    # commands that make them in README.md, follow their versions
+    for name, d in (("stopt", M.STOPT), ("netcdf-cxx4", M.NETCDF_CXX4)):
+        replace_once("conan/smspp/conanfile.py",
+                     rf'"{name}/[^"@]+@smspp/stable"',
+                     f'"{name}/{d["version"]}@smspp/stable"')
+    for name, d in (("stopt", M.STOPT), ("netcdf-cxx4", M.NETCDF_CXX4),
+                    ("ablemon", M.ABLEMON)):
+        replace_once("README.md",
+                     rf"(conan create packaging/conan/{name} --version )\S+",
+                     rf"\g<1>{d['version']}")
 
 
 # ----- xmake --------------------------------------------------------------- #

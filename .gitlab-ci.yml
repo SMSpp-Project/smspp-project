@@ -805,7 +805,11 @@ packaging:conan:
     - conan profile detect --force
     - U="--user smspp --channel stable"
     - S="-s compiler.cppstd=20 -s build_type=Release"
-    - conan create packaging/conan/netcdf-cxx4 --version 4.3.1 $U $S
+    # the version of the recipe of netcdf-cxx4, which packaging/modules.py
+    # gives and packaging/gen_recipes.py writes in it
+    - NV=$(python3 -c "import sys; sys.path.insert(0, 'packaging');
+        import modules; print(modules.NETCDF_CXX4['version'])")
+    - conan create packaging/conan/netcdf-cxx4 --version "$NV" $U $S
                    --build=missing
     - V=$(ls dist)
     - !reference [.packaging:off, script]
