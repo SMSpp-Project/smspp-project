@@ -43,6 +43,19 @@ Since a greedy heuristic for Bin Packing produces a feasible assignment and
 no dual information, the one of [§B.6](B-writing-solver.md#sec-B-6) derives
 from `Solver`.
 
+Where each piece goes follows a few rules. A concept lives in the class
+whose concept it is: the "easy" components are a notion of the bundle
+method, and hence their parameters are those of `BundleSolver` and not of the
+`LagrangianDualSolver` that uses it, while the state that is convenient for
+one `:Solver` stays in that `:Solver`. A base class has no case for one of its
+derived classes, each of which handles its own peculiarities by answering the
+virtual methods of the base (as the back-ends of `MILPSolver` do), so that
+the others are not affected. Finally, a `:Solver` that uses an inner
+`:Solver` does not know which one it is: it gets it from a
+`BlockSolverConfig` or from the factory ([§6.9](06-solver.md#sec-6-9)), and a
+default exists only in the configuration files of the tests and of the
+tools.
+
 ## B.2 The `compute()` contract {#sec-B-2}
 
 `compute( bool changedvars )` is the main method of a `:Solver` ([Chapter
@@ -116,7 +129,11 @@ parameters, but among their setters it only overrides the one of the string
 parameters, for `strLogFileName`. Hence, a parameter such as `intMaxIter` or
 `dblMaxTime` has an effect only if the `:Solver` overrides `set_par()` to read
 it and its algorithm honors it. A heuristic that ignores them, as the example
-below does, need not do anything, but then it does not stop on them either. A
+below does, need not do anything, but then it does not stop on them either.
+Since every parameter is one more choice left to the user, a new one is only
+added when the `:Solver` cannot make that choice well, and an
+existing one (say, of the base class) is reused when it has the same
+meaning; a device that does no harm and helps is simply always applied. A
 `:Solver` that adds parameters declares them in a new enum, starting at the
 sentinel of its base (say, `intLastAlgPar`) and ending with a new sentinel.
 It then overrides `set_par()`, `get_num_int_par()`, `get_dflt_int_par()`,

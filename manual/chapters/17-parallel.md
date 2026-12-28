@@ -451,6 +451,20 @@ cannot deadlock against other top-down lockers.
 its identity with `set_id()` instead of inventing a new owner per level, and
 this keeps the recursive locks re-entrant.
 
+*Building `Block`s in parallel.* Making the construction of the `Block`s
+thread-safe is a duty of the framework, and hence threads that construct,
+load or copy different `Block`s at the same time (say, the copies of the
+subproblems of a decomposition) should need no locks of the user; a `:Block`
+that keeps static data has to guard them likewise. In the core, the data
+that the `Block`s share are guarded: the lookups and the loading
+of the plugins in the factories ([Lemma
+18.2](18-factories-netcdf.md#lem-18-2)), the calls to netCDF
+([§17.1](17-parallel.md#sec-17-1)) and the prefix of the names of the files
+(`Block::set_filename_prefix()`). The exception is a
+registration in the methods factory made at run time, which must not run
+concurrently with a lookup ([§15.7](15-methods-factory.md#sec-15-7)); the
+same `Block`, instead, is shared among threads only under its lock.
+
 *`get_State()` only for a real state.* A `State` pays off only for a
 `:Solver` that benefits from checkpointing or warm-starting, while the others
 are usually better left with the default `get_State()`, which returns

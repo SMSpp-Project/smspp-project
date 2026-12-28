@@ -349,6 +349,15 @@ from its father, and it is evaluated by the `:Solver`s that a
 the bound and branch the node, and zero or more plain `:ChangeSolver`s acting
 as primal heuristics.
 
+Each level does its own work and relies on the one below. The driver treats
+a `:RelaxationSolver` as a box that bounds, branches and reoptimizes, and
+knows nothing of how it does so; whatever rests on the meaning of the
+relaxation, such as the bound of a node kept valid, or shifted, after a
+change of the data ([§16.10](16-change.md#sec-16-10)), is therefore done by
+the `:RelaxationSolver`, which also chooses the variable to branch upon
+([§16.11](16-change.md#sec-16-11)), and the numerical difficulties of the
+relaxation are dealt with by the `:Solver` that solves it, not by the tree.
+
 ## 16.6 `Change` versus `Modification`: which to use {#sec-16-6}
 
 For ordinary, in-process model edits (the "change a cost, re-solve" of

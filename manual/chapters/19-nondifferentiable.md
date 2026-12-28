@@ -833,7 +833,12 @@ the test certifies $f(\bar x) - f_* \le \varepsilon \mu t^* / (\mu t^* -
 starts (first call, resets) or, with bit 4, at each call; when it changes,
 $t$ is multiplied by the ratio of the new value to the old one. As it
 changes a finite number of times in a call, the bounds on $t$ of [Theorem
-19.1](19-nondifferentiable.md#thm-19-1) still hold.
+19.1](19-nondifferentiable.md#thm-19-1) still hold. The formulae of the
+stopping test and of the $t$-strategies are those of the theory, and they are
+not changed to get around a numerical difficulty of an instance: the method
+is fitted to the problem through the tolerances and the parameters above,
+and a case that falls outside the assumptions of the theory is a limit of the
+method, to be stated in the documentation and respected by the tests.
 
 In the doubly stabilized mode each SS sets $t \leftarrow t (1 + \mu)$, with
 $\mu$ the multiplier of the level constraint, as in the update of the

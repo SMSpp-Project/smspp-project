@@ -30,7 +30,10 @@ already covers the generic cases: `NBModification` for a wholesale `load()`
 `VariableMod` and `RowConstraintMod` for the changes made through the abstract
 face. Yet, a *physical* change of the data of a `:Block`, to which a
 specialized `:Solver` should react, needs a `:Block`-specific `:Modification`
-that carries the description of that change.
+that carries the description of that change. Each piece of information goes
+in the `:Modification` of the concept it is about: what a change does to the
+value of a `Function`, for instance, is said by its `FunctionMod` (by
+`shift()`, [§13.3](13-function-family.md#sec-13-3)).
 
 ## C.2 Naming and structure conventions {#sec-C-2}
 

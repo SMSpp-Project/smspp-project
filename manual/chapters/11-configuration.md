@@ -225,7 +225,11 @@ change one slot of a configuration read elsewhere. Note that
 `set_BlockConfig()` does not regenerate the abstract representation:
 the slots are read when `generate_abstract_variables()` and its
 companions are called, and therefore a `BlockConfig` changing the
-formulation has to be given before that.
+formulation has to be given before that. A `BlockConfig` applies to one
+`Block` (and, through the `R` variants below, to its sub-`Block`s): the core
+has no list of alternative `BlockConfig`s to be tried in turn, and the
+variants that a comparison needs are given by the tester, typically as one
+(differential) configuration file each.
 
 The ten slots above, which the base `BlockConfig` carries, configure
 *one* `Block`, i.e., the one to which the object is applied, while the

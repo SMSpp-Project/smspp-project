@@ -65,6 +65,16 @@ representation while keeping the abstract one in step, each of which
 can issue the appropriate `Modification`s to inform the listening
 `:Solver`s.
 
+The dynamic part of the formulation is a property of the `:Block` as well.
+A `:Solver` that finds that some `Variable`s are missing (say, columns of
+negative reduced cost) does not add them itself, but leaves what it has
+found where the `:Block` can read it (the dual values of the `Constraint`s, or
+a `Solution`) and calls `generate_dynamic_variables()`; in the same way, the
+separation of the cuts depends on the structure of the problem, which only the
+`:Block` knows, and therefore it is made by `generate_dynamic_constraints()`
+when a `:Solver` asks for it, and the same dynamic `Constraint`s then serve
+all the `:Solver`s attached to the `:Block`.
+
 ## 4.2 The identity rule {#sec-4-2}
 
 A decision that pervades the framework is that the *name* of a

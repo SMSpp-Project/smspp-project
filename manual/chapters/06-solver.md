@@ -157,7 +157,10 @@ specific value only refining it within the range:
   as `kUnbounded` (the model is provably unbounded) and `kInfeasible`
   (the model is provably infeasible). In all of these cases the
   `Solver` has a *certificate* of its claim, whose form depends on
-  the class of problems and is not exposed by a uniform interface.
+  the class of problems and is not exposed by a uniform interface. The
+  claim refers to the problem that the `:Solver` solves: one that solves a
+  relaxation exactly (say, `LagrangianDualSolver` on the Lagrangian dual)
+  returns `kOK`, even if a gap with the original problem remains.
   After `kUnbounded` and `kInfeasible`, furthermore, `get_lb()` and
   `get_ub()` both give the infinity that the status proves, i.e., for a
   minimization $-\infty$ after `kUnbounded` and $+\infty$ after

@@ -124,7 +124,22 @@ private `smspp-develop` group of the SMS++ developers): its
    request that has to keep a layout of its own says so with
    `[skip style]` in its title.
 
-4. The pipelines run on GitLab; on GitHub, the workflow `CI` of each mirror
+4. Put each piece where it belongs, as the rest of SMS++ does. What is
+   general goes in the general layer (the core, or the base class of a
+   family), so that every class that derives from it gets it; conversely,
+   the core takes only mechanisms that are evidently independent of the
+   `:Solver` at hand, and what only one `:Solver` needs stays in it. A
+   module depends on another one only where it needs its classes, never to
+   call one of its methods for convenience, and the comments of a class do
+   not name classes it does not depend on (the core names no module, a
+   `:Block` names no `:Solver`). Whoever owns an object manages its memory:
+   e.g., an empty `std::vector` may mean "all 0", the setter allocates it
+   when needed, and the getter may return it empty. A class that redefines
+   some of the `set_par()` or of the `get_*_par()` of its base writes `using
+   Base::set_par;` (and the same for each `get_*_par()`) in its public part,
+   for the reason given in section B.3 of the manual.
+
+5. The pipelines run on GitLab; on GitHub, the workflow `CI` of each mirror
    runs the same pipeline, i.e., the jobs of its `.gitlab-ci.yml`, each in
    its image, with its rules, variables, caches and artifacts
    (`ci/gitlab-on-github`, by the workflow `gitlab-ci.yml` of the umbrella
@@ -158,14 +173,14 @@ private `smspp-develop` group of the SMS++ developers): its
    secret of the organization and has that secret of its own, and whose jobs
    read the project from the mirror, with the token of the job of GitHub.
 
-5. The version is derived automatically from the most recent git tag (see
+6. The version is derived automatically from the most recent git tag (see
    `cmake/DeriveVersion.cmake`), so there is no version number to bump by hand:
    cutting a release is just tagging the release commit, e.g. `git tag x.y.z`,
    whose pipeline publishes its documentation at `/x.y.z/` of GitLab Pages,
    and adding its row to `docs/wiki/Releases.md`.
    This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-6. You may merge the Merge Request in once you have the sign-off of one 
+7. You may merge the Merge Request in once you have the sign-off of one 
    of the project maintainers, or if you do not have permission to do that,
    you may request the maintainer to merge it for you.
 

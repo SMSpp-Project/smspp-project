@@ -64,6 +64,13 @@ in earlier chapters, make the tree add up to a single model:
   sub-`Block`s, recursively. Hence, a parent with no `Objective` still has a
   well-defined overall objective, made of those of its sub-`Block`s.
 
+The converse does not hold, since the formulation of a sub-`Block` does not
+depend on its father. The constraints that link the sub-`Block`s stay in the
+father (e.g., the balance of the nodes of the network in a `UCBlock`, which
+sums the productions of its units), no coefficient of a sub-`Block` is taken
+from it, and the solution of a sub-`Block` is built from the data of the
+sub-`Block` alone.
+
 Both rules can be qualified by a *weight*. A `Block` has a weight
 of its `Objective` (`set_objective_weight()`, 1 by default), by
 which its `Objective` counts in any problem it is part of (e.g.,

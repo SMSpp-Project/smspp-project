@@ -506,6 +506,14 @@ This is the convention for any `:Block`: an abstract change that its override
 does not handle explicitly is to be refused by an exception, since the program
 would otherwise go on with two inconsistent faces.
 
+A change that is not refused is permanent. When its `Modification`s are
+issued the `:Block` has already changed, and what happens afterwards to the
+`:Solver`s that receive them (one of them may fail in its next `compute()`,
+or never be called again) has no effect on the `:Block`, which has no notion
+of a transaction on its changes; a change that may have to be undone is made
+by a `Change`, whose inverse is produced on request
+([§8.10](08-modification-janus.md#sec-8-10)).
+
 ## 8.5 The four values of `ModParam` {#sec-8-5}
 
 A method that may issue a `Modification` takes one or two
@@ -842,6 +850,15 @@ is to send them on a channel ([§8.6](08-modification-janus.md#sec-8-6)),
 since a `:Solver` that receives them as a single `GroupModification` can
 often react to all of them at once, and more cheaply than to each of them
 in turn.
+
+A piece of information is produced only for whoever uses it. On the side of
+the `:Block` this is the filter of [§8.7](08-modification-janus.md#sec-8-7);
+on the side of the `:Solver`, the kinds declared by `concerned_by()` are only
+those it reads, and of what reaches it a `:Solver` keeps only what its
+algorithm uses. Also, a `Modification` is neither cloned nor applied to
+another `:Block`: it describes a change that has happened to its own
+`:Block`, and carrying a change to a copy is the purpose of `Change`
+([§8.10](08-modification-janus.md#sec-8-10)).
 
 ## 8.10 Forward reference to `Change` {#sec-8-10}
 
