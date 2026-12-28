@@ -753,6 +753,36 @@ the last `compute()` has found one. A `compute()` with no change since
 a previous one that ended with `kOK`, `kInfeasible` or `kUnbounded` returns
 that result again, without exploring.
 
+With `intMaxSol` $k > 1$ (since SMS++ 0.9.0), `BranchAndXSolver` keeps,
+besides the incumbent, up to $k - 1$ other feasible solutions in a pool,
+sorted from the best value to the worst, and gives them back by the
+protocol of `Solver` ([§6.1](06-solver.md#sec-6-1)): the first
+`get_var_solution()` after `compute()` writes the incumbent, and each
+`new_var_solution()` that returns `true` moves to the next solution of the
+pool, whose value `get_var_value()` gives, as does the bound on the side of
+the solutions (`get_lb()` for a maximization), while the other bound stays
+the global one. A solution enters the pool only if it is within
+`dblRAccSol` $\varepsilon^s_r$ and `dblAAccSol` $\varepsilon^s_a$ of the
+incumbent, i.e., for a maximization, if its value $v$ satisfies
+$\bar{z} - v \leq \varepsilon^s_a$ and $\bar{z} - v \leq \varepsilon^s_r
+\max \{ |v| , |\bar{z}| , 1 \}$; at the end of `compute()` the same test is
+made with the global bound in place of $\bar{z}$, which is the stricter of
+the two, and the solutions worse than the cutoff, as well as those equal
+to the incumbent or to another solution of the pool, are dropped. Since
+the base `Solution` has no comparison of its own, two solutions of the
+same value (up to a relative $10^{-12}$) are told apart by writing them in
+turn in the `Block` and comparing the values of its `ColVariable`s, which
+are then written back as they were; this costs two writes per tie and
+nothing otherwise. Each solution of the pool is a
+`Solution` of the whole `Block`, as the incumbent is, and therefore $k$ is
+also a bound on the memory that the pool takes; with the default $k = 1$
+there is no pool at all, and the search runs as it does without it. A
+`compute()` with no change since a solve that has ended reads again from
+the incumbent, as `CPXMILPSolver` does
+([Table 6.3](06-solver.md#tab-6-3)), and does not look for further
+solutions (say, by reopening the nodes fenced within $\varepsilon^s_r$ of
+the incumbent).
+
 ## 16.9 The exploration of the tree {#sec-16-9}
 
 We describe the exploration as a single loop over a set $\mathcal{O}$ of open
@@ -818,7 +848,14 @@ instead, proves nothing (say, the status of a relaxation whose inner
 failed (since SMS++ 0.9.0; before, the node was fenced as infeasible, or by
 its bound when there was an incumbent). Lines 8-10 check the
 certificates, after which a true solution improving on the incumbent replaces
-it (line 11). Line 12 keeps the bound inherited from the father unless the
+it (line 11). With `intMaxSol` > 1 ([§16.8](16-change.md#sec-16-8)), the
+incumbent so replaced goes to the pool instead of being deleted, a true
+solution that does not improve the incumbent is read (and goes to the pool)
+only if the pool would keep its value, and the further true solutions of
+$R$, which `new_true_var_solution()` moves to, are taken in the same way,
+as are those of a heuristic through its `new_var_solution()` at line 22;
+with the default `intMaxSol` 1 none of this is done (since SMS++ 0.9.0).
+Line 12 keeps the bound inherited from the father unless the
 relaxation improves it, and lines 13-14 choose the brancher as
 [§16.8](16-change.md#sec-16-8) prescribes. Line 15 is tested after each
 relaxation, and hence the later ones are not run on a node already fenced,
@@ -1069,7 +1106,19 @@ evaluated, the tree is discarded and the solve starts from scratch (since
 SMS++ 0.9.0). The incumbent of the last solve is kept by the same rule as in
 the tree of the schemes (see below), so that the frontier is pruned against
 it from the start, and `get_frontier_counts()` says whether it has been
-(since SMS++ 0.9.0).
+(since SMS++ 0.9.0). With `intReoptimize` > 0 the solutions of the pool
+([§16.8](16-change.md#sec-16-8)) are carried across `compute()` by the same
+rule, whatever the exploration: each one is written in the `Block`, kept
+if it is still feasible after every `Modification` that may restrict the
+region, and valued again if the `Objective` has changed (which is possible
+only for a solution whose value is the one that the `Objective` gives, as
+checked at the end of each solve), and otherwise dropped; a change by
+`eModAll`, or `intReoptimize` 0, empties the pool at the start of the next
+exploration (since SMS++ 0.9.0).
+A solution of the pool that survives while the incumbent is lost is not
+taken as the new incumbent, since the nodes fenced against the old one
+would then need the argument of [§16.8](16-change.md#sec-16-8) to be
+checked again.
 
 The reoptimization of SCIP ([Gamrath, Hiller and Witzig
 2015](Z-bibliography.md#ref-gamrath2015)), which `SCIPMILPSolver` uses with
@@ -1275,8 +1324,18 @@ order of the sequential search and makes the runs replicable ([Archibald et
 al. 2018](Z-bibliography.md#ref-archibald2018)). A worker donates a branch of
 its subtree to the pool, evaluated as in the ramp-up, when the pool holds
 fewer than $K/2$ nodes (line 16). Only the incumbent, whose
-updates are made under a mutex, and the pool are shared, and an error of one
-worker stops all. A worker applies the `Change`s of the path with undo
+updates are made under a mutex, the pool of open subtrees and, with
+`intMaxSol` > 1, the pool of solutions ([§16.8](16-change.md#sec-16-8)) are
+shared, and an error of one worker stops all. The pool of solutions has a
+mutex of its own, and a threshold read without locking that rejects a value
+it would not keep before the `Solution` is even built, so that the workers
+contend for it only rarely (once it is full of good solutions, hardly
+ever); the workers of the schemes, which keep an incumbent each, offer to it
+a copy of the solution of each node that improves their own, and the copy
+of the final incumbent is dropped at the end. Since the order in which the
+workers offer is not deterministic, which solutions of equal value are kept
+when the pool is full may differ from one run to another. A worker applies
+the `Change`s of the path with undo
 `Change`s of its own (since SMS++ 0.9.0), and therefore it can claim any node
 hanging off the tree, also one not evaluated yet, which it evaluates first.
 Unlike the serial one, the parallel exploration retains no tree for
@@ -1515,11 +1574,13 @@ kept tree); the testers of `BinaryKnapsackBlock` and of
 | `intNodeState` | 0 | not 0: the `State` of the `:RelaxationSolver`s saved at a node and given back before its children (since SMS++ 0.9.0) |
 | `strCheckpointFile` | `""` | the netCDF file to which a solve stopped by a budget writes its frontier (since SMS++ 0.9.0) |
 | `strRestartFile` | `""` | the netCDF file out of which the next `compute()` rebuilds the frontier and goes on (since SMS++ 0.9.0) |
+| `intMaxSol` (inherited) | 1 | $k > 1$: up to $k - 1$ other feasible solutions kept besides the incumbent, read by `new_var_solution()`, also written to `strCheckpointFile` as the groups `Pool_<k>` (since SMS++ 0.9.0); 0 is taken as 1 |
+| `dblRAccSol`, `dblAAccSol` (inherited) | $+\infty$, $+\infty$ | the relative and absolute distance from the incumbent (from the global bound at the end) within which a solution is kept in the pool (since SMS++ 0.9.0) |
 
 A new `BlockSolverConfig` replaces the inner `:Solver`s of the previous one.
 Giving `BranchAndXSolver` another `Block` drops all that belongs to the old
-one (inner `:Solver`s, retained tree, best solution, and the pool of the
-global cuts). A complete example is
+one (inner `:Solver`s, retained tree, best solution, pool of solutions, and
+the pool of the global cuts). A complete example is
 the `ComputeConfig`
 [`tests/BinaryKnapsackBlock/BX-baseCfg.txt`](https://gitlab.com/smspp/tests/-/blob/develop/BinaryKnapsackBlock/BX-baseCfg.txt),
 whose `BlockSolverConfig`
@@ -1963,7 +2024,13 @@ the four engines as the relaxation of `BranchAndXSolver`, that the pump
 leaves the optimum as it is, that no true solution comes from the rounding
 or the pump with `intRoundRelaxation` 0 nor from the pump with 1, and that
 the pump of each engine finds some on equality knapsacks whose rounding
-fails.
+fails. Since the pump runs with the row of the cutoff, it finds only points
+better than the incumbent of the moment, which become the incumbent; with
+`intMaxSol` > 1 they go to the pool of `BranchAndXSolver`
+([§16.8](16-change.md#sec-16-8)) when a better solution replaces them, and
+the two rows of `batch-pump` with `intMaxSol` 5 check that every solution of
+the pool is feasible on the data of the instance (since SMS++ 0.9.0). The
+pump ends at its first true solution, and hence it gives one point per node.
 
 ### `SATSolver`
 

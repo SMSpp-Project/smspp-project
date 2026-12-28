@@ -862,6 +862,13 @@ pool was not read back, and only the best solution was written in the
 | `dblIntFeasTol` | `MIP_Tolerances_Integrality` | `IntFeasTol` | -- | `mip_feasibility_tolerance` | `MIO_TOL_ABS_RELAX_INT` |
 | `intReoptimize` | -- | -- | `reoptimization/enable` | -- | -- |
 
+`BranchAndXSolver`, which is not a back-end of `MILPSolver`, reads
+`intMaxSol`, `dblRAccSol` and `dblAAccSol` in the same way as
+`CPXMILPSolver` (since SMS++ 0.9.0): besides the incumbent it keeps up to
+`intMaxSol` - 1 solutions within the two gaps, through which
+`new_var_solution()` goes from the best one until the next `compute()`
+starts again from the incumbent ([§16.8](16-change.md#sec-16-8)).
+
 In the table, the names of CPLEX are written without the prefix
 `CPXPARAM_`, and those of MOSEK without `MSK_IPAR_` or `MSK_DPAR_`. A value
 of `dblMaxTime`, `dblRelAcc`, `dblAbsAcc` or `dblFAccSol` that is out of the
