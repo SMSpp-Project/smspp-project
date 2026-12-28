@@ -1560,7 +1560,15 @@ $h(v)$ that of the shortest path from $v$ to the sink with each dispatch
 replaced by the sum over its instants of the least cost of an instant.
 This $h$ is consistent, and since it accounts for the minimum up and down
 times but not for the ramps, it is strengthened by the cost-to-go of the
-relaxation that keeps the ramps and drops those times. A node whose bound exceeds
+relaxation that keeps the ramps and drops those times. At an instant at
+which a reserve is rewarded, this relaxation bounds the band of the
+reserves either by a fixed tent or, splitting the range of the power into
+intervals, by the ramp terms of each of them, as many as
+`intWCtgIntervals` says (since SMS++ 0.9.0): 0, the default, $\lfloor T
+/ 8 \rfloor$ from $T = 128$ on and the fixed tent below, $K > 0$ $K$
+intervals at every horizon and a negative value the fixed tent at every
+horizon; each choice changes the work only, not the value nor the
+schedule. A node whose bound exceeds
 the cost of the best schedule found is not expanded, and the dispatch of
 an expanded node is stopped as soon as its bound does. The scheme is the
 bounding of a dynamic program by a lower bound and an incumbent of [Morin
