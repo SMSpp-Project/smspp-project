@@ -135,7 +135,7 @@ _ROOT_VAR = {
 _EXTERNALS = {
     "boost": "boost/1.88.0",
     "eigen": "eigen/3.4.0",
-    "netcdf-cxx4": "netcdf-cxx4/4.3.1@smspp/stable",
+    "netcdf-cxx4": "netcdf-cxx4/4.3.2@smspp/stable",
     "openmp": None,
     "stopt": "stopt/7.1@smspp/stable",
     "libsvm": "libsvm/333",
