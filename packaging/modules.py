@@ -59,6 +59,8 @@ MODULES = [
      "SMS++ Block and Solver for hierarchical (lexicographic) quadratic programs"),
     ("CSPBlock", "csp", ["core"], [], [],
      "SMS++ Block for constraint programming (CP) problems"),
+    ("PlanningBlock", "planning", ["mcf"], [], [],
+     "Classical planning Block, with flow structures for decomposition"),
     ("MILPSolver", "milp", ["core"], [],
      ["highs", "scip", "daqp", "qpoases", "proxsuite", "piqp", "osqp",
       "qpmad"],
@@ -117,6 +119,13 @@ TOOLS = [
     ("tools", ["block_solver", "chgcfg"], ["core"],
      "generic solver and configuration editor"),
 ]
+
+# the modules that a tool links only when the build has them: its package
+# needs those of the channel, and the tool is there without the others
+TOOL_LINKS = {
+    "ucblock": ["lds", "bundle"],
+    "mmcf": ["lds", "bundle"],
+}
 
 # the name by which the CMake of the modules finds an optional external, so
 # that a recipe can turn off the search of one its channel does not carry
@@ -207,11 +216,11 @@ RECORD = {
 # the release tarball carries them, without what a build does not use [see
 # third_party.py]
 PBEFS = {
-    "commit": "f2c68a0cb7bf4b719e18bd7f00b789a12e68fa31",
+    "commit": "920e22eff79e7cc0847bcb86f6e1a56dd2bc4b75",
     "url": "https://github.com/dmeoli/PBeFS/archive/"
-           "f2c68a0cb7bf4b719e18bd7f00b789a12e68fa31.tar.gz",
-    "sha256": "8697328e94250fd2c08a2de1846047f5"
-              "63d5536d3afb9f8b2182346aa46d3f70",
+           "920e22eff79e7cc0847bcb86f6e1a56dd2bc4b75.tar.gz",
+    "sha256": "83f1c3bb03021291c7e6cab8c7342f86"
+              "133bbcd81e0cb38af848d7c7e6167a65",
     "drop": ["data", "docs", "manual", "packaging", "test"],
 }
 ADS = {

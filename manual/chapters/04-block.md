@@ -65,6 +65,16 @@ representation while keeping the abstract one in step, each of which
 can issue the appropriate `Modification`s to inform the listening
 `:Solver`s.
 
+The dynamic part of the formulation is a property of the `:Block` as well.
+A `:Solver` that finds that some `Variable`s are missing (say, columns of
+negative reduced cost) does not add them itself, but leaves what it has
+found where the `:Block` can read it (the dual values of the `Constraint`s, or
+a `Solution`) and calls `generate_dynamic_variables()`; in the same way, the
+separation of the cuts depends on the structure of the problem, which only the
+`:Block` knows, and therefore it is made by `generate_dynamic_constraints()`
+when a `:Solver` asks for it, and the same dynamic `Constraint`s then serve
+all the `:Solver`s attached to the `:Block`.
+
 ## 4.2 The identity rule {#sec-4-2}
 
 A decision that pervades the framework is that the *name* of a
@@ -163,7 +173,9 @@ The main public methods, grouped by purpose, are the following:
   `unregister_Solvers( bool deleteold )`, `replace_Solver( ... )`,
   `get_registered_solvers()`, where `unregister_Solvers()` deletes the
   `Solver`s by default (`deleteold = true`), while `unregister_Solver()`
-  does not;
+  does not, and `get_Solver_version()`, a number that grows at each of
+  these changes, so that whoever keeps a pointer to a registered `Solver`
+  can tell a new one at the address of a deleted one (since SMS++ 0.9.0);
 - *handling of `Modification`s*: `add_Modification( sp_Mod , ChnlName )`,
   `anyone_there()`, `anyone_there_for( ... )`, `concerned()`,
   `concerned_by()`, and the channels `open_channel()`, `close_channel()`,
@@ -282,7 +294,7 @@ registered in the factory of `Block`s, since the author of the `:Block`
 has done so once and for all by two macros. The first is
 the line `SMSpp_insert_in_factory_h;` in the private part of the declaration of
 the class (in
-[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2415)),
+[`MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L2417)),
 and the second the line `SMSpp_insert_in_factory_cpp_1( MCFBlock );`
 at namespace scope in exactly one `.cpp` file, here
 [`MCFBlock.cpp`](https://gitlab.com/smspp/mcfblock/-/blob/develop/src/MCFBlock.cpp),
@@ -420,7 +432,13 @@ of a `Solver` registered with a father whose $f_{at}$ is `true`, or by
 the `set_Block()` of a `Solver` that `replace_Solver()` puts in place of
 another, would keep `f_at == false`. The `Modification`s that it issues
 would then be dropped by `Block::add_Modification()`, which returns at
-once when `anyone_there()` is `false`.
+once when `anyone_there()` is `false`. A sub-`Block` that a `Block` has
+borrowed, i.e., that is in its `v_Block` while its father is another `Block`
+(as the `TwoStageStochasticBlock` of a `ScenarioReductionBlock`), is also
+outside of the lemma: when no one listens to the borrower any longer, it is
+told whether anyone listens to its own father, where its `Modification`s go,
+rather than that no one listens to it (since SMS++ 0.9.0; before, it was
+silenced, and its `Modification`s dropped, while its father still listened).
 
 Hence, the implementer of a `:Block` usually checks `anyone_there()`
 before paying the cost of constructing a `Modification`; a finer test is

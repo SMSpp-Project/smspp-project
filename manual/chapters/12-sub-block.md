@@ -64,6 +64,13 @@ in earlier chapters, make the tree add up to a single model:
   sub-`Block`s, recursively. Hence, a parent with no `Objective` still has a
   well-defined overall objective, made of those of its sub-`Block`s.
 
+The converse does not hold, since the formulation of a sub-`Block` does not
+depend on its father. The constraints that link the sub-`Block`s stay in the
+father (e.g., the balance of the nodes of the network in a `UCBlock`, which
+sums the productions of its units), no coefficient of a sub-`Block` is taken
+from it, and the solution of a sub-`Block` is built from the data of the
+sub-`Block` alone.
+
 Both rules can be qualified by a *weight*. A `Block` has a weight
 of its `Objective` (`set_objective_weight()`, 1 by default), by
 which its `Objective` counts in any problem it is part of (e.g.,
@@ -87,8 +94,14 @@ leave the data of the `Block` unchanged: a `:Solver` attached to an
 ancestor multiplies the `Objective` of the `Block` by the product of the
 `Objective` weights along the path up to the ancestor, the latter excluded
 (`get_objective_weight( ancestor )`), and similarly for the constraints
-weights (`get_constraints_weight( cblock )`). A `:Solver` attached to the
-`Block`, instead, does not see its weight. Weights are finite and
+weights (`get_constraints_weight( cblock )`). The `MILPSolver` and the
+`LagBFunction` take the `Objective` weights along the sub-`Block`s, i.e., the
+father of a `Block` is the one among whose sub-`Block`s it is, also while a
+`Solver` has moved it under another father, as a `BendersBFunction` does
+with its subproblem (since SMS++ 0.9.0; before, the `MILPSolver` gave such a
+`Block` its own weight alone), while the two methods above go up along
+`get_f_Block()`. A `:Solver` attached to the `Block`, instead, does not see
+its weight. Weights are finite and
 nonnegative (with 0 the `Block` does not count at all), and
 `std::invalid_argument` is thrown otherwise. A change of a weight issues a
 `BlockWeightMod`, and when this is issued (always, with the default
@@ -97,7 +110,15 @@ changes, if a `:Solver` attached to an ancestor does not handle it
 (`Solver::handles_weight_change()`, `false` by default). Only the ancestors
 up to the first one that is a `Function` are examined, i.e., a `LagBFunction` or
 a `BendersBFunction` of which the `Block` is the inner `Block`, which reports
-the change to those above it as a change of the `Function`. The signatures
+the change to those above it as a change of the `Function`. Under `eModBlck`
+the `BlockWeightMod` also reaches the `add_Modification()` of the `Block`
+itself as an abstract `Modification`; it changes no data, and a `:Block`
+that keeps a physical representation passes it on rather than refusing it
+as one it does not know (`CapacitatedFacilityLocationBlock`, `MCFBlock`,
+`CSPBlock` and `PolyhedralFunctionBlock` threw on it before SMS++ 0.9.0).
+A `Block` that nobody listens to yet, such as each scenario that
+`TwoStageStochasticBlock::deserialize()` builds and weighs by its
+probability, is given its weights with `eNoMod`. The signatures
 are
 
 ```cpp
@@ -182,7 +203,7 @@ only in the `Block` to which it is attached. In fact,
 father, which does the same, recursively up to the root, and only then gives
 it to each `:Solver` registered with the `Block` whose `concerned_by()`
 accepts that kind of `Modification`
-([`Block.cpp:797-843`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L808-854));
+([`Block.cpp:809-855`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L809-855));
 hence, the `:Solver`s of an ancestor receive it before those of the `Block`.
 The "anyone listening" flag `f_at` ([§4.6](04-block.md#sec-4-6), [Lemma
 4.1](04-block.md#lem-4-1)) records at each `Block` whether some ancestor has
@@ -332,7 +353,7 @@ the `LagrangianDualSolver` puts each of them inside a `LagBFunction` only
 while it needs the complete Lagrangian dual (in `compute()`,
 `get_var_solution()` and `get_dual_solution()`), giving it back to `cfl`
 otherwise
-([`LagrangianDualSolver.h:1413-1426`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1417-1430)).
+([`LagrangianDualSolver.h:1443-1458`](https://gitlab.com/smspp/lagrangiandualsolver/-/blob/develop/include/LagrangianDualSolver.h#L1443-1458)).
 Hence, a `Modification` that `bk0` issues meanwhile reaches `cfl` directly,
 and the `LagrangianDualSolver` hands it to the `LagBFunction` (which turns it
 into a change of the dual function, [Chapter

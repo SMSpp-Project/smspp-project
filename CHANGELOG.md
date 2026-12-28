@@ -9,6 +9,152 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `packaging/tarball.sh` writes at the root of the tarball, which has no
+  `.git`, the pins of the submodules, `smspp-pins.tsv`, by
+  `SMS++/cmake/SMSppPins.cmake`, which the core then installs next to the
+  map of the classes; it needs `cmake`, which the jobs `packaging:tarball`
+  and `release_job` install
+
+- the workflow `Module all`, which builds and installs SMS++ alone in a
+  prefix, checks that the pins it installs are those of the gitlinks and
+  that a tree with no `.git` copies the same from the file of
+  `tarball.sh`, then builds `BinaryKnapsackBlock` out of the umbrella
+  against the installed core by its target `BinaryKnapsackBlock_all` alone,
+  without its tests, and installs it with `cmake --install`, with the
+  static and with the shared libraries; it runs when `SMS++`,
+  `BinaryKnapsackBlock`, `tarball.sh` or the workflow change
+
+- `packaging/gen_class_map.py`, which writes `SMS++/lib/smspp-classes.tsv`,
+  the map of the classes of the modules by which the core says, when a
+  program asks for a class of a module that is not there, which module has
+  it and how to get it [see `SMSpp_resolve_class()` in `SMSFactory.h`], and
+  copies there `deps.tsv`, `packages.tsv` and `toolchains.tsv`, which the
+  core installs next to the map for the installers of the modules; its
+  `--check <build>` fails if the map in SMS++, or a copy, is not the one
+  that the sources give, with the command to run, or if a table of the
+  plugins of the build (its `SMSpp_PLUGIN_DIR`, which holds no plugin of a
+  test) has a class that the map has not, and is run by the job
+  `linux-plugins` of the workflow `Platforms`, which also checks the line
+  on a back-end of `MILPSolver` that is not built, and by `nightly:build`;
+  `ClassMap_test` is among the unit tests of `Platforms`; a class whose
+  registration an `#ifdef` of a macro that the module does not define
+  skips is not in the map, and one registered by hand (`PrimalDual` of
+  `SubGradSolver`, in two factories) is there by its
+  `SMSpp_record_class()`; `--tables --check` checks the copies alone, on
+  every push by the workflow `Tables` and by the job `class-map-tables`,
+  and `Deps bump` brings the copy in SMS++ up to date on a branch and a
+  merge request of SMS++ that the one of the umbrella pins; an external
+  that a class needs at run time only is written `<name>:run`, i.e., one
+  that a branch of the `CMakeLists.txt` of the module builds the target
+  without, under an option `*_RUNTIME`, which the record names
+  (`cplex:run=MILPSolver_CPLEX_RUNTIME` of `CPXMILPSolver` and
+  `gurobi:run=MILPSolver_GUROBI_RUNTIME` of `GRBMILPSolver`, which open the
+  library when they are used, while `MOSEKMILPSolver`, which links MOSEK, keeps `mosek`), and a
+  record of `packages.tsv` that the installer of the module installs and
+  its `CMakeLists.txt` does not name, given to the class whose name begins
+  with it (`flatzinc:run` of `FlatZincCSPSolver`, the bundle of MiniZinc,
+  and `fastdownward:run` of `FastDownwardSolver`, Fast Downward or
+  Scorpion); the externals named by the condition of the `if()` that adds
+  a source are those of its classes, whence `record` of
+  `RECORDBinaryKnapsackSolver`
+
+- the workflow `Class map` (`class-map.yml`), which on every push to
+  `develop` writes the map of the classes out of the modules pinned, on
+  the `develop` of SMS++, and, when a module has added or removed a class,
+  proposes it by a merge request of SMS++ and one of the umbrella that pins
+  it, an open one with the same map being left alone and one with another
+  map closed (`ci/class-map`), by `ci/gitlab-mr`, which also makes the
+  merge requests of `Deps bump`; the job `class-map` of GitLab does the
+  same when GitLab runs the pipeline and has the variable `GITLAB_TOKEN`;
+  meanwhile `--check <build>` checks the tables of the build against the
+  map written from the sources, and a map of SMS++ that lags behind it is
+  a warning, so that `linux-plugins` and `nightly:build` do not go red
+  between the pin of a module with a new class and the merge
+
+- `channels.tsv`, the channels of the core and what gets a module in each,
+  out of which `SMSpp_resolve_class()` writes its line, rather than out of
+  a table in its code; `packaging/gen_class_map.py` copies it in
+  `SMS++/lib` with the other tables and checks the copy, and a new channel
+  is a new record of it
+
+- the variable `CI_ON_GITHUB` of the group: set to 1, no pipeline of GitLab
+  is created, in the umbrella and in every module (`ci/workflow.yml`,
+  included by `ci/changelog.yml`), and the CI runs on the mirrors of
+  GitHub, whose jobs post their state on the commit of GitLab as running
+  at their start and with their outcome at their end, linked to the run
+  (`.github/actions/gitlab-status`, called by `platforms.yml`,
+  `batteries.yml`, `docker-image.yml` and the `ci.yml` of the modules,
+  with the access token of GitLab in the secret `GITLAB_STATUS_TOKEN` of
+  the organization `SMSpp-Project`, which every mirror inherits)
+
+- the workflow `ci-quota-switch.yml`, which every quarter of an hour, and
+  at each push on develop of the umbrella, sets
+  `CI_ON_GITHUB` to 1 in the umbrella and in every module when a job of
+  GitLab fails because the minutes of CI of the group are spent, runs again
+  on GitHub the commits that their failure left red and those whose push
+  started no run on the mirror (develop and master always, every branch
+  while the switch is on), and deletes the
+  variables when a job of one second on the branch `ci-quota-probe` runs
+  again, or in the next month (the job may fail, so that the probe that
+  finds the minutes still spent is no failed pipeline, mailed by GitLab);
+  a `CI_ON_GITHUB` set by hand is left alone
+
+- `ci/gitlab-on-github` and the reusable workflow `gitlab-ci.yml`, which
+  the workflow `CI` of the umbrella and of every module calls: the pipeline
+  of GitLab of the project, read from its `.gitlab-ci.yml` (includes,
+  extends, `!reference`, rules, `only`/`except`, variables, caches and
+  artifacts), run on GitHub job by job in the image of each, the stages one
+  after the other, every job posting its state on the commit of GitLab
+  under its own name. It runs on develop and master, and on any push when
+  `CI_ON_GITHUB` is 1 or the pipeline of GitLab of the commit failed for
+  the minutes, which also turns the switch on; a branch with an open merge
+  request runs the pipeline of the merge request, and the schedules of the
+  umbrella, the nightly and the CHANGELOG of every module, run with
+  `CI_ON_GITHUB` on; as the runners of the organization are shared, a
+  stage of develop, of master or of a tag runs up to 8 jobs at once, one of
+  another branch up to 2
+
+- `docs/wiki`, the pages of the wiki of the project that do not change
+  with the version (the conventions of the development, the process of the
+  merge requests and of the releases, and the new pages Releases, Roadmap
+  and Installing SMS++, the channels with the guide of each version),
+  moved there from its wiki repository, which the job `wiki` of the CI
+  makes their copy on each push to `develop` that changes them
+  (`wiki-publish`, which stops if the wiki holds a change that `docs/wiki`
+  has not), so that a page is changed by a merge request with the code it
+  describes
+
+- the documentation of each version on GitLab Pages, at
+  `https://smspp.gitlab.io/smspp-project/<version>/` from the tag and at
+  `/latest/` from `develop`, kept in the generic package `smspp-docs` so
+  that a version is built once (`ci/docs-versions`), the old addresses
+  without the version going to `/latest/`; the pages of the wiki that
+  change with the version are pages of the web site of the manual
+  (`manual/guides`: getting started, Python, the configuration, vcpkg,
+  troubleshooting)
+
+- appendix E of the manual, the installation guide, one section per
+  channel (the source tree by CMake and by the makefiles, `INSTALL.sh`,
+  `INSTALL.ps1`, the PPA, conda-forge, Homebrew, vcpkg, Conan, Spack, Nix,
+  the AUR, MSYS2 and xmake), followed by the tools and the dependencies one
+  by one, which the build takes from `manual/install` (`include.lua` for
+  the PDF, `hooks.py` for the site)
+
+- `ci/guide-check`, which keeps the installation guide true: the options
+  of `INSTALL.sh` and `INSTALL.ps1` against its table and `packages.tsv`,
+  the files and the syntax of its command blocks and the links between the
+  pages of the wiki and of the manual (job `wiki-check`, and `guide-check` of the workflow
+  Platforms of the GitHub mirror), while the commands of the guide are run
+  by the jobs that install by them (`packaging:spack` and `packaging:conan`,
+  `INSTALL.sh` and `INSTALL.ps1` in Platforms, and the new `guide-packages`
+  of Platforms, which installs from the PPA, conda-forge and Homebrew as a
+  user does)
+
+- the CMake build stops when `BranchAndXSolver`, `PlanningBlock` and
+  `UCBlock` pin different commits of PBeFS in their `cmake/PBeFS.cmake`,
+  since they share the copy of the first one added and the pins of the
+  others would be ignored, unless `FETCHCONTENT_SOURCE_DIR_PBEFS` is given
+
 - `.github/workflows/translate.yml`, the translation of a suite of
   downward-benchmarks into the tasks of the package `planning-sas` of
   `PlanningBlock` on GitHub Actions, as its job `translate` of GitLab does,
@@ -44,6 +190,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   install and how it would configure SMS++, `--help` (`-help`) the options,
   and the job `installers-plan` compares the dry runs of every toolchain
   with the plans of `ci/plans`
+
+- the toolchain `clang-cl` of `INSTALL.ps1`, the Clang of Visual Studio by
+  its toolset `ClangCL`, which `INSTALL.ps1` adds to the Visual Studio it
+  finds where it is not there, on the ports of vcpkg; in `platforms.yml`,
+  `windows-msvc` runs with both `msvc` and `clang-cl`, `windows-wsl` runs
+  the command that `INSTALL.ps1 -toolchain wsl` prints in the Ubuntu of WSL
+  and the tests there, `ubuntu-lts` with
+  `gcc` also on the arm64 runner of Ubuntu (where the tests of CSPBlock
+  with MiniZinc may fail, as MiniZinc has no bundle for Linux on arm64),
+  `macos` runs the tests of MILPSolver and those of CSPBlock with MiniZinc
+  as on Linux, and `windows-plugins` builds `GRBMILPSolver` and `CPXMILPSolver` again to
+  open Gurobi and CPLEX at run time, and checks that they say so when they
+  find none and that Gurobi is opened once it is there
+
+- `./installers check` compares `INSTALL.sh` and `INSTALL.ps1` side by
+  side (their sections, their helpers pair by pair, their options with
+  their defaults, the columns of the tables they read and their exit
+  codes), and the options of the `.sh` and of the `.ps1` of each installer
+  of a module, what only one of them has being listed in it with its
+  reason, so that the job `installers` of the CI stops on any other
+  difference
+
+- `INSTALL.ps1 -toolchain wsl`, which builds nothing: it says whether WSL
+  is there, and prints the command of `INSTALL.sh`, with the options given,
+  that installs SMS++ in the distribution of WSL
+
+- the toolchains `ucrt64` and `clang64` of MSYS2 (the GCC of UCRT64 and the
+  Clang of CLANG64, by Ninja, on the packages of MSYS2): `INSTALL.ps1
+  -toolchain ucrt64` installs MSYS2 where it is not there, brings its
+  packages up to date and hands over to `INSTALL.sh`, which it runs in a
+  shell of the environment with the same options, and which also runs by
+  itself in such a shell, with no Visual Studio, Chocolatey, vcpkg or
+  MS-MPI; the installers of the modules build the open-source QP solvers,
+  Clarabel, abLEMON and RECORD there, and run their installers in
+  PowerShell for Gurobi, MOSEK, SCIP and the MiniZinc bundle;
+  `extlib/makefile-default-paths-mingw`, which CMake and the makefiles take
+  in a shell of MSYS2 in place of `makefile-default-paths-win`; the jobs
+  `windows-msys2` of `platforms.yml` run `INSTALL.ps1` with both, then the
+  unit tests, the tests of MILPSolver, those of CSPBlock with MiniZinc and
+  the makefiles, as on Linux, with SDDPBlock left out (StOpt has no build
+  in MSYS2); `ci/installers-plan` has their plans, and the record `msys2`
+  of `deps.tsv` gives the archive of MSYS2 that `INSTALL.ps1` unpacks
+
+- the toolchain `clang` of `INSTALL.sh` on Debian, Ubuntu and their
+  derivatives: Clang on the libstdc++ of GCC, by Ninja, with its
+  `clang-scan-deps` and the OpenMP of LLVM, so that the C++20 modules of
+  SMS++ are built where the check of the core says they can be; the job
+  `ubuntu-lts` of `platforms.yml` runs `INSTALL.sh` with `gcc` and with
+  `clang`, the image of the CI is made by `INSTALL.sh` with both, and
+  `nightly:modules` takes Clang and Ninja from it, and a build tree of
+  SMS++ made by another generator than that of the toolchain is
+  configured afresh
 
 - `deps.tsv`, the third-party sources of SMS++, one record each with its
   repository, its files, how its latest version is found, the cap of its
@@ -87,7 +285,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   finite-domain representation, read from the file `output.sas` of Fast
   Downward, with one `MCFBlock` per state variable linked by the operators;
   the user manual has it in the introduction and in Appendix D, and the
-  README among the modules; the packages will have it from the next release;
+  README among the modules, and `packaging/modules.py` with the recipes
+  written again, so that the packages have it from the next release;
   its `PlanningRelaxationSolver` lets `BranchAndXSolver` enumerate the plans
   by their prefixes, with the cost of the prefix plus the bound of an inner
   `:Solver` from the state it reaches, which section 16.12 and Table 16.4 of
@@ -177,6 +376,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `packaging/README.md` and chapter 2 of the manual say so
 
 ### Changed
+
+- `INSTALL.ps1` closes the root of SMS++ (`C:\smspp-project` by default)
+  to the others when it makes it, and again when it finds it open: by
+  `icacls` it takes away the entries inherited from `C:\` (which let every
+  authenticated user change what is in it) and those of the others, and
+  grants the full control to the user, the administrators and the system
+  and the right to read to the Users; a root owned by someone else stops
+  it, telling to run `takeown` first; `INSTALL.sh` does the same by
+  `chmod o-w`, so that the loader of the plugins of SMS++ reads the tables
+  there [see `SMSpp_dir_open_to_others()` in `SMS++/include/SMSFactoryDir.h`];
+  the Platforms workflow of GitHub runs `PluginDirPerms_test` with the unit
+  tests, in `windows-plugins` too, and `PluginBuildDir_test` in
+  `windows-msvc`
 
 - the installers of the modules (the `tools/install_*.sh` and `.ps1` of
   `MILPSolver`, `SATBlock`, `CSPBlock`, `MCFLemonSolver`, `PlanningBlock`,
@@ -367,7 +579,148 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compiler; `NOMINMAX` and the macros of CPLEX are defined for every
   compiler, as the makefiles do for CPLEX
 
+### Removed
+
+- `wiki-push`, which pushed a clone of the wiki: the wiki is published from
+  `docs/wiki` by the CI
+
 ### Fixed
+
+- `INSTALL.ps1` stops at the first native command that fails (git, choco,
+  the bootstrap of vcpkg, the configuration, build and installation of
+  SMS++ by CMake, an installer of a module, the installer of MS-MPI) with
+  its exit code and what failed, as `INSTALL.sh` does by `set -e`: it went
+  on, so that a build that did not link was reported by the installation
+  after it as a missing file
+
+- `extlib/makefile-libBoost` takes the directory of Boost from
+  `Boost_ROOT`, which the `extlib/makefile-default-paths-*` set, and from
+  `BOOST_ROOT` only where that is not set: it read only `BOOST_ROOT`, so
+  that the makefiles of `CSPBlock` and `PlanningBlock` did not find the
+  headers of Boost of MSYS2, took it for one older than 1.80 and linked a
+  `boost_filesystem` that is not there
+
+- `CSPBlock` and `PlanningBlock` build again with any Boost that the core
+  takes, and not only with Boost 1.80 or later: below 1.80 they link the
+  compiled Filesystem library of Boost, on which Boost.Process then works,
+  and `packages.tsv` installs it on Debian and Ubuntu
+  (`libboost-filesystem-dev`, needed by Boost 1.74 of Debian 12 and Ubuntu
+  22.04); chapter 2 of the manual says so
+
+- `extlib/makefile-libBoost` adds `-ldl` to `libBoostLIB` wherever the
+  compiler links it (Linux and macOS, not MinGW), as the CMake build of
+  the core links `CMAKE_DL_LIBS`: with a C library older than glibc 2.34
+  (e.g., RHEL 8), where `dlopen()` and `dlsym()` are in `libdl`, a program
+  built by the makefiles failed to link the loader of the plugins
+
+- the package `smspp-ucblock`, and `smspp-mmcf`, is written also when the
+  modules of the recipe have neither `LagrangianDualSolver` nor
+  `BundleSolver`, which its tool links only when the build has them
+  (`TOOL_LINKS` of `packaging/modules.py`), so that the PKGBUILD of the
+  job `packaging:aur` installs `smspp_ucblock_solver` again; the check of
+  the packaging jobs stops with a message when the tool or its example is
+  not in the installation
+
+- `ci/docs-versions` is a POSIX `sh` script, as the image `alpine` of the
+  job `pages` has no `bash`, with which the job stopped at its last line
+
+- on `develop` and `master` of the mirror on GitHub, the workflows `Class
+  map`, `Module all`, `Platforms` and `Tables`, as `CI` already did, never
+  cancel a run that has started: the next push waits for it, and of the
+  runs waiting only the last is kept, while a branch still runs its last
+  commit only; `Docker image` and `Mirror reconcile` run one at a time,
+  so that an older image never overwrites a newer one and two runs never
+  push and delete the same branches
+
+- the packages `smspp-ucblock` and `smspp-mmcf` of `packaging/modules.py`
+  need `libsmspp-lds` and `libsmspp-bundle`, which `ucblock_solver` and
+  `mmcfblock_solver` link, and the recipes are written again
+
+- `ci/gitlab-on-github` expands the variables of a job as GitLab does,
+  whatever their order, so that a value may name a variable defined after
+  it; the job `style` of every module, whose `STYLE_SETUP` (first, from the
+  template of code-style) names `SMSPP_RAW` (added after it by
+  `ci/style.yml`), fetched `/scripts/cfgformat.py` on GitHub, failed on
+  every branch other than `develop`, and skipped the build and the tests
+
+- `scripts/cfgformat.py` reads the body of an override `*file.txt +` of a
+  `BlockConfig` (also `OBlockConfig`, `CBlockConfig`, `RBlockConfig` and
+  their combinations) as `BlockConfig::merge_overrides()` does, i.e., the
+  number of the slots that change and then the name of each slot and its
+  `Configuration`, instead of as the positional body of `load()`, by which
+  it took the number for the differential flag and the name of a slot for
+  the version: it wanted the name and the `Configuration` of a slot on two
+  lines, or gave up on the second slot; a slot, or a pair of a map of
+  `Configuration`, whose `Configuration` is on its line stays a row as
+  written, and `test_cfgformat.py` checks these cases
+
+- `scripts/cfgformat.py` takes the extra slot of an override of a
+  `ComputeConfig` only if the next token is a `*` or the name of a
+  `Configuration` of the factory, as `ComputeConfig::merge_overrides()`
+  does: before, the next key of the map that held the override was read as
+  the extra slot, and the file was left as it was
+
+- `ci/makefiles` runs make with `$MAX_JOBS` jobs, by default the processors
+  bounded by the memory, 1.5 GB a job, as `INSTALL.sh` chooses them for
+  CMake, and the command of the makefiles that `INSTALL.sh` prints has the
+  jobs it chose; the installation guide has a table of the choices of CMake,
+  of the makefiles and of the two scripts
+
+- `vcpkg.json` builds Boost.MPI, MS-MPI, Boost.IOStreams,
+  Boost.Serialization, Boost.Timer, BZip2 and zlib in the feature `stopt`,
+  as only SDDPBlock and StOpt use them, instead of in every build;
+  `INSTALL.ps1 -withoutStopt` installs no MS-MPI, and `Select-Jobs` bounds
+  the jobs by the free memory, 1.5 GB each, as `INSTALL.sh` does
+
+- `INSTALL.sh` on Linux takes `/opt` as the root only when it runs as
+  root, and `$HOME` when a user who may use sudo runs it, as the builds and
+  the installers of the modules write in the root as that user, where the
+  clone in `/opt` failed
+
+- `INSTALL.sh` on macOS with sudo makes `/Library/smspp-project` by sudo
+  and gives it to the user, who clones SMS++ there, as `/Library` is
+  written by root only, where the clone failed; the job `macos` of
+  `platforms.yml` checks the helper on a directory of `/Library`
+
+- `INSTALL.sh --method=package` on macOS trusts the taps of Homebrew of
+  SMS++ and of abLEMON before `brew install`, since Homebrew loads no
+  formula of a tap that is not trusted; `guide-packages` of `platforms.yml`
+  runs `INSTALL.sh --method=package` on the PPA and on Homebrew
+
+- the installation guide runs `INSTALL.sh` by `bash`, since the script is
+  not executable in a clone, and two links of the page Using SMS++ with
+  vcpkg have the anchor that GitLab gives to their section
+
+- a value given with `-D` (e.g., `-DBUILD_SHARED_LIBS=OFF`, which built
+  shared libraries all the same) wins over the one of `CMakeSettings.txt`,
+  whose settings (`BUILD_SHARED_LIBS`, `CMAKE_EXPORT_PACKAGE_REGISTRY`,
+  `Boost_NO_WARN_NEW_VERSIONS` and the output directories commented out)
+  are cache entries, written only when they are not there yet, instead of
+  plain variables, which hid the cache; the option `BUILD_SHARED_LIBS` of
+  the umbrella is on by default, as the file sets it, and the libraries are
+  still shared unless static ones are asked for; section 2.3 of the manual
+  and the page Customize the Configuration of the wiki say so
+
+- the umbrella always builds the core `SMS++`, also in a clone with no
+  other submodule checked out, where every option of a module is off and
+  the core was built by none of them (nor by `-DSMSPP_REQUIRED=ON`, which
+  the plain variable of the same name hid): such a tree configured and
+  built nothing; section 2.3 of the manual says so
+
+- the option of a module switches on the modules its dependencies need too,
+  since the umbrella repeats the pass over the dependencies until nothing
+  changes instead of making it once in a fixed order: with only `SMS++`
+  checked out, `-DBUILD_ScenarioReductionSolver=ON` switched on
+  `TwoStageStochasticBlock` but not `StochasticBlock`, which the former
+  did not then find; section 2.3 of the manual and the page Customize the
+  Configuration of the wiki say so, and the latter has the dependencies of
+  today (no more those of `InvestmentBlock` and `StochasticBlock`)
+
+- `ci/makefiles` leaves out a submodule that is not checked out, as the
+  private `BDMinQuadSolver` where the checkout has no access to it, and
+  every makefile that uses it, as that of `tests/CSPBlock`, which stopped
+  the makefiles of the platforms with no rule for the makefile-s of
+  `BDMinQuadSolver`
 
 - `INSTALL.ps1` refuses an argument that is none of its options, which
   it took by position as the value of `-vcpkgBaseline` and then of
@@ -426,6 +779,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   warnings are not shown, but those of CPLEX, which MCFClass looks for among
   the `-I`, and `makefile-libStOpt` silences the deprecation of
   `std::is_pod` in geners, which a system header does not hide
+
+### Security
+
+- on Windows any local user could make the programs of SMS++ of the others
+  load a library of his, through a table of the plugins put in the root of
+  `INSTALL.ps1`, which inherited from `C:\` the right of every
+  authenticated user to change what is in it, and which the loader read as
+  it looked only at the permissions of POSIX: `INSTALL.ps1` closes the
+  root, and the loader of SMS++ reads the access list of each directory
+  [see Changed]
+
+- on Windows any local user could put a DLL where `CPXMILPSolver`,
+  `GRBMILPSolver` and the other back-ends open their libraries at run time,
+  in `C:\IBM`, `C:\gurobi` and the other directories of `C:\` where
+  `INSTALL.ps1` installs a dependency, which inherited from `C:\` the same
+  right: `INSTALL.ps1` closes as the root (`Protect-Dir`) each directory
+  that it installs in (`C:\vcpkg`, `C:\IBM`, `C:\torch` and the prefixes of
+  the installers of the modules) when it makes it or finds it closed
+  (`Install-Into`), leaving as it is one of the user that is open, and
+  `INSTALL.sh` takes the right to write from the others (`chmod -R o-w`)
+  in the directories that it installs in, for an umask that gives it; the
+  job `windows-msvc` of the Platforms workflow checks the prefixes made
 
 ## [0.8.0] - 2026-11-16
 

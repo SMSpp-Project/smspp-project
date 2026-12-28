@@ -51,12 +51,37 @@ Besides taking a `std::mutex`, the lock records an *owner*, since the same
 entity may need to re-enter a `Block` it already holds (say, a `Solver`
 recursing into a sub-`Block`), and a plain mutex would deadlock on re-entry.
 By comparing the caller with the recorded owner, `lock()` distinguishes a
-`Block` held by another entity from one that the caller already holds.
+`Block` held by another entity from one that the caller already holds. The
+thread of the owner is recorded as well, once the sub-`Block`s are locked,
+and `unlock()` forgets it, so that a `lock()` or `read_lock()` from the
+thread of a former owner, made while a new owner of another thread is still
+locking the sub-`Block`s, sleeps on the mutex rather than failing.
+
+Every lock that is taken has to be given back, also when an exception leaves
+the code that took it, and the protocol gives no help in this: a `Block`
+whose `unlock()` is skipped stays locked forever, and every later `lock()`
+by another entity either fails or sleeps for good. The scheme of a lock
+taken only when the caller does not hold the `Block` already, and given
+back only in that case, is implemented by the class `BlockLock` (since
+SMS++ 0.9.0), whose constructor `BlockLock( block , owner , read = false )`
+`lock()`s `block` on behalf of `owner` (or `read_lock()`s it) unless
+`owner` already owns it, and which gives the lock it has taken back exactly
+once, either by an explicit `unlock()` or by its destructor, hence also
+when an exception crosses its scope; its `operator bool()` tells whether
+the `Block` can be used, and `owns_lock()` whether a lock has still to be
+given back. The explicit `unlock()` serves when the `Block` has to be given
+back at a precise point, say before a mutex of the caller is released or
+before another entity has to lock it in turn
+([`Block.h:9002-9110`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L9002-9110)).
+Of course, the methods of the protocol themselves give back what they have
+taken when they throw (say, a `std::bad_alloc` while the sub-`Block`s are
+locked), leaving the `Block` and its sub-tree as they were before the call
+(since SMS++ 0.9.0).
 
 A single rule of *direction* is left to the user: an entity that owns a
 sub-`Block` never tries to own a `Block` that includes it, and no entity tries
 to own two different `Block`s
-([`Block.h:1905-1962`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1905-1962)).
+([`Block.h:1933-1975`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1933-1975)).
 Under this rule the protocol cannot deadlock, as the following lemma
 states.
 
@@ -96,7 +121,7 @@ guarantee of fairness.
 
 <span id="rem-17-1"></span>**Remark 17.1.** The protocol gives no precedence
 to a waiting writer
-([`Block.h:2162-2235`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2162-2238)).
+([`Block.h:2207-2313`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L2207-2313)).
 The first `read_lock()` of a `Block` takes its mutex, on which a `lock()` from
 another thread then sleeps. A `read_lock()` on a `Block` that is already
 read-locked, instead, joins the readers at once without the mutex, since it
@@ -115,6 +140,65 @@ depend on the locks, but it holds for one thread at a time. A change made by a
 thread while another one works on the same `Block` is therefore safe only if
 the changer holds the lock of the `Block` (or of an ancestor), which the code
 does not take on its behalf.
+
+The queue of the `Modification`s of a `:Solver` is guarded, instead, by an
+active lock of its own (a `std::atomic_flag` taken by the scoped `FlagLock`
+of `SMSTypedefs.h`, which is given back also when an exception leaves the
+critical section), since `add_Modification()` may be called by any thread,
+also by one that holds no lock of the `Block`. Hence a `:Solver` that wants
+the `Modification`s issued while it does something (say, those of the
+`Constraint`s that `generate_dynamic_constraints()` adds) does not compare
+the length of the queue before and after, which an `NBModification` (which
+clears the queue) followed by as many `Modification`s as there were leaves
+unchanged; it marks the back of the queue with `mod_back()`, and then takes
+those after the mark with `mods_after()`, in one step under the lock, all of
+them if the mark is no longer in the queue (since SMS++ 0.9.0). The list of a
+`FakeSolver` is taken in the same way, by the `FlagLock` that
+`scoped_lock_Modification_list()` returns (the pair
+`lock_Modification_list()` / `unlock_Modification_list()`, which takes the
+same `FlagLock` but has to give it back by hand on every way out, is
+deprecated). Finally, the prefixes of the names
+of the files that `Block`, `Configuration`, `Solution` and `State` read and
+write (`set_filename_prefix()`) may be set by a thread while others read them:
+each value set is kept, so that the reference returned by
+`get_filename_prefix()` stays valid and unchanged afterwards (`FilenamePrefix`,
+since SMS++ 0.9.0).
+
+The `:Solver`s registered with a `Block`, and whether anyone listens to it
+from an ancestor, may also be changed by a thread while others issue
+`Modification`s of the `Block` or of its sons, as the threads of
+`BendersDecompositionSolver` do when they register the `:Solver`s of the
+recovery with the sub-`Block`s, and as `MasterProblemBlock` does when it
+takes in its tree an inner `Block` that its `LagBFunction` still owns. Since
+SMS++ 0.9.0 the list of the `:Solver`s is changed, and read by
+`add_Modification()` and `concerned()`, under a mutex of the `Block`, under
+which the sons are also told whether anyone listens to them, and
+`anyone_there()` reads two atomic flags, hence with no lock. The mutex is only
+taken from a `Block` to its sons, never upwards, and the only methods of a
+`:Solver` called under it are `add_Modification()` (which takes the active
+lock of the queue and nothing else) and `concerned_by()`;
+`Solver::set_Block()` is called outside it. A `:Solver` that is unregistered
+and deleted is deleted once out of the list, so that no other thread passes it
+a `Modification` any longer. What the mutex does not decide is which of the
+`Modification`s issued while a `:Solver` is being registered reach it: those
+issued before the registration completes may or may not, as with any
+`Modification` issued while nobody listens.
+
+The netCDF-C library is not thread-safe (up to 4.10 at least, also over a
+thread-safe HDF5): two threads that call it at the same time, even on
+different files, corrupt its global state. The calls to it are therefore made
+under one recursive mutex of the whole program, taken by the scoped `NcLock`
+of `SMSnetCDF.h` (since SMS++ 0.9.0), which an `NcMemFile` holds for its
+whole life and which the functions of `Block`, `Configuration`, `Solution`,
+`State` and `Change` that open a file by its name hold until it is closed.
+Hence the `R3Block` copies that `get_R3_Block()` makes through an
+`NcMemFile` (say, of the `UnitBlock`s that the threads of a
+`BendersDecompositionSolver` give their `:Solver`s to), and the copies of
+an `SDDPBlock` that an `SDDPSimulationSolver` reads back from its image, are
+read and written one at a time; the rest of the work of the threads goes on
+in parallel. A `:Block` or a `:Solver` that opens a netCDF file by itself
+where other threads may be at work (say, to load cuts in `compute()`)
+declares an `NcLock` before the `netCDF::NcFile`.
 
 ### Lending an ID
 
@@ -137,7 +221,30 @@ unlock it, since the lender still assumes it is locked. A `lock()` with the
 lent identity would equally return `true` at once, without changing
 anything. Hence, the outer `:Solver` can delegate work on a part of the
 tree it holds without releasing the lock, and therefore without letting
-another entity in before the atomic computation is finished.
+another entity in before the atomic computation is finished. An entity whose
+own identity has been lent passes it on to the `:Solver`s it drives on the
+same `Block` with the static `Solver::lend_id( solvers , id )`, which calls
+`set_id( id )` of each `:Solver` of a range (and takes the identity back with
+`nullptr`): `LagBFunction` and `BendersBFunction` do so with the `:Solver`s of
+their inner `Block`, and `BranchAndXSolver` with its relaxation and heuristic
+`:Solver`s, which get the identity also when they are created afterwards and
+give it back when they are detached (since SMS++ 0.9.0; before,
+`BranchAndXSolver` kept its identity to itself, and those of its `:Solver`s
+that lock the `Block`, such as `BoxSolver`, found a `Block` owned by its
+lender locked by someone else). Since none of their `lock()` changes
+anything, `:Solver`s sharing a lent identity must not write the `Block` at
+once: with an identity lent, `BranchAndXSolver` computes the `:Solver`s of a
+node one at a time, also with `intThreadForDifferentSolvers` > 1. A lending
+that lasts only for a piece of code is best made by the scoped
+`Solver::LentId( solvers , id )` (or `LentId( solver , id )`), which gives
+each `:Solver` back the identity it had when it goes out of scope, also
+when an exception leaves, as the `BoxSolver` of `LagBFunction` and of
+`LagrangianDualSolver`, `IntegralityBarrierSolver`, `SDDPSimulationSolver`,
+`InvestmentFunction` and `BendersDecompositionSolver` do (since SMS++
+0.9.0); `CSSCScenarioReductionSolver` does so with the `:Solver` of the
+inner `Block` of its scenario applicator, which it `lock()`s while it
+writes its data (since SMS++ 0.9.0; before, it wrote the applicator with
+no lock).
 
 Of course, the mechanism only solves the *locking* side of delegation. It is
 the responsibility of the lending `:Solver` to ensure, by other means,
@@ -181,7 +288,7 @@ A `ThinComputeInterface` may expose a
 object, a snapshot of its internal algorithmic state, through `virtual State *
 get_State( void ) const` and `put_State( const State & )` or `put_State( State
 && )`
-([`ThinComputeInterface.h:2018-2070`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L2018-2070)).
+([`ThinComputeInterface.h:2070-2122`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ThinComputeInterface.h#L2070-2122)).
 A `State` can be serialized to netCDF, stored, and later restored into a
 (compatible) `:Solver`. This serves (at least) three purposes: (i)
 *checkpointing*, whereby a long-running solve saves its `State` periodically
@@ -252,7 +359,10 @@ of them read (since SMS++ 0.9.0) with the convention of the solvers of MILP:
 1 by default, i.e., a sequential run, $k > 1$ for at most $k$ threads, the
 calling one included, and 0 for one per core. `C05SumFunction`, which is not
 a `:Solver`, does not read it, and the number of members it evaluates at once
-is set by whoever drives it (`set_members_at_once()`).
+is set by whoever drives it (`set_members_at_once()`); it passes
+`intMaxThread` on to its members, which spend it on themselves when they are
+evaluated one at a time and are given 1 each when they are evaluated
+together, so that the two levels do not multiply (since SMS++ 0.9.0).
 
 - `BendersDecompositionSolver` ([§14.6](14-lag-benders-bfunction.md#sec-14-6))
   reads `intMaxThread` in both regimes for attaching the `:Solver`s of the
@@ -272,6 +382,10 @@ is set by whoever drives it (`set_members_at_once()`).
   sub-`Block`s, one per sub-`Block`, in parallel on at most as many threads,
   lending its identity to their `:Solver`s
   ([§17.1](17-parallel.md#sec-17-1)), and hence their locks never contend;
+  the `Modification`s each of them issues go into a channel of its
+  sub-`Block`, opened in the father and shipped after them, since a
+  `GroupModification` is not thread-safe
+  ([§19.7](19-nondifferentiable.md#sec-19-7));
 - `C05SumFunction` ([§13.5](13-function-family.md#sec-13-5)), a `Function`
   instead of a `:Solver`, can evaluate its members in parallel
   (`set_members_at_once()`), possibly on the threads of whoever drives it,
@@ -310,6 +424,22 @@ is set by whoever drives it (`set_members_at_once()`).
   and then scans them in topological order, which gives the schedule of the
   sequential search.
 
+The threads that these classes start may be more than the process can
+create (say, when it is at its limit of threads or of address space, as
+happens on a machine under heavy load). Since SMS++ 0.9.0,
+`BendersDecompositionSolver`, `PrimalProximalHeur`, `FrankWolfeSolver`,
+`BranchAndXSolver` and the parallel build of the inner `Block`s of
+`MultiStageStochasticBlock` then run on the threads that could be created,
+the calling one included, and `ParallelBundleSolver` runs on the threads of
+its pool that could be created, whose number it keeps and asks no more of
+until `intMaxThread` is set again, or with none its sequential inner loop,
+evaluating the members of its groups one at a time; before, the
+`std::system_error` thrown by `std::thread` ended the process. Likewise, an
+exception thrown by a member of a `C05SumFunction` evaluated in parallel
+reaches the caller only after all the other members that have been started
+have ended (since SMS++ 0.9.0), so that none of them is still changing its
+`Block` when the caller handles it.
+
 ## 17.6 Idioms {#sec-17-6}
 
 *The nearest common ancestor.* To operate atomically on a set of `Block`s, one
@@ -320,6 +450,20 @@ cannot deadlock against other top-down lockers.
 *A lent identity.* When a `:Solver` delegates work on sub-`Block`s, it lends
 its identity with `set_id()` instead of inventing a new owner per level, and
 this keeps the recursive locks re-entrant.
+
+*Building `Block`s in parallel.* Making the construction of the `Block`s
+thread-safe is a duty of the framework, and hence threads that construct,
+load or copy different `Block`s at the same time (say, the copies of the
+subproblems of a decomposition) should need no locks of the user; a `:Block`
+that keeps static data has to guard them likewise. In the core, the data
+that the `Block`s share are guarded: the lookups and the loading
+of the plugins in the factories ([Lemma
+18.2](18-factories-netcdf.md#lem-18-2)), the calls to netCDF
+([§17.1](17-parallel.md#sec-17-1)) and the prefix of the names of the files
+(`Block::set_filename_prefix()`). The exception is a
+registration in the methods factory made at run time, which must not run
+concurrently with a lookup ([§15.7](15-methods-factory.md#sec-15-7)); the
+same `Block`, instead, is shared among threads only under its lock.
 
 *`get_State()` only for a real state.* A `State` pays off only for a
 `:Solver` that benefits from checkpointing or warm-starting, while the others

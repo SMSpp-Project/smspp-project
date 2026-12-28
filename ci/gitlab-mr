@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+###############################################################################
+#                                  gitlab-mr                                  #
+#                                                                             #
+# Proposes on GitLab what a job has changed in the checkout of the umbrella,  #
+# by its API, as deps-bump.yml and ci/class-map do: the files changed in      #
+# SMS++ go in a commit on a new branch of its develop, with a merge request,  #
+# and those changed in the umbrella, with the gitlink of SMS++ moved to that  #
+# commit, on the branch of the same name of the umbrella, with a merge        #
+# request that says to merge the one of SMS++ first. It runs from the         #
+# directory of the umbrella, with the token GITLAB_TOKEN (scope api):         #
+#                                                                             #
+#     ci/gitlab-mr --branch <branch> --title <title> --body <file>            #
+#                  [--supersede <prefix>]                                     #
+#                                                                             #
+# With --supersede, an open merge request of a branch whose name begins with  #
+# <prefix> that has the same files already is left alone, and nothing is      #
+# done; the others are closed, with their branches, before the new ones are   #
+# opened.                                                                     #
+#                                                                             #
+#                                Donato Meoli                                 #
+#                         Dipartimento di Informatica                         #
+#                             Universita' di Pisa                             #
+###############################################################################
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+API = "https://gitlab.com/api/v4/projects/smspp%2F"
+CORE, UMBRELLA = "smspp", "smspp-project"
+
+
+def head(json_body=True):
+    h = {"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"]}
+    if json_body:
+        h["Content-Type"] = "application/json"
+    return h
+
+
+def call(project, url, data=None, method="POST"):
+    """The answer of the API to a request on the project."""
+    req = urllib.request.Request(
+        API + project + url, headers=head(),
+        data=None if data is None else json.dumps(data).encode(),
+        method=method)
+    with urllib.request.urlopen(req) as r:
+        body = r.read()
+    return json.loads(body) if body else None
+
+
+def raw(project, path, ref):
+    """The file path of the project at ref, None if it is not there."""
+    url = (API + project + "/repository/files/"
+           + urllib.parse.quote(path, safe="") + "/raw?ref="
+           + urllib.parse.quote(ref, safe=""))
+    try:
+        with urllib.request.urlopen(urllib.request.Request(
+                url, headers=head(False))) as r:
+            return r.read().decode()
+    except urllib.error.HTTPError:
+        return None
+
+
+def changed(repo):
+    """The files changed in the checkout repo, with their contents."""
+    files = subprocess.run(["git", "-C", repo, "diff", "--name-only",
+                            "--ignore-submodules"], check=True,
+                           capture_output=True, text=True).stdout.split()
+    return {f: open(os.path.join(repo, f)).read() for f in files}
+
+
+def actions(files):
+    return [{"action": "update", "file_path": f, "content": c}
+            for f, c in files.items()]
+
+
+def opened(project, prefix):
+    """The open merge requests of the project from a branch whose name
+    begins with prefix."""
+    mrs = call(project, "/merge_requests?state=opened&per_page=100",
+               method="GET")
+    return [m for m in mrs if m["source_branch"].startswith(prefix)]
+
+
+def supersede(prefix, core, umbrella):
+    """Whether an open merge request of SMS++ from a branch with prefix has
+    the files already (and that of the umbrella of the same branch has
+    those of the umbrella); otherwise, the others are closed."""
+    old = {p: opened(p, prefix) for p in (CORE, UMBRELLA)}
+    for mr in old[CORE] + old[UMBRELLA]:
+        b = mr["source_branch"]
+        if all(raw(CORE, f, b) == c for f, c in core.items()) and \
+           all(raw(UMBRELLA, f, b) == c for f, c in umbrella.items()):
+            print("already proposed by " + mr["web_url"])
+            return True
+    for p, mrs in old.items():
+        for mr in mrs:
+            call(p, "/merge_requests/%d" % mr["iid"],
+                 {"state_event": "close"}, method="PUT")
+            try:
+                call(p, "/repository/branches/"
+                     + urllib.parse.quote(mr["source_branch"], safe=""),
+                     method="DELETE")
+            except urllib.error.HTTPError:
+                pass  # removed with its merge request
+            print("closed " + mr["web_url"])
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser(description="the merge requests on GitLab "
+                                 "of what a job has changed")
+    ap.add_argument("--branch", required=True)
+    ap.add_argument("--title", required=True)
+    ap.add_argument("--body", required=True, metavar="FILE")
+    ap.add_argument("--supersede", metavar="PREFIX")
+    args = ap.parse_args()
+    changes = open(args.body).read()
+    body = args.title + "\n\n" + changes
+    core, umbrella = changed("SMS++"), changed(".")
+    if not (core or umbrella):
+        print("nothing changed")
+        return 0
+    if args.supersede and supersede(args.supersede, core, umbrella):
+        return 0
+    branch, urls = args.branch, []
+    # the copy in SMS++ first, which the umbrella then pins
+    if core:
+        commit = call(CORE, "/repository/commits",
+                      {"branch": branch, "start_branch": "develop",
+                       "commit_message": body, "actions": actions(core)})
+        mr = call(CORE, "/merge_requests",
+                  {"source_branch": branch, "target_branch": "develop",
+                   "title": args.title, "remove_source_branch": True,
+                   "description": changes})
+        urls.append(mr["web_url"])
+    if umbrella:
+        call(UMBRELLA, "/repository/commits",
+             {"branch": branch, "start_branch": "develop",
+              "commit_message": body, "actions": actions(umbrella)})
+    else:
+        call(UMBRELLA, "/repository/branches",
+             {"branch": branch, "ref": "develop"})
+    if core:
+        call(UMBRELLA, "/repository/submodules/"
+             + urllib.parse.quote("SMS++", safe=""),
+             {"branch": branch, "commit_sha": commit["id"],
+              "commit_message": "updated submodules: SMS++, for "
+                                + urls[0] + " [skip changelog]"},
+             method="PUT")
+    first = f"merge {urls[0]} first, which this pins\n\n" if urls else ""
+    mr = call(UMBRELLA, "/merge_requests",
+              {"source_branch": branch, "target_branch": "develop",
+               "title": args.title, "remove_source_branch": True,
+               "description": first + changes})
+    urls.append(mr["web_url"])
+    print("\n".join(urls))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

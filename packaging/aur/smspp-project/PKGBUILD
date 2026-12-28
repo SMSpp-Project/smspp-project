@@ -31,6 +31,7 @@ pkgname=(
   libsmspp-gab
   libsmspp-hqp
   libsmspp-csp
+  libsmspp-planning
   libsmspp-milp
   libsmspp-bundle
   libsmspp-subgrad
@@ -281,6 +282,12 @@ package_libsmspp-csp() {
   DESTDIR="$pkgdir" cmake --install build/CSPBlock
 }
 
+package_libsmspp-planning() {
+  pkgdesc="SMS++: Classical planning Block, with flow structures for decomposition"
+  depends=(libsmspp-mcf)
+  DESTDIR="$pkgdir" cmake --install build/PlanningBlock
+}
+
 package_libsmspp-milp() {
   pkgdesc="SMS++: MILP Solvers, on the open-source solvers of the channel"
   depends=(libsmspp highs scip)
@@ -343,7 +350,13 @@ package_libsmspp-srs() {
 
 package_smspp-ucblock() {
   pkgdesc="SMS++: Unit Commitment solver"
-  depends=(libsmspp libsmspp-ucblock libsmspp-milp)
+  depends=(
+    libsmspp
+    libsmspp-ucblock
+    libsmspp-milp
+    libsmspp-bundle
+    libsmspp-lds
+  )
   DESTDIR="$pkgdir" cmake --install build/tools/ucblock_solver
   DESTDIR="$srcdir/helper-nc4generator" \
     cmake --install build/UCBlock
@@ -442,7 +455,15 @@ package_smspp-cflb() {
 
 package_smspp-mmcf() {
   pkgdesc="SMS++: multicommodity min-cost flow solver"
-  depends=(libsmspp libsmspp-bkb libsmspp-mcf libsmspp-mmcf libsmspp-milp)
+  depends=(
+    libsmspp
+    libsmspp-bkb
+    libsmspp-mcf
+    libsmspp-mmcf
+    libsmspp-milp
+    libsmspp-bundle
+    libsmspp-lds
+  )
   DESTDIR="$pkgdir" cmake --install build/tools/mmcfblock_solver
 }
 
@@ -495,6 +516,7 @@ package_smspp-project() {
     libsmspp-gab
     libsmspp-hqp
     libsmspp-csp
+    libsmspp-planning
     libsmspp-milp
     libsmspp-bundle
     libsmspp-subgrad

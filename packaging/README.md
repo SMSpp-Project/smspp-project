@@ -16,13 +16,20 @@ never CPLEX, Gurobi or MOSEK.
                       external dependencies, out of which every recipe is
                       written
     gen_recipes.py    the generator of the recipes from modules.py
+    gen_class_map.py  the generator of SMS++/lib/smspp-classes.tsv, the map
+                      of the classes of the modules out of their sources,
+                      by which the core says how to get a module that is
+                      not there, with copies of deps.tsv, packages.tsv
+                      and toolchains.tsv; --check <build> checks them in
+                      the CI, --tables --check the copies alone
     release.json      the version and the SHA-256 of the tarball that the
                       recipes build
     third_party.py    the sources of third parties that the build fetches
                       (FastFlow, RECORD, PBeFS, ADS), which the tarball
                       carries, and the check and the move of their pins
     tarball.sh        the tarball of a release, made out of a checkout of
-                      the umbrella, which the release job publishes
+                      the umbrella, which the release job publishes, with
+                      the pins of the submodules in smspp-pins.tsv
     consumer/         a program that finds UCBlock and MILPSolver by CMake
                       and makes a UCBlock and a HiGHSMILPSolver by the
                       factories, built against each channel by the CI
@@ -262,9 +269,13 @@ its behalf, and `SMS++/cmake/FastFlow.cmake` patches the Windows layer of
 FastFlow, which ThermalUnitDPSolver of UCBlock and SVMBlock include and which
 is written for MSVC (`ff/platforms/liblfds.h` has no branch for MinGW, and
 `platform.h` redefines what MinGW already has), so that under MinGW it takes
-the branch of Linux (`FF_SMSPP_MINGW`). The job `windows-msys2` of
-`.github/workflows/platforms.yml` builds the umbrella, by CMake and by the
-makefiles, with the `ucrt64` and `clang64` environments on their packages. The
+the branch of Linux (`FF_SMSPP_MINGW`). The jobs `windows-msys2` of
+`.github/workflows/platforms.yml` run `INSTALL.ps1 -toolchain ucrt64` and
+`clang64`, which hand over to `INSTALL.sh` in a shell of MSYS2, and then
+build the tests by CMake and every module by the makefiles, on the packages
+of MSYS2 and on what the installers of the modules build (the open-source QP
+solvers, Clarabel, abLEMON, RECORD); the `msys2` column of `packages.tsv`,
+which names those installers too, gives the dependencies of the PKGBUILD. The
 Find module of the core looks for the library of netCDF-C++ of MSYS2 by both
 its names, `netcdf_c++4` and `netcdf-cxx4`.
 
@@ -286,7 +297,8 @@ be proposed first, by themselves.
 
 `init.sh --umbrella` of the ModuleTemplate adds the row of a new module to
 `MODULES` in `modules.py` and runs `gen_recipes.py`; a new tool is one row of
-`TOOLS`, written by hand. The external dependencies of the module are also
+`TOOLS`, written by hand, with in `TOOL_LINKS` the modules that it links only
+when the build has them. The external dependencies of the module are also
 left to the hand. An external is named in `modules.py` by an abstract name
 (e.g., `highs` or `stopt`), which goes into the required or the optional
 list of the row; a new one is mapped to its package in each channel, i.e.,
@@ -295,7 +307,10 @@ in its record of `packages.tsv` of the umbrella, whose columns `aur` and
 of `conan/smspp/conanfile.py`, `spack/.../smspp/package.py`,
 `nix/package.nix` and `xmake/packages/s/smspp/xmake.lua` (and in
 `CMAKE_NAME` and `ROOT_VAR` of `modules.py` when a Find module of SMS++ looks
-for it).
+for it). A module, or a class, that is new is also put in the map of the
+classes by `gen_class_map.py`, whose output the workflow `Class map`
+proposes to SMS++ by a merge request once the module is pinned
+[see `ci/class-map`].
 
 ## The third parties and their pins
 

@@ -59,9 +59,9 @@ since a pointer to a member function is tied to the concrete class and would
 defeat the purpose. Instead, each entry is an *adapter*, a function whose
 first parameter is a base `Block *`, which casts the pointer to the concrete
 `:Block` and forwards the call to the real method
-([`Block.h:6554-6568`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6560-6574)
+([`Block.h:6654-6668`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6654-6668)
 for a setter,
-[`Block.h:6611-6623`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6617-6629)
+[`Block.h:6711-6723`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6711-6723)
 for a query). Their types are
 
 ```cpp
@@ -116,7 +116,7 @@ A function of the family `MS_sp_dbl_rngd` thus has the shape
 $h$-th value of `data` into the $h$-th index of the range `slice` of the data
 it changes. Of course, the span has to be at least as long as the slice:
 the contract of the families
-([`Block.h:6232-6239`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6238-6245))
+([`Block.h:6332-6339`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6332-6339))
 requires the function to throw `std::invalid_argument` for a shorter one,
 instead of reading past its end. `BinaryKnapsackBlock` and `MCFBlock` do so
 (for a `Range`, after clipping it to the existing items). This is the shape of
@@ -149,7 +149,7 @@ $h$-th value for the $h$-th index of the slice) or into a `double &`, and it
 takes a `c_Subset &`, which is not consumed, in place of the `Subset &&`.
 
 `UCBlock` uses half of them
-([`UCBlock.h:2954-3120`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L2954-3120)).
+([`UCBlock.h:3002-3170`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L3002-3170)).
 It registers `"UCBlock::resize_unit"` in four setter families, with one span
 or two (for the units whose size is a pair) and with a `Subset` or a `Range`,
 and the getter `"UCBlock::get_resize_unit_linearization"` in the four query
@@ -163,6 +163,24 @@ the setters `"UCBlock::set_active_power_demand"`,
 `"UCBlock::set_pollutant_min_budget"` change the demands and the budgets. Note
 that a name may be registered in several families: there is one factory per
 type, and a name has to be unique only within one of them.
+
+`SATBlock` (since SMS++ 0.9.0) registers `"SATBlock::chg_weights"` and
+`"SATBlock::chg_costs"`, for the weights of the clauses and the costs of the
+variables, in the two families `MS_sp_dbl_*`, and `"SATBlock::chg_active"`,
+which switches clauses off (0) and on (1), in the two families `MS_sp_int_*`
+([`SATBlock.cpp`](https://gitlab.com/smspp/satblock/-/blob/develop/src/SATBlock.cpp),
+`static_initialization()`); the getters `"SATBlock::get_weights"`,
+`"SATBlock::get_costs"` and `"SATBlock::get_active"` are in the four query
+families `MS_qry_dbl_*` and `MS_qry_int_*` of the same shapes. A clause that
+is off behaves as a soft clause of weight 0, and it keeps the weight that
+`chg_weights` gives it, which comes back when the clause is switched on; the
+presence of a clause and its weight are thus two data with two writers, as the
+first point of the contract of [§15.4](15-methods-factory.md#sec-15-4) asks,
+and two `SimpleDataMapping`s that write them give the same `SATBlock` in
+either order. The indicator serves the scenarios in which a hard clause is
+absent: written as an infinite weight in the data of the scenario, it would
+make the distances between scenarios, on which the scenario reduction works,
+infinite or undefined, while a 0/1 datum keeps them finite.
 
 ## 15.4 `register_method`, `get_method`, `get_method_name` {#sec-15-4}
 
@@ -184,7 +202,7 @@ the families. In fact, the accessor of the map of a type is only declared in
 `Block.h` and is defined only by its 18 specializations, and therefore any
 other `F` is a compile error, instead of a new and empty factory in which a
 lookup would fail without notice
-([`Block.h:8588-8615`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8594-8621)).
+([`Block.h:8728-8755`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8728-8755)).
 Each specialization defers to a function defined once in `Block.cpp`, which
 holds the map; hence, there is one map per family in the program, even when
 the modules are shared libraries (a static variable of a function template in
@@ -202,7 +220,8 @@ form takes the family as a final dummy argument, e.g.,
 `register_method()` associates `name` with `function`, and it throws
 `std::invalid_argument` if `name` is empty. The factory takes ownership of
 `function`, which must therefore be allocated with `new` (as the forms with a
-member function do) and never deleted by the caller. A function already held
+member function do) and never deleted by the caller; the factory deletes the
+functions it still holds when the program ends. A function already held
 in the factory, under `name` or under another name, is left where it is, and
 the call does nothing. Otherwise, a later registration under the same name
 replaces the earlier one and then deletes the function it held; hence, a
@@ -226,7 +245,7 @@ $f$ under a name $n$).
 ```
 
 This is `register_method< F >()` in
-[`Block.h:6508-6523`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6514-6529)
+[`Block.h:6608-6623`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6608-6623)
 (since SMS++ 0.9.0 for line 3 and for the order of line 5, which before
 deleted the old function first); the forms with a member function wrap it
 into an adapter before line 1. Each factory is a bimap, i.e., a bijection
@@ -266,10 +285,10 @@ then in the factory as soon as the class is loaded
 public, and any code with access to a `:Block` may register further adapters,
 e.g., when the author of the `:Block` did not foresee a particular form of bulk
 change
-([`Block.h:6374-6391`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6380-6397)).
+([`Block.h:6474-6491`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6474-6491)).
 We remark that `static_initialization()` may run more than once, i.e., again
 for each derived class that does not redefine it
-([`Block.h:8232-8265`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8238-8271)).
+([`Block.h:8372-8405`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8372-8405)).
 A new adapter replaces, and deletes, the one registered under the same name;
 hence, a `static_initialization()` that registers methods should do so only
 at its first call, as otherwise a pointer obtained before from `get_method()`
@@ -282,7 +301,7 @@ before registering anything.
 Since the factory is consulted by code that does not know the `:Block`, the
 meaning of a name has to be fixed once and for all; the core fixes it as a
 contract for the `:Block` that registers a function
-([`Block.h:6393-6473`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6399-6479)).
+([`Block.h:6493-6573`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L6493-6573)).
 
 - Several writers may act on the same datum, in no fixed order. Hence, a
   setter recomputes the data it owns out of the fields of the `:Block`, and it
@@ -375,11 +394,11 @@ by `"UCBlock::resize_unit"` and read back by
 `"UCBlock::get_resize_unit_linearization"`; otherwise, the unit is replicated
 by `"UCBlock::replicate"` and read back by
 `"UCBlock::get_replicate_linearization"`
-([`InvestmentFunction.cpp:2766-2775`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2766-2775)).
+([`InvestmentFunction.cpp:2778-2787`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2778-2787)).
 These functions are resolved once, when the assets are grouped, and a missing
 one throws `std::logic_error`, whose message gives the form in which it was
 looked for
-([`InvestmentFunction.cpp:3136-3177`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L3136-3177)):
+([`InvestmentFunction.cpp:3148-3189`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L3148-3189)):
 
 ```cpp
 g.setter = Block::get_method_fs< Block::MF_dbl_sp , Block::Subset && ,
@@ -391,7 +410,7 @@ g.linearization = Block::get_query_fs< Block::MF_dbl_msp ,
 
 After each solve of the inner `Block`, the coefficients of a linearization are
 read by calling the query on the indices of the group
-([`InvestmentFunction.cpp:2941-2942`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2941-2942)),
+([`InvestmentFunction.cpp:2953-2954`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2953-2954)),
 
 ```cpp
 std::invoke( *group.linearization , piece , Block::MF_dbl_msp( answer ) ,
@@ -425,7 +444,7 @@ A method is registered by the `static_initialization()` of its `:Block`,
 which is called by the macros `SMSpp_insert_in_factory_cpp_*` that put the
 `:Block` in the class factory
 ([`SMSFactory.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h),
-[`Block.h:8232-8265`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8238-8271)).
+[`Block.h:8372-8405`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L8372-8405)).
 This happens when the static initializers of the translation unit of the
 `:Block` run, i.e., at the start of the program or when the library that
 holds the `:Block` is loaded.

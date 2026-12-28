@@ -1,0 +1,129 @@
+###############################################################################
+#                                module-all.yml                               #
+#                                                                             #
+# A module built and installed against an installed core, as whoever adds a   #
+# module to a core of a package does: SMS++ alone, built and installed in a   #
+# prefix, then BinaryKnapsackBlock out of the umbrella, by find_package(), of #
+# which only the target BinaryKnapsackBlock_all is built before cmake         #
+# --install, which fails if an install rule meets a target that it did not    #
+# build [see smspp_keep_module() in SMS++/cmake/SMSppModule.cmake]; its tests #
+# must not be built. The pins that the core installs next to the map of the   #
+# classes are those of the umbrella, both when written out of the gitlinks    #
+# and when copied from the file of packaging/tarball.sh in a tree with no     #
+# .git [see SMS++/cmake/SMSppPins.cmake]. Both are checked with the static    #
+# and with the shared libraries; it runs when one of them changes, and by     #
+# hand.                                                                       #
+###############################################################################
+
+name: Module all
+
+on:
+  push:
+    paths:
+      - 'SMS\+\+'
+      - BinaryKnapsackBlock
+      - packaging/tarball.sh
+      - .github/workflows/module-all.yml
+  workflow_dispatch:
+
+# a branch runs its last commit only; develop and master run each commit,
+# one after the other, unless a newer one is waiting
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: >-
+    ${{ github.ref != 'refs/heads/develop' &&
+        github.ref != 'refs/heads/master' }}
+
+# every job posts its state on the commit of GitLab, by its first and its
+# last step [see .github/actions/gitlab-status]
+jobs:
+  # with the static libraries and with the shared ones, whose plugin tables
+  # the install rules install too
+  module-all:
+    strategy:
+      fail-fast: false
+      matrix:
+        shared: [ 'OFF', 'ON' ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container: ghcr.io/smspp-project/smspp-project:latest
+    env:
+      PREFIX: ${{ github.workspace }}/prefix
+    steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Module all / module-all (shared ${{ matrix.shared }})
+      - uses: actions/checkout@v4
+      - name: SMS++ and BinaryKnapsackBlock, at the commits pinned
+        run: |
+          git config --global --add safe.directory '*'
+          git submodule update --init --depth 1 SMS++ BinaryKnapsackBlock
+      - name: SMS++ alone, installed in the prefix
+        run: |
+          cmake -S SMS++ -B build/core -DCMAKE_BUILD_TYPE=Release \
+                -DBUILD_SHARED_LIBS=${{ matrix.shared }} \
+                -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$PREFIX"
+          cmake --build build/core --parallel 4
+          cmake --install build/core
+      # each gitlink of the umbrella, with the commit it pins and an URL
+      - name: the pins installed, those of the gitlinks
+        run: |
+          pins=$(find "$PREFIX" -path '*/smspp/smspp-pins.tsv')
+          [ -n "$pins" ] || { echo "no smspp-pins.tsv in $PREFIX"; exit 1; }
+          cat "$pins"
+          git ls-tree -r HEAD | awk '$1 == "160000" { print $4, $3 }' |
+            sort > "$RUNNER_TEMP/gitlinks"
+          grep -v '^#' "$pins" | awk '{ print $1, $3 }' | sort |
+            diff "$RUNNER_TEMP/gitlinks" -
+          if grep -v '^#' "$pins" | awk '$2 !~ /^https:\/\//' | grep .; then
+            echo "pins with no URL of a repository"
+            exit 1
+          fi
+          grep -qx 'SMS++ https://gitlab.com/smspp/smspp.git [0-9a-f]*' \
+            "$pins" || { echo "no URL of SMS++ on GitLab"; exit 1; }
+          echo "PINS=$pins" >> "$GITHUB_ENV"
+      # the file of tarball.sh, by the same script, next to a copy of SMS++
+      # with no .git, whose configuration copies it
+      - name: the pins of a tree with no .git, those of tarball.sh
+        run: |
+          tree="$RUNNER_TEMP/tree"
+          mkdir -p "$tree"
+          cmake -DSMSpp_PINS_ROOT="$PWD" \
+                -DSMSpp_PINS_FILE="$tree/smspp-pins.tsv" \
+                -P SMS++/cmake/SMSppPins.cmake
+          cp -R SMS++ "$tree/SMS++"
+          rm -rf "$tree/SMS++/.git"
+          cmake -S "$tree/SMS++" -B build/tree -DBUILD_TESTING=OFF
+          diff "$PINS" "$(find build/tree -path '*/smspp/smspp-pins.tsv')"
+      - name: BinaryKnapsackBlock_all against the installed core
+        run: |
+          cmake -S BinaryKnapsackBlock -B build/bkb \
+                -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+                -DBUILD_SHARED_LIBS=${{ matrix.shared }} \
+                -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$PREFIX"
+          cmake --build build/bkb --target BinaryKnapsackBlock_all \
+                --parallel 4
+          if find build/bkb/test -type f -perm -u+x ! -name '*.sh' \
+               ! -name '*.py' | grep .; then
+            echo "BinaryKnapsackBlock_all built the tests"
+            exit 1
+          fi
+      - name: cmake --install of what BinaryKnapsackBlock_all built
+        run: |
+          cmake --install build/bkb
+          for f in bin/bkbench bin/bk2nc4; do
+            [ -x "$PREFIX/$f" ] || { echo "$f not installed"; exit 1; }
+          done
+          find "$PREFIX" -name 'libBinaryKnapsackBlock*' | grep . ||
+            { echo "no library of BinaryKnapsackBlock"; exit 1; }
+          if [ "${{ matrix.shared }}" = ON ]; then
+            find "$PREFIX" -name BinaryKnapsackBlock.smspp | grep . ||
+              { echo "no table of BinaryKnapsackBlock"; exit 1; }
+          fi
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Module all / module-all (shared ${{ matrix.shared }})
+          state: ${{ job.status }}

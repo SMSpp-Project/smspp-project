@@ -1,0 +1,39 @@
+# The pipeline of GitLab of the umbrella, run on GitHub when GitLab cannot
+# run it, and on develop and master always [see gitlab-ci.yml]. The two
+# schedules are those of GitLab, which run here only with CI_ON_GITHUB on:
+# the nightly build and test of the whole project at 2 in Rome, with
+# NIGHTLY=1, and the CHANGELOG of every module at 6.30. By hand, the
+# variables of the pipeline are given as on GitLab, e.g.,
+# SMSPP_MODULE=MILPSolver SMSPP_SHA=<commit> for the integration of a module.
+
+name: CI
+
+on:
+  push:
+  schedule:
+    - cron: '0 1 * * *'
+    - cron: '30 5 * * *'
+  workflow_dispatch:
+    inputs:
+      variables:
+        description: 'variables of the pipeline: KEY=VALUE, KEY=VALUE, ...'
+        required: false
+        default: ''
+
+# a branch runs its last commit only; develop and master run each commit,
+# one after the other, unless a newer one is waiting
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: >-
+    ${{ github.ref != 'refs/heads/develop' &&
+        github.ref != 'refs/heads/master' }}
+
+jobs:
+  gitlab:
+    uses: ./.github/workflows/gitlab-ci.yml
+    with:
+      variables: >-
+        ${{ github.event.schedule == '0 1 * * *' && 'NIGHTLY=1' ||
+            inputs.variables }}
+      tools-ref: ${{ github.sha }}
+    secrets: inherit

@@ -8,16 +8,19 @@
 #                [--without-smspp] [--with-experiments] [--dry-run] [--help]
 #
 #     Installs SMS++ and all its dependencies on Linux (Debian, Ubuntu and
-#     their derivatives) and macOS: it clones the smspp-project repositories,
-#     if they are not there, and builds and installs them.
+#     their derivatives), macOS and Windows, in a shell of MSYS2 (UCRT64 or
+#     CLANG64): it clones the smspp-project repositories, if they are not
+#     there, and builds and installs them.
 #
 # OPTIONS
 #     --toolchain=<toolchain>  the toolchain, a record of toolchains.tsv for
-#                              this system (gcc on Linux, appleclang on
-#                              macOS); without it, SMSPP_TOOLCHAIN in the
-#                              environment, else, on a terminal, the one
-#                              chosen from a menu of those of the system,
-#                              else the first of them
+#                              this system (gcc or clang on Linux,
+#                              appleclang on macOS, the first being the
+#                              default, and in MSYS2 that of the shell,
+#                              ucrt64 or clang64); without it,
+#                              SMSPP_TOOLCHAIN in the environment, else,
+#                              on a terminal, the one chosen from a menu of
+#                              those of the system, else the first of them
 #     --method=build|package   build (the default) builds the dependencies
 #                              and SMS++; package installs the binary
 #                              package of SMS++ of the channel of the
@@ -25,8 +28,8 @@
 #                              Homebrew on macOS), and builds nothing
 #     --install-root=<dir>     where the dependencies and SMS++ (in
 #                              <dir>/smspp-project) are installed; by default
-#                              /opt (with sudo) or $HOME on Linux, /Library
-#                              (with sudo) or $HOME on macOS
+#                              /opt (run by sudo) or $HOME on Linux,
+#                              /Library (with sudo) or $HOME on macOS
 #     --jobs=<n>               the parallel jobs of the builds, by default
 #                              MAX_JOBS in the environment, else the
 #                              processors, as many as the memory allows
@@ -65,7 +68,17 @@
 #     MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock, MCFLemonSolver)
 #     the others [see run_module_installer], taken from the clone of SMS++,
 #     which is made before them, or from the develop of the modules with
-#     --without-smspp; CPLEX and Torch are installed by this script.
+#     --without-smspp; CPLEX and Torch are installed by this script. With
+#     clang, SMS++ and the dependencies that the installers build are built
+#     by Ninja with Clang, on the libstdc++ of GCC, and the C++20 modules of
+#     SMS++ are built where the check of SMS++/cmake/CheckModule.cmake says
+#     they can be. In a shell of MSYS2 (which INSTALL.ps1 -toolchain ucrt64
+#     or clang64 opens, after installing MSYS2 if it is not there) the
+#     toolchain is that of the environment of the shell, its packages are
+#     installed by pacman with no sudo, the dependencies go under /opt of
+#     MSYS2 by default, and those that have only a build of Windows
+#     (Gurobi, MOSEK, SCIP, the MiniZinc bundle) are installed by the
+#     installers in PowerShell of their modules, which those in bash run.
 #
 #     Skipping a dependency that an SMS++ module needs disables that module,
 #     as packages.tsv says, so that its configuration does not fail looking
@@ -569,7 +582,8 @@ pkg_name() {
 # The packages that the manager $1 installs for the dependencies $2, $3,
 # ..., one per line: those that an installer installs, and those that the
 # manager does not have, are left out, and on msys2 each has the prefix of
-# the environment
+# the environment, but a package msys:<name> of the environment MSYS (e.g.,
+# make), which is <name>
 pkg_list() {
   local m=$1 d p
   shift
@@ -580,7 +594,10 @@ pkg_list() {
     esac
     for p in ${p//,/ }; do
       if [ "$m" = msys2 ]; then
-        p="${MINGW_PACKAGE_PREFIX:-}-${p}"
+        case "$p" in
+          msys:*) p=${p#msys:} ;;
+          *) p="${MINGW_PACKAGE_PREFIX:-}-${p}" ;;
+        esac
       fi
       echo "$p"
     done
@@ -631,6 +648,17 @@ pkg_install() {
   esac
 }
 
+# The path $1 as the programs of the toolchain take it: on MSYS2, whose
+# compilers and CMake are programs of Windows, in the mixed form of cygpath
+# (e.g., C:/msys64/opt), which its shell takes too, elsewhere as it is
+tc_path() {
+  if [ -n "$1" ] && command -v cygpath > /dev/null 2>&1; then
+    cygpath -m "$1"
+  else
+    echo "$1"
+  fi
+}
+
 # The arguments of CMake, one per line, that make it build with the
 # toolchain $1: its generator and its compilers [see toolchains.tsv]
 tc_cmake_args() {
@@ -649,19 +677,21 @@ tc_cmake_args() {
 
 # ----- 5. the system and the toolchain ---------------------------------------
 
-# The system: OS (Linux or Darwin, as uname says) and SYSTEM (linux or
-# macos, as toolchains.tsv says), on Linux the ID and the ID_LIKE of the
-# distribution, and whether the packages of the system can be installed
-# (HAS_SUDO: as root, or by sudo); SMSPP_OS (linux or macos) and, on Linux,
-# SMSPP_DISTRO (the ID of /etc/os-release) stand for those of the machine,
-# which --dry-run then plans for
+# The system: OS (Linux or Darwin, as uname says, or MSYS2) and SYSTEM
+# (linux, macos or windows, as toolchains.tsv says), on Linux the ID and the
+# ID_LIKE of the distribution, and whether the packages of the system can be
+# installed (HAS_SUDO: as root, or by sudo); SMSPP_OS (linux, macos or
+# windows, i.e., MSYS2) and, on Linux, SMSPP_DISTRO (the ID of
+# /etc/os-release) stand for those of the machine, which --dry-run then
+# plans for
 detect_os() {
   case "${SMSPP_OS:-}" in
     linux) OS="Linux" ;;
     macos) OS="Darwin" ;;
+    windows) OS="MSYS2" ;;
     "") OS="$(uname)" ;;
     *)
-      stop_with 2 "SMSPP_OS=${SMSPP_OS}: neither linux nor macos."
+      stop_with 2 "SMSPP_OS=${SMSPP_OS}: none of linux, macos and windows."
       ;;
   esac
   if [ "$(id -u)" -eq 0 ] || sudo -n true 2> /dev/null; then
@@ -686,9 +716,15 @@ detect_os() {
         HAS_SUDO=0
       fi
       ;;
-    MINGW* | MSYS* | CYGWIN*)
-      echo "INSTALL.sh does not support MSYS2 and Cygwin: on Windows, run" \
-           "INSTALL.ps1."
+    # a shell of MSYS2, whose environment (MSYSTEM) is the toolchain [see
+    # choose_toolchain], and whose pacman needs no sudo
+    MINGW* | MSYS*)
+      OS=MSYS2
+      SYSTEM=windows
+      ;;
+    CYGWIN*)
+      echo "INSTALL.sh does not support Cygwin: on Windows, run INSTALL.ps1," \
+           "or INSTALL.sh in a UCRT64 or CLANG64 shell of MSYS2."
       exit 1
       ;;
     *)
@@ -698,14 +734,38 @@ detect_os() {
   esac
 }
 
+# The toolchains of the system $1 that this script builds with, one per
+# line, its default first: on Windows those of MSYS2, whose manager is
+# msys2, the others being those of INSTALL.ps1
+sh_keys() {
+  local k
+  for k in $(tc_keys "$1"); do
+    if [ "$1" != windows ] || [ "$(tc_field "$k" manager)" = msys2 ]; then
+      echo "$k"
+    fi
+  done
+}
+
 # The toolchain (TOOLCHAIN) and the manager of its libraries (MANAGER), in
 # this order: --toolchain, SMSPP_TOOLCHAIN in the environment, the choice
 # from a menu of the toolchains of the system, on a terminal (also when the
 # script is read from a pipe, as by curl, since the menu reads /dev/tty) and
-# out of a CI, if there are more than one, and the first of them
+# out of a CI, if there are more than one, and the first of them. In MSYS2
+# the toolchain is that of the environment of the shell (MSYSTEM, e.g.,
+# UCRT64 for ucrt64), and no other is taken
 choose_toolchain() {
-  local keys k i=0 choice
-  keys=( $(tc_keys "$SYSTEM") )
+  local keys k i=0 choice shell=""
+  keys=( $(sh_keys "$SYSTEM") )
+  if [ "$SYSTEM" = windows ]; then
+    shell=$(echo "${MSYSTEM:-}" | tr '[:upper:]' '[:lower:]')
+    if [ "$(tc_field "$shell" manager)" != msys2 ]; then
+      stop_with 2 "the environment ${MSYSTEM:-(none)} of MSYS2 has no" \
+                  "toolchain: run INSTALL.sh in a shell of" \
+                  "$(echo "${keys[*]}" | tr '[:lower:]' '[:upper:]' |
+                     sed 's/ / or /g') [see toolchains.tsv]."
+    fi
+    keys=( "$shell" )
+  fi
   if [ -z "$toolchain" ]; then
     toolchain=${SMSPP_TOOLCHAIN:-}
   fi
@@ -740,6 +800,16 @@ choose_toolchain() {
                   "are ${keys[*]} [see toolchains.tsv]."
       ;;
   esac
+  if [ "$SYSTEM" = windows ] && [ "$toolchain" != "$shell" ]; then
+    if [ "$(tc_field "$toolchain" manager)" = msys2 ]; then
+      stop_with 2 "${toolchain} builds in a" \
+                  "$(echo "$toolchain" | tr '[:lower:]' '[:upper:]') shell" \
+                  "of MSYS2, not in this ${MSYSTEM} one (INSTALL.ps1" \
+                  "-toolchain ${toolchain} opens it)."
+    fi
+    stop_with 2 "${toolchain} is a toolchain of INSTALL.ps1: run" \
+                "INSTALL.ps1 -toolchain ${toolchain}."
+  fi
   TOOLCHAIN=$toolchain
   # on Linux, the manager of the distribution [see tc_manager]: Debian,
   # Ubuntu and their derivatives (Linux Mint, Pop!_OS, ...), which name them
@@ -858,18 +928,28 @@ is_installed() {
 # already there go, and DEFAULT_ROOT, where they may already be (on Linux):
 # an explicit --install-root wins (and disables default-location probing,
 # placing everything there directly); otherwise the system default with
-# sudo, or the user's home without it (on Linux each dependency still reused
-# from the default location if found there)
+# sudo (on Linux only when the script runs as root, as the builds and the
+# installers of the modules write there as the user that runs them), or the
+# user's home without it (on Linux each dependency still reused from the
+# default location if found there)
 choose_root() {
   if [ "$OS" = "Linux" ]; then
     DEFAULT_ROOT="/opt"
     if [ -n "$install_root" ]; then
       INSTALL_ROOT="$install_root"
       DEFAULT_ROOT="$install_root"
-    elif [ "$HAS_SUDO" -eq 1 ]; then
+    elif [ "$(id -u)" -eq 0 ]; then
       INSTALL_ROOT="$DEFAULT_ROOT"
     else
       INSTALL_ROOT="$HOME"
+    fi
+  elif [ "$OS" = "MSYS2" ]; then
+    # /opt of MSYS2, which needs no sudo, in the form that the compilers
+    # take [see tc_path], also when it is given
+    DEFAULT_ROOT=$(tc_path /opt)
+    INSTALL_ROOT=$(tc_path "${install_root:-/opt}")
+    if [ -n "$install_root" ]; then
+      DEFAULT_ROOT=$INSTALL_ROOT
     fi
   elif [ "$HAS_SUDO" -eq 1 ]; then
     INSTALL_ROOT="${install_root:-/Library}"
@@ -877,6 +957,18 @@ choose_root() {
     INSTALL_ROOT="${install_root:-$HOME}"
   fi
   SMSPP_ROOT="${INSTALL_ROOT}/smspp-project"
+}
+
+# The directory $1 made, if it is not there, and left writable by the user
+# that runs the script: where the user cannot write its parent (e.g.,
+# /Library on macOS, where the script runs as the user and AS_ROOT is sudo),
+# it is made by AS_ROOT and given to the user, so that the clone and the
+# build in it need no sudo
+user_dir() {
+  [ -d "$1" ] || mkdir -p "$1" 2> /dev/null || $AS_ROOT mkdir -p "$1"
+  if [ ! -w "$1" ]; then
+    $AS_ROOT chown "$(id -u):$(id -g)" "$1"
+  fi
 }
 
 # The parallel jobs of the builds, MAX_JOBS, if --jobs and MAX_JOBS in the
@@ -927,6 +1019,12 @@ bootstrap_toolchain() {
   fi
   for step in $(tc_field "$TOOLCHAIN" bootstrap | tr ',' ' '); do
     case "$step" in
+      msys2)
+        # the packages of MSYS2 brought up to date, as MSYS2 asks before
+        # any is installed (INSTALL.ps1 does it before it hands over)
+        echo "Updating the packages of MSYS2..."
+        pacman -Syu --noconfirm
+        ;;
       xcode)
         if xcode-select -p >/dev/null 2>&1; then
           echo "Xcode Command Line Tools already installed."
@@ -947,9 +1045,9 @@ bootstrap_toolchain() {
 }
 
 # Whether the packages of the manager can be installed: those of Homebrew
-# always, those of the system with sudo, or as root
+# and of MSYS2 always, those of the system with sudo, or as root
 can_install_packages() {
-  [ "$MANAGER" = brew ] || [ "$HAS_SUDO" -eq 1 ]
+  [ "$MANAGER" = brew ] || [ "$MANAGER" = msys2 ] || [ "$HAS_SUDO" -eq 1 ]
 }
 
 # ----- 7. the packages of the manager ----------------------------------------
@@ -986,7 +1084,19 @@ install_package() {
       smspp_apt_updated=""
       pkg_install apt smspp
       ;;
-    brew) pkg_install brew smspp ;;
+    brew)
+      # Homebrew loads no formula of a tap that is not trusted: that of
+      # SMS++ and that of abLEMON, which the formula depends on (a Homebrew
+      # with no trust trusts every tap)
+      local f
+      for f in $(pkg_field smspp brew) $(pkg_field ablemon-tap brew); do
+        brew tap "${f%/*}"
+        if brew help trust > /dev/null 2>&1; then
+          brew trust "${f%/*}"
+        fi
+      done
+      pkg_install brew smspp
+      ;;
     *)
       stop_with 2 "--method=package: no package of SMS++ for" \
                   "${MANAGER}."
@@ -1133,6 +1243,46 @@ install_torch() {
 
 # ----- 9. the clone of SMS++ -------------------------------------------------
 
+# Whether others may write in $1, i.e., anyone, by the permissions of POSIX,
+# as for the loader of the plugins of SMS++, which does not read a table
+# where they may write [see SMSFactoryDir.h in SMS++]
+other_writers() {
+  [ -n "$(find "$1" -maxdepth 0 -perm -0002 2> /dev/null)" ]
+}
+
+# Closes $1 to the others [see other_writers], what is in it included, so
+# that the loader of the plugins reads the tables of the build tree and of
+# the installation, and no one else puts a library where a program opens it
+# at run time: made so when it is not there, closed again when it is open
+protect_dir() {
+  if [ ! -d "$1" ]; then
+    mkdir -p "$1" || stop_with 1 "cannot make $1."
+  elif ! other_writers "$1"; then
+    return 0
+  else
+    echo "Others may write in $1: it is closed to them."
+  fi
+  if ! chmod -R o-w "$1" || other_writers "$1"; then
+    stop_with 1 "chmod could not close $1 to the others."
+  fi
+}
+
+# Runs the command after $1, which installs in the directory $1, and closes
+# it to the others afterwards [see protect_dir] if the command makes it or if
+# it was closed before (say, by an earlier run), so that a directory of the
+# user that is open stays as it is
+install_into() {
+  local dir=$1 closed=0
+  shift
+  if [ ! -d "$dir" ] || ! other_writers "$dir"; then
+    closed=1
+  fi
+  "$@"
+  if [ "$closed" -eq 1 ] && [ -d "$dir" ]; then
+    protect_dir "$dir"
+  fi
+}
+
 # Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
 # date, at most once per run: it is done before the dependencies that the
 # modules install themselves, so that their installers are taken from the
@@ -1142,12 +1292,18 @@ fetch_smspp() {
   smspp_fetched=1
   local here=$PWD
   # Check if the SMSpp repository already exists
+  local exists=0
   if [ -d "$SMSPP_ROOT" ]; then
+    exists=1
+  fi
+  protect_dir "$SMSPP_ROOT"
+  if [ "$exists" -eq 1 ]; then
     cd "$SMSPP_ROOT"
     echo "SMSpp already exists. Pulling latest changes..."
   else
     echo "Repository not found locally. Cloning SMSpp..."
     smspp_cloned=1
+    user_dir "$SMSPP_ROOT"
     # the submodules are fetched below, the private experiments left out
     git clone --branch develop https://gitlab.com/smspp/smspp-project.git \
         "$SMSPP_ROOT"
@@ -1211,7 +1367,7 @@ ensure_libstdcxx() {
 # (<NAME>_ROOT, which is set here and kept in ROOT_VARS), its libraries and its
 # programs, which go on the paths of this run.
 run_module_installer() {
-  local module=$1 script=$2 repo installer env rc key value
+  local module=$1 script=$2 repo installer env rc key value dir
   shift 2
   ensure_libstdcxx
   installer="${SMSPP_ROOT}/${module}/tools/${script}"
@@ -1239,11 +1395,27 @@ run_module_installer() {
         LIBDIR)
           if [ "$OS" = "Darwin" ]; then
             export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH:-}:${value}"
+          elif [ "$OS" = "MSYS2" ]; then
+            # Windows finds the DLLs on the PATH, also after this run
+            # [see export_env], and CMake installs them in the bin next
+            # to the lib of their import libraries
+            value=$(cygpath -u "$value")
+            for dir in "$value" "${value%/*}/bin"; do
+              [ -d "$dir" ] || continue
+              RUN_PATHS+=( "$dir" )
+              export PATH="${PATH}:${dir}"
+            done
           else
             export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:${value}"
           fi
           ;;
-        BINDIR) export PATH="${PATH}:${value}" ;;
+        BINDIR)
+          if [ "$OS" = "MSYS2" ]; then
+            value=$(cygpath -u "$value")
+            RUN_PATHS+=( "$value" )
+          fi
+          export PATH="${PATH}:${value}"
+          ;;
       esac
     done < "$env"
   elif [ "$rc" -eq 3 ]; then
@@ -1309,7 +1481,8 @@ install_module_deps() {
     if [ "$backend" != - ]; then
       args+=( --backend="$backend" )
     fi
-    run_module_installer "$module" "$script" "${args[@]}"
+    install_into "$prefix" run_module_installer "$module" "$script" \
+      "${args[@]}"
   done 3< <(module_installers)
 }
 
@@ -1364,7 +1537,8 @@ build_smspp() {
 
   # If the installation root is not the default one, update the makefile-paths
   if [[ ("$OS" == "Linux" && "$INSTALL_ROOT" != "/opt") ||
-        ("$OS" == "Darwin" && "$INSTALL_ROOT" != "/Library") ]]; then
+        ("$OS" == "Darwin" && "$INSTALL_ROOT" != "/Library") ||
+        ("$OS" == "MSYS2" && "$INSTALL_ROOT" != "$(tc_path /opt)") ]]; then
     umbrella_extlib_file="$SMSPP_ROOT/extlib/makefile-paths"
     # the prefixes that this run set: those of CPLEX and Torch, and those
     # that the installers of the modules wrote
@@ -1389,12 +1563,23 @@ build_smspp() {
 
   smspp_cmake_args
 
+  # a build tree made by another generator than that of the toolchain
+  # (e.g., by the default of CMake, with gcc, before a run with clang, whose
+  # generator is Ninja), which CMake refuses to configure again, is
+  # configured afresh
+  local gen fresh=()
+  gen=$(tc_field "$TOOLCHAIN" generator)
+  if [ -n "$gen" ] && [ -f build/CMakeCache.txt ] &&
+     ! grep -qx "CMAKE_GENERATOR:INTERNAL=${gen}" build/CMakeCache.txt; then
+    fresh=( --fresh )
+  fi
+
   # Build SMSpp, optimized: a build with no CMAKE_BUILD_TYPE, or a Debug one,
   # has no optimization at all, and building the Blocks of a large instance
   # becomes several times slower than solving it
-  cmake -S . -B build "${smspp_cmake_flags[@]}"
+  cmake -S . -B build "${fresh[@]}" "${smspp_cmake_flags[@]}"
   # Check if the script is not being executed on a server without display or interactive terminal
-  if [ -t 1 ] && [ -z "${CI:-}" ]; then
+  if [ -t 1 ] && [ -z "${CI:-}" ] && command -v ccmake > /dev/null; then
     cd build
     # Ensure TERM is set to something ncurses can handle
     if [ -z "${TERM:-}" ] || [ "$TERM" = "dumb" ]; then
@@ -1432,9 +1617,12 @@ build_smspp() {
 # searched before the run-time path of a program built in a source tree,
 # which would then load the installed libraries in place of its own
 export_env() {
-  local cxx
+  local cxx p
   cxx=$(tc_field "$TOOLCHAIN" cxx)
   SMSPP_BIN="$SMSPP_ROOT/bin"
+  if [ "$OS" = "MSYS2" ]; then
+    SMSPP_BIN=$(cygpath -u "$SMSPP_BIN")
+  fi
   SMSPP_LIB="$SMSPP_ROOT/lib"
   CURRENT_SHELL=$(basename "${SHELL:-bash}")
   if [ "$CURRENT_SHELL" = "zsh" ]; then
@@ -1452,6 +1640,12 @@ export_env() {
   # Add the new SMSpp bin path
   echo "export PATH=\"$SMSPP_BIN:\$PATH\"" >> "$RC_FILE"
   echo ">> Added SMSpp bin path in $RC_FILE."
+  # in MSYS2, the directories of the DLLs of the dependencies that the
+  # installers of the modules wrote, which Windows finds on the PATH
+  for p in "${RUN_PATHS[@]}"; do
+    sed -i.bak "\|$p|d" "$RC_FILE"
+    echo "export PATH=\"\$PATH:$p\"" >> "$RC_FILE"
+  done
 
   # Apply to current session as well
   export PATH="$SMSPP_BIN:$PATH"
@@ -1459,7 +1653,8 @@ export_env() {
 
   echo ">> To apply in current terminal run:"
   echo "   source $RC_FILE"
-  echo ">> The makefiles of SMS++ build with: make CC=${cxx:-c++}"
+  echo ">> The makefiles of SMS++ build with:" \
+       "make -j${MAX_JOBS} CC=${cxx:-c++}"
 }
 
 # ----- the run ---------------------------------------------------------------
@@ -1475,8 +1670,9 @@ print_help() {
          "https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh]"
   fi
   echo "    The toolchains (--toolchain=<toolchain>), by system:"
-  echo "        linux: $(tc_keys linux | tr '\n' ' ')"
-  echo "        macos: $(tc_keys macos | tr '\n' ' ')"
+  echo "        linux: $(sh_keys linux | tr '\n' ' ')"
+  echo "        macos: $(sh_keys macos | tr '\n' ' ')"
+  echo "        windows (MSYS2): $(sh_keys windows | tr '\n' ' ')"
   echo "    The dependencies (--without-<name>):"
   echo "        $(pkg_names dep | tr '\n' ' ')"
   echo "    The dependencies installed only if asked for (--with-<name>):"
@@ -1537,6 +1733,7 @@ if given help; then
   exit 0
 fi
 ROOT_VARS=()
+RUN_PATHS=()
 detect_os
 choose_toolchain
 check_options
@@ -1559,11 +1756,16 @@ if [ "$method" = package ]; then
   echo "Installation completed successfully."
   exit 0
 fi
-mkdir -p "$INSTALL_ROOT"
+[ -d "$INSTALL_ROOT" ] || mkdir -p "$INSTALL_ROOT" 2> /dev/null ||
+  $AS_ROOT mkdir -p "$INSTALL_ROOT"
 bootstrap_toolchain
 install_packages
-install_cplex
-install_torch
+if [ "$OS" = "Linux" ]; then
+  install_into "${INSTALL_ROOT}/ibm" install_cplex
+else
+  install_into "${INSTALL_ROOT}/CPLEX_Studio" install_cplex
+fi
+install_into "$(resolve_dep_root torch)" install_torch
 install_module_deps
 echo "Installation of the dependencies completed successfully."
 if [ "$install_smspp" -eq 1 ]; then

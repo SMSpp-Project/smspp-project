@@ -225,7 +225,12 @@ that keep the registration reachable rests. When built as a shared library,
 the CMake target of a module of the same name (as `init.sh` makes it) has
 each program that links it call this function (since SMS++ 0.9.0, cf.
 `smspp_keep_module()`; before, it only told the linker to keep it). Hence,
-no linker drops the unit holding the registration. Static
+no linker drops the unit holding the registration. The first call of
+`smspp_keep_module()` in a module also defines the target `<module>_all`
+(since SMS++ 0.9.0), which builds every library and program of the module
+but those of its `test/` directory, i.e., what its install rules install, so
+that `cmake --build <build> --target <module>_all` followed by `cmake
+--install <build>/<module>` installs the whole module. Static
 libraries are instead linked whole by `smspp_keep_modules()` (since SMS++
 0.9.0), while the makefiles pass `--no-as-needed`, or `-u` of the same
 function on Windows ([§18.7](18-factories-netcdf.md#sec-18-7)). The second
@@ -650,7 +655,11 @@ A minimum-viable `:Block` ends at [§A.7](A-writing-block.md#sec-A-7). A
   [§10.4](10-r3block.md#sec-10-4) being available anyway);
 - a `:Change` family ([Chapter 16](16-change.md#ch-16)), for
   serializable or undoable edits
-  ([Appendix C](C-writing-modification.md#app-C)).
+  ([Appendix C](C-writing-modification.md#app-C));
+- the pricing and the separation of its dynamic `Variable`s and
+  `Constraint`s, in `generate_dynamic_variables()` and
+  `generate_dynamic_constraints()`, which a `:Solver` only calls
+  ([§4.1](04-block.md#sec-4-1)).
 
 None of these is required for a `:Block` to which a `:Solver` can be
 attached and which it can solve, and therefore the example of this
@@ -677,7 +686,10 @@ To recapitulate, a minimum-viable `:Block` needs:
 6. `is_feasible()` on the physical representation
    ([§A.7](A-writing-block.md#sec-A-7)), and, for an optimization
    `:Block`, `get_objective_sense()` if the sense is known before the
-   `Objective` is generated ([§A.2](A-writing-block.md#sec-A-2)).
+   `Objective` is generated ([§A.2](A-writing-block.md#sec-A-2));
+7. no method that chooses, configures or runs one of the `:Solver`s
+   registered to it, since a `:Block` is passive
+   ([§3.2](03-mental-model.md#sec-3-2)).
 
 The valid bounds `get_valid_lower_bound()` and `get_valid_upper_bound()`,
 which the example omits, are optional.

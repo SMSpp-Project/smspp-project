@@ -125,8 +125,17 @@ uniformly. Preserve them on every update.
   drift as the code moves: `python3 manual/build/check-linerefs.py`, run
   from the umbrella after a fetch of the submodules, maps each range onto
   `origin/develop` and says which links have moved; `--apply` rewrites
-  those whose lines are still there unchanged, the others are fixed by
-  hand.
+  those whose lines are still there unchanged, and the labels that do
+  not say the range of their link, the others are fixed by hand. A link
+  is read on `develop` of the day it was committed and on the gitlink of
+  that commit, which may lag behind it; when the two disagree, the one
+  whose range holds the identifiers quoted in the sentence of the link
+  wins, and if none does the link is left as it is (SAME if one of them
+  finds it in place, AMBIGUOUS otherwise). A link not yet committed is
+  taken as written against `origin/develop`, so a second run changes
+  nothing; `--self-test` checks both. A MOVED faithfully follows a link
+  that was already wrong, so the output of `--apply` is reviewed by hand,
+  opening each target and checking that it holds what the sentence says.
 - **Every non-trivial claim and every code snippet must be checked
   against the real headers/sources.** Snippets are meant to compile
   against the real APIs. Concrete facts established this way that are
@@ -161,12 +170,18 @@ manual/
   MAINTENANCE.md        # this file
   index.md              # front matter (title, abstract, conventions, ToC)
   SMS++-manual.pdf      # built PDF deliverable (commit it; see §6)
-  chapters/             # 30 files, single source of all prose
+  chapters/             # 31 files, single source of all prose
     01-introduction.md … 19-nondifferentiable.md
     R1-mcf.md … R5-cfl-benders.md
     A-writing-block.md  B-writing-solver.md  C-writing-modification.md
     D-concept-block-map.md            # Appendix D (concept→Block table)
+    E-installing.md                   # Appendix E, the pages of install/
     Y-glossary.md  Z-bibliography.md   # back matter
+  install/              # the installation guide, whose checked blocks the
+                        # CI runs [see ci/guide-check], and the dependencies
+                        # one by one: both in appendix E
+  guides/               # pages of the web site only: getting started,
+                        # Python, configuration, vcpkg, troubleshooting
   figures/              # .svg (web) + .pdf (LaTeX) for each figure,
                         # -dark.svg its dark variant (make dark,
                         # not committed)
@@ -174,7 +189,8 @@ manual/
     Function-doxy, block-lifecycle         # TikZ, .tex
   build/
     Makefile  pandoc.yaml  preamble.tex  mkdocs.yml
-    figure-ext.lua  source-links.lua  break-code.lua  katex-init.js
+    include.lua  figure-ext.lua  source-links.lua  break-code.lua
+    katex-init.js
     hooks.py  extra.css  code-break.js  text-size.js  svg-dark.py  fonts/
 ```
 
@@ -206,7 +222,7 @@ build is ~112 pp, A4.
 Pieces of the pipeline and *why they exist* (don't remove without
 cause):
 
-- `pandoc.yaml` — lists the 31 input files **in reading order**
+- `pandoc.yaml` — lists the 32 input files **in reading order**
   (front matter → chapters → recipes → appendices → back matter). Keep
   this list, the MkDocs `nav` and the table of contents of `index.md`
   in sync when adding a chapter. `number-sections: false` (manual numbering is in the
@@ -218,6 +234,15 @@ cause):
   `breaklines` so code wraps), and a block of
   `\DeclareUnicodeCharacter` mappings (≤ ≥ ∞ ∈ → − … ●) so **pdflatex**
   can typeset those glyphs that appear in inline code / ASCII art.
+- `include.lua` (PDF) and `hooks.py` (MkDocs) — put the pages of
+  `install/` in appendix E, in place of its lines
+  `<!-- include: ... -->`, with their headings numbered E.1, E.2, ...
+  and given the ids `E-<anchor of GitLab>`, and send a link to them to
+  the appendix; in the PDF, a link to a page of `guides/` goes to the web
+  site of the version `SMSPP_DOCS_VERSION` (`latest`, or the version at
+  a release), and without it to its file on GitLab. The pages of `install/` and `guides/` are
+  written as on GitLab, with links between the files, and are changed
+  there and never in the chapters.
 - `crossref-link.lua` — for the PDF build only, rewrites inter-file
   cross-reference links `…<file>.md#anchor` to intra-document `#anchor`
   so Pandoc resolves them as internal hyperlinks (see §2 and §10.2).

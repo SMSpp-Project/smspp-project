@@ -1,0 +1,8 @@
+Building with 2 parallel jobs (-jobs <n> to change it)
+INSTALL.ps1 -dryRun: nothing is installed
+system:     windows (msys2)
+toolchain:  ucrt64
+method:     build
+msys2:      C:\msys64, its packages brought up to date
+INSTALL.sh: in a shell of UCRT64, --toolchain=ucrt64 --dry-run --install-root=D:/smspp --without-gurobi --without-ablemon --jobs=2
+exit code: 0

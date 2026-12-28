@@ -196,6 +196,13 @@ let
       opt = [ ];
     }
     {
+      dir = "PlanningBlock";
+      acr = "planning";
+      needs = [ "mcf" ];
+      req = [ ];
+      opt = [ ];
+    }
+    {
       dir = "MILPSolver";
       acr = "milp";
       needs = [ "core" ];

@@ -1,0 +1,91 @@
+# --------------------------------------------------------------------------- #
+# The state of a job of GitHub Actions, posted on GitLab as a status of the   #
+# same commit, which the mirror carries over unchanged: GitLab shows it on    #
+# the commit and on the merge request as an external pipeline, linked to the  #
+# run of GitHub. A job calls it twice, as its first step and as its last:     #
+#                                                                             #
+#   - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop #
+#     with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }                   #
+#                                                                             #
+#   - if: always()                                                            #
+#     uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop #
+#     with:                                                                   #
+#       token: ${{ secrets.GITLAB_STATUS_TOKEN }}                             #
+#       state: ${{ job.status }}                                              #
+#                                                                             #
+# the first as running, the second with the outcome of the job. The status    #
+# is named "<workflow> / <job>" unless `name` says otherwise (a job of a      #
+# matrix needs it, or its runs would overwrite one another), and goes to the  #
+# project of the group smspp whose path is the name of the repository in      #
+# lower case, unless `project` says otherwise. The token is an access token   #
+# of GitLab with the scope api and at least the role Developer on the         #
+# project; without it, as in a fork, nothing is posted, and a status that     #
+# cannot be posted is a warning, never a failure of the job.                  #
+# --------------------------------------------------------------------------- #
+
+name: GitLab commit status
+description: Post the state of the job on GitLab as a status of the commit
+
+inputs:
+  token:
+    description: access token of GitLab (scope api, role Developer)
+    required: false
+    default: ''
+  state:
+    description: running, or the job.status (success, failure, cancelled)
+    required: false
+    default: running
+  name:
+    description: name of the status (by default "<workflow> / <job>")
+    required: false
+    default: ''
+  project:
+    description: path of the GitLab project (by default smspp/<repository>)
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: GitLab commit status
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        STATE: ${{ inputs.state }}
+        NAME: ${{ inputs.name }}
+        PROJECT: ${{ inputs.project }}
+        SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        REF: ${{ github.head_ref || github.ref_name }}
+      run: |
+        if [ -z "$TOKEN" ]; then
+          echo "::notice::no GitLab token: the status is not posted"
+          exit 0
+        fi
+        case "$STATE" in
+          running|success) state=$STATE ;;
+          cancelled)       state=canceled ;;
+          *)               state=failed ;;
+        esac
+        # by tr, as the bash 3.2 of macOS has no ${x,,}
+        project=${PROJECT:-smspp/$(echo "${GITHUB_REPOSITORY#*/}" \
+                                   | tr '[:upper:]' '[:lower:]')}
+        name=${NAME:-"$GITHUB_WORKFLOW / $GITHUB_JOB"}
+        run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+        api=https://gitlab.com/api/v4/projects/${project//\//%2F}
+        out="${RUNNER_TEMP:-/tmp}/gitlab-status.json"
+        code=$(curl -sS -o "$out" -w '%{http_code}' -X POST \
+                    -H "PRIVATE-TOKEN: $TOKEN" \
+                    --data-urlencode "state=$state" \
+                    --data-urlencode "name=$name" \
+                    --data-urlencode "ref=$REF" \
+                    --data-urlencode "target_url=$run" \
+                    --data-urlencode "description=GitHub Actions" \
+                    "$api/statuses/$SHA") \
+          || code=000
+        if [ "${code:0:1}" = 2 ]; then
+          echo "$name: $state on $project@${SHA:0:8}"
+        else
+          echo "::warning::GitLab status of $project@${SHA:0:8} not posted" \
+               "(HTTP $code): $(head -c 300 "$out" 2>/dev/null)"
+        fi
+        rm -f "$out"

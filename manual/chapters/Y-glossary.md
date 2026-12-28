@@ -50,6 +50,12 @@ adds the `ComputeConfig`s of its `Constraint`s (C) and of its
 (R), so that the configuration recurses down the tree
 ([Chapter 11](11-configuration.md#ch-11)).
 
+**BlockLock.** A scoped lock of a `Block`, taken on behalf of an owner
+unless the owner already owns the `Block`, and given back exactly once,
+by `unlock()` or by the destructor, hence also when an exception leaves
+its scope (since SMS++ 0.9.0;
+[§17.1](17-parallel.md#sec-17-1)).
+
 **BlockSolverConfig.** A `Configuration` that gives which `Solver`s are
 attached to a `Block` and with which parameters (Chapters
 [6](06-solver.md#ch-6), [11](11-configuration.md#ch-11)).
@@ -194,6 +200,13 @@ dynamic ones may be added and removed at run time and must live in
 `std::list`s, because an SMS++ object's identity is its memory address
 (Chapters [4](04-block.md#ch-4), [5](05-variable-constraint-objective.md#ch-5)).
 
+**Effective weight (of a clause).** The weight with which a clause of a
+`SATBlock` enters the problem: the weight that `chg_weights()` gives it if
+the clause is on, and 0 if `chg_active()` has switched it off, its weight
+being kept for when it is switched on (since SMS++ 0.9.0); `is_hard()`, the
+abstract representation and the `:SATSolver`s see the effective weights
+([§15.3](15-methods-factory.md#sec-15-3)).
+
 **Event.** A handler that a `:Solver` calls at given points of its
 `compute()`, set by `set_event_handler()` for one of the types of
 `ThinComputeInterface::event_type`: just before terminating, every $k$
@@ -209,6 +222,11 @@ per factory serves all the libraries of a program, and a `:Block` or a
 `:Solver` that no linked library registers may be supplied by a
 *plugin* ([Chapter 18](18-factories-netcdf.md#ch-18)). Distinct from
 the *methods factory* (below).
+
+**FlagLock.** A scoped active lock on a `std::atomic_flag`, such as the one
+that guards the list of the `Modification`s of a `Solver`, cleared also
+when an exception leaves its scope (since SMS++ 0.9.0;
+[§8.1](08-modification-janus.md#sec-8-1)).
 
 **Frank-Wolfe gap.** The decrease of the linearized objective from the
 iterate to the point returned by the linear minimization oracles, an
@@ -243,6 +261,13 @@ related `Modification`s, as collected by a *channel*; its
 master by its linearizations, or one whose compact convex description is
 put directly in the master ([§19.2](19-nondifferentiable.md#sec-19-2)).
 
+**Half reification.** The constraint $b \Rightarrow T$ between a binary
+variable $b$ and a constraint $T$, which forces $T$ when $b = 1$ and leaves
+it free when $b = 0$; with the term $w (1 - b)$ in the objective, it makes
+$T$ a soft constraint of weight $w$, as in the abstract representation of
+`CSPBlock` and the model that `FlatZincCSPSolver` writes (since SMS++
+0.9.0; [Appendix D](D-concept-block-map.md)).
+
 **Janus discipline.** The rule that a `:Block`'s two faces (physical
 and abstract) be kept consistent: a `chg_*()` mutator updates the
 physical data and mirrors the change into the abstract one, while a
@@ -270,6 +295,18 @@ region of that sub-`Block` ([§19.7](19-nondifferentiable.md#sec-19-7)).
 $\varepsilon$-subgradient defining an affine minorant, [Lemma 13.1](13-function-family.md#lem-13-1));
 pools of linearizations
 drive bundle methods and Benders/Lagrangian schemes (Chapters [13](13-function-family.md#ch-13), [14](14-lag-benders-bfunction.md#ch-14)).
+
+**Map of the classes.** The file `smspp-classes.tsv` of the core, written
+by `packaging/gen_class_map.py` of the umbrella out of the sources of the
+modules, each line of which gives a class, its module, the target of its
+library, the acronym of the packages of the module, the modules it needs
+and its external libraries (`<name>:run` for those that it needs at run
+time only, e.g., `flatzinc:run`, with the option of CMake that makes them
+so, if any, e.g., `gurobi:run=MILPSolver_GUROBI_RUNTIME`), and which the workflow `Class map` brings
+up to date when a module adds or removes a class; by it,
+`SMSpp_resolve_class()` says how to get a class of a module that is not
+there (since SMS++ 0.9.0;
+[§18.8](18-factories-netcdf.md#sec-18-8)).
 
 **Master problem.** The problem whose solution gives the next trial
 point of a stabilized method, i.e., the cutting-plane model plus a
@@ -350,16 +387,27 @@ profits, capacity for `BinaryKnapsackBlock`), which the problem dictates
 and the specialized `Solver`s read directly; the counterpart of the
 *abstract representation* ([Chapter 7](07-physical-abstract.md#ch-7)).
 
+**Pins of the umbrella.** The file `smspp-pins.tsv` that the core
+installs next to the map of the classes, each line of which gives a
+submodule of the umbrella that built it, the URL of its repository and the
+commit pinned, so that a module added to an installed core is fetched at
+that commit (since SMS++ 0.9.0;
+[§18.8](18-factories-netcdf.md#sec-18-8)).
+
 **Plugin.** The shared library of a module, together with its table
 (a `.smspp` file naming the classes it registers), which the factories
 load when asked for a `:Block` or a `:Solver` that the program is not
-linked to; the tables are looked for in `SMSpp_PLUGIN_PATH` and in the
-directories of the build and of the installation (since SMS++ 0.9.0;
+linked to; the tables are looked for in `SMSpp_PLUGIN_PATH`, in the
+directory of the plugins of the build tree, by a core of that tree or of
+the installation that holds it only, and in those of the installation,
+none of them being read where others may write (since SMS++ 0.9.0;
 [§18.8](18-factories-netcdf.md#sec-18-8)).
 
 **Plugin table.** A file with extension `.smspp`, written by the build
-next to a plugin, each of whose lines names a `:Block` or a `:Solver`
-and the plugin that registers it; the tables are looked for first in the
+next to a plugin, each of whose lines names a class that the plugin
+registers in a factory (a `:Block` or a `:Solver`, and since SMS++ 0.9.0
+any class of the macros of the factories, those of the modules included)
+and the plugin; the tables are looked for first in the
 directories of `SMSpp_PLUGIN_PATH`
 ([§18.8](18-factories-netcdf.md#sec-18-8)).
 
@@ -462,8 +510,10 @@ Block in sync with its original as far as the mapping methods allow
 `set_value_estimate()` of `ThinComputeInterface` gives the next
 `compute()` of a `Solver` or a `Function`, which the value it computes is
 known to be in; it serves that `compute()` only, and the object may use it
-as a cutoff or a bound, or ignore it (since SMS++ 0.9.0,
-[§6.4](06-solver.md#sec-6-4)).
+as a cutoff or a bound, keeping only the end it uses, or ignore it, keeping
+nothing (since SMS++ 0.9.0, [§6.4](06-solver.md#sec-6-4)); `BundleSolver`
+gives each hard component the value of its model at the point, when it is
+one ([Chapter 19](19-nondifferentiable.md#ch-19)).
 
 **Variable.** The primitive representing a decision variable;
 `ColVariable` is the concrete single-variable form, and a `Function`

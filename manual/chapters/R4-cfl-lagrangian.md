@@ -184,8 +184,11 @@ is an affine function of $x$.*
 Hence, the heuristic only changes the objective coefficients of the
 binary `Variable`s by $M (1 - 2 \hat x_i)$ (the constant being
 irrelevant), which the `LagBFunction`s pass to their knapsacks as
-ordinary changes of costs. The switch is made in
-[`CFLBSCfg-ld-LDS.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBSCfg-ld-LDS.txt) by replacing the name `LagrangianDualSolver`
+ordinary changes of costs. The original coefficients, which the term is
+taken off to and of which the value of a recovered solution is made, are
+read again after any change of the costs of a component, also one made
+while the component is with its father (since SMS++ 0.9.0).
+The switch is made in [`CFLBSCfg-ld-LDS.txt`](https://gitlab.com/smspp/tests/-/blob/develop/CapacitatedFacilityLocationBlock/CFLBSCfg-ld-LDS.txt) by replacing the name `LagrangianDualSolver`
 with `PrimalProximalHeur`, which accepts all the parameters of the
 former; however, some of them then refer to the
 heuristic rather than to the inner `:Solver`
@@ -251,7 +254,12 @@ The restricted problems of the recovery are solved on a copy of the `Block`
 configured by the `BlockConfig` of `strRecoveryBCfg` (say, with the rows that
 the formulation of the Lagrangian dual leaves out), if it is not empty, rather
 than on the `Block` itself; the fixings are carried over to the copy by
-position, and its solution is mapped back. With `intRecoveryStart` the best
+position, as are the weights of the `Block` and of its sub-`Block`s at any
+depth, once the abstract `Variable`s of the copy are generated (since SMS++
+0.9.0; before, the copy had none), and its solution is mapped back. The copy is made with the
+`Block` `read_lock()`-ed with the identity of the `PrimalProximalHeur`,
+unless it owns it already (since SMS++ 0.9.0; before, with no lock), and
+`compute()` throws `std::runtime_error` if it cannot. With `intRecoveryStart` the best
 solution found is written into the `Variable`s that a stage of the recovery
 does not fix before its `:Solver` is called (in the stage that fixes nothing
 whatever the `:Solver` is, in the other two only when it is not a

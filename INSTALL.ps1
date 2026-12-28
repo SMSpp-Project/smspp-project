@@ -38,6 +38,17 @@
     Skipping a dependency that an SMS++ module needs disables that module,
     as packages.tsv says (e.g., -withoutStopt disables SDDPBlock).
 
+    With ucrt64 (the GCC of the environment UCRT64 of MSYS2) and clang64
+    (the Clang of CLANG64), the script installs MSYS2 in C:\msys64 where it
+    is not there, from the archive of its latest base, brings its packages
+    up to date, and hands over to INSTALL.sh, which it runs in a shell of
+    the environment with the same options, written as INSTALL.sh writes
+    them: the compilers and the libraries are the packages of MSYS2, the
+    dependencies that MSYS2 does not have are built by the installers of
+    the modules (or, for the builds of Windows of Gurobi, MOSEK, SCIP and
+    the MiniZinc bundle, installed by their installers in PowerShell), and
+    nothing of Visual Studio, Chocolatey, vcpkg or MS-MPI is installed.
+
     Run again, the script brings up to date what it installed: Clarabel goes
     to its latest release and is built again only when it changed, Gurobi,
     MOSEK, SCIP and Torch are installed again when the version asked for
@@ -56,9 +67,13 @@
     modules install, (11) SMS++, (12) the environment.
 
     .PARAMETER toolchain
-    The toolchain, a record of toolchains.tsv for Windows (msvc); without
-    it, SMSPP_TOOLCHAIN in the environment, else, on a terminal, the one
-    chosen from a menu of those of Windows, else the first of them.
+    The toolchain, a record of toolchains.tsv for Windows (msvc, the
+    default, clang-cl, ucrt64 or clang64, or wsl, with which the script
+    only says whether WSL is there and prints the command that installs
+    SMS++ in its distribution, with the options given, for the user to run
+    there);
+    without it, SMSPP_TOOLCHAIN in the environment, else, on a terminal, the
+    one chosen from a menu of those of Windows, else the first of them.
 
     .PARAMETER method
     build (the default) builds the dependencies and SMS++; package installs
@@ -106,8 +121,8 @@
     even when another Visual Studio is there.
 
     .PARAMETER withoutDefenderExclusions
-    Does not add the Windows Defender path exclusions for the vcpkg and
-    SMS++ directories, which are added by default to avoid spurious
+    Does not add the Windows Defender path exclusions for the vcpkg (or
+    MSYS2) and SMS++ directories, which are added by default to avoid spurious
     "Permission denied" / "File exists" errors when an antivirus locks or
     quarantines freshly built executables (a third-party antivirus has to
     exclude those paths too).
@@ -205,6 +220,22 @@ function Stop-With
 
     [Console]::Error.WriteLine("INSTALL.ps1: $Message")
     exit $Code
+}
+
+# A native command (git, choco, vcpkg, CMake), whose non-zero exit code
+# PowerShell lets pass, as set -e does not in INSTALL.sh: the run stops
+# with that code and what failed, instead of going on to a later step that
+# fails for it with a message of its own (say, an install after a build
+# that did not link)
+function Invoke-Native
+{
+    param([string]$What, [scriptblock]$Command)
+
+    $global:LASTEXITCODE = 0
+    & $Command
+    if ($LASTEXITCODE -ne 0) {
+        Stop-With "$What failed (exit code $LASTEXITCODE)." $LASTEXITCODE
+    }
 }
 
 
@@ -613,7 +644,8 @@ function Get-PkgName
 # The packages that the manager $Manager installs for the dependencies
 # $Names: those that an installer installs, and those that the manager does
 # not have, are left out, and on msys2 each has the prefix of the
-# environment
+# environment, but a package msys:<name> of the environment MSYS (e.g.,
+# make), which is <name>
 function Get-PkgList
 {
     param([string]$Manager, [string[]]$Names)
@@ -623,7 +655,13 @@ function Get-PkgList
         $p = Get-PkgName $d $Manager
         if ((-not $p) -or ($p -eq '+') -or $p.StartsWith('@')) { continue }
         foreach ($q in $p -split ',') {
-            if ($Manager -eq 'msys2') { $q = "$env:MINGW_PACKAGE_PREFIX-$q" }
+            if ($Manager -eq 'msys2') {
+                if ($q.StartsWith('msys:')) {
+                    $q = $q.Substring(5)
+                } else {
+                    $q = "$env:MINGW_PACKAGE_PREFIX-$q"
+                }
+            }
             $list += $q
         }
     }
@@ -641,11 +679,19 @@ function Install-Pkg
     foreach ($p in (Get-PkgList $Manager $Names)) {
         switch ($Manager) {
             "choco" {
+                $global:LASTEXITCODE = 0
                 if ($p -match '^([^\[]+)\[(.*)\]$') {
-                    choco install $Matches[1] --installargs $Matches[2] -y `
+                    $n = $Matches[1]
+                    choco install $n --installargs $Matches[2] -y `
                         --limit-output
                 } else {
-                    choco install $p -y --limit-output
+                    $n = $p
+                    choco install $n -y --limit-output
+                }
+                # 1641 and 3010: installed, a reboot is wanted
+                if ($LASTEXITCODE -notin 0, 1641, 3010) {
+                    throw "Install-Pkg: choco install $n failed" +
+                        " (exit code $LASTEXITCODE)"
                 }
             }
             "vcpkg" { }
@@ -784,9 +830,13 @@ function Test-Options
                 }
             }
             if (-not (Get-PkgName smspp $Manager)) {
+                $how = ""
+                if ($Manager -eq "vcpkg") {
+                    $how = (": a project takes the port smspp of the SMS++ " +
+                            "vcpkg registry in its vcpkg.json")
+                }
                 Stop-With ("-method package: no package of SMS++ for " +
-                           "${Manager}: a project takes the port smspp of " +
-                           "the SMS++ vcpkg registry in its vcpkg.json.") 2
+                           "$Manager$how.") 2
             }
         }
         default {
@@ -805,14 +855,21 @@ function Test-Options
     }
 }
 
-# The parallel jobs of the builds ($script:MAX_JOBS): -jobs, else MAX_JOBS
-# in the environment, else the logical processors
+# The parallel jobs of the builds ($script:MAX_JOBS), if -jobs and MAX_JOBS
+# in the environment do not say: each compiler process may take up to about
+# 1.5 GB on the heaviest SMS++ sources, so the jobs are the logical
+# processors, bounded by the free memory, lest the compiler runs out of it
+# (C1060: compiler is out of heap space)
 function Select-Jobs
 {
     $script:MAX_JOBS = if ($jobs -gt 0) { $jobs } else { $env:MAX_JOBS }
-    if (-not $script:MAX_JOBS) {
-        $script:MAX_JOBS = (Get-CimInstance Win32_Processor |
-            Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+    if ($script:MAX_JOBS) { return }
+    $script:MAX_JOBS = [Environment]::ProcessorCount
+    $os = try { Get-CimInstance Win32_OperatingSystem } catch { $null }
+    if ($os) {
+        $memJobs = [math]::Max(1, [math]::Floor(
+            $os.FreePhysicalMemory / 1024 / 1536))
+        $script:MAX_JOBS = [math]::Min($script:MAX_JOBS, $memJobs)
     }
 }
 
@@ -884,6 +941,32 @@ function Initialize-VisualStudio
     $env:VCPKG_VISUAL_STUDIO_PATH = $vsInstallPath
 }
 
+# The Clang of Visual Studio (clang-cl) and its toolset of MSBuild
+# (ClangCL), for the toolchain clang-cl: added to the Visual Studio found
+# [see Initialize-VisualStudio] by its installer where they are not there
+function Initialize-VsClang
+{
+    $components = @("Microsoft.VisualStudio.Component.VC.Llvm.Clang",
+                    "Microsoft.VisualStudio.Component.VC.Llvm.ClangToolset")
+    $has = & $vswhere -path $vsInstallPath -requires $components `
+                      -property installationPath
+    if ($has) {
+        Write-Host "The Clang of Visual Studio is already installed."
+        return
+    }
+    Write-Host "Adding the Clang of Visual Studio to $vsInstallPath..."
+    $setup = Join-Path ${env:ProgramFiles(x86)} `
+                 "Microsoft Visual Studio\Installer\setup.exe"
+    $vsArgs = @("modify", "--installPath", "`"$vsInstallPath`"")
+    foreach ($c in $components) { $vsArgs += @("--add", $c) }
+    $vsArgs += @("--quiet", "--norestart")
+    $p = Start-Process -FilePath $setup -ArgumentList $vsArgs -Wait -PassThru
+    if ($p.ExitCode -notin 0, 3010, 1641) {
+        Stop-With ("The installer of Visual Studio exited with " +
+                   "$($p.ExitCode) adding its Clang.") 1
+    }
+}
+
 function Add-DefenderExclusions
 {
     param(
@@ -925,26 +1008,151 @@ function Add-DefenderExclusions
     }
 }
 
+# MSYS2, for the toolchains whose manager is msys2, in $script:Msys2Root
+# (C:\msys64, where the runners of GitHub have it): installed there, if it
+# is not, from the archive of its latest base (the record msys2 of
+# deps.tsv), then its packages brought up to date, twice, since an update of
+# its core ends the first one
+$script:Msys2Root = "C:\msys64"
+function Initialize-Msys2
+{
+    $bash = Join-Path $Msys2Root "usr\bin\bash.exe"
+    if (-not (Test-Path $bash)) {
+        Write-Host "Installing MSYS2 in $Msys2Root..."
+        $sfx = Join-Path $env:TEMP "msys2-base.sfx.exe"
+        Invoke-WebRequest -UseBasicParsing -OutFile $sfx `
+            -Uri (Get-DepSource msys2)
+        & $sfx -y "-o$(Split-Path $Msys2Root)"
+        if ($LASTEXITCODE -ne 0) { Stop-With "MSYS2 cannot be unpacked." 1 }
+        Remove-Item $sfx
+        # the first login, which makes the keys of pacman
+        & $bash -lc " "
+    }
+    Write-Host "Updating the packages of MSYS2..."
+    foreach ($i in 1, 2) {
+        & $bash -lc "pacman -Syu --noconfirm"
+        if ($LASTEXITCODE -ne 0) {
+            Stop-With "pacman cannot update the packages of MSYS2." 1
+        }
+    }
+}
+
+# The options of this run in the form of INSTALL.sh, which has the same ones,
+# one to one: for a toolchain of MSYS2 with it, and for WSL without it, the
+# distribution taking its default
+function Get-ShOptions
+{
+    $o = @()
+    if ($Manager -eq "msys2") { $o += "--toolchain=$Toolchain" }
+    foreach ($k in $BoundOptions.Keys) {
+        $v = $BoundOptions[$k]
+        switch -regex ($k) {
+            '^(toolchain|withoutDefenderExclusions|updatevcpkg)$' { break }
+            '^method$' { $o += "--method=$v"; break }
+            '^installRoot$' {
+                $o += "--install-root=$($v -replace '\\', '/')"
+                break
+            }
+            '^jobs$' { $o += "--jobs=$v"; break }
+            '^cplexInstaller$' {
+                $o += "--cplex-installer=$($v -replace '\\', '/')"
+                break
+            }
+            '^dryRun$' { $o += "--dry-run"; break }
+            '^withoutSMSpp$' { $o += "--without-smspp"; break }
+            '^withExperiments$' { $o += "--with-experiments"; break }
+            '^without(.+)$' {
+                $o += "--without-$($Matches[1].ToLower())"
+                break
+            }
+            '^with(.+)$' { $o += "--with-$($Matches[1].ToLower())"; break }
+        }
+    }
+    return $o
+}
+
+# Hand over to INSTALL.sh, the one next to this script or that of the
+# develop of the umbrella, in a shell of the environment of MSYS2 of the
+# toolchain (e.g., UCRT64 for ucrt64), with the options of this run [see
+# Get-ShOptions] and the tables of this run, and exit with its code
+function Invoke-InstallSh
+{
+    $sh = $null
+    if ($PSScriptRoot) { $sh = Join-Path $PSScriptRoot "INSTALL.sh" }
+    if (-not $sh -or -not (Test-Path $sh)) {
+        $sh = Join-Path $env:TEMP "INSTALL.sh"
+        Invoke-WebRequest -UseBasicParsing -OutFile $sh -Uri `
+            "https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh"
+    }
+    foreach ($v in "SMSPP_DEPS", "SMSPP_TOOLCHAINS", "SMSPP_PACKAGES") {
+        $f = [Environment]::GetEnvironmentVariable($v)
+        if ($f) {
+            [Environment]::SetEnvironmentVariable($v, ($f -replace '\\', '/'))
+        }
+    }
+    $env:MSYSTEM = $Toolchain.ToUpper()
+    $env:CHERE_INVOKING = "1"
+    $words = @($sh -replace '\\', '/') + @(Get-ShOptions)
+    $cmd = "exec bash " + (($words | ForEach-Object { "'$_'" }) -join ' ')
+    Write-Host "INSTALL.sh in a shell of $($env:MSYSTEM): $cmd"
+    & (Join-Path $Msys2Root "usr\bin\bash.exe") -lc $cmd
+    exit $LASTEXITCODE
+}
+
+# With the toolchain wsl, which is only a pointer: whether WSL is there (by
+# wsl --status), and the command that installs SMS++ in its distribution
+# with the options of this run, which the user runs there, as sudo asks for
+# a password and the distribution is the user's choice; the options of the
+# toolchains of Visual Studio and of vcpkg are refused
+function Show-WslPointer
+{
+    if ($latestBuildTools -or $vcpkgBaseline -or $withoutDefenderExclusions) {
+        Stop-With ("-latestBuildTools, -vcpkgBaseline and " +
+                   "-withoutDefenderExclusions: no options of wsl.") 2
+    }
+    $wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
+    $ok = $false
+    if ($wsl) {
+        & $wsl.Source --status *> $null
+        $ok = ($LASTEXITCODE -eq 0)
+    }
+    if (-not $ok) {
+        Write-Host ("WSL is not installed: install it, with a distribution " +
+                    "such as Ubuntu, by 'wsl --install' as administrator.")
+    }
+    $url = "https://gitlab.com/smspp/smspp-project/-/raw/develop/INSTALL.sh"
+    Write-Host "In the distribution of WSL (e.g., by 'wsl'), run:"
+    Write-Host ("    curl -s $url | sudo bash -s -- " +
+                "$((Get-ShOptions) -join ' ')")
+}
+
 # The Windows Defender exclusions, the steps of the bootstrap of the
 # toolchain [see toolchains.tsv], and its programs (its tools) by
 # Chocolatey, which is installed first: Python 3 too, which builds Fast
 # Downward and runs its driver, if there is none (the alias of the Microsoft
-# Store that Windows may have in the PATH is no Python)
+# Store that Windows may have in the PATH is no Python). With a toolchain of
+# MSYS2, MSYS2 alone, and then INSTALL.sh, which installs the rest in its
+# shell [see Invoke-InstallSh]: no Visual Studio, Chocolatey, vcpkg or
+# MS-MPI
 function Initialize-Toolchain
 {
     # Windows Defender path exclusions for the build directories, before any
     # build runs
     if (-not $withoutDefenderExclusions) {
-        Add-DefenderExclusions -Paths @($env:VCPKG_ROOT, "$installRoot\smspp-project")
+        $tree = if ($Manager -eq "msys2") { $Msys2Root } else { $env:VCPKG_ROOT }
+        Add-DefenderExclusions -Paths @($tree, "$installRoot\smspp-project")
     }
     foreach ($step in ((Get-TcField $Toolchain bootstrap) -split ',')) {
         switch ($step) {
             "vs" { Initialize-VisualStudio }
+            "vsclang" { Initialize-VsClang }
+            "msys2" { Initialize-Msys2 }
             default {
                 Stop-With "no bootstrap step $step [see toolchains.tsv]." 1
             }
         }
     }
+    if ($Manager -eq "msys2") { Invoke-InstallSh }
 
     Write-Host "Installing the programs of the toolchain $Toolchain..."
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
@@ -955,7 +1163,9 @@ function Initialize-Toolchain
         Import-Module $env:ChocolateyInstall\helpers\chocolateyProfile.psm1
         refreshenv
     }
-    choco feature disable -n=showDownloadProgress
+    Invoke-Native "choco feature disable" {
+        choco feature disable -n=showDownloadProgress
+    }
     Install-Pkg choco ((Get-TcField $Toolchain tools) -split ',')
     if (Test-Installed fastdownward) {
         $hasPython = $false
@@ -978,28 +1188,36 @@ function Install-Packages
 {
     Write-Host "Installing vcpkg..."
     if (-not (Test-Path $env:VCPKG_ROOT)) {
-        git clone https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
-        Set-Location $env:VCPKG_ROOT
-        .\bootstrap-vcpkg.bat
+        Invoke-Native "the clone of vcpkg" {
+            git clone https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+        }
     } else {
         Set-Location $env:VCPKG_ROOT
-        git pull
-        .\bootstrap-vcpkg.bat
+        Invoke-Native "the pull of vcpkg" { git pull }
     }
+    Set-Location $env:VCPKG_ROOT
+    Invoke-Native "the bootstrap of vcpkg" { .\bootstrap-vcpkg.bat }
     $env:VCPKG_FEATURE_FLAGS = 'manifests,registries'
 }
 
-# The features of vcpkg.json to build, one per dependency that a port gives
-# [see packages.tsv]: none if every dependency is installed, so that the
-# default features (all of them) are, else the flags of CMake that build
-# only those of the dependencies installed
+# The features of vcpkg.json to build, one per dependency of packages.tsv
+# that needs ports (those of the modules of the dependency with them): none
+# if every dependency is installed, so that the default features (all of
+# them) are, else the flags of CMake that build only those of the
+# dependencies installed
 function Get-VcpkgFeatures
 {
+    # that of the clone, or before it (e.g., with -dryRun) that of the tree
+    # of the script
+    $manifest = @("$SMSPP_ROOT\vcpkg.json", "$PSScriptRoot\vcpkg.json") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $manifest) { return @() }
+    $features = (Get-Content -Raw $manifest |
+                 ConvertFrom-Json).features.PSObject.Properties.Name
     $all = @()
     $on = @()
     foreach ($d in (Get-PkgNames dep, opt)) {
-        $p = Get-PkgName $d vcpkg
-        if ((-not $p) -or ($p -eq '+') -or $p.StartsWith('@')) { continue }
+        if ($features -notcontains $d) { continue }
         $all += $d
         if (Test-Installed $d) { $on += $d }
     }
@@ -1162,15 +1380,23 @@ function Ensure-MsMpiVersion {
     }
 
     Write-Host "Installing Microsoft MPI from: $($candidate.FullName)"
-    Start-Process -FilePath $candidate.FullName -ArgumentList "-unattend","-force" -Wait
+    $p = Start-Process -FilePath $candidate.FullName `
+        -ArgumentList "-unattend","-force" -Wait -PassThru
+    # 3010: installed, a restart pending
+    if (($p.ExitCode -ne 0) -and ($p.ExitCode -ne 3010)) {
+        throw ("The installer of Microsoft MPI failed (exit code " +
+               "$($p.ExitCode)).")
+    }
     Write-Host "Microsoft MPI installed successfully (expected $ExpectedVersion)."
 }
 
-# Microsoft MPI, at the version of the port msmpi of the vcpkg at hand, from
-# the installer that the port names: installed if it is not there, and
-# installed again, the old one uninstalled, if its version differs
+# Microsoft MPI, by which SDDPBlock runs in parallel, with StOpt, at the
+# version of the port msmpi of the vcpkg at hand, from the installer that the
+# port names: installed if it is not there, and installed again, the old one
+# uninstalled, if its version differs
 function Install-MsMpi
 {
+    if (-not (Test-Installed stopt)) { return }
     $msmpiPort = Get-Content -Raw (Join-Path $env:VCPKG_ROOT `
                                    "ports\msmpi\portfile.cmake")
     if ($msmpiPort -notmatch 'set\(MSMPI_VERSION "([^"]+)"\)') {
@@ -1204,6 +1430,91 @@ function Install-MsMpi
 
 # ----- 9. the clone of SMS++ -------------------------------------------------
 
+# The SIDs of the others to whom the access list of $Dir grants the right to
+# write in it, to append, to delete a child, or to change the list or the
+# owner, by an entry that applies to it (only those of its own with
+# -ExplicitOnly), "owner <SID>" if its owner is someone else: the others are
+# all but the user, the administrators, the system and the installer of
+# Windows, as for the loader of the plugins of SMS++, which does not read a
+# table where they may write [see SMSFactoryDir.h in SMS++]
+function Get-OtherWriters
+{
+    param([string]$Dir, [switch]$ExplicitOnly)
+
+    $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $trusted = @($me, 'S-1-5-32-544', 'S-1-5-18',
+                 ('S-1-5-80-956008885-3418522649-1831038044-1851230218-' +
+                  '1271336226'))
+    $write = 0x2 -bor 0x4 -bor 0x40 -bor 0x40000 -bor 0x80000 -bor
+             0x10000000 -bor 0x40000000
+    $sid = [System.Security.Principal.SecurityIdentifier]
+    $only = [System.Security.AccessControl.PropagationFlags]::InheritOnly
+    $acl = Get-Acl -LiteralPath $Dir
+    $others = @()
+    $owner = $acl.GetOwner($sid).Value
+    if ($trusted -notcontains $owner) { $others += "owner $owner" }
+    foreach ($r in $acl.GetAccessRules($true, -not $ExplicitOnly, $sid)) {
+        if (($r.AccessControlType -eq 'Allow') -and
+            (-not ($r.PropagationFlags -band $only)) -and
+            (([int64]$r.FileSystemRights -band $write) -ne 0) -and
+            ($trusted -notcontains $r.IdentityReference.Value)) {
+            $others += $r.IdentityReference.Value
+        }
+    }
+    return ($others | Select-Object -Unique)
+}
+
+# Closes $Dir to the others [see Get-OtherWriters], which C:\ lets create
+# and change what is in it, so that the loader of the plugins reads the
+# tables of the build tree and of the installation, and no one else puts a
+# DLL where a program opens it at run time: the entries inherited and those
+# of the others go, the user, the administrators and the system get the
+# full control and the Users the right to read, which what is in it
+# inherits; made so when it is not there, closed again when it is open
+function Protect-Dir
+{
+    param([string]$Dir)
+
+    if (-not (Test-Path $Dir)) {
+        New-Item -ItemType Directory -Path $Dir | Out-Null
+    } elseif (-not (Get-OtherWriters $Dir)) {
+        return
+    } else {
+        Write-Host "Others may write in ${Dir}: it is closed to them."
+    }
+    $others = @(Get-OtherWriters $Dir -ExplicitOnly)
+    $owner = $others | Where-Object { $_ -like 'owner *' }
+    if ($owner) {
+        Stop-With ("$Dir has the $($owner): run takeown /F " +
+                   "`"$Dir`" as an administrator, then INSTALL.ps1 " +
+                   "again.") 1
+    }
+    $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $remove = @()
+    foreach ($o in $others) { $remove += @('/remove:g', "*$o") }
+    & icacls $Dir /inheritance:r @remove `
+        /grant:r "*${me}:(OI)(CI)F" '*S-1-5-32-544:(OI)(CI)F' `
+        '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+    $left = Get-OtherWriters $Dir
+    if (($LASTEXITCODE -ne 0) -or $left) {
+        Stop-With ("icacls could not close $Dir to the others " +
+                   "($($left -join ', ')).") 1
+    }
+}
+
+# Runs $Action, which installs in $Dir, and closes $Dir to the others
+# afterwards [see Protect-Dir] if $Action makes it or if it was closed
+# before (say, by an earlier run), so that a directory of the user that is
+# open stays as it is
+function Install-Into
+{
+    param([string]$Dir, [scriptblock]$Action)
+
+    $closed = (-not (Test-Path $Dir)) -or (-not (Get-OtherWriters $Dir))
+    & $Action
+    if ($closed -and (Test-Path $Dir)) { Protect-Dir $Dir }
+}
+
 # Clone SMS++ into $SMSPP_ROOT with its submodules, or bring the clone up to
 # date, at most once per run: it is done before the dependencies that the
 # modules install themselves, so that their installers are taken from the
@@ -1223,7 +1534,9 @@ function Sync-SMSpp
     }
 
     # Check if the SMSpp repository already exists
-    if (Test-Path $SMSPP_ROOT) {
+    $exists = Test-Path $SMSPP_ROOT
+    Protect-Dir $SMSPP_ROOT
+    if ($exists) {
         Set-Location $SMSPP_ROOT
         # a checkout that is on no branch, or on one with no upstream (say,
         # the one of a CI), is left at its commit
@@ -1233,22 +1546,37 @@ function Sync-SMSpp
             # the submodules are updated below, to the commits pinned
             # the builtin-baseline that a run wrote [see vcpkgBaseline] is
             # put back before the pull, which takes the one of the repository
-            git checkout -- vcpkg.json
-            git @skipExperiments -c fetch.recurseSubmodules=false pull
+            Invoke-Native "the pull of SMS++" {
+                git checkout -- vcpkg.json
+                if ($LASTEXITCODE -eq 0) {
+                    git @skipExperiments -c fetch.recurseSubmodules=false pull
+                }
+            }
         } else {
             Write-Host "SMSpp is on no branch with an upstream: left at its commit."
         }
     } else {
         Write-Host "Repository not found locally. Cloning SMSpp..."
-        git clone --branch develop https://gitlab.com/smspp/smspp-project.git $SMSPP_ROOT
+        Invoke-Native "the clone of SMS++" {
+            git clone --branch develop `
+                https://gitlab.com/smspp/smspp-project.git $SMSPP_ROOT
+        }
         Set-Location $SMSPP_ROOT
     }
     # the submodules, the private experiments left out unless asked for
-    git submodule sync --recursive
-    git @skipExperiments submodule update --init --recursive
+    Invoke-Native "the sync of the submodules" {
+        git submodule sync --recursive
+    }
+    Invoke-Native "the update of the submodules" {
+        git @skipExperiments submodule update --init --recursive
+    }
     if ($withExperiments) {
-        git config submodule.experiments.update checkout
-        git submodule update --init experiments
+        Invoke-Native "the update of experiments" {
+            git config submodule.experiments.update checkout
+            if ($LASTEXITCODE -eq 0) {
+                git submodule update --init experiments
+            }
+        }
     }
     Set-Location $here
 }
@@ -1280,7 +1608,14 @@ function Invoke-ModuleInstaller
     }
     $envFile = Join-Path $env:TEMP "$Module-$Script.env"
     Remove-Item $envFile -ErrorAction SilentlyContinue
+    # 3 is a dependency that the installer does not give on this system,
+    # which it says, as in INSTALL.sh; any other failure stops the run
+    $global:LASTEXITCODE = 0
     & $installer -Toolchain $Toolchain -Jobs $MAX_JOBS -EnvFile $envFile @Extra
+    if (($LASTEXITCODE -ne 0) -and ($LASTEXITCODE -ne 3)) {
+        Stop-With "$Module\tools\$Script failed (exit code $LASTEXITCODE)." `
+            $LASTEXITCODE
+    }
     if (Test-Path $envFile) {
         foreach ($line in Get-Content $envFile) {
             $key, $value = $line -split '=', 2
@@ -1330,7 +1665,10 @@ function Install-ModuleDeps
     if (-not $withoutSMSpp) { Sync-SMSpp }
     foreach ($i in Get-ModuleInstallers) {
         Write-Host "Installing or updating $($i.Name) by the installer of $($i.Module)..."
-        Invoke-ModuleInstaller -Module $i.Module -Script $i.Script -Extra $i.Extra
+        Install-Into $i.Extra.Prefix {
+            Invoke-ModuleInstaller -Module $i.Module -Script $i.Script `
+                -Extra $i.Extra
+        }
     }
 }
 
@@ -1438,9 +1776,11 @@ function Build-SMSpp
     # installed, which keeps the disk taken by the build to the installed
     # ports
     $flags = @(Get-SMSppCmakeArgs)
-    & $cmakeExe -S . -B 'build' -G $vsGenerator `
-        "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
-        '-DVCPKG_INSTALL_OPTIONS=--clean-after-build' @flags
+    Invoke-Native "the configuration of SMS++" {
+        & $cmakeExe -S . -B 'build' -G $vsGenerator `
+            "-DCMAKE_GENERATOR_INSTANCE=$vsInstallPath" `
+            '-DVCPKG_INSTALL_OPTIONS=--clean-after-build' @flags
+    }
     # run cmake-gui
     $cmakeGuiCmd = Get-Command cmake-gui -ErrorAction SilentlyContinue
     if (-not $cmakeGuiCmd) {
@@ -1452,8 +1792,12 @@ function Build-SMSpp
     }
 
     # Build Release
-    & $cmakeExe '--build' 'build' '--config' 'Release' "-j $MAX_JOBS"
-    & $cmakeExe '--install' 'build' '--config' 'Release'
+    Invoke-Native "the build of SMS++" {
+        & $cmakeExe '--build' 'build' '--config' 'Release' "-j $MAX_JOBS"
+    }
+    Invoke-Native "the installation of SMS++" {
+        & $cmakeExe '--install' 'build' '--config' 'Release'
+    }
 }
 
 # ----- 12. the environment ---------------------------------------------------
@@ -1531,6 +1875,12 @@ function Write-Plan
     Write-Host "system:     windows ($Manager)"
     Write-Host "toolchain:  $Toolchain"
     Write-Host "method:     $method"
+    if ($Manager -eq "msys2") {
+        Write-Host "msys2:      $Msys2Root, its packages brought up to date"
+        Write-Host ("INSTALL.sh: in a shell of $($Toolchain.ToUpper()), " +
+                    "$((Get-ShOptions) -join ' ')")
+        return
+    }
     Write-Host "root:       $installRoot"
     Write-Host "jobs:       $MAX_JOBS"
     $tools = (Get-TcField $Toolchain tools) -split ','
@@ -1586,6 +1936,10 @@ $env:VCPKG_ROOT = $VcpkgHome
 $SMSPP_ROOT = "$installRoot\smspp-project"
 
 Select-Toolchain
+if ((Get-TcField $Toolchain bootstrap) -eq "wsl") {
+    Show-WslPointer
+    exit 0
+}
 Test-Options
 Select-Jobs
 if ($method -eq "build") {
@@ -1599,9 +1953,9 @@ if ($dryRun) {
 Set-Location "C:\"
 Write-Host "Starting the installation process with the toolchain $Toolchain..."
 Initialize-Toolchain
-Install-Packages
-Install-Cplex
-Install-Torch
+Install-Into $env:VCPKG_ROOT { Install-Packages }
+Install-Into "C:\IBM" { Install-Cplex }
+Install-Into "C:\torch" { Install-Torch }
 Install-MsMpi
 Write-Host "Installation of the dependencies completed successfully."
 Install-ModuleDeps

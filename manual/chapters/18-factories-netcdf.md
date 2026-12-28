@@ -70,7 +70,7 @@ by name.
 ### Registering a class
 
 A concrete class joins its factory through two macros
-([`SMSFactory.h:60-150`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L60-150) and [`SMSFactory.h:337-606`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L337-606)):
+([`SMSFactory.h:60-150`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L60-150) and [`SMSFactory.h:392-661`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSFactory.h#L392-661)):
 
 - in the class declaration (private part of the `.h`):
   `SMSpp_insert_in_factory_h;`
@@ -160,8 +160,8 @@ There are four remedies:
    without doing anything; the first two remedies are for a program
    built otherwise.
 4. *Letting the factory load the module.* With shared libraries, a
-   `:Block` or a `:Solver` of a module that the program does not link is
-   constructed all the same if a table of the plugins names it
+   class of a module that the program does not link is constructed all
+   the same if a table of the plugins names it
    ([§18.8](18-factories-netcdf.md#sec-18-8)). The error then means that the
    module has not been built or installed, or that its table is not on the
    search path.
@@ -221,7 +221,7 @@ the variables of the file.
 
 To cope with this, [`SMSnetCDF.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h) provides a few general functions
 that any `:Block` or `:Solution` can use to write a group made of
-many parts ([`SMSnetCDF.h:2316-2472`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h#L2316-2472)):
+many parts ([`SMSnetCDF.h:2315-2471`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSnetCDF.h#L2315-2471)):
 
 - `write_via_memory()` has a given function write each part into
   an in-memory netCDF file of its own (an `NcMemFile`), and then
@@ -253,7 +253,7 @@ These functions are used in the standard example above: a `UCBlockSolution` writ
 `NetworkBlockSolution`s of all the time instants stacked in a single group
 `NetworkBlock` when there is one for every time instant, and one group per
 time instant (by `write_via_memory()`) otherwise
-([`UCBlock.cpp:3862-3883`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3862-3883)),
+([`UCBlock.cpp:3987-4008`](https://gitlab.com/smspp/ucblock/-/blob/develop/src/UCBlock.cpp#L3987-4008)),
 and the solutions of its units stacked in the group `UnitBlock`, with one
 stack per tree (in practice, per type of unit). Similarly, the `Solution` of
 a `TwoStageStochasticBlock` writes those of its scenarios stacked in the
@@ -353,7 +353,7 @@ the `Block` is read. If both attributes are there, `"type"` takes precedence;
 the same holds for a `Configuration`, a `Solution` and a `State`. Note that
 `new_Block()` with a group returns `nullptr`, instead of throwing, if anything
 goes wrong
-([`Block.h:1301-1349`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1301-1349)).
+([`Block.h:1307-1355`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1307-1355)).
 
 By the same `"type"` attribute, a `Configuration` file names an
 `RBlockSolverConfig` ([Chapter 11](11-configuration.md#ch-11)), a serialized
@@ -364,7 +364,7 @@ reader constructs with no compile-time knowledge of their type.
 
 At the top level, an SMS++ netCDF file carries an `int` attribute
 `SMS++_file_type`, one of the values of the enum `smspp_netCDF_file_type`
-([`SMSTypedefs.h:162-219`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L162-219)),
+([`SMSTypedefs.h:163-220`](https://gitlab.com/smspp/smspp/-/blob/develop/include/SMSTypedefs.h#L163-220)),
 which determines how its child groups are organized: `eProbFile` (child groups
 `Prob_0`, `Prob_1`, ..., each with the three child groups `Block`,
 `BlockConfig` and `BlockSolver`), `eBlockFile` (`Block_0`, `Block_1`, ...),
@@ -390,8 +390,8 @@ returns `nullptr` if anything goes wrong, while the former throws and leaves
 the image as it was. Through a pointer to a `:Block` that redefines
 `serialize( netCDF::NcGroup & )`, which hides the other forms, the former is
 called as `myBlock->Block::serialize( image )`
-([`Block.h:1270-1298`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1270-1298)
-and [`Block.h:7220-7240`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7226-7246)).
+([`Block.h:1276-1304`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1276-1304)
+and [`Block.h:7332-7352`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L7332-7352)).
 
 ## 18.6 Idioms {#sec-18-6}
 
@@ -426,7 +426,7 @@ inner ones that it builds while reading itself are not, since
 `deserialize( netCDF::NcGroup )` has no such argument). The same is done by
 hand with `almost_new_Block()` (and `almost_deserialize()`), which returns
 the `:Block` not yet read together with the group to read it from
-([`Block.h:1328-1338`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1328-1338)).
+([`Block.h:1358-1395`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L1358-1395)).
 
 *`ncdump` for debugging.* When a serialized
 `Block` does not deserialize as expected, `ncdump` on the file is
@@ -456,9 +456,18 @@ methods factory of [Chapter 15](15-methods-factory.md#ch-15) are in
 the libraries call the same function and reach the same map. Also, the factories of
 the modules are defined in the same way, in a source file of the module: that
 of `ScenarioGenerator` in
-[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L615-624),
+[`DiscreteScenarioSet.cpp`](https://gitlab.com/smspp/stochasticblock/-/blob/develop/src/DiscreteScenarioSet.cpp#L614-623),
 those of `Stepsize` and `Deflection` in `SubGradSolver.cpp`, and that of
-`NetworkBlock::NetworkData` in `NetworkBlock.cpp`.
+`NetworkBlock::NetworkData` in `NetworkBlock.cpp`. These, and the factory of
+the rules of `SATSolver` (`SATBranchRule`, in `SATSolver.cpp`), are read
+under the shared lock of the factories of the core (`SMSpp_factory_mutex()`,
+see [§18.8](18-factories-netcdf.md#sec-18-8)), and the object is constructed
+out of it, as `new_Block()` and `new_Solver()` do (since SMS++ 0.9.0), since
+a plugin that registers one of their classes may be loaded meanwhile by
+another thread; those of `NetworkData`, `Stepsize`, `Deflection` and
+`ScenarioGenerator` (whose map `MultiStageScenarioGenerator` shares) read it
+by `SMSpp_find_or_load()`, and therefore load the plugin of a class that the
+program does not link, as those of the core do (since SMS++ 0.9.0).
 
 *Keeping a library.* For each non-template class, the macros
 `SMSpp_insert_in_factory_cpp_0` and `_1` define the empty function `extern "C"
@@ -468,7 +477,7 @@ void SMSpp_force_load_<ClassName>( void )`. The function `smspp_keep_module(
 into every target that links `<target>`, whose static object calls
 `SMSpp_force_load_<name>()` for each `<name>` (`<target>` if none is given)
 when the program starts
-([`SMSppModule.cmake:57-91`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L63-97)).
+([`SMSppModule.cmake:63-97`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L63-97)).
 A module that has no non-template class named after it (e.g.,
 `MCFClassSolver`, whose classes are `MCFSolver< ... >` and `MCFSolverState`)
 defines that function by `SMSpp_define_force_load( <module> )`, as
@@ -485,7 +494,7 @@ shared library of the directory in which it is called (and of those below it)
 link whole, by the `WHOLE_ARCHIVE` feature of CMake, the static libraries that
 it reaches through its links, i.e., those of the build tree and the installed
 ones of SMS++
-([`SMSppModule.cmake:93-168`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L99-174)).
+([`SMSppModule.cmake:99-174`](https://gitlab.com/smspp/smspp/-/blob/develop/cmake/SMSppModule.cmake#L99-174)).
 This needs CMake 3.30 or later; an older one stops the configuration with an
 error, instead of linking an archive whole twice. Finally, the makefiles do the same
 with the options of remedy 2 of [§18.2](18-factories-netcdf.md#sec-18-2)
@@ -493,28 +502,55 @@ with the options of remedy 2 of [§18.2](18-factories-netcdf.md#sec-18-2)
 
 ## 18.8 Plugins {#sec-18-8}
 
-A `:Block` or a `:Solver` may also be in a shared library that the program
-does not link at all, a *plugin* (since SMS++ 0.9.0). When `new_Block()` or
-`new_Solver()` is given the name of a class that their factory does not hold, they look for the plugin
-that registers it and load it, which registers its classes as if it were
-linked, and then look again. The entry points are
+A class registered in a factory may also be in a shared library that the
+program does not link at all, a *plugin* (since SMS++ 0.9.0). When
+`new_Block()`, `new_Solver()`, `new_Configuration()`, `new_Solution()`,
+`new_Change()` or `new_State()` is given the name of a class that its
+factory does not hold, it looks for the plugin that registers it and loads
+it, which registers its classes as if it were linked, and then looks again
+(the last four since SMS++ 0.9.0). The entry points are
 
 ```cpp
 bool SMSpp_load_plugin( const std::string & classname );
 std::shared_mutex & SMSpp_factory_mutex( void );
 
+template< class F >
+F SMSpp_find_in_factory( const std::map< std::string , F > & factory ,
+                         const std::string & classname );
+template< class F >
+F SMSpp_find_or_load( const std::map< std::string , F > & factory ,
+                      const std::string & classname );
+template< class F >
+std::vector< std::string > SMSpp_factory_names(
+                            const std::map< std::string , F > & factory );
+
 static bool Solver::has_Solver( const std::string & classname );
-static std::vector< std::string > Block::get_factory_names( void );
-static std::vector< std::string > Solver::get_factory_names( void );
+static std::vector< std::string > X::get_factory_names( void );
 ```
+
+where `X` is any of `Block`, `Solver`, `Configuration`, `Solution`,
+`Change` and `State` (the last four since SMS++ 0.9.0), and the three
+templates are what their factories, and any other one made with the macros
+of [§18.1](18-factories-netcdf.md#sec-18-1) (e.g., those of the modules),
+call on their own map (since SMS++ 0.9.0); the last parameter of
+`SMSpp_find_or_load()`, `bool resolve = true`, leaves out RESOLVE for a
+caller that only asks whether a name is a class of the factory, as
+`ComputeConfig` does with the token after an override block, which may be
+the name of its extra `Configuration` or the next item of the enclosing
+container.
 
 *Tables.* The plugin that registers a class is found in the *tables*, the
 files with extension `.smspp`, each line of which is the name of a class and
 the file of its plugin, relative to the directory of the table. The build
 writes them after the link, by the tool `smspp_plugin_names` of the core,
 which loads the shared libraries that the plugin links (whose classes are
-not its own) and then the plugin, and lists each `:Block` and `:Solver` that
-the plugin has added to the factories. This tool runs with OpenBLAS on one
+not its own) and then the plugin, and lists each class that the plugin has
+registered in any factory (only each `:Block` and `:Solver` before SMS++
+0.9.0): the macros of [§18.1](18-factories-netcdf.md#sec-18-1) record
+each class they register by `SMSpp_record_class()`, whatever its factory
+(that of `Block` or that of `Stepsize` of a module), and the tool writes
+those that the plugin adds to `SMSpp_recorded_classes()`, so that it knows
+no factory by name. This tool runs with OpenBLAS on one
 thread, since a plugin linked to OpenBLAS would otherwise start one thread
 per core, whose buffers may not fit under a limit on the address space
 (`ulimit -v`) of a machine with many cores.
@@ -566,7 +602,10 @@ whether the library is there (`SMSpp_set_usable()`), and
 `Solver::has_Solver()` answers false for it when it is not, so that who
 picks the first `:Solver` of a configuration that can be used passes over
 it, while `new_Solver()` constructs it all the same and its constructor
-throws saying why.
+throws saying why. The same function may also say whether the license of
+the library is there, as those of `GRBMILPSolver`, `CPXMILPSolver` and
+`MOSEKMILPSolver` do (since SMS++ 0.9.0): a `:Solver` without it is
+constructed, but its solves fail.
 
 <span id="tab-18-1"></span>**Table 18.1.** The classes that wrap an
 optional external library, each in a plugin of its own when the libraries
@@ -580,8 +619,8 @@ are shared.
 | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver` | the same | CaDiCaL, MiniSat |
 | `HQPBlock` | `HQPDAQPSolver` | the same | DAQP |
 
-The libraries of the modules that link Torch (`BundleSolverML`,
-`LagrangianDualSolverML` and `SATBlockML`) are, instead, plugins as those
+The libraries of the modules that link Torch (`BundleSolverML` and
+`LagrangianDualSolverML`) are, instead, plugins as those
 of the other modules. A program that asks the factory for its `:Block`s or
 its `:Solver`s by name, without naming their classes in its code, links the
 libraries of their modules by `smspp_link_modules( <target> <name> ... )`,
@@ -615,7 +654,64 @@ looked for in a *search path* made of the directories of the environment
 variable `SMSpp_PLUGIN_PATH` (separated as in `PATH`), the directory of the
 plugins of the build tree, that of the library of SMS++ and (where this is a
 DLL among the programs) that of the libraries of its installation, in this
-order.
+order. The directory of the plugins of the build tree is in the search path
+only when the library of SMS++ that runs (or the program that a static one
+is linked into) is in the build tree, or in the prefix of an installation
+that holds the tree, as the one of `INSTALL.sh` does (its tree being the
+directory `build` of the prefix, so that a module built again there is
+found without installing it again), and only when no directory from it up
+to that tree or prefix is writable by others: the real paths of the file,
+taken at run time, are compared with those that the tree and the prefix
+have when the tree is configured, and the paths of the tree are never
+looked up again. Hence, a core installed elsewhere never reads that
+directory, whose path it keeps, whether the tree has been removed, is
+stale, or has been made again at the same path by another user; the last
+case is a real one where a package recipe builds in the directory of the
+temporary files (as Homebrew does, in `/private/tmp`), since a table put
+there would make the program load a library of whoever made the directory.
+Likewise, a directory of the search path that others may write in is not
+read. Who the others are depends on the system (`SMSpp_dir_open_to_others()`
+in `SMSFactoryDir.h`, whose two implementations the build chooses): under
+POSIX, anyone, if the permissions of the directory let anyone write in it;
+on Windows, anyone but the user that runs, the administrators, the system
+and the installer of Windows (TrustedInstaller), if he owns the directory or
+an entry of its access list grants him the right to write, to append, to
+delete a child, to delete the directory itself (by which he renames it and
+puts another at its path; since SMS++ 0.9.0), or to change the list or the
+owner. Nor is a directory read, whatever the directory of the tables, if
+others may replace it or a directory above it, i.e., rename it and put
+another at its path (since SMS++ 0.9.0; `SMSpp_dir_replaced_through()`):
+under POSIX, if anyone may write in its parent and the parent has not the
+sticky bit (with which, as in `/tmp`, only the owner of an entry, the one
+of the parent and the superuser may rename the entry); on Windows, if the
+others just said own it, or may delete it or change its list or owner, or
+own its parent, or may delete an entry of the parent or change its list
+or owner (the right to add a directory, which every
+authenticated user has in `C:\`, does not suffice to take away the one
+there); the root of a file system (`/`, or `C:\` and every other volume
+of Windows), whose rights are the system's, is not asked as a parent; the
+error then tells the parent, or the directory itself, and the
+command that closes it. Of course, under POSIX the owner of a directory and
+of those above it is not looked at, unlike on Windows: a directory owned by
+another user (but the superuser) is read if its permissions and those of its
+parent let no one else write, although its owner may change them. This matters on
+Windows, where `C:\` lets every authenticated user create a directory and
+change what is in those that he has not made: `INSTALL.ps1` closes the root
+that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
+full control to the user, the administrators and the system and the right
+to read to the Users, and closes again a root that it finds open, as
+`INSTALL.sh` does by `chmod o-w`; both close in the same way the
+directories that they install a dependency in (on Windows `C:\vcpkg`,
+`C:\IBM`, `C:\torch` and the prefixes of the installers of the modules,
+e.g., `C:\gurobi`, where the back-ends of `MILPSolver` open their DLLs at
+run time) when they make them, leaving as it is a directory of the user
+that is open (since SMS++ 0.9.0). When a class is named only by tables that
+are not read for this reason, `SMSpp_load_plugin()` throws
+`std::runtime_error`, telling the directory and the command that closes it,
+rather than leaving the factory to say that the class is not there (since
+SMS++ 0.9.0; `PluginBuildDir_test` checks both layouts, and
+`PluginDirPerms_test` a directory of the search path, also through its
+parent).
 
 <span id="alg-18-1"></span>**Algorithm 18.1** (loading the plugin of a
 class).
@@ -627,16 +723,20 @@ class).
  4        for each directory d of the search path, in order do
  5           for each table t in d do
  6              for each line (name, file) of t do
- 7                 if name ∉ T then T[name] ← the file, as a path in d
- 8        mark the tables as read
- 9     if c ∉ T or T[c] has been loaded then return false
-10     load T[c], its symbols global and resolved at once
-11     if the loading fails then throw runtime_error
-12     record T[c] as loaded;  return true
+ 7                 if others may write in d (or above it), or replace d
+                       or a directory above it, then
+ 8                    if name ∉ R then R[name] ← d
+ 9                 else if name ∉ T then T[name] ← the file, as a path in d
+10        mark the tables as read
+11     if c ∉ T and c ∈ R then throw runtime_error, telling R[c]
+12     if c ∉ T or T[c] has been loaded then return false
+13     load T[c], its symbols global and resolved at once
+14     if the loading fails then throw runtime_error
+15     record T[c] as loaded;  return true
 ```
 
-<span id="alg-18-2"></span>**Algorithm 18.2** (constructing a `:Block` or a
-`:Solver` by name).
+<span id="alg-18-2"></span>**Algorithm 18.2** (constructing an object of
+a factory by name).
 
 ```text
  1  function NEW(c)
@@ -645,26 +745,30 @@ class).
  4     if F = none then
  5        LOAD-PLUGIN(c)
  6        F ← the constructor of c in the factory, read under the shared lock
- 7     if F = none then throw invalid_argument
+ 7     if F = none then RESOLVE(c);  throw invalid_argument
  8     return F()                             ▷ out of the lock
 ```
 
 [Algorithm 18.1](18-factories-netcdf.md#alg-18-1) is implemented by `SMSpp_load_plugin()`
-([`SMSFactory.cpp:77-182`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L77-182)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by `Block::new_Block()`
-and `Solver::new_Solver()`; `Solver::has_Solver()` runs lines 2-6 and returns
+([`SMSFactory.cpp:175-322`](https://gitlab.com/smspp/smspp/-/blob/develop/src/SMSFactory.cpp#L175-322)), and [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) by
+`SMSpp_find_or_load()` (lines 3-7), which the six `new_X()` call;
+`Solver::has_Solver()` runs lines 2-6 and returns
 whether $F$ is there and the class is usable (`SMSpp_is_usable()`, since
 SMS++ 0.9.0), and `false` if LOAD-PLUGIN throws. The registration of
-the classes happens at line 10, where loading the library runs its static
+the classes happens at line 13, where loading the library runs its static
 initialization ([§18.1](18-factories-netcdf.md#sec-18-1)). A plugin is never
 unloaded, since its classes may be in use (in the factories and in the
-static objects) until the end of the program. Only the factories of `Block`
-and `Solver` load plugins: the classes of `Configuration`, `Solution`,
-`Change` and `State` are registered when the library that holds them is
-loaded, by linking it or as the plugin of one of its `:Block`s or `:Solver`s.
+static objects) until the end of the program. All the six factories load
+plugins (those of `Configuration`, `Solution`, `Change` and `State` since
+SMS++ 0.9.0; before, their classes were registered only when the library
+that holds them was loaded, by linking it or as the plugin of one of its
+`:Block`s or `:Solver`s), so that, e.g., a program that reads a
+`UCBlockSolution` or a `BundleSolverState` from a file before any `:Block`
+or `:Solver` of its module finds it (`PluginFactories_test`).
 
 The registrations of the classes linked into the program are made before
-`main()`, with no lock. Every other write into the factories of `Block` and
-`Solver` is made at line 10, under the exclusive lock, while their readers
+`main()`, with no lock. Every other write into the six factories is made at
+line 13, under the exclusive lock, while their readers
 (lines 3 and 6 of [Algorithm 18.2](18-factories-netcdf.md#alg-18-2), and `get_factory_names()`) hold the lock
 shared. The construction of the object (line 8) is made out of the lock,
 which therefore protects only the maps. The following statement collects
@@ -677,15 +781,15 @@ tables name $c$ have only one table that names it, and let $f$ be the file
 that this table gives for it, as the tables are when they are first read in
 the run. Then, however the steps of the threads that call `NEW` and
 `has_Solver()` interleave, (i) no thread reads a map of the
-two factories while another one writes it, (ii) $f$ is loaded at most once,
+six factories while another one writes it, (ii) $f$ is loaded at most once,
 and (iii) `NEW`($c$) returns an object of class $c$ if $f$ can be loaded,
 and throws `std::runtime_error` if it cannot.*
 
 *Proof.* (i) After `main()` has started, a map is written only by the static
-initialization of a library, which runs at line 10 of [Algorithm
+initialization of a library, which runs at line 13 of [Algorithm
 18.1](18-factories-netcdf.md#alg-18-1) under the exclusive lock, while every
 read is made under the shared lock, and the two exclude each other. (ii) The
-test of line 9 and the record of line 12 are made in the same critical
+test of line 12 and the record of line 15 are made in the same critical
 section, and the record follows every successful load. (iii) By the choice of
 $f$ and since the tables are read once, $T[c] = f$ at every call. If $c$ is
 found at line 3 of [Algorithm 18.2](18-factories-netcdf.md#alg-18-2) the claim
@@ -694,26 +798,162 @@ of LOAD-PLUGIN at line 5 either loads it, registering $c$ before the lock is
 released, or finds it loaded by another thread, which has registered $c$
 before releasing the lock that this call has acquired afterwards; in both
 cases line 6 finds $c$. If $f$ cannot be loaded, it is never recorded at line
-12, and every call of LOAD-PLUGIN($c$) throws at line 11. $\square$
+15, and every call of LOAD-PLUGIN($c$) throws at line 14. $\square$
 
 If no table names $c$, LOAD-PLUGIN returns `false` and `NEW` throws
-`std::invalid_argument`, as it would without plugins. Since the tables are
+`std::invalid_argument`, as it would without plugins, after RESOLVE, i.e.,
+`SMSpp_resolve_class()`, has said how to get $c$ (see below). Since the tables are
 read once per run, a table written after the first reading is not seen until
 the next run. Both hypotheses of the lemma are needed, since a class
 registered by two libraries is constructed by the one of them that has been
 loaded last, whose registration replaces the other; likewise, the tables of a
 directory are read in an unspecified order, and the first one that names $c$
-is kept. Furthermore, the same static initialization writes the factories of
-`Configuration`, `Solution`, `Change` and `State` and the methods factory,
-which are read under the shared lock as well, and those of the modules of
+is kept. Furthermore, the same static initialization writes the methods
+factory and the factories of the modules of
 [§18.1](18-factories-netcdf.md#sec-18-1) (e.g., of `ScenarioGenerator` and
-`Stepsize`), which are read with no lock; hence, a program that loads plugins
-from several threads has to construct the objects of the latter families by
-name only when no plugin is being loaded.
+`Stepsize`), which are read under the shared lock as well; hence, (i) also
+holds for them. Of course, RESOLVE only writes a line and builds nothing,
+and LOAD-PLUGIN and RESOLVE are called with no lock of the factories held;
+thus, `NEW` may be called anywhere, also in the `compute()` of a `:Solver`
+whose `Block` is `read_lock()`-ed, but not in the static initialization of
+a class, which runs at line 13 of [Algorithm
+18.1](18-factories-netcdf.md#alg-18-1) under the exclusive lock.
 
-Consequently, a program linked to the core alone can construct any `:Block`
-and any `:Solver` of the modules whose tables are on the search path, e.g.,
+Consequently, a program linked to the core alone can construct any object
+of the six factories (a `:Block`, a `:Solver`, a `:Configuration`, a
+`:Solution`, a `:Change` or a `:State`) of the modules whose tables are on
+the search path, e.g.,
 those built in the same build tree or installed with the core. A program
 that applies a configuration naming a `:Solver` can call `has_Solver()` first,
 and leave out (with a message) one whose module, or external library, is not
 there.
+
+*The class of a module that is not there.* Before throwing, the six
+`new_X()` call (since SMS++ 0.9.0, the last four since SMS++ 0.9.0)
+
+```cpp
+bool SMSpp_resolve_class( const std::string & classname );
+```
+
+which looks for $c$ in the *map of the classes*, the file
+`smspp-classes.tsv` that the core keeps in `SMS++/lib`, copies in the
+subdirectory `smspp` of the directory of the plugins of the build tree (with
+the makefiles, in `SMS++/obj/smspp`) and installs in `<libdir>/smspp`, and
+which is looked for in the subdirectory `smspp` of each directory of the
+search path of the tables, the first one found being read. On Windows,
+`smspp_copy_runtime()` copies the map of an installed core, together with
+the DLLs, into the subdirectory `smspp` of the directory of the program
+(since SMS++ 0.9.0), since the copy of the core next to the program looks
+for it there, and not in `<libdir>/smspp`. Each line of the
+map gives the name of a class, as the factories normalise it, the module
+that has it (whose option is `BUILD_<module>`), the target of its library
+(e.g., `HiGHSMILPSolver`, the plugin of the back-end, for
+`HiGHSMILPSolver`), the acronym of the packages of the module
+(`libsmspp-<acronym>`, `-` if it has none), the modules it needs, the
+external libraries that the class needs, by the names of `packages.tsv`
+(e.g., `highs`), and whether the repository of the module is private. An
+external that the class needs at run time only, i.e., one without which its
+target is built all the same, is written `<name>:run`, followed by
+`=<option>` when the target is so only with an option of CMake on: such
+are the libraries of CPLEX and Gurobi for `CPXMILPSolver` and
+`GRBMILPSolver` (`cplex:run=MILPSolver_CPLEX_RUNTIME`,
+`gurobi:run=MILPSolver_GUROBI_RUNTIME`), which open them when they are used
+under those options, so that whoever builds the module reads in the map the
+option to turn on, and the
+programs that a class runs, the bundle of MiniZinc for `FlatZincCSPSolver`
+(`flatzinc:run`) and Fast Downward, or Scorpion, for `FastDownwardSolver`
+(`fastdownward:run`), while `MOSEKMILPSolver`, which links MOSEK, has
+`mosek`. The map is written out of the sources of the modules by
+`packaging/gen_class_map.py` of the umbrella, which leaves out a class whose
+registration an `#ifdef` of a macro that the `CMakeLists.txt` of the module
+does not define skips (e.g., `MCFSolver<CS2>` without `HAVE_CSCL2`), so that
+the map never sends one to build a module that would not give it, and
+takes a class registered by hand by its `SMSpp_record_class()` (e.g.,
+`PrimalDual` of `SubGradSolver`, which is in two factories); its
+`--check <build>` fails when a table of the plugins of the build (those of
+`SMSpp_PLUGIN_DIR`, where no plugin of a test goes) has a class that the map
+written from the sources has not, or has it in another target, and warns
+when the map in `SMS++` is not that one, as it is between the pin of a
+module with a new class and the merge of the merge request below (its
+`--check` with no build fails then). Nobody
+writes the map by hand: on every push to `develop` of the umbrella, i.e.,
+when a module that adds or removes a class is pinned, the workflow
+`Class map` (the job `class-map` when GitLab runs the pipeline) writes it
+out of the modules pinned and, if it has changed, proposes it by a merge
+request of `SMS++` and one of the umbrella that pins it, and `init.sh` of
+ModuleTemplate writes it when it registers a new module. The same
+script copies in `SMS++/lib` the tables `deps.tsv`, `packages.tsv` and
+`toolchains.tsv` of the umbrella, which the core installs with the map in
+`<libdir>/smspp` (their names are too generic for `<libdir>` itself), so
+that the installers of the modules (`tools/install_*.sh`) find them there;
+the workflow `Deps bump` of the umbrella brings them up to date in both, and
+`--tables --check`, which needs `SMS++` alone, checks the copies on every
+push (the workflow `Tables` and the job `class-map-tables` of GitLab). It
+also copies `channels.tsv` of the umbrella, the table of the channels of
+the core and of what gets a module in each, which the core copies and
+installs next to the map and from which the line below is written, so that
+a new channel (e.g., Homebrew, MSYS2, Conan, Nix or xmake, which today get
+the generic line of a channel that has no record) is a new record of the
+table and no change of the code.
+Next to the map the core also installs (since SMS++ 0.9.0) the *pins* of
+the umbrella that built it, `smspp-pins.tsv`, each line of which gives the
+path of a submodule (nested ones included, e.g., `MCFClassSolver/MCFClass`,
+where their parent is checked out), the URL of its repository, the relative
+ones of `.gitmodules` being resolved against the repository of the umbrella
+on GitLab, and the commit that the umbrella pins; whoever adds a module to an
+installed core thus fetches it at the commit the core was built with. The
+configuration of the core writes it out of the gitlinks when the umbrella is
+a checkout of git, and copies otherwise the one that `packaging/tarball.sh`
+puts at the root of a tarball, which has no `.git`; both are written by
+`SMS++/cmake/SMSppPins.cmake`, and a core built out of the umbrella has none.
+
+If the map has $c$, `SMSpp_resolve_class()` writes one line on `std::cerr`,
+which says that $c$ is in the module, or, when the tables have other classes
+of the module, in a target that the module has been built without, with the
+external libraries that it needs (those needed at run time only said as
+such), and how to get it where the core runs:
+
+- in a program that a static core is linked into, the library to link,
+  `SMS++::<target>`;
+- with the core of a build tree of the umbrella (the subdirectory `SMS++`
+  of the project `SMS++_project`, not a core that another project takes
+  by `FetchContent` or `add_subdirectory`, which gets the line of the
+  last case; since SMS++ 0.9.0), the commands that build the module there,
+  `cmake -DBUILD_<module>=ON <tree> && cmake --build <tree> --config
+  <type> --target <target>`, where `<type>` is the type of the build of the
+  core (a generator of several configurations, such as the one of Visual
+  Studio, would otherwise build the module as Debug next to a Release
+  core);
+- with the core of an umbrella built by the makefiles (a checkout of git
+  whose `CMakeLists.txt` makes the project `SMS++_project`), the command that
+  gets the sources of the module, `git -C <umbrella> submodule update
+  --init --recursive <module>` (`--recursive` for the submodules of a
+  module, e.g., `MCFClass` in `MCFClassSolver`), and its `lib/makefile-c`
+  to include in the makefile of the program;
+- with the core installed by `INSTALL.sh` (`INSTALL.ps1` on Windows), the
+  same commands followed by `cmake --install <tree> --config <type>`, or,
+  when the class needs an external library to be built, the script run
+  again without the option `--without-<name>` (`-without<Name>`) that has
+  left it out;
+- with the package of conda (a record of a package `smspp` in the
+  `conda-meta` above the directory of the library that lists the library,
+  so that a core installed by `cmake --install` in an environment of conda
+  or pixi is not taken for it), or with the package of a channel, named
+  at build time by the option `SMSpp_CHANNEL` of the core (e.g., `apt`,
+  `aur`, `vcpkg`, `spack`) or at run time by the environment variable of the
+  same name, which comes first, the package of the module (e.g., `sudo apt
+  install libsmspp-ucblock`), or the umbrella with `-DBUILD_<module>=ON` when
+  the channel has no package of the module (the package of conda has all the
+  modules it builds, as those of Homebrew and MSYS2 do);
+- otherwise, the umbrella with `-DBUILD_<module>=ON`, or `INSTALL.sh`.
+
+Paths are quoted as the shell of the system wants them. The line is written
+once per class and run, and nothing is written for a class that the map has
+not (e.g., one of the program, which is no module of SMS++), nor for a
+record whose module, target, acronym or lists have characters other than
+ASCII letters, digits and `_+-` (and the `:run` of an external), whatever
+the locale of the program, since they go into commands and the map may come
+from any directory of `SMSpp_PLUGIN_PATH`, nor by
+`has_Solver()`, whose caller asks whether a `:Solver` is there and goes on
+without it. `ClassMap_test` checks the line of each case, and
+`PluginBuildDir_test` the channel of conda.

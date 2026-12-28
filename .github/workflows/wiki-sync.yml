@@ -1,7 +1,8 @@
 # Republishes the wiki of the GitLab project into the Wiki tab of this mirror,
-# which the native push mirror does not cover. It runs hourly, so a page edited
-# on GitLab shows up here within the hour; the daily `Mirror reconcile` does
-# the same as part of its wider job, this one just shortens the delay.
+# which the native push mirror does not cover. It runs hourly, so a page
+# published on GitLab (by the job `wiki` of the umbrella, from docs/wiki)
+# shows up here within the hour; the daily `Mirror reconcile` does the same
+# as part of its wider job, this one just shortens the delay.
 #
 # The `wiki-update` dispatch makes a page appear at once instead of within the
 # hour. It is meant for the wiki page webhook of the GitLab project, which

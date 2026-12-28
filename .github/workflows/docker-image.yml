@@ -25,6 +25,15 @@ on:
       - .github/workflows/docker-image.yml
   workflow_dispatch:
 
+# one run at a time, as every run pushes the same tag of the image: the one
+# running ends, and of those waiting only the last runs after it, so that
+# the image of an older commit never overwrites that of a newer one
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+# every job posts its state on the commit of GitLab, by its first and its
+# last step [see .github/actions/gitlab-status]
 jobs:
   build-push:
     runs-on: ubuntu-latest
@@ -32,6 +41,8 @@ jobs:
       contents: read
       packages: write
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - name: Check out the repository
         uses: actions/checkout@v5
 
@@ -51,3 +62,8 @@ jobs:
           no-cache: true
           pull: true
           tags: ghcr.io/smspp-project/smspp-project:latest
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}

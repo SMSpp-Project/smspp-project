@@ -169,11 +169,11 @@ is used when the argument is `nullptr`. Its usual form is a
 parts to construct. For instance, `MCFBlock` uses the `Configuration`
 of `generate_abstract_constraints()` to decide whether the
 `LB0Constraint`s of the capacities are omitted, which is allowed only
-if all the capacities are infinite ([`MCFBlock.h:530-597`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L530-597)), while
+if all the capacities are infinite ([`MCFBlock.h:532-599`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L532-599)), while
 `CapacitatedFacilityLocationBlock` goes further, and uses the
 `Configuration` of `generate_abstract_variables()` to choose one of
 the four formulations of [§3.5](03-mental-model.md#sec-3-5)
-([`CapacitatedFacilityLocationBlock.h:474-627`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L474-627)). When the same
+([`CapacitatedFacilityLocationBlock.h:476-629`](https://gitlab.com/smspp/capacitatedfacilitylocationblock/-/blob/develop/include/CapacitatedFacilityLocationBlock.h#L476-629)). When the same
 `Configuration`s have to be applied to a tree of `Block`s, the
 `BlockConfig` classes of [Chapter 11](11-configuration.md#ch-11)
 carry those of the five methods (plus a few others): an `RBlockConfig`
@@ -252,7 +252,7 @@ cheaper, since the `:Block` goes through its arrays and applies the definition
 of feasibility of its problem: for `MCFBlock`, `is_feasible( false )` calls
 `flow_feasible()` and `bound_feasible()`, which check the flows against the
 physical data
-([`MCFBlock.h:976-1018`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L976-1018)).
+([`MCFBlock.h:978-1020`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L978-1020)).
 The flows are still read from the `ColVariable`s, while the overloads of the
 two methods that take the flow as a vector, used by `is_sol_feasible()`, do
 without them. With `useabstract == true` the `:Block` checks the solution
@@ -279,7 +279,7 @@ tolerance the two answers should agree, by a property such as [Proposition
 differ only when the abstract representation is not complete, in particular
 when some dynamic `Constraint`s have not been generated yet, as the comment of
 `Block::is_feasible()`
-([`Block.h:4651-4761`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4654-4764))
+([`Block.h:4748-4859`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Block.h#L4748-4859))
 states precisely.
 
 For `MCFBlock`, `is_optimal()` checks, within the tolerances, that the flows
@@ -294,7 +294,7 @@ in which case the primal one is taken as in `is_feasible()`. With
 `nullptr` both come from the `BlockConfig` (the dual one from
 `f_is_optimal_Configuration`), and they are `Block::DefaultFeasTol` when it
 gives none (since SMS++ 0.9.0; before, both were 0)
-([`MCFBlock.h:1148-1178`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1148-1178)).
+([`MCFBlock.h:1150-1180`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h#L1150-1180)).
 
 Furthermore, the `Variable`s need not hold a solution: they may hold a
 *direction*, i.e., a ray of the feasible region along which the `Objective` is unbounded,
@@ -371,7 +371,7 @@ the `Variable`s).
 
 It is implemented by `check_Solution()`, called by
 `Block::is_sol_feasible()` and `Block::is_sol_optimal()`
-([`SMS++/src/Block.cpp:619-692`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L623-703)).
+([`SMS++/src/Block.cpp:624-704`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L624-704)).
 
 The property it relies upon is the round-trip contract (R) of a `Solution`
 ([§9.2](09-solution.md#sec-9-2)), applied to the solution $c$ that is a copy
@@ -411,7 +411,7 @@ $c$ holds, while the others have not been touched. $\square$
 In the implementation RESTORE is a single function, which also deletes $c$
 (it is held by a `std::unique_ptr`), called both on the normal exit and in
 the handler of the exceptions of the other types
-([`SMS++/src/Block.cpp:647-670`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L658-681)). We remark that the lemma takes for
+([`SMS++/src/Block.cpp:659-682`](https://gitlab.com/smspp/smspp/-/blob/develop/src/Block.cpp#L659-682)). We remark that the lemma takes for
 granted that `c.write( B )` itself does not throw, as the proof of (R)
 for the `ColVariableSolution` in [Lemma 9.1](09-solution.md#lem-9-1) shows.
 

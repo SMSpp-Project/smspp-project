@@ -8,15 +8,19 @@
 # installs SMS++, after which the tests are built and the unit tests run, and #
 # the makefiles of every module build it again with the clang++ of Xcode; on  #
 # the Ubuntu LTS of the runner INSTALL.sh does the same with the packages of  #
-# the distribution (e.g., Boost 1.83, older than the image's) and g++; on     #
+# the distribution (e.g., Boost 1.83, older than the image's), once for each  #
+# toolchain of Linux (gcc, and clang by Ninja with the C++20 modules); on     #
 # Windows INSTALL.ps1 does the same with MSVC and vcpkg (with the Visual      #
 # Studio of the runner, with the Visual Studio 2022 of Windows Server 2022,   #
 # and with the Build Tools of the latest Visual Studio, which it installs),   #
 # and the compilers of MSYS2 (the g++ of UCRT64 and the clang++ of CLANG64)   #
 # build it by CMake on the packages of MSYS2 and by the makefiles. The        #
 # commercial solvers and SCIP are left out, as are the modules whose          #
-# dependencies a platform does not have. It runs every night, by hand, and on #
-# the branches ci/*.                                                          #
+# dependencies a platform does not have. The commands that install SMS++      #
+# are those of the installation guide, manual/install/Installing-SMS++.md     #
+# [see ci/guide-check], whose pages are checked, and whose commands for the   #
+# PPA, conda-forge and Homebrew are run as they are written. It runs every    #
+# night, by hand, and on the branches ci/*.                                   #
 ###############################################################################
 
 name: Platforms
@@ -28,26 +32,47 @@ on:
   push:
     branches: [ 'ci/**' ]
 
+# a branch runs its last commit only; on develop, where the schedule runs,
+# a run is never cancelled, and the next waits for it
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: >-
+    ${{ github.ref != 'refs/heads/develop' &&
+        github.ref != 'refs/heads/master' }}
 
 env:
   # the unit tests of the modules, which need no solver the platforms lack,
-  # and NetCDF_test, which writes and reads back every Block, Function and
-  # State of the core and so meets the memory handling of each compiler
-  CTEST_UNIT: '_unit_test$|^NetCDF_test$'
+  # NetCDF_test, which writes and reads back every Block, Function and
+  # State of the core and so meets the memory handling of each compiler,
+  # ClassMap_test, the line of the core on a class of a module that is not
+  # there, whose paths each system writes its way, and PluginDirPerms_test,
+  # by which the loader of the plugins does not read a table where others
+  # may write, as the permissions of the system tell
+  CTEST_UNIT: '_unit_test$|^NetCDF_test$|^ClassMap_test$|^PluginDirPerms_test$'
 
+# every job posts its state on the commit of GitLab, by its first and its
+# last step [see .github/actions/gitlab-status]
 jobs:
   # INSTALL.sh with the umbrella already checked out where it looks for it,
   # i.e., in smspp-project under the root of the installation
   macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { toolchain: appleclang , cxx: clang++ }
+    name: macos (${{ matrix.toolchain }})
     runs-on: macos-latest
     timeout-minutes: 360
     env:
       ROOT: ${{ github.workspace }}
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      SMSPP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Platforms / macos (${{ matrix.toolchain }})
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -56,12 +81,19 @@ jobs:
         run: |
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
+      # the command of the installation guide for macOS [see
+      # ci/guide-check], with the options of the runner
       - name: INSTALL.sh, the dependencies and SMS++
         working-directory: smspp-project
         run: |
-          bash INSTALL.sh --install-root="$ROOT" --without-cplex \
+          python3 ci/guide-check script install-sh-macos \
+            --replace "bash INSTALL.sh" \
+                      "bash INSTALL.sh --install-root=$ROOT --without-cplex \
                        --without-gurobi --without-mosek --without-scip \
-                       --without-pips --without-torch
+                       --without-pips --without-torch" \
+            > "$RUNNER_TEMP/guide.sh"
+          cat "$RUNNER_TEMP/guide.sh"
+          bash -ex "$RUNNER_TEMP/guide.sh"
       # run again on what the first run installed: each dependency is found
       # up to date, and SMS++ is not built twice
       - name: INSTALL.sh again, the dependencies up to date
@@ -70,6 +102,16 @@ jobs:
           bash INSTALL.sh --install-root="$ROOT" --without-cplex \
                        --without-gurobi --without-mosek --without-scip \
                        --without-pips --without-torch --without-smspp
+      # the root that INSTALL.sh takes with sudo, /Library, where only root
+      # writes: the helper of INSTALL.sh that makes the directory of the
+      # clone there gives it to the user, who then writes in it without sudo
+      - name: INSTALL.sh, a directory of its own under /Library
+        working-directory: smspp-project
+        run: |
+          eval "$(sed -n '/^user_dir() {/,/^}/p' INSTALL.sh)"
+          AS_ROOT=sudo user_dir /Library/smspp-ci-root
+          touch /Library/smspp-ci-root/written
+          sudo rm -rf /Library/smspp-ci-root
       - name: the tests by CMake, and the unit tests
         id: unit
         working-directory: smspp-project
@@ -92,21 +134,65 @@ jobs:
             ( cd "$dir" && eval lldb --batch -o run -k bt -k quit -- $cmd )
             echo "::endgroup::"
           done
-      - name: the makefiles of every module
-        if: success() || steps.unit.outcome == 'failure'
+      # the tests of MILPSolver, as on Linux; those that need the commercial
+      # solvers this job leaves out are skipped
+      - name: the tests of MILPSolver
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
-        run: bash ci/makefiles CC=clang++
+        run: |
+          ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
+                --output-on-failure
+      # the unit test and the battery of CSPBlock with the MiniZinc of the
+      # cask that the installer of CSPBlock installed, whose minizinc is in
+      # the bin of Homebrew
+      - name: CSPBlock with MiniZinc
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          minizinc --version
+          minizinc --solvers
+          ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+      - name: the makefiles of every module
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: bash ci/makefiles CC=${{ matrix.cxx }}
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: Platforms / macos (${{ matrix.toolchain }})
 
   # INSTALL.sh on the Ubuntu LTS of the runner, as root as on Linux it is
   # run, with the packages of the distribution, which are older than those
   # of the image of the nightly pipeline (e.g., Boost 1.83, for which
-  # CSPBlock writes the shim of Boost.Process v1 [see CSPBlock/shim])
+  # CSPBlock writes the shim of Boost.Process v1 [see CSPBlock/shim]), with
+  # each toolchain of Linux: gcc, and clang, by Ninja and with the C++20
+  # modules where the check of the core says they can be built; gcc also on
+  # the arm64 runner, where MiniZinc has no bundle, so that the tests of
+  # CSPBlock with MiniZinc may fail there (see CHANGELOG)
   ubuntu-lts:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { toolchain: gcc , cxx: g++ , arch: x86_64 }
+          - { toolchain: clang , cxx: clang++ , arch: x86_64 }
+          - { toolchain: gcc , cxx: g++ , arch: arm64 ,
+              runner: ubuntu-24.04-arm , no-minizinc: true }
+    name: ubuntu-lts (${{ matrix.toolchain }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 360
     env:
       ROOT: ${{ github.workspace }}
+      SMSPP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: >-
+            Platforms / ubuntu-lts (${{ matrix.toolchain }},
+            ${{ matrix.arch }})
       # the runner has some 14 GB free, fewer than the build of everything
       - name: room on the disk
         run: |
@@ -121,12 +207,19 @@ jobs:
         run: |
           git -c submodule.experiments.update=none \
               submodule update --init --recursive
+      # the command of the installation guide for Linux [see
+      # ci/guide-check], with the options of the runner
       - name: INSTALL.sh, the dependencies and SMS++
         working-directory: smspp-project
         run: |
-          sudo -E bash INSTALL.sh --install-root="$ROOT" --without-cplex \
-                       --without-gurobi --without-mosek --without-scip \
-                       --without-pips --without-torch
+          python3 ci/guide-check script install-sh-linux \
+            --replace "sudo bash INSTALL.sh" \
+                      "sudo -E bash INSTALL.sh --install-root=$ROOT \
+                       --without-cplex --without-gurobi --without-mosek \
+                       --without-scip --without-pips --without-torch" \
+            > "$RUNNER_TEMP/guide.sh"
+          cat "$RUNNER_TEMP/guide.sh"
+          bash -ex "$RUNNER_TEMP/guide.sh"
           sudo chown -R "$(id -u):$(id -g)" "$ROOT"
       - name: the tests by CMake, and the unit tests
         id: unit
@@ -135,13 +228,15 @@ jobs:
           cmake -S . -B build -DBUILD_tests=ON
           cmake --build build --parallel 3
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
-      # each unit test that failed run again by gdb, for its backtrace
+      # each unit test that failed run again by gdb, which the runner does not
+      # have, for its backtrace
       - name: the backtraces of the unit tests that failed
         if: failure() && steps.unit.outcome == 'failure'
         working-directory: smspp-project
         run: |
           f=build/Testing/Temporary/LastTestsFailed.log
           [ -f "$f" ] || exit 0
+          command -v gdb > /dev/null || sudo apt-get install -y -q gdb
           for t in $(cut -d: -f2 "$f"); do
             info=$(ctest --test-dir build -R "^$t\$" -N -V)
             dir=$(sed -n 's/^.*Working Directory: //p' <<< "$info")
@@ -153,7 +248,7 @@ jobs:
       # the tests of MILPSolver; those that need the commercial solvers this
       # job leaves out are skipped
       - name: the tests of MILPSolver
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: |
           ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
@@ -161,7 +256,8 @@ jobs:
       # the unit test and the battery of CSPBlock with the MiniZinc that
       # INSTALL.sh installed on the PATH, so that FlatZincCSPSolver solves
       - name: CSPBlock with MiniZinc
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
+        continue-on-error: ${{ matrix.no-minizinc || false }}
         working-directory: smspp-project
         run: |
           mzn=$(find "$ROOT" -path '*/bin/minizinc' -type f | head -1)
@@ -171,9 +267,17 @@ jobs:
           minizinc --solvers
           ctest --test-dir build -L '^CSPBlock$' --output-on-failure
       - name: the makefiles of every module
-        if: success() || steps.unit.outcome == 'failure'
+        if: ${{ !cancelled() }}
         working-directory: smspp-project
-        run: bash ci/makefiles CC=g++
+        run: bash ci/makefiles CC=${{ matrix.cxx }}
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: >-
+            Platforms / ubuntu-lts (${{ matrix.toolchain }},
+            ${{ matrix.arch }})
 
   # the tests of CSPBlock in the image of the nightly, whose MiniZinc (2.8.5)
   # names CP-SAT com.google.ortools.sat, while the configurations name it
@@ -183,6 +287,8 @@ jobs:
     timeout-minutes: 300
     container: ghcr.io/smspp-project/smspp-project:latest
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
       - name: the submodules, the private experiments left out
         run: |
@@ -210,6 +316,82 @@ jobs:
                 -DCMAKE_DISABLE_FIND_PACKAGE_MOSEK=ON > /dev/null
           cmake --build build --parallel 4
           ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+
+  # the pages of docs/wiki, manual/install and manual/guides against the
+  # umbrella, which needs no build [see ci/guide-check]
+  guide-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
+      - uses: actions/checkout@v4
+      - run: python3 ci/guide-check check
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+
+  # the commands of the installation guide for the channels whose packages
+  # are published, run as a user runs them, and the tool of the PPA solving
+  # its example; apt and conda are told to answer yes, the questions of
+  # add-apt-repository are answered by an empty line
+  guide-packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { channel: ppa , os: ubuntu-24.04 }
+          - { channel: conda-forge , os: ubuntu-latest }
+          - { channel: homebrew , os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash -el {0}
+    env:
+      CONDA_ALWAYS_YES: 'true'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Platforms / guide-packages (${{ matrix.channel }})
+      - uses: actions/checkout@v4
+      - if: matrix.channel == 'conda-forge'
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          auto-activate-base: true
+          activate-environment: ''
+      - if: matrix.channel == 'ppa'
+        run: |
+          echo 'APT::Get::Assume-Yes "true";' |
+            sudo tee /etc/apt/apt.conf.d/90assumeyes
+      # INSTALL.sh --method=package first, where no tap is trusted yet, then
+      # the commands of the guide on what it installed
+      - if: matrix.channel != 'conda-forge'
+        name: INSTALL.sh --method=package
+        run: |
+          sudo=$( [ "$RUNNER_OS" = Linux ] && echo "sudo -E" || true )
+          $sudo bash INSTALL.sh --method=package
+      - name: the commands of the section of the channel
+        run: |
+          python3 ci/guide-check script ${{ matrix.channel }} \
+            > "$RUNNER_TEMP/guide.sh"
+          cat "$RUNNER_TEMP/guide.sh"
+          bash -ex "$RUNNER_TEMP/guide.sh" < <(yes '')
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: Platforms / guide-packages (${{ matrix.channel }})
 
   # the versions of deps.tsv that the weekly deps-bump.yml would propose,
   # without writing them
@@ -217,20 +399,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
       - name: deps bump, and with --caps, in a dry run
         run: |
           ./deps bump --dry-run
           ./deps bump --caps --dry-run
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
-  # INSTALL.ps1, with MSVC and the packages of vcpkg
+  # INSTALL.ps1 on the packages of vcpkg, with each toolchain of Visual
+  # Studio: msvc, and clang-cl, the Clang of Visual Studio by its toolset
+  # ClangCL, which INSTALL.ps1 adds where it is not there (the ports of vcpkg
+  # are built by MSVC in both)
   windows-msvc:
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: [ msvc , clang-cl ]
+    name: windows-msvc (${{ matrix.toolchain }})
     runs-on: windows-latest
     timeout-minutes: 360
     defaults:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Platforms / windows-msvc (${{ matrix.toolchain }})
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -239,20 +440,53 @@ jobs:
         run: >
           git -c submodule.experiments.update=none
           submodule update --init --recursive
+      # the command of the installation guide [see ci/guide-check], with the
+      # options of the runner
       - name: INSTALL.ps1, the dependencies and SMS++
         working-directory: smspp-project
-        run: >
-          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
-          -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
-          -withoutTorch -withoutDefenderExclusions
+        run: |
+          python ci/guide-check script install-ps1 `
+            --replace '.\INSTALL.ps1' ('./INSTALL.ps1 -toolchain ' +
+              '${{ matrix.toolchain }} -installRoot ' +
+              '"${{ github.workspace }}" -withoutCplex -withoutGurobi ' +
+              '-withoutMosek -withoutSCIP -withoutTorch ' +
+              '-withoutDefenderExclusions') |
+            Set-Content "$env:RUNNER_TEMP/guide.ps1"
+          Get-Content "$env:RUNNER_TEMP/guide.ps1"
+          & "$env:RUNNER_TEMP/guide.ps1"
       # run again on what the first run installed: each dependency is found
       # up to date, and SMS++ is not built twice
       - name: INSTALL.ps1 again, the dependencies up to date
         working-directory: smspp-project
         run: >
-          ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
-          -withoutCplex -withoutGurobi -withoutMosek -withoutSCIP
+          ./INSTALL.ps1 -toolchain ${{ matrix.toolchain }}
+          -installRoot "${{ github.workspace }}" -withoutCplex -withoutGurobi
+          -withoutMosek -withoutSCIP
           -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+      # the prefixes that the installers of the modules made, which C:\
+      # would let anyone write in, closed by INSTALL.ps1 [see Install-Into]
+      - name: the directories that INSTALL.ps1 made, closed to the others
+        working-directory: smspp-project
+        run: |
+          $text = Get-Content -Raw INSTALL.ps1
+          Invoke-Expression ([regex]::Match($text,
+            '(?ms)^function Get-OtherWriters.*?^}').Value)
+          # the plan is written to the host, taken here by 6>&1
+          $plan = ./INSTALL.ps1 -dryRun -toolchain ${{ matrix.toolchain }} `
+            -installRoot "${{ github.workspace }}" -withoutCplex `
+            -withoutGurobi -withoutMosek -withoutSCIP -withoutTorch `
+            -withoutDefenderExclusions 6>&1 | ForEach-Object { "$_" }
+          $dirs = @($plan | Select-String '-Prefix (.+)$' |
+                    ForEach-Object { $_.Matches[0].Groups[1].Value } |
+                    Where-Object { Test-Path $_ })
+          if (-not $dirs) { throw "no prefix of an installer was made" }
+          $open = $false
+          foreach ($d in $dirs) {
+            $w = Get-OtherWriters $d
+            Write-Host "${d}: $(if ($w) { $w -join ', ' } else { 'closed' })"
+            if ($w) { $open = $true }
+          }
+          if ($open) { exit 1 }
       # the Visual Studio of the runner, found and used, none installed
       - name: SMS++ configured with the Visual Studio of the runner
         working-directory: smspp-project
@@ -268,6 +502,16 @@ jobs:
           if( -not $inst.StartsWith( $vs , 'OrdinalIgnoreCase' ) ) {
            throw "configured with $inst, not with the Visual Studio in $vs"
            }
+          # clang-cl by the toolset ClangCL, msvc by none
+          $set = $cache |
+                 Select-String '^CMAKE_GENERATOR_TOOLSET:[A-Z]*=(.*)$'
+          $set = if( $set ) {
+                  $set.Matches[ 0 ].Groups[ 1 ].Value } else { '' }
+          $want = @{ 'msvc' = '' ; 'clang-cl' = 'ClangCL' }
+          $want = $want[ '${{ matrix.toolchain }}' ]
+          if( $set -ne $want ) {
+           throw "configured with the toolset '$set', not '$want'"
+           }
       # the CMake that INSTALL.ps1 has configured build with, which may be
       # the one of Visual Studio, and its ctest
       - name: the tests by CMake, and the unit tests
@@ -280,6 +524,19 @@ jobs:
           & $cmake -S . -B build -DBUILD_tests=ON
           & $cmake --build build --config Release --parallel 4
           & $ctest --test-dir build -C Release -R "$env:CTEST_UNIT" `
+                   --output-on-failure
+      # the loader of the plugins reads the table of the build tree of a core
+      # installed as INSTALL.ps1 does, and not where the Authenticated Users
+      # may write, with the dependencies of vcpkg of the tree
+      - name: the directory of the plugins of the build tree
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $ctest = Join-Path (Split-Path $m.Matches[0].Groups[1].Value) `
+                             'ctest.exe'
+          & $ctest --test-dir build -C Release -R '^PluginBuildDir_test$' `
                    --output-on-failure
       # the tests of MILPSolver, among them those of DAQPMILPSolver and
       # PIQPMILPSolver on the DAQP and the PIQP of the vcpkg registry; those
@@ -309,6 +566,12 @@ jobs:
           minizinc --solvers
           & $ctest --test-dir build -C Release -L '^CSPBlock$' `
                    --output-on-failure
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: Platforms / windows-msvc (${{ matrix.toolchain }})
 
   # INSTALL.ps1 with the compiler that it installs: with -latestBuildTools
   # it installs the Build Tools of the latest Visual Studio next to the one
@@ -321,6 +584,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       # the Build Tools installed next to the Visual Studio of the runner
       # leave too little room on C: for the ports of vcpkg
       - name: room on the disk
@@ -366,6 +631,11 @@ jobs:
           ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
           -latestBuildTools -withoutCplex -withoutGurobi -withoutMosek
           -withoutSCIP -withoutTorch -withoutDefenderExclusions -withoutSMSpp
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.ps1 on the runner of Windows Server 2022, whose Visual Studio
   # 2022 it finds and builds with, by the generator of CMake for it, and with
@@ -377,6 +647,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -408,6 +680,11 @@ jobs:
           if( -not ( Test-Path "$share/qpmad" ) ) {
            throw "qpmad not installed, with its feature on"
            }
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.sh with Gurobi, then the tools run with Gurobi out of reach, as
   # windows-plugins does on Windows: each back-end of MILPSolver is a plugin
@@ -420,7 +697,10 @@ jobs:
     timeout-minutes: 360
     env:
       ROOT: ${{ github.workspace }}
+      SMSPP_TOOLCHAIN: gcc
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       # the runner has some 14 GB free, fewer than the build of everything
       - name: room on the disk
         run: |
@@ -441,6 +721,12 @@ jobs:
                        --without-mosek --without-scip --without-pips \
                        --without-torch
           sudo chown -R "$(id -u):$(id -g)" "$ROOT"
+      # the map of the classes that the sources give has every class of the
+      # tables of the build, in its target, and the one in SMS++ is that map
+      # (a warning only, until Class map proposes it for a new class)
+      - name: the map of the classes, up to date
+        working-directory: smspp-project
+        run: python3 packaging/gen_class_map.py --check build
       - name: the tool, the plugin of Gurobi and the configurations
         id: find
         run: |
@@ -458,7 +744,7 @@ jobs:
           # the directory of Gurobi, the one that holds linux64
           echo "gurobi=$(dirname "$(dirname "$(dirname "$lib")")")" \
                >> "$GITHUB_OUTPUT"
-          for s in HiGHSMILPSolver GRBMILPSolver; do
+          for s in HiGHSMILPSolver GRBMILPSolver SCIPMILPSolver; do
             printf '%s\n' BlockSolverConfig 0 1 "$s" 1 ComputeConfig 0 1 \
                    'intLogVerb 0' 1 'dblRelAcc 1e-6' 0 0 0 0 '*' \
                    > "$ROOT/${s%MILPSolver}Cfg.txt"
@@ -494,6 +780,20 @@ jobs:
           echo "$out"
           echo "$out" | grep -q 'Status = 10' ||
             { echo "HiGHS: no optimum"; exit 1; }
+      # SCIP is not installed, hence MILPSolver is built without its
+      # back-end: asked for, the core says which target has it, what it
+      # needs and how to get it [see SMSpp_resolve_class()]
+      - name: the line of the core on a back-end that is not built
+        working-directory: smspp-project
+        run: |
+          tool="${{ steps.find.outputs.tool }}"
+          inst=MCFClassSolver/test/data/N3-0-0-0-0.nc4
+          out=$("$tool" -S "$ROOT/SCIPCfg.txt" "$inst" 2>&1 || true)
+          echo "$out"
+          want='^SMSpp: SCIPMILPSolver is in the target SCIPMILPSolver of'
+          want="$want the module MILPSolver, which .* has without it (it"
+          echo "$out" | grep -q "$want needs scip); " ||
+            { echo "no line on SCIPMILPSolver"; exit 1; }
       # Gurobi back, with no licence: asked for, the plugin loads Gurobi,
       # which then refuses for the licence, as opposed to a class that the
       # factory does not have
@@ -517,6 +817,11 @@ jobs:
             echo "GRBMILPSolver: neither a solution nor an error of Gurobi"
             exit 1
           }
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
 
   # INSTALL.ps1 with Gurobi, then the tools run with Gurobi out of reach:
   # each back-end of MILPSolver is a plugin that no tool links, loaded only
@@ -530,6 +835,8 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
       - uses: actions/checkout@v4
         with:
           path: smspp-project
@@ -546,6 +853,22 @@ jobs:
           ./INSTALL.ps1 -installRoot "${{ github.workspace }}"
           -withoutCplex -withoutMosek -withoutSCIP
           -withoutDefenderExclusions
+      # INSTALL.ps1 has closed its root to the others, so that the loader
+      # reads the tables there, and does not read one where the
+      # Authenticated Users may write
+      - name: the tables where others may write
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $cmake = $m.Matches[0].Groups[1].Value
+          $ctest = Join-Path (Split-Path $cmake) 'ctest.exe'
+          icacls .
+          & $cmake -S . -B build -DBUILD_tests=ON
+          & $cmake --build build --config Release `
+                   --target PluginBuildDir_probe
+          & $ctest --test-dir build -C Release -R '^PluginDirPerms_test$' `
+                   --output-on-failure
       - name: the tool, the plugin of Gurobi and the configurations
         id: find
         working-directory: smspp-project
@@ -652,52 +975,292 @@ jobs:
            }
           # the error of Gurobi is the expected outcome, not a failed step
           $global:LASTEXITCODE = 0
+      # GRBMILPSolver and CPXMILPSolver built again to open Gurobi and CPLEX
+      # at run time (MILPSolver_GUROBI_RUNTIME, MILPSolver_CPLEX_RUNTIME),
+      # with no CPLEX on the runner and Gurobi out of reach: the plugin of
+      # Gurobi then needs no DLL of Gurobi, says that it finds none, and
+      # opens it once it is back, and that of CPLEX says that it finds none
+      - name: the plugins of Gurobi and CPLEX that open them at run time
+        working-directory: smspp-project
+        run: |
+          $m = Select-String -Path build/CMakeCache.txt `
+                             -Pattern '^CMAKE_COMMAND:INTERNAL=(.*)$'
+          $cmake = $m.Matches[0].Groups[1].Value
+          & $cmake -S . -B build -DMILPSolver_USE_GUROBI=ON `
+                   -DMILPSolver_GUROBI_RUNTIME=ON -DMILPSolver_USE_CPLEX=ON `
+                   -DMILPSolver_CPLEX_RUNTIME=ON
+          if( $LASTEXITCODE -ne 0 ) { throw "configure: $LASTEXITCODE" }
+          & $cmake --build build --config Release --parallel 4
+          if( $LASTEXITCODE -ne 0 ) { throw "build: $LASTEXITCODE" }
+          & $cmake --install build --config Release
+          if( $LASTEXITCODE -ne 0 ) { throw "install: $LASTEXITCODE" }
+          $root = "${{ github.workspace }}"
+          ( Get-Content "$root/GRBCfg.txt" ) -replace 'GRBMILPSolver' ,
+            'CPXMILPSolver' | Set-Content "$root/CPXCfg.txt"
+          $vsw = Join-Path "${env:ProgramFiles(x86)}" `
+                 "Microsoft Visual Studio\Installer\vswhere.exe"
+          $dump = & $vsw -latest -find "**\Hostx64\x64\dumpbin.exe" |
+                  Select-Object -First 1
+          $plugin = Get-ChildItem -Path $root -Recurse -File `
+                      -Filter '*GRBMILPSolver*.dll' |
+                    Sort-Object LastWriteTime -Descending |
+                    Select-Object -First 1
+          if( -not $plugin ) { throw "no plugin of GRBMILPSolver" }
+          $deps = & $dump /nologo /dependents $plugin.FullName
+          $deps
+          if( $deps -match '(?i)gurobi\d+\.dll' ) {
+           throw "$($plugin.Name) links Gurobi, which it opens at run time"
+           }
+          # away under a name that is not gurobi*, which the plugin looks
+          # for in C:\ as the installers of Gurobi name it
+          Rename-Item C:\gurobi C:\away-grb
+          $tool = "${{ steps.find.outputs.tool }}"
+          $inst = "MCFClassSolver/test/data/N3-0-0-0-0.nc4"
+          $env:PATH = ( ( [Environment]::GetEnvironmentVariable( 'PATH' ,
+                          'Machine' ) -split ';' ) |
+                        Where-Object { $_ -and ( $_ -notmatch 'gurobi' ) } ) `
+                      -join ';'
+          $out = & $tool -S "$root/GRBCfg.txt" $inst 2>&1
+          $out
+          if( -not ( $out -match 'no library of Gurobi' ) ) {
+           throw "GRBMILPSolver: no word of the library of Gurobi missing"
+           }
+          $out = & $tool -S "$root/CPXCfg.txt" $inst 2>&1
+          $out
+          if( -not ( $out -match 'no library of CPLEX' ) ) {
+           throw "CPXMILPSolver: no word of the library of CPLEX missing"
+           }
+          Rename-Item C:\away-grb C:\gurobi
+          $env:PATH = [Environment]::GetEnvironmentVariable( 'PATH' ,
+                                                             'Machine' )
+          $out = & $tool -S "$root/GRBCfg.txt" $inst 2>&1
+          $out
+          if( $out -match 'no library of Gurobi' ) {
+           throw "GRBMILPSolver does not open Gurobi, which is back"
+           }
+          $global:LASTEXITCODE = 0
 
-  # the compilers of MSYS2 on its packages, by CMake and by the makefiles;
-  # SDDPBlock (StOpt) and MCFLemonSolver (LEMON) have no package there
+  # INSTALL.ps1 -toolchain wsl, which builds nothing and prints the command
+  # of INSTALL.sh to run in the distribution of WSL; that command run there,
+  # on the INSTALL.sh of this commit in place of the one of develop that it
+  # downloads, then the tests as on Linux
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+  windows-wsl:
+    runs-on: windows-latest
+    timeout-minutes: 360
+    env:
+      # CTEST_UNIT handed over to the shells of WSL
+      WSLENV: CTEST_UNIT
+    steps:
+      # the files with the ends of line of Unix, as a clone in WSL has them:
+      # the scripts copied into WSL do not run with those of Windows, which
+      # the git of the runner gives
+      - name: the ends of line of Unix
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - uses: Vampire/setup-wsl@v5
+        with:
+          distribution: Ubuntu-24.04
+          additional-packages: git curl sudo
+      - name: INSTALL.ps1 -toolchain wsl, and the options it prints
+        shell: pwsh
+        working-directory: smspp-project
+        run: |
+          $out = ./INSTALL.ps1 -toolchain wsl -withoutCplex -withoutGurobi `
+                   -withoutMosek -withoutSCIP -withoutTorch -withoutPips 6>&1
+          $out
+          $line = $out | Select-String 'sudo bash -s -- (.*)$'
+          if( -not $line ) { throw "no command of INSTALL.sh" }
+          $line.Matches[ 0 ].Groups[ 1 ].Value |
+            Set-Content -NoNewline "${{ github.workspace }}/wsl-options"
+      # the umbrella of this commit where INSTALL.sh looks for it, i.e., in
+      # smspp-project under the root of the installation, as on Linux, so
+      # that SMS++ is built once and the tests are added to that build; 2
+      # jobs, as WSL shares the memory of the runner with Windows, and with
+      # 4 the compiler was killed on the heaviest sources
+      - name: the submodules, and INSTALL.sh in WSL with those options
+        shell: wsl-bash {0}
+        run: |
+          src=$(wslpath '${{ github.workspace }}')
+          mkdir -p ~/root
+          cp -r "$src/smspp-project" ~/root/smspp-project
+          cd ~/root/smspp-project
+          git -c submodule.experiments.update=none \
+              submodule update --init --recursive
+          sudo -E bash INSTALL.sh $(cat "$src/wsl-options") \
+                       --install-root="$HOME/root" --jobs=2
+      - name: the tests by CMake, and the unit tests
+        id: unit
+        shell: wsl-bash {0}
+        run: |
+          cd ~/root/smspp-project
+          sudo chown -R "$(id -u):$(id -g)" . "$HOME/root"
+          cmake -S . -B build -DBUILD_tests=ON
+          cmake --build build --parallel 2
+          ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
+      - name: the tests of MILPSolver
+        if: ${{ !cancelled() }}
+        shell: wsl-bash {0}
+        run: |
+          cd ~/root/smspp-project
+          ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
+                --output-on-failure
+      - name: CSPBlock with MiniZinc
+        if: ${{ !cancelled() }}
+        shell: wsl-bash {0}
+        run: |
+          cd ~/root/smspp-project
+          mzn=$(find "$HOME/root" -path '*/bin/minizinc' -type f | head -1)
+          [ -n "$mzn" ] || { echo "no minizinc under $HOME/root"; exit 1; }
+          export PATH="$(dirname "$mzn"):$PATH"
+          ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+      - name: the makefiles of every module
+        if: ${{ !cancelled() }}
+        shell: wsl-bash {0}
+        run: cd ~/root/smspp-project && MAX_JOBS=2 bash ci/makefiles CC=g++
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+
+  # INSTALL.ps1 with the toolchains of MSYS2, the g++ of UCRT64 and the
+  # clang++ of CLANG64, on the MSYS2 of the runner, which it brings up to date
+  # and hands over to INSTALL.sh in a shell of the environment: the packages
+  # of MSYS2, the dependencies that the installers of the modules build or
+  # take from their installers of Windows, and SMS++ by Ninja, without the
+  # Visual Studio, the Chocolatey and the vcpkg of the runner; then the tests
+  # by CMake and the makefiles of every module. SDDPBlock (StOpt) is left
+  # out, as INSTALL.sh does in MSYS2
   windows-msys2:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { msystem: UCRT64 , cc: gcc , cxx: g++ }
-          - { msystem: CLANG64 , cc: clang , cxx: clang++ }
+          - { toolchain: ucrt64 , msystem: UCRT64 , cxx: g++ }
+          - { toolchain: clang64 , msystem: CLANG64 , cxx: clang++ }
+    name: windows-msys2 (${{ matrix.msystem }})
     runs-on: windows-latest
     timeout-minutes: 360
+    env:
+      MSYSTEM: ${{ matrix.msystem }}
+      CHERE_INVOKING: '1'
     defaults:
       run:
-        shell: msys2 {0}
+        shell: C:\msys64\usr\bin\bash.exe --login -eo pipefail {0}
     steps:
-      - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
+      # the files with the ends of line of Unix, as the git of MSYS2 checks
+      # them out: the streams of MinGW in text mode miscount the positions
+      # of the files with those of Windows, which the git of the runner gives
+      - name: the ends of line of Unix
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
         with:
-          msystem: ${{ matrix.msystem }}
-          install: make git
-          pacboy: >-
-            ${{ matrix.cc }}:p cmake:p ninja:p pkgconf:p boost:p eigen3:p
-            netcdf:p netcdf-cxx:p highs:p
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          name: Platforms / windows-msys2 (${{ matrix.msystem }})
+      # the workspace closed to the others, as INSTALL.ps1 closes its root,
+      # since the loader of the plugins does not read the tables of a build
+      # tree where they may write, and the one of the runner lets the Users
+      - name: the workspace closed to the others
+        shell: pwsh
+        run: |
+          $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          icacls "${{ github.workspace }}" /inheritance:r `
+                 /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
+                 "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
       - name: the submodules, the private experiments left out
+        shell: pwsh
+        working-directory: smspp-project
+        run: >
+          git -c submodule.experiments.update=none
+          submodule update --init --recursive
+      - name: INSTALL.ps1, MSYS2 and then INSTALL.sh in its shell
+        shell: pwsh
+        working-directory: smspp-project
+        run: >
+          ./INSTALL.ps1 -toolchain ${{ matrix.toolchain }}
+          -installRoot "${{ github.workspace }}"
+          -withoutGurobi -withoutMosek -withoutSCIP -withoutDefenderExclusions
+      # Ninja and the compilers of MSYS2, and nothing of vcpkg
+      - name: SMS++ configured with the toolchain of MSYS2
+        working-directory: smspp-project
         run: |
-          git -c submodule.experiments.update=none \
-              submodule update --init --recursive
-      - name: SMS++ and its tests by CMake, and the unit tests
+          grep -E '^CMAKE_(GENERATOR|CXX_COMPILER|TOOLCHAIN_FILE):' \
+               build/CMakeCache.txt || true
+          grep -qx 'CMAKE_GENERATOR:INTERNAL=Ninja' build/CMakeCache.txt
+          grep -q '^CMAKE_CXX_COMPILER:[A-Z]*=.*/msys64/.*${{ matrix.cxx }}' \
+               build/CMakeCache.txt
+          if grep -qi vcpkg build/CMakeCache.txt ||
+             [ -d build/vcpkg_installed ]; then
+            echo "configured with vcpkg"
+            exit 1
+          fi
+      # the directories of the DLLs of the dependencies under the root, which
+      # the tests and the tables of the plugins built by the makefiles load
+      - name: the DLLs of the dependencies
+        run: |
+          root=$(cygpath -u "$GITHUB_WORKSPACE")
+          find "$root" -path "$root/smspp-project" -prune -o -name '*.dll' \
+               -printf 'PATH="$PATH:%h"\n' | sort -u > "$root/dll-path.sh"
+          cat "$root/dll-path.sh"
+      - name: the tests by CMake, and the unit tests
         id: unit
+        working-directory: smspp-project
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DBUILD_tests=ON \
-                -DBUILD_experiments=OFF -DSMSpp_BUILD_MODULE=OFF \
-                -DBUILD_SDDPBlock=OFF -DBUILD_MCFLemonSolver=OFF \
-                -DUSE_MPI=OFF
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
+          cmake -S . -B build -DBUILD_tests=ON
           cmake --build build --parallel 4
           ctest --test-dir build -R "$CTEST_UNIT" --output-on-failure
-      - name: the makefiles of every module, on the packages of MSYS2
-        if: success() || steps.unit.outcome == 'failure'
+      # the tests of MILPSolver, as on Linux; those that need the commercial
+      # solvers this job leaves out are skipped
+      - name: the tests of MILPSolver
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
         run: |
-          # the prefix as a path of Windows, as the compilers are programs of
-          # Windows and MSYS2 turns no POSIX path given by -isystem into one
-          for v in Boost_ROOT Eigen3_ROOT netCDF_ROOT netCDFCxx_ROOT \
-                   HiGHS_ROOT; do
-            echo "$v = $(cygpath -m "$MINGW_PREFIX")"
-          done > extlib/makefile-paths
-          SKIP="SDDPBlock MCFLemonSolver" \
-            bash ci/makefiles CC=${{ matrix.cxx }}
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
+          ctest --test-dir build -L '^MILPSolver$' -R '^test_' \
+                --output-on-failure
+      # the unit test and the battery of CSPBlock with the MiniZinc of
+      # Windows that the installer in PowerShell of CSPBlock installed
+      - name: CSPBlock with MiniZinc
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
+          mzn=$(find "$(cygpath -u "$GITHUB_WORKSPACE")" \
+                     -iname 'minizinc.exe' -type f | head -1)
+          [ -n "$mzn" ] || { echo "no minizinc.exe"; exit 1; }
+          PATH="$(dirname "$mzn"):$PATH"
+          minizinc --version
+          minizinc --solvers
+          ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+      # the paths of extlib/makefile-default-paths-mingw, and those that
+      # INSTALL.sh wrote into extlib/makefile-paths for the root; SDDPBlock
+      # is left out, as StOpt has no build in MSYS2 and INSTALL.sh turns it
+      # off there (see CHANGELOG)
+      - name: the makefiles of every module
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          cat extlib/makefile-paths || true
+          . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
+          SKIP="SDDPBlock" bash ci/makefiles CC=${{ matrix.cxx }}
+      - if: always()
+        uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
+        with:
+          token: ${{ secrets.GITLAB_STATUS_TOKEN }}
+          state: ${{ job.status }}
+          name: Platforms / windows-msys2 (${{ matrix.msystem }})

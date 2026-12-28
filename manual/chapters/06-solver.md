@@ -157,7 +157,10 @@ specific value only refining it within the range:
   as `kUnbounded` (the model is provably unbounded) and `kInfeasible`
   (the model is provably infeasible). In all of these cases the
   `Solver` has a *certificate* of its claim, whose form depends on
-  the class of problems and is not exposed by a uniform interface.
+  the class of problems and is not exposed by a uniform interface. The
+  claim refers to the problem that the `:Solver` solves: one that solves a
+  relaxation exactly (say, `LagrangianDualSolver` on the Lagrangian dual)
+  returns `kOK`, even if a gap with the original problem remains.
   After `kUnbounded` and `kInfeasible`, furthermore, `get_lb()` and
   `get_ub()` both give the infinity that the status proves, i.e., for a
   minimization $-\infty$ after `kUnbounded` and $+\infty$ after
@@ -328,14 +331,25 @@ that `compute()` only, $[ -\infty , +\infty ]$ meaning nothing known. For a
 minimization, $up$ says that solutions worse than it can be discarded (a
 cutoff that keeps the optimum), and $lo$ that a solution that reaches it is
 optimal (a global lower bound, the level of a level method); for a
-maximization the roles are exchanged. A `:Solver` may use it, or ignore it as
-the base class does: `Solver` keeps it, `get_value_estimate()` gives it, and
-a derived class reads it in its `compute()` with the protected
-`take_value_estimate()`, which forgets it. The caller is responsible for its
-validity, as for the bounds of a `Block` (`get_valid_lower_bound()`); a
+maximization the roles are exchanged. A `:Solver` may use it, or ignore it
+as the base class does: `Solver` keeps nothing, and only a `:Solver` that
+uses the estimate redefines `set_value_estimate()`, keeping only the end it
+uses until its next `compute()`, which forgets it (`MILPSolver` the end that
+the optimum is not worse than, `BundleSolver` the one below the function it
+minimizes). The caller is responsible for its validity, as for the bounds of a `Block` (`get_valid_lower_bound()`); a
 `:Solver` that uses it in a way that a wrong estimate would leave with no
 answer (a cutoff that leaves no solution) solves again without it, as
-`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)).
+`MILPSolver` does ([§6.10](06-solver.md#sec-6-10)) and so do the dynamic
+programs of the thermal units of UCBlock
+([§D.2](D-concept-block-map.md#sec-D-2)); `get_num_estimate_limits()` and
+`get_num_estimate_retries()` of `Solver` (since SMS++ 0.9.0, 0 in the base
+class) count the `compute()` that the estimate has limited and those that
+have solved again without it. The concept is somewhat
+slanted towards a `:ThinComputeInterface` whose `compute()` is expected to
+produce a single real-valued outcome, such as a real-valued function or a
+single-objective optimization problem; although a `:ThinComputeInterface`
+can be more general than that, these are important enough as to warrant this
+special treatment.
 
 A specific `:Solver` typically extends the enums with further parameters (for
 instance, `DPBinaryKnapsackSolver` adds `dblReopt`, `LagrangianDualSolver` a
@@ -582,6 +596,30 @@ made it acceptable in the meantime (since SMS++ 0.9.0). Before, that
 relaxation, with status `kOK`, and `HPIPMMILPSolver`, `QPMADMILPSolver`,
 `QuadProgMILPSolver` and `PIPSMILPSolver` crashed.
 
+A `ColVariable` that appears in a row or in the `Objective` without being
+a column of the problem, i.e., one of a `Block` out of the tree of the
+`Solver` or of a sub-`Block` given to `set_excluded_blocks()`, is a
+constant at its current value, as `Solver::compute()` prescribes
+([§6.1](06-solver.md#sec-6-1)): its terms go in the constant of the
+objective and shift both sides of the rows, `compute( true )` loads the
+problem again if its value has changed since the load, and so does a
+`Modification` of such a row or `Objective`, or one bringing such a
+`Variable` into a row or into the `Objective`; it is refused, by a
+`std::invalid_argument`, in a quadratic row, in the off-diagonal part of a
+quadratic `Objective` and in a `ConeConstraint` (since SMS++ 0.9.0;
+before, its coefficient in the `Objective` was written out of the vector
+of the costs, and in the rows of an LP it counted as 0).
+
+Likewise, a `OneVarConstraint` of such a `Block` on a column of the
+problem is not a bound of it, as an `FRowConstraint` of it is not a row of
+it: it is not in the bounds of the column, hence neither in the check of
+the optimality conditions nor in the safe bound, it does not count for
+`intSingleBound`, the branching of `MILPRelaxationSolver` neither reads
+it nor brings it into the column ([§16.12](16-change.md#sec-16-12)), and
+`get_dual_solution()` leaves its dual as it is (since SMS++ 0.9.0;
+before, it entered the bounds at the load and stayed there whatever its
+changes, whose `Modification`s are dropped, and its dual was written).
+
 <span id="tab-6-2"></span>**Table 6.2.** The derived classes of
 `MILPSolver`. "Relaxed" means that the integer `ColVariable`s are accepted
 only with `intRelaxIntVars` nonzero; "rays" and "Farkas" indicate whether the
@@ -627,6 +665,52 @@ $\sqrt{2 \sum_j q_j x_j^2}$ from the current values of the variables, so that
 its two first entries have the same scale (otherwise the interior point of
 MOSEK may stall when $\tau$ is large); $r$ is changed only when the estimate
 moves by more than a factor 4.
+When the interior point of MOSEK stops on a continuous problem without
+reaching its tolerances (on a stall, numerical problems or too many
+setbacks) and gives a solution of unknown status, `MOSEKMILPSolver`
+returns `kLowPrecision` with the primal solution if its largest violation
+is within the primal tolerance of MOSEK, relaxed by its factor `NEAR_REL`
+and relative to the largest side and bound, and `kError` otherwise; the
+dual solution is not given (since SMS++ 0.9.0).
+
+Columns and rows that a back-end needs for itself, and that the `Block`
+does not see, are numbered by `MILPSolver` together with those of the
+`Block` (since SMS++ 0.9.0): those asked by `reserved_slots()` when the
+problem is loaded form a block right after the static entries and before
+the dynamic ones, and those asked later by `add_fake_cols()` and
+`add_fake_rows()` are numbered as dynamic entries, and given back by
+`remove_fake_cols()` and `remove_fake_rows()`, the indices that follow
+shifting as when dynamic entries are removed. Neither kind has a
+`Variable` or a `Constraint` (`variable_with_index()` and
+`constraint_with_index()` give `nullptr`, `get_col_solution()` gives 0 on
+them, and the solutions, the duals and the KKT check skip them), and
+`get_numcols()` and `get_numrows()` count them, `get_num_reserved_cols()`
+and `get_num_fake_cols()` (and those of the rows) saying how many there
+are; hence the index of a column is the same for the base and for the
+back-end. `MOSEKMILPSolver` keeps $\tau$ in a reserved column, so that
+adding and removing dynamic columns does not load the problem again (a
+column entering the quadratic part takes a free position of the cone of
+$\tau$, or makes the cone one row larger, and a removed one leaves its
+position free), and `CPXMILPSolver` keeps there the auxiliary column of
+each quadratic row. A dynamic quadratic row, and a dynamic row or column
+of a problem with quadratic rows, is added and removed without loading
+the problem again by every back-end that takes quadratic rows
+(`CPXMILPSolver`,
+`GRBMILPSolver`, `MOSEKMILPSolver` and `SCIPMILPSolver`, those for which
+`takes_quad_rows()` is `true`; since SMS++ 0.9.0, before which all but
+`CPXMILPSolver` loaded the problem again): in `CPXMILPSolver` the
+auxiliary column of the row is a reserved one left free by a removed row,
+or a fake dynamic one, `GRBMILPSolver` gives each quadratic row to Gurobi
+as one quadratic constraint with its linear part (a ranged one as two, one
+per side, whose dual is the sum of theirs), and when the last quadratic
+row is gone the problem is again an LP (or a QP, or their mixed-integer
+versions), as the load would make it. A back-end that does not take
+quadratic rows refuses one added by a `Modification` as its load would,
+and so does `MOSEKMILPSolver` with a quadratic row added while there are
+cones, or a ranged one. A refused row (also one that the solver refuses,
+e.g., a nonconvex one) makes the load or the `Modification` throw
+`std::invalid_argument`, and every later `compute()` refuses the problem
+until the row is removed.
 
 HiGHS solves a continuous QP adding to every diagonal entry of the Hessian
 its parameter `qp_regularization_value` (by default $10^{-7}$), so that the
@@ -647,14 +731,19 @@ smaller value (since SMS++ 0.9.0).
 The estimate of the optimal value of `set_value_estimate()`
 ([§6.4](06-solver.md#sec-6-4)) is used by `MILPSolver::compute()` for a MIP
 (since SMS++ 0.9.0): its end that the optimum is not worse than (the upper one
-when minimizing, the lower one when maximizing), made weaker by the largest
+when minimizing, the lower one when maximizing), the only one that
+`MILPSolver::set_value_estimate()` keeps (the other is neither read nor
+kept), made weaker by the largest
 of $10^{-6}$ and `dblRelAcc` relative to $\max \{ 1 , |v| \}$ and of
 `dblAbsAcc`, if finite, is given to the back-end by the virtual
 `set_objective_limit()`, which `CPXMILPSolver` makes the cutoff of the search
 (UpperCutoff or LowerCutoff), `GRBMILPSolver` its Cutoff, `SCIPMILPSolver` its
 objective limit and `HiGHSMILPSolver` its `objective_bound` (only when
 minimizing); the other back-ends do not use it. If the solve then finds no
-solution, the estimate was wrong, and the problem is solved again without it;
+solution, or its presolve says that the problem is infeasible or unbounded
+(`kUnbounded`, which the limit may cause while it cuts no ray), the estimate
+was wrong, or right but for the accuracy, and the problem is solved again
+without it;
 `get_num_estimate_limits()` and `get_num_estimate_retries()` count the two
 cases.
 
@@ -668,10 +757,13 @@ that SCIP solves is not the one whose duals are required; setting it back to
 0, its default, gives all of them their defaults in SCIP (since SMS++ 0.9.0;
 before, setting it to any value, 0 included, switched them off). Without
 it, `has_dual_solution()` and (since SMS++ 0.9.0) `get_dual_solution()`
-throw `std::runtime_error`. Since SMS++ 0.9.0, a back-end that has no dual
-solution to give (`SCIPMILPSolver` when SCIP says so, `HiGHSMILPSolver`
-after a MIP) throws `std::logic_error` in `get_dual_solution()` rather than
-writing in the `Block` duals that mean nothing, and `HiGHSMILPSolver` does
+throw `std::runtime_error`, save that after a mixed-integer problem solved
+as such, which has no dual solution, `has_dual_solution()` returns false
+(since SMS++ 0.9.0; before, it threw, and so did `get_Solution()`).
+Since SMS++ 0.9.0, a back-end that has no dual solution to give
+(`SCIPMILPSolver` when SCIP says so, `HiGHSMILPSolver` after a MIP) throws
+`std::logic_error` in `get_dual_solution()` rather than writing in the
+`Block` duals that mean nothing, and `HiGHSMILPSolver` does
 the same in `get_var_solution()` when it has no solution. Note that "convex QP"
 includes the Linear Programs, since the
 Hessian is only required to be positive semidefinite, save for three
@@ -699,7 +791,11 @@ explored by `BranchAndXSolver`, whose relaxation is then the
 [§16.12](16-change.md#sec-16-12)), which evaluates one node of
 `FASTQPAMILPSolver` at a time. Finally, `PIPSMILPSolver`
 needs a `Block` with at least one sub-`Block`; hence, not every `:MILPSolver` solves
-an arbitrary Linear Program. It also ignores `dblRelAcc`, since the tolerances
+an arbitrary Linear Program. Its `intMaxThread` is a budget of OpenMP threads shared by
+the MPI processes, which it sets in the calling thread only for the load and
+the solve, putting back the number that the thread had (since SMS++ 0.9.0),
+and MPI, when the application has not initialized it, is initialized once by
+the first `set_Block()`, also when more threads call it. It also ignores `dblRelAcc`, since the tolerances
 at which the interior point method of PIPS stops are no options of PIPS (since
 SMS++ 0.9.0; before, `dblRelAcc` was mapped onto `OUTER_BICG_TOL`, the
 tolerance of the BiCGStab that solves its linear systems, which is not a gap
@@ -762,6 +858,7 @@ pool was not read back, and only the best solution was written in the
 | `dblAAccSol` | `MIP_Pool_AbsGap` | `PoolGapAbs` | -- | -- | -- |
 | `dblFAccSol` | `Simplex_Tolerances_Feasibility` | `FeasibilityTol` | `numerics/feastol` | `primal_feasibility_tolerance` | the four primal feasibility tolerances |
 | `dblIntFeasTol` | `MIP_Tolerances_Integrality` | `IntFeasTol` | -- | `mip_feasibility_tolerance` | `MIO_TOL_ABS_RELAX_INT` |
+| `intReoptimize` | -- | -- | `reoptimization/enable` | -- | -- |
 
 In the table, the names of CPLEX are written without the prefix
 `CPXPARAM_`, and those of MOSEK without `MSK_IPAR_` or `MSK_DPAR_`. A value
@@ -772,6 +869,81 @@ while the integer parameters are passed to SCIP as they are. Note that before SM
 `dblRelAcc` onto the feasibility tolerances of SCIP (`numerics/feastol` and
 `numerics/dualfeastol`), `dblAbsAcc` onto its zero tolerance
 (`numerics/epsilon`), and `dblRAccSol` and `dblAAccSol` onto its gaps.
+When CPLEX cannot create the threads that `Threads` asks for (the process
+or its user being at its limit of threads or of address space, as it
+happens on a machine under heavy load), `CPXMILPSolver` solves the problem
+again on one thread and then restores `Threads` (since SMS++ 0.9.0; before,
+`compute()` returned an error at every solve for as long as the limit
+held).
+In the same way, when the scheduler of HiGHS cannot create its threads
+(which `HiGHSMILPSolver` tries before HiGHS does, since HiGHS ends the
+process if only some of them can be created), `HiGHSMILPSolver` runs HiGHS
+on one thread and then gives `threads` back, and a back-end whose solve
+throws `std::system_error` makes `compute()` return `kError`, with the
+reason on `std::cerr` (both since
+SMS++ 0.9.0; before, the exception left `compute()` with the Solver and the
+Block locked). The pool of threads of MOSEK (that of its TBB, one for the
+process) ends the process when it cannot create a thread, either from a
+worker of its own or by `exit()`, which no `catch` can prevent: hence
+`MOSEKMILPSolver` creates the threads that `NUM_THREADS` asks for before
+MOSEK does, unless the pool is known to have as many already, and if they
+cannot be created it runs MOSEK on one thread and then gives `NUM_THREADS`
+back (since SMS++ 0.9.0). The check that both `HiGHSMILPSolver` and
+`MOSEKMILPSolver` make is the protected `MILPSolver::can_create_threads()`,
+which creates the threads and keeps them alive together, as in a pool; once
+a number of threads has failed, that number or more are taken to fail for
+the rest of the process with no thread created (since SMS++ 0.9.0; before,
+they were created and joined again at every solve, which could take most of
+the time of a run).
+
+`dblMaxTime` bounds the whole `compute()` of a `:MILPSolver`, not each
+solve of the back-end in it: the time counts from the start of
+`compute()`, so that the load of the problem and the processing of the
+`Modification` are in it, and each solve that `compute()` runs (the one
+again without the estimate of the optimal value, a pass of the cut
+separation, and those that a back-end runs within one call, as the solve
+of Gurobi with `DualReductions` 0 that tells an infeasible model from an
+unbounded one, the solve from scratch after numerical troubles, or the
+barrier after the simplex of `intIPMFallback`) is given what is left of it
+by the protected `MILPSolver::time_left()` (since SMS++ 0.9.0; before, each
+of them was given the whole `dblMaxTime`, and a `compute()` could last
+several times it). The same holds for the `compute()` of a
+`MILPRelaxationSolver` that runs the feasibility pump, all of whose solves
+count from its start ([§16.12](16-change.md#sec-16-12)).
+
+A continuous QP that the solve of `GRBMILPSolver` calls infeasible, or
+infeasible or unbounded, is solved again from scratch by the primal simplex,
+whose phase 1 finds a solution if there is one, and the first answer stands
+only if the primal simplex does not overturn it (since SMS++ 0.9.0): the
+proof of the dual simplex is a ray of the dual, which the round-off of data
+spanning many orders of magnitude can fake, as on the master problem of a
+`BundleSolver` whose subgradients have components from $10^{-11}$ to
+$10^{2}$, which the dual simplex of Gurobi 13.0 calls infeasible or
+unbounded after 24787 iterations, from the previous basis and from scratch
+alike, while the primal simplex solves it in 964. An LP is not solved again, so that an
+infeasible subproblem of a decomposition is not solved twice.
+
+The certificate of a continuous problem that `GRBMILPSolver` finds
+infeasible or unbounded comes from a solve of its own, with `InfUnbdInfo`
+on, which may take as long as the one that has found the status: it is run
+by the first of `has_dual_direction()`, `get_dual_direction()`,
+`has_var_direction()` and `get_var_direction()` that is called after
+`compute()`, unless the problem has changed since, and it is given what
+that `compute()` had left of `dblMaxTime` (since SMS++ 0.9.0; before,
+`compute()` ran it whether or not anyone asked for the certificate, and the
+master problem of a `BundleSolver` above, which only reads the status,
+gave to it the rest of its `dblMaxTime`).
+PETSc is not thread-safe: hence `PERMONMILPSolver` initializes it once in
+the process, and the calls to PETSc of all the `PERMONMILPSolver`
+(the initialization, the solve and the destruction of the objects of
+PETSc) are serialized by one lock, so that two of them whose `compute()`
+runs at the same time solve one after the other (since SMS++ 0.9.0).
+With the defaults of `Method` and `Threads`, Gurobi usually solves a Linear
+Program by its concurrent method, which is not deterministic: when the
+optimum is not unique, the optimal solution that `GRBMILPSolver` returns
+(hence, say, the subgradient of a Lagrangian dual) may change from run to
+run with the load of the machine, while `intMaxThread` $= 1$ or `Method`
+$= 4$ (the deterministic concurrent method) makes it reproducible.
 With all five engines, `dblUpCutOff` and `dblLwCutOff` stop a
 mixed-integer solve from a callback of the engine (an event handler, for
 SCIP) as soon as the bound or the incumbent of the search reaches them. On a Linear Program, instead,
@@ -787,7 +959,11 @@ empty, the problem is written there before each solve, in the format that
 the engine infers from the extension, and hence the file holds the last
 one. With `intSingleBound` (0 by default) `load_problem()` throws
 `std::logic_error` on a column with more than one active
-`OneVarConstraint`, whose intersection otherwise gives its bound, while
+`OneVarConstraint`, whose intersection otherwise gives its bound; a
+relaxed `OneVarConstraint` is out of it, i.e., it counts as
+$-\infty \le x_j \le +\infty$, as a relaxed `FRowConstraint` is a row with
+both sides infinite, and enforcing it brings it back in (since SMS++ 0.9.0;
+before, every engine kept enforcing the relaxed bound). Then,
 `dblIntFeasTol` is the integrality tolerance of the engine, with its
 default. The parameter `dblObjRemovalTol` ($10^{-12}$ by default) rounds to
 zero a cost coefficient that the removal of a `Variable` from a
@@ -802,17 +978,44 @@ factorization), and retain only the solution, the dual values and the basis.
 This lowers the memory taken by many subproblems kept at once (as in a
 decomposition), at the price of a longer next solve. Conversely, with
 `intCertifyBasis` $k > 0$ (since SMS++ 0.9.0; 0 by default)
-`HiGHSMILPSolver` may answer up to $k$ calls to `compute()` in a row on a
-Linear Program without running HiGHS, provided that the last solve has
-ended optimal and that the `Modification`s since have only changed the sides
-of the rows and the bounds of the columns. In fact, the optimal basis of
-that solve then stays dual feasible, and one solve with the factorization at
-hand gives the new values of its basic variables. If these are within their
-bounds (up to the primal feasibility tolerance of HiGHS) `compute()` returns
-`kOK`, with the dual solution of the last solve; otherwise, it returns
-`kCutOff` if the value of the basic solution, which is a valid bound, reaches
-the cutoff, and else HiGHS solves the problem from that basis (the other
-back-ends ignore the parameter). The time of a `:MILPSolver` is split by
+`HiGHSMILPSolver`, `GRBMILPSolver` and `CPXMILPSolver` may answer up to $k$
+calls to `compute()` in a row on a Linear Program without running the
+engine, provided that the last solve has ended optimal and that the
+`Modification`s since have only changed the sides of the rows and the
+bounds of the columns. In fact, the optimal basis of that solve then stays
+dual feasible, and one solve with the factorization at hand
+(`Highs_getBasisSolve()`, `GRBFSolve()`, `CPXftran()`) gives the new values
+of its basic variables. If these are within their bounds (up to the primal
+feasibility tolerance of the engine) `compute()` returns `kOK`, with the
+dual solution of the last solve; otherwise, it returns `kCutOff` if the
+value of the basic solution, which is a valid bound, reaches the cutoff,
+and else the engine solves the problem from that basis (the other back-ends
+ignore the parameter, and `GRBMILPSolver` and `CPXMILPSolver` answer
+nothing after `intFreeWorkspace` has freed the factorization). In the same spirit, with `intReoptimize`
+(since SMS++ 0.9.0; 1 by default) `SCIPMILPSolver` keeps the search of a
+mixed-integer problem from one call to `compute()` to the next, by the
+reoptimization of SCIP ([Gamrath, Hiller and Witzig
+2015](Z-bibliography.md#ref-gamrath2015)), for as long as the
+`Modification`s since have only changed the `Objective` or restricted the
+feasible region (bounds and sides tightened, `Variable`s fixed, rows
+added; `MILPSolver::restricts_only()` says which): the next solve then
+starts from the leaves of the tree of the previous one, those pruned by
+bound included, under the new costs, and SCIP needs not presolve the
+problem again. A tighter bound of a column, which SCIP would undo at the
+next run, is given to SCIP as a row of a single column, and tighter sides
+as a copy of the row; any other `Modification` (a bound or a side relaxed,
+a change of a coefficient of a row or of the integrality of a column, a
+`Variable` added or removed) makes the problem be loaded again, and the
+search start from scratch. The parameter is in force only on a problem
+that is solved as a mixed-integer one (`intRelaxIntVars` 0) with a linear
+`Objective`, linear rows and no lazy constraints; note that it switches off
+in SCIP the dual reductions, the restarts and the multi-aggregation of
+variables, the first solve included, so that a single solve may be slower
+than without it, and that setting it to 0 gives SCIP a problem solved from
+scratch at each call. The parameter `reoptimization/enable` of SCIP is the
+same as `intReoptimize` (before SMS++ 0.9.0, setting it to 1 made SCIP read
+data that it had freed at the first `Modification`). The other back-ends
+ignore the parameter. The time of a `:MILPSolver` is split by
 `get_phase_time()` (since SMS++ 0.9.0) into the wall-clock seconds spent in
 all of `compute()` (`ePhaseCompute`), in loading the problem and processing
 the `Modification`s (`ePhaseModel`), in `guts_of_compute()` (`ePhaseGuts`),
@@ -870,7 +1073,10 @@ problem, a nonzero `intCutSepPar` has the back-ends that support it
 `generate_dynamic_constraints()` of the `Block` from a callback of the
 branch-and-bound, at the points of the search selected by the bits of its
 value (as each header specifies). These `Constraint`s are then given to the
-engine as user cuts or lazy constraints. `HiGHSMILPSolver` uses its callback only to check
+engine as user cuts or lazy constraints. An exception of the separation does
+not cross the code of the engine, in which it is thrown: the back-end keeps
+the first one, stops the engine, and `compute()` throws it once the engine
+has returned (since SMS++ 0.9.0). `HiGHSMILPSolver` uses its callback only to check
 the cutoffs: it throws `std::runtime_error` when user cuts are asked for,
 and the lazy constraints it separates are not passed to the engine, whose
 public interface cannot take them from a callback. `MOSEKMILPSolver`, whose
@@ -950,7 +1156,11 @@ At lines 12-13, the optimality conditions are checked when `dblKKTTol` is positi
 default, save for `PERMONMILPSolver`, where it is $10^{-6}$; besides, some
 back-ends check by themselves the solutions that their engine may have got
 wrong). The solution is then written in the `Block`, and three residuals are
-measured on it. Let $\pi = -y$ be the multipliers of the rows, $y$ being the
+measured on it. Hence, `compute()` keeps the `Block` `lock()`-ed for the
+whole solve whenever the check may happen, i.e., with `dblKKTTol` positive,
+with `intSafeBound`, or with a back-end that may check by itself (say,
+`HiGHSMILPSolver` on a continuous QP), and otherwise only `read_lock()`s it
+while it loads the changes (since SMS++ 0.9.0). Let $\pi = -y$ be the multipliers of the rows, $y$ being the
 dual values that their `get_dual()` gives, and $z = \nabla f(x) - A^\top
 \pi$ those of the bounds. The primal residual is the largest violation of a
 row, of a bound or (in a mixed-integer problem) of the integrality, each
@@ -970,6 +1180,9 @@ on a continuous (or relaxed) problem with linear rows, an `Objective` whose
 `Function` is a `C05Function`, and an engine that gives the dual solution.
 If a residual exceeds the tolerance, `compute()` returns `kError`, while the
 solution can still be read and `get_kkt_residuals()` gives the three values.
+A relaxed `FRowConstraint` has $l_i = -\infty$ and $u_i = +\infty$ in the
+check, as it is free in the engine (since SMS++ 0.9.0; before, a solution
+violating it failed the check).
 
 With `intSafeBound` nonzero (since SMS++ 0.9.0; it is 0 by default) the
 same multipliers give, on a convex problem, a bound that does not depend on
@@ -984,9 +1197,14 @@ f(x) \geq f(\hat{x}) - \nabla f(\hat{x})^\top \hat{x} + \sum_i \min\{
 $$
 
 whatever $\hat{x}$ and $\pi$ are, which `get_safe_bound()` gives (with the
-sign of the sense). Of course, it is $-\infty$ as soon as a $z_j \neq 0$
-points to an infinite bound, i.e., on any variable unbounded on one side
-whose reduced cost is not exactly 0. A finite safe bound replaces the
+sign of the sense). The bounds $\underline{x}$ and $\overline{x}$ are those of
+the `Block` intersected with the ones written in the engine only by
+`write_col_bounds()` (e.g., by a branching), and $z$ is computed out of $\pi$,
+not read from the reduced costs of the engine: the bound is there also when
+these do not fit the `OneVarConstraint`s of the `Block`, e.g., a reduced cost
+that points to such a bound. Of course, it is $-\infty$ as soon as a
+$z_j \neq 0$ points to an infinite bound, i.e., on any variable unbounded on
+one side whose reduced cost is not exactly 0. A finite safe bound replaces the
 `get_lb()` of a minimization (the `get_ub()` of a maximization) of
 `GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver`, `SCIPMILPSolver` and
 `DAQPMILPSolver`, which is how `BranchAndXSolver` bounds a node with it.
@@ -1003,10 +1221,38 @@ the new bounds; the others give none. GUROBI and CPLEX start a QP from a
 basis only with the simplex method, which has to be asked for (`Method` 1
 and `CPXPARAM_QPMethod` 2, the dual simplex), since their default method for
 a QP does not use it. `get_col_solution()` gives the primal solution by
-column, which these five engines read without writing it in the `Block`.
+column, which these five engines read without writing it in the `Block`;
+the others write it in the `Variable`s of the `Block` and read it back, with
+the `Block` locked with the identity of the `:Solver` unless it owns it
+already (since SMS++ 0.9.0; before, with no lock).
+The costs of the columns may be written in the engine only as well, with no
+`Modification`, by `write_obj_coefs()` (since SMS++ 0.9.0), which
+`GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver` do
+in place (`can_write_obj_coefs()`); the costs of the `Block` come back by
+`give_back_obj_coefs()`. In between, `compute()` leaves the `Modification`s
+in the queue, since one that gives a difference (a `C05FunctionModLin` of the
+`Objective`, which every engine adds to its coefficients) would be added to
+costs that are not those of the `Block`; the first `compute()` after
+`give_back_obj_coefs()` applies them to the costs of the `Block`. Meanwhile
+`compute()` does no separation either, and its check of `dblKKTTol` is that
+of the primal residual only, the duals being those of other costs.
+A class derived from `MILPSolver` may also ask for columns and rows of its
+own when the problem is loaded, by the protected virtual `own_slots()`
+(since SMS++ 0.9.0): they form a block right after the reserved ones of the
+engine, are inert as those ($[0,0]$ columns with no cost, rows $a^\top x
+\leq +\infty$ with no entry) and counted apart (`get_num_own_cols()`,
+`first_own_col()`, `is_own_col()`, and those of the rows), and their
+entries, right-hand sides and column bounds are written in the engine only
+by `write_own_coefs()`, `write_own_rhs()` and `write_own_col_bounds()`, in
+an engine for which `can_write_own_slots()` is `true`: `CPXMILPSolver`,
+`GRBMILPSolver`, `SCIPMILPSolver`, and `HiGHSMILPSolver` as long as its
+interior point cannot run (no `intIPMFallback`, no interior point on an
+LP). Like `write_obj_coefs()`, they do not touch the `Block`.
 Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
 nodes of `BranchAndXSolver`, which all the engines have from their common
-base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)).
+base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)), whose
+feasibility pump changes the costs so, and puts in its own columns and rows
+the distance of the general integer variables and its cutoff.
 
 With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
 simplex of a continuous problem is stopped after $k$ iterations, and the

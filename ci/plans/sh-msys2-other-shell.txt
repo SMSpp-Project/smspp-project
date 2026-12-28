@@ -1,0 +1,2 @@
+INSTALL.sh: clang64 builds in a CLANG64 shell of MSYS2, not in this UCRT64 one (INSTALL.ps1 -toolchain clang64 opens it).
+exit code: 2

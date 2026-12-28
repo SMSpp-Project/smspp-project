@@ -54,6 +54,16 @@ min-cost flow problems, a dynamic programming procedure for the knapsack
 problem, a commercial MIP solver, a Lagrangian dual method, a bundle method,
 an SDDP engine).
 
+The division of the roles is strict, in that a `Block` is *passive*: it
+describes the model and is never asked to solve itself, and hence none of its
+methods chooses one of the `:Solver`s registered to it, sets its parameters
+or calls its `compute()`. Whoever wants a solution calls `compute()` on the
+`:Solver`, looks at the return code and then asks for the solution. A method
+of the `:Block` that changes its data, in turn, has changed them by the time
+it returns, so that the next `compute()` solves the problem as it is;
+whoever wants several changes to be seen together simply makes them all
+before that call.
+
 ![Figure 3.2. Any number of `:Solver`s may attach to a `Block`; changes flow
 to them as `Modification`s.](../figures/SMSglobal1a.svg){#fig-3-2}
 

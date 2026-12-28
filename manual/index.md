@@ -88,7 +88,9 @@ manual is distributed under the same terms.
   alphabetical class index, to reach the page from a stable entry
   point.
 * **Wiki cross-references** are ordinary links to the pages under
-  `https://gitlab.com/smspp/smspp-project/-/wikis/`.
+  `https://gitlab.com/smspp/smspp-project/-/wikis/`, and those to the
+  guides (customizing the configuration, troubleshooting, Python,
+  vcpkg) go to their pages on the web site of the manual.
 * **Mathematical notation** follows the conventions adopted in the
   slide decks. Decision variables and parameters are usually
   italicized; sets are uppercase calligraphic where needed for
@@ -115,8 +117,7 @@ manual is distributed under the same terms.
 When in doubt about a claim made in this manual, the authoritative
 sources are, in this order, the source code in the public repository
 <https://gitlab.com/smspp/smspp-project>, the public Doxygen reference
-and this manual; for the installation, the authoritative source is the
-SMS++ Wiki.
+and this manual, whose Appendix E is the installation guide.
 
 ---
 
@@ -171,5 +172,7 @@ SMS++ Wiki.
       a new `:Modification` / `:Change`.
     * [Appendix D](chapters/D-concept-block-map.md#app-D).
       Concept-to-Block map.
+    * [Appendix E](chapters/E-installing.md#app-E). Installing SMS++,
+      one section per channel, and building the dependencies.
 
 The glossary and the bibliography follow.

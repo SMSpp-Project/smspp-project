@@ -43,6 +43,19 @@ Since a greedy heuristic for Bin Packing produces a feasible assignment and
 no dual information, the one of [§B.6](B-writing-solver.md#sec-B-6) derives
 from `Solver`.
 
+Where each piece goes follows a few rules. A concept lives in the class
+whose concept it is: the "easy" components are a notion of the bundle
+method, and hence their parameters are those of `BundleSolver` and not of the
+`LagrangianDualSolver` that uses it, while the state that is convenient for
+one `:Solver` stays in that `:Solver`. A base class has no case for one of its
+derived classes, each of which handles its own peculiarities by answering the
+virtual methods of the base (as the back-ends of `MILPSolver` do), so that
+the others are not affected. Finally, a `:Solver` that uses an inner
+`:Solver` does not know which one it is: it gets it from a
+`BlockSolverConfig` or from the factory ([§6.9](06-solver.md#sec-6-9)), and a
+default exists only in the configuration files of the tests and of the
+tools.
+
 ## B.2 The `compute()` contract {#sec-B-2}
 
 `compute( bool changedvars )` is the main method of a `:Solver` ([Chapter
@@ -65,21 +78,40 @@ the following:
   have changed (a one-shot heuristic can simply ignore the hint and
   recompute).
 - if it uses the estimate of the optimal value of `set_value_estimate()`
-  ([§6.4](06-solver.md#sec-6-4)), read it once at the start with
-  `take_value_estimate()`, before any early return, so that it serves that
-  call only, and solve again without it if a wrong estimate leaves no
-  answer (since SMS++ 0.9.0); a `:Solver` that ignores it has nothing to do.
+  ([§6.4](06-solver.md#sec-6-4)), redefine `set_value_estimate()` to keep
+  only the end it uses, read it and reset it once at the start of
+  `compute()`, before any early return, so that it serves that call only,
+  and solve again without it if a wrong estimate leaves no answer (since
+  SMS++ 0.9.0); a `:Solver` that ignores it has nothing to do, and keeps
+  nothing.
 - protect itself against a second call made from the same thread while it
   runs, e.g., from an event handler, which the lock of the `:Solver` does not
   prevent; the documentation of `Solver::compute()` suggests returning an
   error when a field of state already holds `kStillRunning`.
 - if it needs the `Block` to stay unchanged while it works, lock it (or
   `read_lock()` it, as `MILPSolver` does) unless the `:Solver` already owns
-  the lock; the code foreseen for a lock that cannot be acquired is
+  the lock, most simply with a `BlockLock`, which gives the lock back on
+  every way out of `compute()`, an exception included (since SMS++ 0.9.0;
+  [§17.1](17-parallel.md#sec-17-1)); the code foreseen for a lock that
+  cannot be acquired is
   `kBlockLocked`, which `compute()` of every `:MILPSolver` returns with no
   solution, after releasing the lock of the `:Solver` (since SMS++ 0.9.0;
   before, it threw and kept that lock, and the next `compute()` waited
-  forever).
+  forever). Both locks are best taken by scoped objects, i.e., a
+  `std::unique_lock< Solver >` on the `:Solver` and a `BlockLock`
+  ([§17.1](17-parallel.md#sec-17-1)) on the `Block`, which give them back
+  also when an exception leaves `compute()`; the lock of the `Block` is
+  given back (by `BlockLock::unlock()`) before an inner `:Solver` that locks
+  the same `Block`, or a part of it, is attached or run, unless the
+  identity of the `:Solver` is lent to it (with `set_id()`, see
+  [§17.1](17-parallel.md#sec-17-1)). This is what the `:Solver`s of the
+  catalog do since SMS++ 0.9.0, e.g., `SATSolver`, `FlatZincCSPSolver` and
+  `PlanningSearchSolver`, which `read_lock()` their `Block` for the whole
+  call, `PlanningRelaxationSolver`, which gives it back before its inner
+  `:Solver` runs, `BoxSolver`, which `lock()`s it since it writes its
+  `Variable`s, and `SDDPSimulationSolver` and `IntegralityBarrierSolver`,
+  which `lock()` it and lend their identity to the `:Solver`s they run on
+  it.
 - record the solution for later reading: `compute()` keeps it in the
   `:Solver`, and `get_var_solution()`, the one method besides `compute()`
   that a `:Solver` must implement, deposits it into the `Block` on request
@@ -97,7 +129,11 @@ parameters, but among their setters it only overrides the one of the string
 parameters, for `strLogFileName`. Hence, a parameter such as `intMaxIter` or
 `dblMaxTime` has an effect only if the `:Solver` overrides `set_par()` to read
 it and its algorithm honors it. A heuristic that ignores them, as the example
-below does, need not do anything, but then it does not stop on them either. A
+below does, need not do anything, but then it does not stop on them either.
+Since every parameter is one more choice left to the user, a new one is only
+added when the `:Solver` cannot make that choice well, and an
+existing one (say, of the base class) is reused when it has the same
+meaning; a device that does no harm and helps is simply always applied. A
 `:Solver` that adds parameters declares them in a new enum, starting at the
 sentinel of its base (say, `intLastAlgPar`) and ending with a new sentinel.
 It then overrides `set_par()`, `get_num_int_par()`, `get_dflt_int_par()`,
@@ -130,7 +166,9 @@ clear the list and recompute from scratch. Either way, the `:Solver` is
 responsible for emptying its own list. It does so through the protected
 methods `pop()`, `front()`, `pop_front()` and `mod_clear()` of `Solver`,
 which take the lock that guards the list against the `Modification`s arriving
-meanwhile from other threads.
+meanwhile from other threads; `mod_back()` and `mods_after()` give those that
+arrived after a point, say while the `:Block` generates its dynamic
+`Constraint`s ([§17.1](17-parallel.md#sec-17-1)).
 
 Which `Modification`s reach the list at all is decided by the `:Solver`
 itself, by overriding `concerned_by()`: this returns the

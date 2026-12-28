@@ -6,8 +6,12 @@
 # request, a newer cap of deps.tsv (a new major.minor version, which may      #
 # break SMS++) in another, each opened on GitLab from a branch ci/deps-* of   #
 # develop, so that Platforms of this mirror tries it and nobody edits the     #
-# versions by hand. It needs the secret GITLAB_TOKEN (scope api), which       #
-# mirror-reconcile.yml uses too.                                              #
+# versions by hand. SMS++ carries a copy of the tables in lib/ [see           #
+# packaging/gen_class_map.py]: the copy goes on a branch of the same name of  #
+# SMS++, with its own merge request, which the branch of the umbrella pins,   #
+# so that the one of SMS++ is merged first; the commits and the merge         #
+# requests are made by ci/gitlab-mr, which class-map.yml shares. It needs the #
+# secret GITLAB_TOKEN (scope api), as mirror-reconcile.yml does.              #
 ###############################################################################
 
 name: Deps bump
@@ -34,46 +38,21 @@ jobs:
         id: bump
         run: |
           ./deps bump ${{ matrix.args }} | tee "$RUNNER_TEMP/changes.txt"
+          git submodule update --init --depth 1 SMS++
+          python3 packaging/gen_class_map.py --tables
           if git diff --quiet; then
             echo "changed=0" >> "$GITHUB_OUTPUT"
           else
             echo "changed=1" >> "$GITHUB_OUTPUT"
           fi
       # a commit of the files changed on a new branch of develop, by the API
-      # of GitLab, and the merge request from it
+      # of GitLab, and the merge request from it [see ci/gitlab-mr]
       - name: the merge request on GitLab
         if: steps.bump.outputs.changed == '1'
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           WHAT: ${{ matrix.what }}
         run: |
-          python3 - <<'EOF'
-          import json, os, subprocess, urllib.request
-          api = "https://gitlab.com/api/v4/projects/smspp%2Fsmspp-project"
-          head = {"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"],
-                  "Content-Type": "application/json"}
-          what = os.environ["WHAT"]
-          branch = (f"ci/deps-{what}-"
-                    f"{os.environ['GITHUB_RUN_ID']}")
-          changes = open(os.environ["RUNNER_TEMP"] + "/changes.txt").read()
-          files = subprocess.run(["git", "diff", "--name-only"],
-                                 capture_output=True, text=True).stdout
-          actions = [{"action": "update", "file_path": f,
-                      "content": open(f).read()}
-                     for f in files.split()]
-          def post(url, data):
-              req = urllib.request.Request(
-                  api + url, data=json.dumps(data).encode(), headers=head)
-              with urllib.request.urlopen(req) as r:
-                  return json.load(r)
-          title = f"deps.tsv: the {what} brought up to date [skip changelog]"
-          post("/repository/commits",
-               {"branch": branch, "start_branch": "develop",
-                "commit_message": title + "\n\n" + changes,
-                "actions": actions})
-          mr = post("/merge_requests",
-                    {"source_branch": branch, "target_branch": "develop",
-                     "title": title, "remove_source_branch": True,
-                     "description": changes})
-          print(mr["web_url"])
-          EOF
+          title="deps.tsv: the $WHAT brought up to date [skip changelog]"
+          python3 ci/gitlab-mr --branch "ci/deps-$WHAT-$GITHUB_RUN_ID" \
+              --title "$title" --body "$RUNNER_TEMP/changes.txt"

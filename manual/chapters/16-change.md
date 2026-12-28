@@ -303,7 +303,7 @@ with their types and the UndoChange that `apply()` returns.
 | [`SATBlockChange`](https://smspp.gitlab.io/smspp-project/d9/d02/class_s_m_spp__di__unipi__it_1_1_s_a_t_block_change.html) | `SATBlock` | `eFixX`, `eUnfixX` of some $x$ | the other type, at the previous values |
 | [`CSPBlockChange`](https://smspp.gitlab.io/smspp-project/d2/d63/class_s_m_spp__di__unipi__it_1_1_c_s_p_block_change.html) | `CSPBlock` | `eAssign`, `eRemove`, `eSplitLE`, `eSplitGT`, `eSetDomain` of some domains | `eSetDomain` with the previous domains and the whole previous state of their view |
 | [`LagrangianChange`](https://smspp.gitlab.io/smspp-project/d7/da2/class_s_m_spp__di__unipi__it_1_1_lagrangian_change.html) | `LagrangianDualSolver` | those of `AbstractChange` | as `AbstractChange`, or as in [Remark 16.1](16-change.md#rem-16-1) |
-| `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign` with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
+| `PlanningBlockChange` | `PlanningBlock` | `eChgInit`, `eChgGoal`, `eChgCost`, `eChgDesign`, `eChgBudget` (since SMS++ 0.9.0) with the new data, `eOpenOps`, `eCloseOps` of some operators | the same type with the old data; `eCloseOps` (`eOpenOps`) of the operators that `eOpenOps` (`eCloseOps`) has opened (closed) |
 | `PlanningStepChange` | `PlanningBlock` | `eChgInit` by an operator, forward or backward | the other direction |
 
 `CSPBlockChange` (since SMS++ 0.9.0) restricts or restores the current domains
@@ -349,6 +349,15 @@ from its father, and it is evaluated by the `:Solver`s that a
 the bound and branch the node, and zero or more plain `:ChangeSolver`s acting
 as primal heuristics.
 
+Each level does its own work and relies on the one below. The driver treats
+a `:RelaxationSolver` as a box that bounds, branches and reoptimizes, and
+knows nothing of how it does so; whatever rests on the meaning of the
+relaxation, such as the bound of a node kept valid, or shifted, after a
+change of the data ([§16.10](16-change.md#sec-16-10)), is therefore done by
+the `:RelaxationSolver`, which also chooses the variable to branch upon
+([§16.11](16-change.md#sec-16-11)), and the numerical difficulties of the
+relaxation are dealt with by the `:Solver` that solves it, not by the tree.
+
 ## 16.6 `Change` versus `Modification`: which to use {#sec-16-6}
 
 For ordinary, in-process model edits (the "change a cost, re-solve" of
@@ -380,7 +389,7 @@ on the objects whose class derives from both.
 personalities, and it refuses (by an exception) a `BlockSolverConfig`
 describing a `Solver` that is not a `:ChangeSolver`. We list below the public
 methods of the two traits
-([`ChangeSolver.h:144-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-505)).
+([`ChangeSolver.h:144-512`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L144-512)).
 
 ```cpp
 // ChangeSolver
@@ -392,6 +401,7 @@ virtual std::vector< Change * > branch() = 0;
 [[nodiscard]] virtual Solver::OFValue get_true_lb( void );
 [[nodiscard]] virtual Solver::OFValue get_true_ub( void );
 [[nodiscard]] virtual bool has_true_var_solution( void );
+[[nodiscard]] virtual int get_true_solution_source( void );  // since 0.9.0
 [[nodiscard]] virtual bool new_true_var_solution( void );
 virtual void get_true_var_solution( Configuration * solc = nullptr ) = 0;
 virtual Solution * get_true_solution( Configuration * solc = nullptr ) = 0;
@@ -419,15 +429,23 @@ node, and go into the `GlobalInformation` when they are global
 
 A `RelaxationSolver` gives the value of the relaxation, a valid bound on the
 optimal value of the node, through the plain `get_lb()` / `get_ub()` of its
-`Solver` personality. Its true bounds `get_true_lb()` / `get_true_ub()` are
-the values of solutions of the original problem that it has found ($-\infty$
-and $+\infty$ by default). Whether one is available is stated by
+`Solver` personality. Its true bounds `get_true_lb()` / `get_true_ub()` are the
+values of solutions of the original problem that it has found ($-\infty$ and
+$+\infty$ by default). Whether one is available is stated by
 `has_true_var_solution()` (true by default, which suits a relaxation that
 always produces a feasible rounding), and `new_true_var_solution()` (false by
-default) produces another one. Finally, `get_true_var_solution()` writes it in
-the `Variable`s of the `Block`, under the same locking rules as
-`Solver::get_var_solution()`, while `get_true_solution()` returns it as a
-caller-owned `Solution`, possibly without passing through the `Block`.
+default) produces another one. Where it comes from is told by
+`get_true_solution_source()` (since SMS++ 0.9.0), a value of the enum
+`true_solution_source`: `eNoTrueSolution` if there is none, otherwise
+`eRelaxationSolution` if it is the solution of the relaxation itself,
+`eRoundedSolution` if it is a rounding of it and `eHeuristicSolution` if a
+heuristic run along with the relaxation has found it; by default it is
+`eRelaxationSolution` whenever `has_true_var_solution()` holds, which suits a
+relaxation with no rounding and no heuristic. Finally,
+`get_true_var_solution()` writes it in the `Variable`s of the `Block`, under
+the same locking rules as `Solver::get_var_solution()`, while
+`get_true_solution()` returns it as a caller-owned `Solution`, possibly without
+passing through the `Block`.
 
 After `compute()`, the `branch()` of a `RelaxationSolver` returns the
 caller-owned `Change`s each of which, applied in the current state, generates
@@ -532,7 +550,7 @@ columns that its fixings purge ([§16.12](16-change.md#sec-16-12)).
 ## 16.8 Branch-and-X: formulation and correctness {#sec-16-8}
 
 We now state the B&X as the code does (cf. the class comment,
-[`BranchAndXSolver.h:99-304`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L101-313)).
+[`BranchAndXSolver.h:104-316`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L104-316)).
 Its `Block` encodes the problem $$ z^* = \max \{ f(x) : x
 \in X \} $$ (a minimization being the mirror image, which the sense of the
 `Objective` selects). It is solved by recursively partitioning $X$ and
@@ -587,7 +605,36 @@ its `Block` without registering them. It forwards to each of them the
 `Modification`s it receives that are of its concern, as the `Block` would do,
 and accordingly its `concerned_by()` is the union of theirs, but for
 `eVariableOp` ([§8.7](08-modification-janus.md#sec-8-7)), which it declares only
-if each of them that reads `eModVarSet` declares it. For the bound of
+if each of them that reads `eModVarSet` declares it. It passes on to them,
+also to those of the copies of the `Block` of a parallel exploration, the
+sets of `set_excluded_blocks()` and `set_excluded_objectives()`
+([§6.8](06-solver.md#sec-6-8)), as it reads nothing of the `Block` itself
+and branches as they say (since SMS++ 0.9.0). In a copy, each excluded
+`Block` is the one in the same position of the tree, found by descending the
+sub-`Block`s of the `Block` rather than by climbing the fathers, since a
+sub-`Block` that a `:Solver` holds for a time under a `Block` of its own (as
+`LagrangianDualSolver` does with its components) has that `Block` as father.
+A set other than the one `BranchAndXSolver` has, given after a solve, counts
+as a change of everything: the next `compute()` solves from scratch.
+The *relevant* `Variable`s of `compute( changedvars )` are the `ColVariable`s
+that the `Constraint`s and the `Objective`s of the `Block` have but that are
+not of the `Block` (nor of an excluded sub-`Block`), which the relaxations
+take as constants at their values (since SMS++ 0.9.0). `BranchAndXSolver`
+finds them by a pass over the `Constraint`s and the `Objective`s at the first
+`compute()`, and keeps the list up to date by the `Modification`s that may
+add some (`Variable`s added to a `Function`, an added `FRowConstraint`, a new
+`Function` of an `FRowConstraint` or of an `FRealObjective`, whose
+`Modification` says only that the coefficients have changed), each read in a
+time linear in what it adds, in `compute()` under the lock of the `:Solver`
+and a read lock of the `Block`; the pass is made again only after a removal,
+a change of everything, or the end of an `inhibit_Modification()`, which may
+have lost some `Modification`s. With `changedvars` true, the next `compute()`
+solves from scratch if one of them has another value than at the last one,
+dropping the answer of the last solve, the frontier of a solve stopped by a
+budget and the tree kept for reoptimization, while with no such
+`ColVariable`, the common case, `changedvars` changes nothing; the inner
+`:Solver`s always have `changedvars` true, since the solutions of the nodes
+are written in the `Block` between their `compute()` calls. For the bound of
 the node one takes the tightest of those of the relaxations,
 $$
 D(\nu) = \min \{ D(p(\nu)) , \min \{ D_R(\nu) : R \in \mathcal{R} \} \} ,
@@ -757,7 +804,7 @@ node).
 
 In the code, the procedure corresponds to `computeRelaxations()` and
 `computeHeuristic()` in
-[`BranchAndXSolver.cpp:605-860`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L618-881).
+[`BranchAndXSolver.cpp:665-925`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L665-925).
 We now comment on the lines that are (perhaps) not obvious. Line 2 gives every
 relaxation the incumbent at the start of the evaluation as its cutoff
 ([§16.7](16-change.md#sec-16-7)), and hence an incumbent improved by a
@@ -825,7 +872,7 @@ exploration).
 ```
 
 [Algorithm 16.2](16-change.md#alg-16-2) is implemented by `treeSolve()` and
-`explore()` in [`BranchAndXSolver.cpp:2619-3291`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2673-3345),
+`explore()` in [`BranchAndXSolver.cpp:2918-3594`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2918-3594),
 and `compute()` turns a `kOK` with no incumbent into `kInfeasible`. If a
 cutoff of `BranchAndXSolver` is set (`dblLwCutOff` for a maximization,
 `dblUpCutOff` for a minimization; since SMS++ 0.9.0), the exploration starts
@@ -891,7 +938,7 @@ other partial statuses.
 ```
 
 In the code, MOVE is `ExploringNode::moveBetweenNodes()`
-([`BranchAndXSolver.h:2727-2797`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L2749-2819)).
+([`BranchAndXSolver.h:3171-3230`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/include/BranchAndXSolver.h#L3171-3230)).
 It climbs from the deeper of the two nodes to the depth of the other, then
 from both until they meet at their lowest common ancestor, applying the undos
 on the side of $s$; finally, it descends to $t$ applying the `Change`s. Only
@@ -917,39 +964,44 @@ boundPruned,infeasible,moves,moveChanges,moveTime
 
 In order, we find the number of the extraction during which the node was
 evaluated (0 for an eager root), the progressive names of the node and of its
-father ($-1$ for the root), its depth, the incumbent and the bound of the
-node. They are followed by the time since the start of the solve, that of the
-evaluation of this node, whether it was fenced or set aside, and whether it
-was found infeasible. The last three columns (since SMS++ 0.9.0) give the
-moves of the `:ChangeSolver`s ([Algorithm 16.3](16-change.md#alg-16-3)) made
-since the previous line, the arcs of their paths (i.e., the `Change`s applied
-to each `:ChangeSolver`) and their time, which tell the time of the moves from
-that of the evaluations; the clock is read only when the log is set. The nodes
-fenced by the lazy protocol without evaluation have no line, nor do the
-leaves of a retained frontier re-evaluated by [Algorithm
-16.4](16-change.md#alg-16-4). Whatever the exploration, the log of
-each `compute()` ends with the line `[BranchAndXSolver] nodes_evaluated=`
-followed by the value of `get_evaluated_nodes()`, i.e., the number of the
-evaluations started by the last `compute()`, and, with `intReoptimize` > 0
-(since SMS++ 0.9.0), by the counts of `get_frontier_counts()`, i.e., the
-nodes of the frontier looked at, those evaluated, those bounded again and
-fenced by the shifted bound, and those fenced unevaluated by the lazy
-protocol. With `intLogVerb` $\geq 1$ (since SMS++ 0.9.0) a few lines follow
-it with the work of the exploration: one for the serial exploration, or else
-one for the serial ramp-up of the parallel depth-first one, one for each
-worker and one with their totals. Each of them gives the nodes evaluated, the
-iterations of their `:RelaxationSolver`s, the time of the evaluations (that
-of the first one also apart), the nodes evaluated after one that is neither
-their father nor a brother, and the moves with their `Change`s and their
-time. The line of a worker also gives the time taken to create its copy of
-the `Block` and its `Solver`s; hence, what a node costs to a worker can be
-compared with what it costs to the serial exploration.
-The log stream is also given (since SMS++ 0.9.0) to the `Solver`s that the
+father ($-1$ for the root), its depth, the incumbent and the bound of the node.
+They are followed by the time since the start of the solve, that of the
+evaluation of this node, whether it was fenced or set aside, and whether it was
+found infeasible. The last three columns (since SMS++ 0.9.0) give the moves of
+the `:ChangeSolver`s ([Algorithm 16.3](16-change.md#alg-16-3)) made since the
+previous line, the arcs of their paths (i.e., the `Change`s applied to each
+`:ChangeSolver`) and their time, which tell the time of the moves from that of
+the evaluations; the clock is read only when the log is set. The nodes fenced
+by the lazy protocol without evaluation have no line, nor do the leaves of a
+retained frontier re-evaluated by [Algorithm 16.4](16-change.md#alg-16-4).
+Whatever the exploration, the log of each `compute()` ends with the line
+`[BranchAndXSolver] nodes_evaluated=` followed by the value of
+`get_evaluated_nodes()`, i.e., the number of the evaluations started by the
+last `compute()`, and, with `intReoptimize` > 0 (since SMS++ 0.9.0), by the
+counts of `get_frontier_counts()`, i.e., the nodes of the frontier looked at,
+those evaluated, those bounded again and fenced by the shifted bound, and those
+fenced unevaluated by the lazy protocol. The true solutions that the
+`:RelaxationSolver`s have given in the last `compute()` are counted by
+`get_incumbent_sources()` (since SMS++ 0.9.0) by their source
+(`get_true_solution_source()`, [§16.7](16-change.md#sec-16-7)), both those
+found and those of them that have bettered the incumbent (that of the worker,
+in the schemes); in a parallel exploration the counts depend on the order in
+which the workers meet the solutions. With `intLogVerb` $\geq 1$ (since SMS++
+0.9.0) a few lines follow it with the work of the exploration: one for the
+serial exploration, or else one for the serial ramp-up of the parallel
+depth-first one, one for each worker and one with their totals. Each of them
+gives the nodes evaluated, the iterations of their `:RelaxationSolver`s, the
+time of the evaluations (that of the first one also apart), the nodes evaluated
+after one that is neither their father nor a brother, and the moves with their
+`Change`s and their time. The line of a worker also gives the time taken to
+create its copy of the `Block` and its `Solver`s; hence, what a node costs to a
+worker can be compared with what it costs to the serial exploration. The log
+stream is also given (since SMS++ 0.9.0) to the `Solver`s that the
 `BranchAndXSolver` creates on its `Block` out of the `BlockSolverConfig`, so
 that what a relaxation writes, e.g., the `PPHSTAT` lines of the
 `LagrangianDualRelaxationSolver` with the time of each part of a node, comes
-out with the line of the node; the `Solver`s of the copies of the `Block` of
-a parallel exploration are not given it.
+out with the line of the node; the `Solver`s of the copies of the `Block` of a
+parallel exploration are not given it.
 
 ## 16.10 Strategies, reoptimization and parallelism {#sec-16-10}
 
@@ -989,9 +1041,15 @@ the changes since the last solve leave the tree valid. Each `Modification`
 received in the meantime is examined separately (those in a
 `GroupModification` included). One that `keeps_tree()` rejects, or a physical
 one that does not declare a change of the `Variable`s, of the `Constraint`s or
-of the `Objective`, makes the next `compute()` solve from scratch. The test
+of the `Objective`, makes the next `compute()` solve from scratch. Only the
+`Modification`s received between two `compute()` calls count (since SMS++
+0.9.0): those that come while `compute()` runs are issued by the inner
+`:Solver`s themselves, say by the fixings with which
+`LagrangianDualRelaxationSolver` branches in the sub-`Block`s and which are
+undone before `compute()` returns, and they are passed to the other inner
+`:Solver`s but not kept, also for the tree of the schemes. The test
 `keeps_tree()`
-([`BranchAndXSolver.cpp:4582-4607`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L4641-4666))
+([`BranchAndXSolver.cpp:5119-5144`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L5119-5144))
 rejects three kinds of change. The first is a change of the data of the
 `Variable`s, which a move along the tree might undo, since the undos restore
 the data they recorded. Then comes a change of integrality that may enlarge
@@ -1008,7 +1066,21 @@ old bounds, and a node is evaluated only if, when extracted, it can still
 improve the incumbent. When the whole frontier has to be re-evaluated,
 instead, and it has more nodes than the last solve from scratch has
 evaluated, the tree is discarded and the solve starts from scratch (since
-SMS++ 0.9.0).
+SMS++ 0.9.0). The incumbent of the last solve is kept by the same rule as in
+the tree of the schemes (see below), so that the frontier is pruned against
+it from the start, and `get_frontier_counts()` says whether it has been
+(since SMS++ 0.9.0).
+
+The reoptimization of SCIP ([Gamrath, Hiller and Witzig
+2015](Z-bibliography.md#ref-gamrath2015)), which `SCIPMILPSolver` uses with
+its own `intReoptimize` (since SMS++ 0.9.0; 1 by default, see
+[§6.10](06-solver.md#sec-6-10)), follows the same scheme inside the engine:
+the leaves of the last tree, those pruned by bound or found infeasible
+included, are the first nodes of the next solve. It is narrower, though,
+since it accepts only a change of the `Objective` and restrictions of the
+feasible region (`MILPSolver::restricts_only()`), any other change making
+the problem be loaded again, and it re-evaluates every leaf rather than
+shifting its bound without solving, as `intReoptimize` 2 does here.
 
 With `intReoptimize` 2 (since SMS++ 0.9.0) a node of the frontier is first
 bounded again without being evaluated, by the `RelaxationSolver`s that can do
@@ -1020,15 +1092,20 @@ false) gets the `Modification`s, and its `shifted_bound()` turns the
 certificate of each node into a bound valid under the new data, by weak
 duality and by the coordinate-wise minimization of a linear function over the
 box of the node, or returns NaN when it knows none
-([`ChangeSolver.h:444-505`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L444-505)).
+([`ChangeSolver.h:451-512`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ChangeSolver.h#L451-512)).
 The node takes the tightest of these bounds, and it is fenced at once if the
 bound cannot improve the incumbent, or as infeasible if the bound proves it
 empty; otherwise, it is evaluated when the bounding protocol prescribes
 (`intBoundingProtocol`), i.e., at once with the eager protocol and when it is
 extracted with the lazy one. A node that no `RelaxationSolver` can bound is
 evaluated as with 1, and hence the frontier is never evaluated more than with
-1. When the old bounds stay valid, the shifted bound is the one with which
-the nodes enter the open set. Among the `RelaxationSolver`s of the library,
+1. A certificate refers to the data under which it has been given or last
+shifted, and so the driver drops it at a change that does not shift it (all
+of them with 1, and those of an infeasible node that stays fenced), and when
+its node is evaluated again without asking for a new one: a later change
+never shifts a certificate of older data (since SMS++ 0.9.0). When the old
+bounds stay valid, the shifted bound is the one with which the nodes enter
+the open set. Among the `RelaxationSolver`s of the library,
 only `GreedyRelaxationBinaryKnapsackSolver` of `BinaryKnapsackBlock` can bound
 a node in this way at present, and we now make precise the requirement that a
 retained tree has to satisfy.
@@ -1084,7 +1161,7 @@ of the frontier of a retained tree).
 ```
 
 [Algorithm 16.4](16-change.md#alg-16-4) is implemented by `reseedFrontier()`
-([`BranchAndXSolver.cpp:2386-2615`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2440-2669)).
+([`BranchAndXSolver.cpp:2665-2914`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L2665-2914)).
 The interior of the tree is not evaluated again, and a leaf is re-evaluated
 from scratch (line 7), since its old bound refers to the old data. A leaf
 fenced as infeasible stays fenced, with no evaluation at all, unless the
@@ -1122,13 +1199,29 @@ depth (`OCRBlockConfig::get_right_BlockConfig()`) before its abstract
 representation is generated, so that it has the same formulation, e.g., the
 same `Variable`s and `Objective` (since SMS++ 0.9.0; before, it had the
 default formulation, e.g., a `ThermalUnitBlock` of a `UCBlock` configured to
-have the reserve terms in its `Objective` had none in the copies). The
-`Change`s apply to any of the copies, since they
+have the reserve terms in its `Objective` had none in the copies). The copy
+is also given, once its abstract `Variable`s are generated (since some
+sub-`Block`s may only appear then) and before any `:Solver` is registered to
+it, the weight of the
+`Objective` and the constraints weight of the `Block` and of each of its
+sub-`Block`s at any depth (`Block::set_objective_weight()` and
+`Block::set_constraints_weight()`), which `get_R3_Block()` does not carry
+(since SMS++ 0.9.0; before, only those of the `Block` itself, and the workers
+solved a problem in which every sub-`Block` counted once); a copy whose
+sub-`Block`s are not those of the `Block` where a weight is not 1 is refused.
+The copy is made with the `Block` `read_lock()`-ed with the identity of
+`BranchAndXSolver`, unless it owns it already (since SMS++ 0.9.0; before,
+with no lock), and `compute()` throws `std::runtime_error` if it cannot.
+The `Change`s apply to any of the copies, since they
 identify what they change by indices or by `AbstractPath`s relative to the
-`Block`; a `Block` that gives no copy is copied as an `AbstractBlock` mirroring
-its abstract representation (`AbstractBlock::mirror()`), and only if the mirror
+`Block`; a `Block` that gives no copy, or whose `get_R3_Block()` throws
+`std::invalid_argument` (as the default `Block::get_R3_Block()` does for a
+`Block` with sub-`Block`s and no base, e.g., a `StochasticBlock`), is copied
+as an `AbstractBlock` mirroring its abstract representation
+(`AbstractBlock::mirror()`), and only if the mirror
 misses something, being then a relaxation of the `Block`, it cannot be explored
-in parallel and `compute()` throws. An inner `:Solver` that throws during any
+in parallel and `compute()` throws, saying why there is no R3 copy and what the
+mirror misses (since SMS++ 0.9.0). An inner `:Solver` that throws during any
 exploration does not leave the `Block` at a node, since the inner `:Solver`s
 are taken back to the root and the tree is deleted before the exception
 leaves `compute()`, and in the parallel explorations (across the tree or across
@@ -1172,7 +1265,7 @@ depth-first exploration with $K$ workers).
 
 In the code, the procedure is split between `ParallelDFSSolve()` and
 `workerDFS()` in
-[`BranchAndXSolver.cpp:3297-4087`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3351-4141).
+[`BranchAndXSolver.cpp:3600-4399`](https://gitlab.com/smspp/branchandxsolver/-/blob/develop/src/BranchAndXSolver.cpp#L3600-4399).
 The ramp-up (lines 3-9) expands the tree in the order of discovery, with the
 `:Solver`s of the `Block`, until the pool $Q$ holds $4K$ open subtrees. Each
 node of the pool has its bound and its branching `Change`s already
@@ -1329,27 +1422,61 @@ one has changed, the `Modification`s being those that `keeps_tree()` accepts
 for the serial explorations. A change that may only shrink the feasible region
 is a restriction, one that may only enlarge it is an enlargement, and one
 that may do both makes the bounds of the leaves and the incumbent unknown.
+A `:Block` says which way a change of its data goes when it knows it: since
+SMS++ 0.9.0 the variables of `BinaryKnapsackBlock` being binary, weights that
+only go up and a capacity that goes down are restrictions, weights that only
+go down and a capacity that goes up are enlargements, and profits that move
+one way only move the objective that way, while weights that move both ways
+are still both.
 A change of the `Objective`, in turn, leaves the bounds valid if it cannot
 make the objective better, and otherwise moves them by the constant it adds
 or, for a change of the coefficients of a `LinearFunction`, by the least value
-of the change over the box of the node. To this end each node keeps the bounds of
-the `ColVariable`s of the `OneVarConstraint`s, read in the `Block` when it is
-evaluated, as a difference from those of its father, so that a restriction
+of the change over the box of the node, both times the weight of the
+`Objective` within the `Block` (`Block::get_objective_weight()`, which is not
+negative), so that the change of the `Objective` of a sub-`Block` that counts
+twice moves the bounds twice as much and one that counts for nothing (weight
+0, or an `Objective` that every `RelaxationSolver` ignores) moves nothing.
+For the change of the coefficients each node keeps the bounds of
+the `ColVariable`s of the `OneVarConstraint`s, read in the `Block` and in its
+sub-`Block`s that are not excluded (those of an excluded one, which the
+relaxations ignore, would make the box of the node narrower than the region
+its bound is of) when it is evaluated, as a difference from those of its
+father, so that a restriction
 of the bounds of a `ColVariable` concerns only the nodes whose bounds of it
 are not within the new ones. The incumbent stays, with its value computed
-again if the `Objective` has changed, when its `Solution` satisfies the
-changed `RowConstraint`s and the `Variable`s made integer; the scheme then
-searches
-again only the leaves that the changes reopen, or the whole tree when these
-are more than the nodes of its last search from the root, and
-`get_kept_tree_repair()` gives the numbers of the leaves that the last
-`compute()` has kept, searched again and found not concerned. With a cutoff
-(`dblUpCutOff`, or `dblLwCutOff` when maximizing) every search is from the
-root all the same. The option is off by default, as it has not been
+again if the `Objective` has changed, when no change may shrink the region
+or when its `Solution` is still feasible after each one that may: a changed
+`RowConstraint` or a `Variable` made integer is checked directly, any other
+change by the `is_feasible()` of its `:Block`, which has to implement it,
+as `BinaryKnapsackBlock`, `GeneralizedAssignmentBlock` and
+`MultiKnapsackAssignBlock` do (since SMS++ 0.9.0; before, the incumbent was
+dropped). The scheme then
+searches again only the leaves that the changes reopen, or the whole tree
+when these are more than all the nodes evaluated by its last search from the
+root, those that the eager protocol evaluates as it generates them included
+(since SMS++ 0.9.0; before, only the nodes branched or extracted were
+counted, about half of them, and the whole tree was searched again as soon
+as every leaf was reopened), and also when the bound of every leaf is lost:
+then each leaf would be evaluated again, about half of the nodes, with no
+bound to choose among them, while the search from the root keeps the
+incumbent and prunes with it (since SMS++ 0.9.0). Then
+`get_kept_tree_repair()` gives what the last `compute()` has done of the
+tree: the leaves it has kept, searched again, left closed and found not
+concerned, the bounds it has corrected and made unknown, the events told
+by class (with those that have no test of the leaves or no correction of
+the bounds, and the `Modification`s that no rule has refined), the
+evaluations of the seeds apart from those of the new nodes, the nodes of
+the last search from the root and the time of the repair alone. With a
+cutoff (`dblUpCutOff`, or `dblLwCutOff` when maximizing) every search is
+from the root all the same. The option is off by default, as it has not been
 convenient on the sequences we have tried, i.e., sequences of random changes
 of the capacity, of the weights and of the profits of the knapsacks, on which
-the re-solves out of the kept tree evaluated 1.2 to 6.6 times the nodes of a
-solve from scratch; the testers of `BinaryKnapsackBlock` and of
+the re-solves out of the kept tree evaluated in all 0.9 to 1.5 times the
+nodes of a solve from scratch with the schemes, and 1.1 to 2.4 times with
+the own exploration (fewer than a tenth of them on the changes of the
+weights or of the profits that leave the bounds valid, but more on those
+that do not, mainly as the local fixing of the relaxation is off with a
+kept tree); the testers of `BinaryKnapsackBlock` and of
 `GeneralizedAssignmentBlock` make such sequences by their option `-K`
 ([`tests/BinaryKnapsackBlock`](https://gitlab.com/smspp/tests/-/blob/develop/BinaryKnapsackBlock/README.md)).
 
@@ -1573,10 +1700,20 @@ fixed in its sub-`Block` at $\lfloor v \rfloor$ or $\lceil v \rceil$. In this
 case, the columns of the global pool of the `LagBFunction` that the fixing
 makes infeasible are kept in a `Collection` of the `GlobalInformation`, which
 this strategy needs, and they are given back to the `LagBFunction` when the
-variable is unfixed. As we now show, fixing gives the same bound, since the
-two strategies give the inner `Solver` two Lagrangian Duals with the same
-optimal value; the price of fixing is that the sub-`Block`s are solved with
-the variable fixed, which their `:Solver`s have to support.
+variable is unfixed (`LagBFunction::restore_purged_solutions()`). Since a
+column out of the global pool follows none of the `Modification`s of the
+sub-`Block` (a cost, the weight of an `Objective`, another fixing), its
+linearization may no longer be valid when it comes back: a point is written
+again in the sub-`Block`, and deleted if a fixed variable has another value,
+its constant and subgradient being computed again there, and a convexified
+column (a combination of several points, cf.
+[§14.2](14-lag-benders-bfunction.md#sec-14-2)), whose constant cannot be
+computed so, comes back only if no cost has changed meanwhile (since SMS++
+0.9.0; before, all came back as they had been purged). As we now show,
+fixing gives the same bound, since the two strategies give the inner
+`Solver` two Lagrangian Duals with the same optimal value; the price of
+fixing is that the sub-`Block`s are solved with the variable fixed, which
+their `:Solver`s have to support.
 
 <span id="prop-16-5"></span>**Proposition 16.5** (Fixing in the sub-`Block`
 against relaxing the bound). *Let the `Block` be
@@ -1617,7 +1754,8 @@ Lagrangian Dual, if it has failed), and `kCutOff` is returned as it is (cf.
 
 The variable to branch upon is chosen by `intBranchStrategy` among the binary
 variables of the groups that `vstrBranchGroups` names, all of them if it is
-empty. An entry may also be `name[i]` or `name[i:j]`, and the entries are
+empty; a continuous variable in one of these groups is never a candidate
+(since SMS++ 0.9.0). An entry may also be `name[i]` or `name[i:j]`, and the entries are
 priorities (since SMS++ 0.9.0), i.e., the candidates are those of the first
 entry that has a fractional variable. Typically, a group whose variables are
 determined by those of the others (e.g., start-up variables by the commitment
@@ -1669,8 +1807,12 @@ is at least `dblUpCutOff` for a minimization), `compute()` returns
 `kCutOff` at once, with $z + \delta$ as the bound and no solution. This holds
 only as long as the feasible region has not changed, and therefore a
 `Modification` that may change it (`Modification::may_shrink_region()` or
-`may_grow_region()`), unless it is issued by the solver, makes the recorded
-bounds unusable, while an `Objective` of a sub-`Block` that is not an
+`may_grow_region()`), unless the solver issues it on the thread of its own
+`compute()`, `apply()` or `branch()`, makes the recorded bounds unusable (one
+that another thread issues meanwhile, say a solver working in parallel on the
+same `Block`, does count, and so does a `GroupModification`, which the thread
+that closes its channel delivers whoever has issued what it holds), even while
+`intDeltaCutOff` is 0, while an `Objective` of a sub-`Block` that is not an
 `FRealObjective` with a
 `LinearFunction` turns the test off. The intended use is a B&B within a
 Lagrangian relaxation, where only the costs of the sub-problem change between
@@ -1720,7 +1862,14 @@ allows, `apply()` writes these bounds in the engine only, with no
 `HiGHSMILPSolver`, `SCIPMILPSolver` and the engines that change their data
 in place); these bounds are intersected with those of the `Block`, so that a
 later `Modification` of a bound keeps the branching, and the undo `Change`
-is the one that the `Block` would give. Any other `Change`, and every
+is the one that the `Block` would give. The bounds that a branching reads
+are those of the problem of the engine: a `OneVarConstraint` of a `Block`
+out of it ([§6](06-solver.md#ch-6)), or relaxed, does not turn a change of
+a bound into a fixing, nor does the undo of a branching bring its side
+into the column (since SMS++ 0.9.0; before, the undo took the side of the
+first `BoxConstraint`, `LBConstraint` or `UBConstraint` of the variable,
+whatever its `Block`, and wrote it in the column if tighter, cutting off
+the solutions of the rest of the tree). Any other `Change`, and every
 `Change` for an engine that cannot write the bounds, is applied to the
 `Block`, which sends the engine the `Modification`s: there an integer
 variable needs a `BoxConstraint` (with infinite sides, if it has no bound),
@@ -1731,7 +1880,90 @@ evaluated last; strong branching starts each child from the `State` of the
 node. A node where every integer variable is within
 `dblIntFeasTol` of an integer gives the solution rounded as a true one, and
 the bound is that of the engine, i.e., the safe one of `intSafeBound` when
-it is finite.
+it is finite. At any other node, with `intRoundRelaxation` 1 (the default,
+since SMS++ 0.9.0) the solution of a solve that ended with `kOK` is rounded
+into a true one: the fractional integer variables go to the nearest integer
+within their bounds (those of the branchings included), and the point is
+kept if every row is satisfied within `dblFAccSol` (an absolute tolerance)
+and its value is not better than the bound of the node; the node is solved
+all the same, the rounded point only being an incumbent for
+`BranchAndXSolver`. `intRoundRelaxation` 0 turns it off, e.g., when a bound
+is already known or the rounding is known to fail on the problem.
+
+With `intRoundRelaxation` 2 (since SMS++ 0.9.0), when the rounding $\tilde{x}$
+is not a true solution, `compute()` runs the feasibility pump of [Fischetti
+et al. 2005](Z-bibliography.md#ref-fischetti2005), with the objective of
+[Achterberg and Berthold 2007](Z-bibliography.md#ref-achterberg2007fp), on
+the relaxation of the node. Each iteration solves it with the costs of
+$(1 - \alpha) \Delta(x) + \alpha ( \sqrt{|L| + |U| + |G|} / \| c \| )
+c^\top x$, where $\Delta(x) = \sum_{j \in L} ( x_j - l_j ) + \sum_{j \in U}
+( u_j - x_j ) + \sum_{j \in G} d_j$ is the distance from $\tilde{x}$ of the
+integer variables that are at their lower bound $l_j$ (the set $L$), at
+their upper one $u_j$ (the set $U$) or strictly within them (the set $G$) in
+$\tilde{x}$, $c$ are the costs of the `Objective` as minimized, and $\alpha$
+starts at `dblPumpAlpha` and is multiplied by `dblPumpAlphaDecay` at each
+iteration. For $j \in G$ the column $d_j \geq 0$ and the rows $x_j - d_j
+\leq \tilde{x}_j$ and $- x_j - d_j \leq - \tilde{x}_j$ make $d_j \geq | x_j
+- \tilde{x}_j |$; they are columns and rows of the engine that
+`MILPRelaxationSolver` asks for itself when the problem is loaded
+(`own_slots()`, [§6](06-solver.md#ch-6)), one column and two rows for each
+integer variable whose bounds in the `Block` are more than 1 apart, plus
+one row for the cutoff, if `intRoundRelaxation` is 2, `intRelaxIntVars` 1,
+`intCutSepPar` not set, and the engine can write them
+(`can_write_own_slots()`). Otherwise, as when `intRoundRelaxation` is set
+to 2 after the load (which the log says once) or a dynamic integer variable
+finds no free column, an integer variable rounded strictly within its
+bounds is out of $\Delta$, and is rounded anew at each iteration. When the
+node has a cutoff $\bar{z}$ (`dblUpCutOff`, or `dblLwCutOff` for a
+maximization) the row $c^\top x \leq \bar{z} - \gamma - \delta$, with
+$\gamma$ the constant of the `Objective` and $\delta$ the accuracy of
+`MILPSolver::objective_slack()`, i.e., $\max \{ 10^{-6} \max \{ 1 ,
+|\bar{z}| \} , \varepsilon_r |\bar{z}| , \varepsilon_a \}$ with
+`dblRelAcc` and `dblAbsAcc`, keeps the pump among the solutions better
+than the incumbent, and a solve that it makes empty ends the pump. All of
+them are written at each iteration only where they change, and made inert
+again (a column fixed at 0 and a row with infinite right-hand side) at the
+end of the pump. The solution is rounded
+and checked as above, against the bound of the node before the pump; a
+rounding that repeats the previous one moves its `intPumpPerturb` components
+farthest from the solution by one towards it, one that repeats an older one
+(with an $\alpha$ within 0.005 of that of then) restarts from a random
+perturbation of fixed seed, and the pump ends at the first true solution or
+after `intPumpIter` iterations. The costs are written in the engine only,
+with no `Modification` (`MILPSolver::write_obj_coefs()`, which
+`GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`
+have), and the solves of the pump have no cutoff but the row above;
+afterwards the own rows are emptied, and the costs and
+the `State` of the engine are given back (`MILPSolver::give_back_obj_coefs()`)
+and the relaxation is solved again, warm, so that the bound, the solution,
+the duals and the `State` of the node are those of the relaxation. A
+`Modification` that comes during the pump, say a change of the costs of the
+`Block`, waits in the queue and is applied by that last solve to the costs of
+the `Block`, not to those of the pump; the solves of the pump check only the
+primal residual of `dblKKTTol`, and the pump does not start if a
+`Modification` has come since the solve of the node. The pump and the solve
+of the relaxation after it are within the `dblMaxTime` $T$ of `compute()`,
+all their solves counting from its start: with $s$ the seconds `compute()`
+has taken when the pump starts and $r = \max \{ s , T / 10 \}$, the solves
+of the pump are given what is left of $T - r$, the $r$ seconds being kept
+for the solve of the relaxation, which starts from its `State`, and the pump
+does not start if no more than $r$ seconds are left (since SMS++ 0.9.0;
+before, each solve of the pump had the whole of $T$). The pump runs at the
+root, or with `intPumpFreq` $k > 0$ at the nodes whose depth is a multiple
+of $k$; the depth is carried by the `MILPRelaxationChange`s of `branch()` and
+by the undo `Change`s that `apply()` gives of them. Another engine, and an
+`Objective` that is not linear, take 2 as 1, which the log says once. The
+`get_true_solution_source()` of `MILPRelaxationSolver` (since SMS++ 0.9.0)
+tells an integral solution of the relaxation (`eRelaxationSolution`) from
+its rounding (`eRoundedSolution`) and from a point of the pump
+(`eHeuristicSolution`), which the counts of `get_incumbent_sources()` of
+`BranchAndXSolver` ([§16.9](16-change.md#sec-16-9)) are made of; the battery
+`batch-pump` of the suite `MILPSolver/ConvexMIQP` of `tests` checks, with
+the four engines as the relaxation of `BranchAndXSolver`, that the pump
+leaves the optimum as it is, that no true solution comes from the rounding
+or the pump with `intRoundRelaxation` 0 nor from the pump with 1, and that
+the pump of each engine finds some on equality knapsacks whose rounding
+fails.
 
 ### `SATSolver`
 
@@ -1772,12 +2004,19 @@ and one is empty when no operator applies to its state, when the inner
 prefix has reached the same state before, which prunes the duplicates of the
 graph of the states as the closed list of A* does (the table being that of
 one solver, i.e., of one worker of a parallel exploration, and emptied when
-the goal, the costs or the available operators change, since the cost of a
-state then changes too). An empty node returns `kInfeasible` with the lower
+the goal, the costs, the available operators or the budgets change other
+than by a step, since the cost of a state then changes too; with finite
+budgets of the operators, a state is the initial state together with the
+budgets left). An empty node returns `kInfeasible` with the lower
 bound $+\infty$, by which `BranchAndXSolver` fences it, since a `kInfeasible`
 with no bound proves nothing ([§16.7](16-change.md#sec-16-7)). Its
 `branch()` gives a child per available operator that applies to the state,
-so that the children partition the plans with the prefix. The battery of
+and whose budget is not 0, so that the children partition the plans with
+the prefix; the `PlanningStepChange` of a child takes 1 from the finite
+budget of its operator, and its undo gives it back (since SMS++ 0.9.0),
+adding 1 to the budget as it is then: a budget changed from outside
+between a step and its undo (finite to $+\infty$ or back) is not
+tracked, which `BranchAndXSolver` never does. The battery of
 `tests/PlanningBlock` runs `BranchAndXSolver` over it, best-first,
 depth-first and depth-first on two workers, against `PlanningSearchSolver`.
 
@@ -1841,6 +2080,9 @@ catalog and their parameters, with their defaults.
 | `:MILPSolver` (`MILPRelaxationSolver`) | `intBranchStrategy` | `eMostFractional` (0); `eStrongBranching` (1), `eLearned` (2) |
 | | `intStrongCands` | 10 |
 | | `intBranchEstimate` | 0 |
+| | `intRoundRelaxation` | 1; 0 (none), 2 (the feasibility pump, since SMS++ 0.9.0) |
+| | `intPumpIter`, `intPumpFreq`, `intPumpPerturb` | 50, 0 (the root only), 10 |
+| | `dblPumpAlpha`, `dblPumpAlphaDecay` | 1, 0.9 |
 | | `strStrongLog`, `strBranchModel`, `strEstimateModel` | `""` |
 | `SATSolver` | `strBranchRule`, `strBranchRuleFile` | `""` |
 | `PlanningRelaxationSolver` | `intPRSTransp` | 0 |
@@ -1871,6 +2113,10 @@ product score of its candidates comes from [Achterberg
 2007](Z-bibliography.md#ref-achterberg2007). Learning a branching rule from
 the data of strong branching is proposed in [Khalil et al.
 2016](Z-bibliography.md#ref-khalil2016), and the listwise loss used to fit it
-online in [Cao et al. 2007](Z-bibliography.md#ref-cao2007). Finally, the
-convexification argument behind [Proposition 16.5](16-change.md#prop-16-5) is
-that of [Geoffrion 1974](Z-bibliography.md#ref-geoffrion1974).
+online in [Cao et al. 2007](Z-bibliography.md#ref-cao2007). The feasibility
+pump of `MILPRelaxationSolver` is that of [Fischetti et al.
+2005](Z-bibliography.md#ref-fischetti2005), with the objective of
+[Achterberg and Berthold 2007](Z-bibliography.md#ref-achterberg2007fp).
+Finally, the convexification argument behind [Proposition
+16.5](16-change.md#prop-16-5) is that of [Geoffrion
+1974](Z-bibliography.md#ref-geoffrion1974).
