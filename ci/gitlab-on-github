@@ -731,6 +731,12 @@ def missed(project, on, since):
                         % (repo, c["id"]))
         if code != 200 or runs.get("total_count") or when > old:
             continue
+        # a branch older than the workflow, e.g. master before the next
+        # release, cannot run it
+        code, _ = gh("/repos/%s/contents/.github/workflows/ci.yml?ref=%s" %
+                     (repo, c["id"]))
+        if code != 200:
+            continue
         code, _ = gh("/repos/%s/actions/workflows/ci.yml/dispatches" % repo,
                      "POST", {"ref": ref})
         log("missed push %s %s@%s: HTTP %s" % (repo, ref, c["id"][:8], code))
