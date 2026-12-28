@@ -1170,14 +1170,19 @@ jobs:
           name: Platforms / windows-msys2 (${{ matrix.msystem }})
       # the workspace closed to the others, as INSTALL.ps1 closes its root,
       # since the loader of the plugins does not read the tables of a build
-      # tree where they may write, and the one of the runner lets the Users
+      # tree where they may write, and the one of the runner lets the Users;
+      # its parent too, which the loader also checks and which some images
+      # of the runner leave open
       - name: the workspace closed to the others
         shell: pwsh
         run: |
           $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-          icacls "${{ github.workspace }}" /inheritance:r `
-                 /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
-                 "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
+          $w = "${{ github.workspace }}"
+          foreach( $d in @( ( Split-Path $w ) , $w ) ) {
+            icacls $d /inheritance:r `
+                   /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
+                   "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
+          }
       - uses: actions/checkout@v4
         with:
           path: smspp-project
