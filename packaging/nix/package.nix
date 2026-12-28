@@ -283,7 +283,7 @@ let
     }
   ];
   # the solvers that are never packaged
-  never = [ "PIPS" "Clarabel" "quadprog" "HPIPM" "PERMON" "Torch" ];
+  never = [ "PIPS" "Clarabel" "quadprog" "HPIPM" "PERMON" "PDHCG" "Torch" ];
   # the solvers that are not redistributable: CMake name and
   # variable of the installation
   local = {

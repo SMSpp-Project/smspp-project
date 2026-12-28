@@ -151,7 +151,7 @@ Each module flag automatically pulls in the modules it depends on, so you never 
 
 Whenever any module is enabled, the [SMS++ core library] is built as well, since every module depends on it.
 
-> **MILP back-ends:** enabling `BUILD_MILPSolver` builds whichever of the interchangeable solver back-ends are found on your system — `HiGHSMILPSolver` ([HiGHS](https://highs.dev)), `SCIPMILPSolver` ([SCIP](https://scipopt.org)), `CPXMILPSolver` ([CPLEX](https://www.ibm.com/products/ilog-cplex-optimization-studio)), `GRBMILPSolver` ([Gurobi](https://www.gurobi.com)), `MOSEKMILPSolver` ([MOSEK](https://www.mosek.com)), `DAQPMILPSolver` ([DAQP](https://github.com/darnstrom/daqp), convex QP and LP problems with linear constraints, dense), the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM and PermonQP; see the [README of MILPSolver](https://gitlab.com/smspp/milpsolver)) and, on Linux only, `PIPSMILPSolver` ([PIPS-IPM++](https://gitlab.com/pips-ipmpp/pips-ipmpp), LP problems only). At least one of them must be installed, since `FASTQPAMILPSolver`, which needs no library and is always built, only solves convex MIQPs; see the [installation guide](../install/Building-the-dependencies.md#cplex) for how to install them.
+> **MILP back-ends:** enabling `BUILD_MILPSolver` builds whichever of the interchangeable solver back-ends are found on your system — `HiGHSMILPSolver` ([HiGHS](https://highs.dev)), `SCIPMILPSolver` ([SCIP](https://scipopt.org)), `CPXMILPSolver` ([CPLEX](https://www.ibm.com/products/ilog-cplex-optimization-studio)), `GRBMILPSolver` ([Gurobi](https://www.gurobi.com)), `MOSEKMILPSolver` ([MOSEK](https://www.mosek.com)), `DAQPMILPSolver` ([DAQP](https://github.com/darnstrom/daqp), convex QP and LP problems with linear constraints, dense), the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM, PermonQP and, since SMS++ 0.9.0, PDHCG; see the [README of MILPSolver](https://gitlab.com/smspp/milpsolver)) and, on Linux only, `PIPSMILPSolver` ([PIPS-IPM++](https://gitlab.com/pips-ipmpp/pips-ipmpp), LP problems only). At least one of them must be installed, since `FASTQPAMILPSolver`, which needs no library and is always built, only solves convex MIQPs; see the [installation guide](../install/Building-the-dependencies.md#cplex) for how to install them.
 
 ## Build the system tests
 
@@ -212,7 +212,7 @@ If a library is installed somewhere non-standard, point CMake at it with the mat
 | `PIPSIPMPP_ROOT` | PIPS-IPM++ checkout root         |
 | `DAQP_ROOT`      | DAQP root directory              |
 | `MOSEK_ROOT`     | MOSEK root directory (of a version, e.g. `/opt/mosek/11.0`, or the one above it) |
-| `qpOASES_ROOT`, `Clarabel_ROOT`, `proxsuite_ROOT`, `piqp_ROOT`, `osqp_ROOT`, `qpmad_ROOT`, `quadprog_ROOT`, `HPIPM_ROOT` | root directories of the QP solvers of MILPSolver |
+| `qpOASES_ROOT`, `Clarabel_ROOT`, `proxsuite_ROOT`, `piqp_ROOT`, `osqp_ROOT`, `qpmad_ROOT`, `quadprog_ROOT`, `HPIPM_ROOT`, `PDHCG_ROOT` (since SMS++ 0.9.0) | root directories of the QP solvers of MILPSolver |
 | `StOpt_ROOT`     | StOpt root directory             |
 | `FastFlow_ROOT`  | FastFlow root directory          |
 | `Torch_ROOT`     | Torch (PyTorch C++ API) root directory |

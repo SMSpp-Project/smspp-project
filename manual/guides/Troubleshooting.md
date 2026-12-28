@@ -39,7 +39,7 @@ for the full setup, see the [installation guide](../install/Installing-SMS++.md)
 - **No MILP solver is available / a Block cannot be solved.**
 
   `MILPSolver` needs at least one back-end among HiGHS, SCIP, CPLEX, Gurobi,
-  MOSEK, DAQP and the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM and PermonQP, limited to
+  MOSEK, DAQP and the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM, PermonQP and, since SMS++ 0.9.0, PDHCG, limited to
   continuous problems with linear constraints) and PIPS-IPM++ (Linux-only and
   limited to LP problems). `FASTQPAMILPSolver` is always built, since it needs
   no library, but it only solves convex MIQPs.

@@ -67,6 +67,7 @@ qpmad_ROOT = C:/vcpkg/installed/x64-windows
 quadprog_ROOT = C:/quadprog
 HPIPM_ROOT = C:/hpipm
 PERMON_ROOT = C:/permon
+PDHCG_ROOT = C:/pdhcg
 Torch_ROOT = C:/torch
 
 VCPKG_ROOT = C:/vcpkg

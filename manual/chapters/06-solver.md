@@ -648,16 +648,18 @@ class can give, respectively, a direction of unboundedness of the primal
 | `QuadProgMILPSolver` | quadprog, the dual method of [Goldfarb and Idnani 1983](Z-bibliography.md#ref-goldfarb1983) | strictly convex QP, dense | relaxed | no | no | no |
 | `HPIPMMILPSolver` | HPIPM (0.1.2), [Frison and Diehl 2020](Z-bibliography.md#ref-frison2020) | convex QP, dense | relaxed | no | no | no |
 | `PERMONMILPSolver` | PermonQP on PETSc (3.22), [Hapla et al. 2016](Z-bibliography.md#ref-hapla2016) | convex QP, large and sparse, Hessian positive definite on the null space of the equalities | relaxed | no | no | no |
+| `PDHCGMILPSolver` (since SMS++ 0.9.0) | PDHCG (0.4.1), the first-order method of [Huang et al. 2025](Z-bibliography.md#ref-huang2025) and [Li et al. 2026](Z-bibliography.md#ref-li2026), on the CPU or on a GPU | convex QP, large and sparse, low accuracy | relaxed | no | no | yes, the power cone of dimension 3 only |
 | `FASTQPAMILPSolver` (since SMS++ 0.9.0) | none, the branch-and-bound of [Buchheim et al. 2016](Z-bibliography.md#ref-buchheim2016) | convex MIQP, linear rows, few of them; a singular Hessian by a shift on the bounded integer variables and proximal-point iterations on the continuous ones | yes | no | no | no |
 
 A class that does not take a cone refuses the `Block` holding it, or the cone
 when it is added to a dynamic group, with `std::invalid_argument` naming the
 cone, as every class does with a cone of a dimension not valid for it or with a
 constraints weight other than 1 (cf. [§12.2](12-sub-block.md#sec-12-2)), which
-has no meaning in a cone; the two that take the cones write the dual of each
-one in it, by `get_dual_solution()` and `get_dual_direction()` (since SMS++
-0.9.0). Since MOSEK takes no quadratic part of the objective together with
-cones, `MOSEKMILPSolver` writes a separable one as one more column $\tau$, with
+has no meaning in a cone; the three that take the cones write the dual of each
+one in it, by `get_dual_solution()` and, but for `PDHCGMILPSolver`, which gives
+no certificate, `get_dual_direction()` (since SMS++ 0.9.0). Since MOSEK takes
+no quadratic part of the objective together with cones, `MOSEKMILPSolver`
+writes a separable one as one more column $\tau$, with
 $\tau \ge \sum_j q_j x_j^2$ as one more rotated cone, and refuses a
 non-separable one, as it does the quadratic rows together with cones. The cone
 is written as $(\tau / r, r / 2, \sqrt{q_j} x_j)$, with $r$ an estimate of

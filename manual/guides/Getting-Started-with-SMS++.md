@@ -235,7 +235,7 @@ swap the class name to switch solver:
 - `MOSEKMILPSolver` — [MOSEK](https://www.mosek.com), commercial;
 - `DAQPMILPSolver` — [DAQP](https://github.com/darnstrom/daqp), open source
   (convex QP and LP problems with linear constraints, dense), and in the
-  same way the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM and PermonQP), listed in the
+  same way the other convex QP solvers (qpOASES, Clarabel, ProxQP, PIQP, OSQP, qpmad, quadprog, HPIPM, PermonQP and, since SMS++ 0.9.0, PDHCG), listed in the
   [README of MILPSolver](https://gitlab.com/smspp/milpsolver);
 - `FASTQPAMILPSolver` — a branch-and-bound native to SMS++ for convex
   MIQPs with few rows, a singular Hessian included, which needs no library and is always built.

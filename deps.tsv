@@ -124,6 +124,8 @@ quadprog      tag      {gh}/quadprog/quadprog.git  ^v([0-9.]+)$  -  0.1.14 \
     -  -  -
 clarabel      tag      {gh}/oxfordcontrol/Clarabel.cpp.git  ^v([0-9.]+)$ \
     -  0.11.1  -  -  -
+pdhcg         tag      {gh}/pdhcg/PDHCG.git      ^v([0-9.]+)$  -  0.4.1 \
+    -  -  -
 
 # --- SATBlock, SDDPBlock, MCFLemonSolver, BinaryKnapsackBlock ----------------
 cadical       tag      {gh}/arminbiere/cadical.git  ^rel-([0-9.]+)$ \

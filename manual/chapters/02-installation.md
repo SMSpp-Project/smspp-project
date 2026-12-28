@@ -53,8 +53,9 @@ functionality is not needed:
   (the last two open source), the interior-point solver PIPS-IPM++
   for LPs and for convex QPs whose Hessian is separable by sub-`Block`,
   and the open-source convex QP solvers DAQP, qpOASES, ProxQP, PIQP,
-  OSQP, qpmad, HPIPM, quadprog, Clarabel and PermonQP. Each back-end is
-  built if its library is found and the CMake option
+  OSQP, qpmad, HPIPM, quadprog, Clarabel, PermonQP and PDHCG (since
+  SMS++ 0.9.0), the last a first-order method on the CPU or on a GPU.
+  Each back-end is built if its library is found and the CMake option
   `MILPSolver_USE_<X>` (e.g., `MILPSolver_USE_OSQP`) is on, as it is by
   default, while `FASTQPAMILPSolver` (since SMS++ 0.9.0), a
   native branch-and-bound for convex MIQPs, needs no library and is

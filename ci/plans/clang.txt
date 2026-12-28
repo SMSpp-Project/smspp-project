@@ -21,6 +21,7 @@ installer:  qpmad by MILPSolver/tools/install_milp_backends.sh --backend=qpmad -
 installer:  hpipm by MILPSolver/tools/install_milp_backends.sh --backend=hpipm --prefix=/opt/smspp-plan/hpipm
 installer:  quadprog by MILPSolver/tools/install_milp_backends.sh --backend=quadprog --prefix=/opt/smspp-plan/quadprog
 installer:  clarabel by MILPSolver/tools/install_milp_backends.sh --backend=clarabel --prefix=/opt/smspp-plan/clarabel
+installer:  pdhcg by MILPSolver/tools/install_milp_backends.sh --backend=pdhcg --prefix=/opt/smspp-plan/pdhcg
 installer:  pips by MILPSolver/tools/install_milp_backends.sh --backend=pips --prefix=/opt/smspp-plan/pips-ipmpp
 installer:  cadical by SATBlock/tools/install_sat_solvers.sh --backend=cadical --prefix=/opt/smspp-plan/cadical
 installer:  minisat by SATBlock/tools/install_sat_solvers.sh --backend=minisat --prefix=/opt/smspp-plan/minisat

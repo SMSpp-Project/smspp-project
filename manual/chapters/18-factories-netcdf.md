@@ -613,7 +613,7 @@ are shared.
 
 | Module | Plugin | Classes | External library |
 |---|---|---|---|
-| `MILPSolver` | one per back-end, named as its class | `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `PIPSMILPSolver`, `DAQPMILPSolver`, `QPOASESMILPSolver`, `ClarabelMILPSolver`, `MOSEKMILPSolver`, `ProxQPMILPSolver`, `PIQPMILPSolver`, `OSQPMILPSolver`, `QPMADMILPSolver`, `QuadProgMILPSolver`, `HPIPMMILPSolver`, `PERMONMILPSolver` | the solver of each |
+| `MILPSolver` | one per back-end, named as its class | `CPXMILPSolver`, `GRBMILPSolver`, `SCIPMILPSolver`, `HiGHSMILPSolver`, `PIPSMILPSolver`, `DAQPMILPSolver`, `QPOASESMILPSolver`, `ClarabelMILPSolver`, `MOSEKMILPSolver`, `ProxQPMILPSolver`, `PIQPMILPSolver`, `OSQPMILPSolver`, `QPMADMILPSolver`, `QuadProgMILPSolver`, `HPIPMMILPSolver`, `PERMONMILPSolver`, `PDHCGMILPSolver` (since SMS++ 0.9.0) | the solver of each |
 | `MCFClassSolver` | `MCFCplexSolver` | `MCFSolver< MCFCplex >` | CPLEX, through the library `MCFClass::MCFCplex` |
 | `SVMBlock` | `LIBSVMSolver`, `LIBLINEARSolver` | the same | LIBSVM, LIBLINEAR |
 | `SATBlock` | `CaDiCaLSATSolver`, `MiniSATSolver` | the same | CaDiCaL, MiniSat |

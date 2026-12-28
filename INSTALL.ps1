@@ -26,7 +26,7 @@
     quadprog and ablemon from the SMS++ vcpkg registry
     (https://gitlab.com/smspp/vcpkg-registry). quadprog is under the GPL, so
     that a MILPSolver built with it is too. PIPS-IPM++, HPIPM, PERMON,
-    CaDiCaL and RECORD are not installed with msvc (RECORD and COMBO use
+    PDHCG, CaDiCaL and RECORD are not installed with msvc (RECORD and COMBO use
     POSIX clocks and 128-bit integers, which MSVC does not have), so that
     the Solvers that wrap them are not built. Gurobi, MOSEK, SCIP, Clarabel
     (whose C interface is built with the Rust toolchain, cargo), the
@@ -187,6 +187,7 @@ param(
     [switch]$withPermon,
     [switch]$withoutQuadprog,
     [switch]$withoutClarabel,
+    [switch]$withoutPdhcg,
     [switch]$withoutPips,
     [switch]$withoutCadical,
     [switch]$withoutMinisat,

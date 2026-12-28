@@ -405,8 +405,8 @@ probing the default location.
 
 To exclude one or more dependencies, append the matching flags from the
 table below. A dependency that the manager of the toolchain does not have
-(e.g., PIPS-IPM++, HPIPM, PERMON, CaDiCaL and RECORD with `msvc`) is not
-installed, and its switch is implied; one that a module needs turns that
+(e.g., PIPS-IPM++, HPIPM, PERMON, PDHCG, CaDiCaL and RECORD with `msvc`) is
+not installed, and its switch is implied; one that a module needs turns that
 module off (StOpt `SDDPBlock`, abLEMON `MCFLemonSolver`).
 
 | Unix               | Windows           | Description                              |
@@ -432,6 +432,7 @@ module off (StOpt `SDDPBlock`, abLEMON `MCFLemonSolver`).
 | `--with-permon`    | `-withPermon`     | install PERMON (and PETSc, large)        |
 | `--without-quadprog` | `-withoutQuadprog` | skip quadprog (GPL) installation      |
 | `--without-clarabel` | `-withoutClarabel` | skip Clarabel installation (needs cargo) |
+| `--without-pdhcg`  | `-withoutPdhcg`   | skip PDHCG installation (since SMS++ 0.9.0) |
 | `--without-pips`   | `-withoutPips`    | skip PIPS-IPM++ installation             |
 | `--without-cadical` | `-withoutCadical` | skip CaDiCaL installation               |
 | `--without-minisat` | `-withoutMinisat` | skip MiniSat installation               |
@@ -475,8 +476,9 @@ whose installer comes with its license, is left as it is.
 
 The back-ends of MILPSolver but CPLEX (Gurobi, MOSEK, SCIP, HiGHS,
 PIPS-IPM++, DAQP, qpOASES, ProxSuite, PIQP, OSQP, qpmad, HPIPM, PERMON,
-quadprog and Clarabel) are installed by the installer of MILPSolver,
-`MILPSolver/tools/install_milp_backends.sh`, which `INSTALL.sh` calls once
+quadprog, Clarabel and, since SMS++ 0.9.0, PDHCG) are installed by the
+installer of MILPSolver, `MILPSolver/tools/install_milp_backends.sh`, which
+`INSTALL.sh` calls once
 per back-end not skipped by the options above, with the directory under the
 installation root as its prefix; on Windows, `install_milp_backends.ps1`
 installs Gurobi, MOSEK, SCIP and Clarabel in the same way for
@@ -725,7 +727,7 @@ the installers of the modules build the open-source QP solvers, Clarabel
 (by the `rust` of MSYS2), abLEMON and RECORD under `/opt`, and install
 the builds of Windows of Gurobi, MOSEK, SCIP and the MiniZinc bundle by
 their installers in PowerShell. CPLEX, Torch, PIPS-IPM++, HPIPM, PERMON,
-StOpt, Fast Downward, CaDiCaL, MiniSat, LIBSVM and LIBLINEAR are not
+PDHCG, StOpt, Fast Downward, CaDiCaL, MiniSat, LIBSVM and LIBLINEAR are not
 installed in MSYS2, so that SDDPBlock is left out and the Solvers that
 wrap the others are not built. Clone with the ends of line of Unix (by
 the `git` of MSYS2, or with `git config --global core.autocrlf false`),

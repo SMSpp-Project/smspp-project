@@ -304,6 +304,14 @@ Both forms are generated from the same Markdown sources in manual/chapters.
     integer variables); PETSc is large, hence `INSTALL.sh` installs them
     only if asked (`--with-permon`), and they are in no package
 
+  - `PDHCGMILPSolver` (since SMS++ 0.9.0), providing the interface with
+    the open-source first-order solver [PDHCG](https://github.com/pdhcg/PDHCG),
+    a primal-dual hybrid conjugate gradient method, on the CPU or on a GPU,
+    for large sparse problems that need no high accuracy (convex QP and LP
+    problems with linear constraints and the second-order, exponential and
+    power cones of `ConeConstraint`, no integer variables); it is not built
+    on Windows, and it is in no package
+
 - [MMCFBlock](https://gitlab.com/smspp/mmcfblock), defining the `MMCFBlock`
   for representing Multicommodity Min-Cost Flow problems (MMCF). The
   current version is rather crude and in desperate need of some love.

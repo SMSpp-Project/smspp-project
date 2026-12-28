@@ -92,7 +92,7 @@ _MODULES = [
     ('ScenarioReductionSolver', 'srs', ['tssb'], [], [],
      'Scenario reduction Solvers'),
 ]
-_NEVER = ['PIPS', 'Clarabel', 'quadprog', 'HPIPM', 'PERMON', 'Torch']
+_NEVER = ['PIPS', 'Clarabel', 'quadprog', 'HPIPM', 'PERMON', 'PDHCG', 'Torch']
 _LOCAL = {
     'cplex': ('CPLEX', 'CPLEX_ROOT'),
     'gurobi': ('GUROBI', 'GUROBI_ROOT'),

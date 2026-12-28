@@ -675,30 +675,42 @@ project that the text names in words (the last three sections).
      Computer Science **9611**, Springer (2016), 101–115,
      <https://doi.org/10.1007/978-3-319-40361-8_7>.
 
+<span id="ref-huang2025"></span>
+114. Y. Huang, W. Zhang, H. Li, D. Ge, H. Liu, Y. Ye. *A restarted
+     primal-dual hybrid conjugate gradient method for large-scale quadratic
+     programming.* INFORMS Journal on Computing (2025),
+     <https://doi.org/10.1287/ijoc.2024.0983>.
+
 <span id="ref-huangfu2018"></span>
-114. Q. Huangfu, J. A. J. Hall. *Parallelizing the dual revised simplex
+115. Q. Huangfu, J. A. J. Hall. *Parallelizing the dual revised simplex
      method.* Mathematical Programming Computation **10**(1) (2018),
      119–142, <https://doi.org/10.1007/s12532-017-0130-5>.
 
+<span id="ref-li2026"></span>
+116. H. Li, Y. Huang, H. Liu, D. Ge, Y. Ye. *GPU-accelerated conic
+     quadratic programming with local linear convergence under strict
+     complementarity.* Technical report, arXiv:2608.09159 (2026),
+     <https://arxiv.org/abs/2608.09159>.
+
 <span id="ref-mosek"></span>
-115. MOSEK ApS. *MOSEK Optimizer API for C.*
+117. MOSEK ApS. *MOSEK Optimizer API for C.*
      <https://docs.mosek.com/latest/capi/index.html>.
 
 <span id="ref-rehfeldt2022"></span>
-116. D. Rehfeldt, H. Hobbie, D. Schönheit, T. Koch, D. Möst, A. Gleixner. *A
+118. D. Rehfeldt, H. Hobbie, D. Schönheit, T. Koch, D. Möst, A. Gleixner. *A
      massively parallel interior-point solver for LPs with generalized
      arrowhead structure, and applications to energy system models.*
      European Journal of Operational Research **296**(1) (2022), 60–71,
      <https://doi.org/10.1016/j.ejor.2021.06.063>.
 
 <span id="ref-schwan2023"></span>
-117. R. Schwan, Y. Jiang, D. Kuhn, C. N. Jones. *PIQP: a proximal
+119. R. Schwan, Y. Jiang, D. Kuhn, C. N. Jones. *PIQP: a proximal
      interior-point quadratic programming solver.* 62nd IEEE Conference on
      Decision and Control (CDC) (2023), 1088–1093,
      <https://doi.org/10.1109/CDC49753.2023.10383915>.
 
 <span id="ref-stellato2020"></span>
-118. B. Stellato, G. Banjac, P. Goulart, A. Bemporad, S. Boyd. *OSQP: an
+120. B. Stellato, G. Banjac, P. Goulart, A. Bemporad, S. Boyd. *OSQP: an
      operator splitting solver for quadratic programs.* Mathematical
      Programming Computation **12**(4) (2020), 637–672,
      <https://doi.org/10.1007/s12532-020-00179-2>.
@@ -706,53 +718,53 @@ project that the text names in words (the last three sections).
 ## Network flows, routing and design
 
 <span id="ref-bertsekas1988"></span>
-119. D. P. Bertsekas, P. Tseng. *Relaxation methods for minimum cost
+121. D. P. Bertsekas, P. Tseng. *Relaxation methods for minimum cost
      ordinary and generalized network flow problems.* Operations Research
      **36**(1) (1988), 93–114, <https://doi.org/10.1287/opre.36.1.93>.
 
 <span id="ref-bertsekas1994"></span>
-120. D. P. Bertsekas, P. Tseng. *RELAX-IV: a faster version of the RELAX
+122. D. P. Bertsekas, P. Tseng. *RELAX-IV: a faster version of the RELAX
      code for solving minimum cost flow problems.* Technical Report
      LIDS-P-2276, Laboratory for Information and Decision Systems, MIT
      (1994), <https://hdl.handle.net/1721.1/3392>.
      <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-crainic2001"></span>
-121. T. G. Crainic, A. Frangioni, B. Gendron. *Bundle-based relaxation
+123. T. G. Crainic, A. Frangioni, B. Gendron. *Bundle-based relaxation
      methods for multicommodity capacitated fixed charge network design.*
      Discrete Applied Mathematics **112**(1–3) (2001), 73–99,
      <https://doi.org/10.1016/S0166-218X(00)00310-3>.
 
 <span id="ref-dezso2011"></span>
-122. B. Dezső, A. Jüttner, P. Kovács. *LEMON – an open source C++ graph
+124. B. Dezső, A. Jüttner, P. Kovács. *LEMON – an open source C++ graph
      template library.* Electronic Notes in Theoretical Computer Science
      **264**(5) (2011), 23–45,
      <https://doi.org/10.1016/j.entcs.2011.06.003>.
 
 <span id="ref-dinkelbach1967"></span>
-123. W. Dinkelbach. *On nonlinear fractional programming.* Management Science
+125. W. Dinkelbach. *On nonlinear fractional programming.* Management Science
      **13**(7) (1967), 492–498, <https://doi.org/10.1287/mnsc.13.7.492>. The
      Newton method from the right on the levels of `MMCFMaxMinSolver` with
      `intSearch` 2.
 
 <span id="ref-edmonds1972"></span>
-124. J. Edmonds, R. M. Karp. *Theoretical improvements in algorithmic
+126. J. Edmonds, R. M. Karp. *Theoretical improvements in algorithmic
      efficiency for network flow problems.* Journal of the ACM **19**(2)
      (1972), 248–264, <https://doi.org/10.1145/321694.321699>.
 
 <span id="ref-frangioni2006c"></span>
-125. A. Frangioni, A. Manca. *A computational study of cost reoptimization
+127. A. Frangioni, A. Manca. *A computational study of cost reoptimization
      for min-cost flow problems.* INFORMS Journal on Computing **18**(1)
      (2006), 61–70, <https://doi.org/10.1287/ijoc.1040.0081>.
 
 <span id="ref-frangioni2015"></span>
-126. A. Frangioni, L. Galli, M. G. Scutellà. *Delay-constrained shortest
+128. A. Frangioni, L. Galli, M. G. Scutellà. *Delay-constrained shortest
      paths: approximation algorithms and second-order cone models.* Journal
      of Optimization Theory and Applications **164**(3) (2015), 1051–1077,
      <https://doi.org/10.1007/s10957-014-0624-5>.
 
 <span id="ref-frangioni2024"></span>
-127. A. Frangioni, B. Gendron, E. Gorgone. *Separable Lagrangian
+129. A. Frangioni, B. Gendron, E. Gorgone. *Separable Lagrangian
      decomposition for quasi-separable problems.* In: T. G. Crainic, M.
      Gendreau, A. Frangioni (eds.), *Combinatorial Optimization and
      Applications: A Tribute to Bernard Gendron*, International Series in
@@ -760,70 +772,70 @@ project that the text names in words (the last three sections).
      pp. 207–225, <https://doi.org/10.1007/978-3-031-57603-4_10>.
 
 <span id="ref-gendron1999"></span>
-128. B. Gendron, T. G. Crainic, A. Frangioni. *Multicommodity capacitated
+130. B. Gendron, T. G. Crainic, A. Frangioni. *Multicommodity capacitated
      network design.* In: B. Sansò, P. Soriano (eds.), *Telecommunications
      Network Planning*, Centre for Research on Transportation, Kluwer
      Academic Publishers, 1999, pp. 1–19,
      <https://doi.org/10.1007/978-1-4615-5087-7_1>.
 
 <span id="ref-goldberg1989"></span>
-129. A. V. Goldberg, R. E. Tarjan. *Finding minimum-cost circulations by
+131. A. V. Goldberg, R. E. Tarjan. *Finding minimum-cost circulations by
      canceling negative cycles.* Journal of the ACM **36**(4) (1989),
      873–886, <https://doi.org/10.1145/76359.76368>.
 
 <span id="ref-goldberg1990"></span>
-130. A. V. Goldberg, R. E. Tarjan. *Finding minimum-cost circulations by
+132. A. V. Goldberg, R. E. Tarjan. *Finding minimum-cost circulations by
      successive approximation.* Mathematics of Operations Research **15**(3)
      (1990), 430–466, <https://doi.org/10.1287/moor.15.3.430>.
 
 <span id="ref-goldberg1997"></span>
-131. A. V. Goldberg. *An efficient implementation of a scaling minimum-cost
+133. A. V. Goldberg. *An efficient implementation of a scaling minimum-cost
      flow algorithm.* Journal of Algorithms **22**(1) (1997), 1–29,
      <https://doi.org/10.1006/jagm.1995.0805>.
 
 <span id="ref-klein1967"></span>
-132. M. Klein. *A primal method for minimal cost flows with applications to
+134. M. Klein. *A primal method for minimal cost flows with applications to
      the assignment and transportation problems.* Management Science
      **14**(3) (1967), 205–220, <https://doi.org/10.1287/mnsc.14.3.205>.
 
 <span id="ref-kovacs2015"></span>
-133. P. Kovács. *Minimum-cost flow algorithms: an experimental evaluation.*
+135. P. Kovács. *Minimum-cost flow algorithms: an experimental evaluation.*
      Optimization Methods and Software **30**(1) (2015), 94–127,
      <https://doi.org/10.1080/10556788.2014.895828>.
 
 <span id="ref-lawler1972"></span>
-134. E. L. Lawler. *A procedure for computing the K best solutions to
+136. E. L. Lawler. *A procedure for computing the K best solutions to
      discrete optimization problems and its application to the shortest path
      problem.* Management Science **18**(7) (1972), 401–405,
      <https://doi.org/10.1287/mnsc.18.7.401>.
 
 <span id="ref-loebel1996"></span>
-135. A. Löbel. *Solving large-scale real-world minimum-cost flow problems by
+137. A. Löbel. *Solving large-scale real-world minimum-cost flow problems by
      a network simplex method.* Preprint SC-96-07, Konrad-Zuse-Zentrum für
      Informationstechnik Berlin (ZIB) (1996),
      <https://nbn-resolving.org/urn:nbn:de:0297-zib-2184>.
      <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-mencarelli2023"></span>
-136. L. Mencarelli, J. Floquet, F. Georges, D. Grenier. *Mixed integer
+138. L. Mencarelli, J. Floquet, F. Georges, D. Grenier. *Mixed integer
      (non)linear approaches for the satellite constellation design problem.*
      Optimization and Engineering **24**(4) (2023), 2299–2320,
      <https://doi.org/10.1007/s11081-022-09774-9>.
 
 <span id="ref-murty1968"></span>
-137. K. G. Murty. *An algorithm for ranking all the assignments in order of
+139. K. G. Murty. *An algorithm for ranking all the assignments in order of
      increasing cost.* Operations Research **16**(3) (1968), 682–687,
      <https://doi.org/10.1287/opre.16.3.682>.
 
 <span id="ref-nace2008"></span>
-138. D. Nace, N. L. Doan, O. Klopfenstein, A. Bashllari. *Max–min fairness
+140. D. Nace, N. L. Doan, O. Klopfenstein, A. Bashllari. *Max–min fairness
      in multi-commodity flows.* Computers & Operations Research **35**(2)
      (2008), 557–573, <https://doi.org/10.1016/j.cor.2006.03.020>. The rule
      by which `MMCFMaxMinSolver` with `intSearch` 2 freezes a pair, of which
      it uses a quantitative version.
 
 <span id="ref-radunovic2007"></span>
-139. B. Radunović, J.-Y. Le Boudec. *A unified framework for max-min and
+141. B. Radunović, J.-Y. Le Boudec. *A unified framework for max-min and
      min-max fairness with applications.* IEEE/ACM Transactions on
      Networking **15**(5) (2007), 1073–1083,
      <https://doi.org/10.1109/TNET.2007.896231>. The water-filling to which
@@ -831,7 +843,7 @@ project that the text names in words (the last three sections).
      with multipliers of maximal support.
 
 <span id="ref-shahrokhi1990"></span>
-140. F. Shahrokhi, D. W. Matula. *The maximum concurrent flow problem.*
+142. F. Shahrokhi, D. W. Matula. *The maximum concurrent flow problem.*
      Journal of the ACM **37**(2) (1990), 318–334,
      <https://doi.org/10.1145/77600.77620>. The dual bound of the max
      concurrent flow, by which `MMCFMaxMinSolver` with `intSearch` 2 bounds
@@ -840,12 +852,12 @@ project that the text names in words (the last three sections).
 ## Unit Commitment and power systems
 
 <span id="ref-arroyo2000"></span>
-141. J. M. Arroyo, A. J. Conejo. *Optimal response of a thermal unit to an
+143. J. M. Arroyo, A. J. Conejo. *Optimal response of a thermal unit to an
      electricity spot market.* IEEE Transactions on Power Systems **15**(3)
      (2000), 1098–1104, <https://doi.org/10.1109/59.871739>.
 
 <span id="ref-bacci2021"></span>
-142. T. Bacci, A. Frangioni, C. Gentile. *Start-up/shut-down MINLP
+144. T. Bacci, A. Frangioni, C. Gentile. *Start-up/shut-down MINLP
      formulations for the unit commitment with ramp constraints.* In C.
      Gentile, G. Stecca, P. Ventura (eds.), Graphs and Combinatorial
      Optimization: from Theory to Applications, AIRO Springer Series **5**,
@@ -853,104 +865,104 @@ project that the text names in words (the last three sections).
      <https://doi.org/10.1007/978-3-030-63072-0_26>.
 
 <span id="ref-bacci2024"></span>
-143. T. Bacci, A. Frangioni, C. Gentile, K. Tavlaridis-Gyparakis. *New
+145. T. Bacci, A. Frangioni, C. Gentile, K. Tavlaridis-Gyparakis. *New
      mixed-integer nonlinear programming formulations for the unit
      commitment problems with ramping constraints.* Operations Research
      **72**(5) (2024), 2153–2167, <https://doi.org/10.1287/opre.2023.2435>.
 
 <span id="ref-carrion2006"></span>
-144. M. Carrión, J. M. Arroyo. *A computationally efficient mixed-integer
+146. M. Carrión, J. M. Arroyo. *A computationally efficient mixed-integer
      linear formulation for the thermal unit commitment problem.* IEEE
      Transactions on Power Systems **21**(3) (2006), 1371–1378,
      <https://doi.org/10.1109/TPWRS.2006.876672>.
 
 <span id="ref-coffrin2016"></span>
-145. C. Coffrin, H. L. Hijazi, P. Van Hentenryck. *The QC relaxation: a
+147. C. Coffrin, H. L. Hijazi, P. Van Hentenryck. *The QC relaxation: a
      theoretical and computational study on optimal power flow.* IEEE
      Transactions on Power Systems **31**(4) (2016), 3008–3018,
      <https://doi.org/10.1109/TPWRS.2015.2463111>.
 
 <span id="ref-damcikurt2016"></span>
-146. P. Damcı-Kurt, S. Küçükyavuz, D. Rajan, A. Atamtürk. *A polyhedral
+148. P. Damcı-Kurt, S. Küçükyavuz, D. Rajan, A. Atamtürk. *A polyhedral
      study of production ramping.* Mathematical Programming **158**(1–2)
      (2016), 175–205, <https://doi.org/10.1007/s10107-015-0919-9>.
 
 <span id="ref-fisher2008"></span>
-147. E. B. Fisher, R. P. O'Neill, M. C. Ferris. *Optimal transmission
+149. E. B. Fisher, R. P. O'Neill, M. C. Ferris. *Optimal transmission
      switching.* IEEE Transactions on Power Systems **23**(3) (2008),
      1346–1355, <https://doi.org/10.1109/TPWRS.2008.922256>.
 
 <span id="ref-frangioni2006a"></span>
-148. A. Frangioni, C. Gentile. *Perspective cuts for a class of convex 0–1
+150. A. Frangioni, C. Gentile. *Perspective cuts for a class of convex 0–1
      mixed integer programs.* Mathematical Programming **106**(2) (2006),
      225–236, <https://doi.org/10.1007/s10107-005-0594-3>.
 
 <span id="ref-frangioni2006b"></span>
-149. A. Frangioni, C. Gentile. *Solving nonlinear single-unit commitment
+151. A. Frangioni, C. Gentile. *Solving nonlinear single-unit commitment
      problems with ramping constraints.* Operations Research **54**(4)
      (2006), 767–775, <https://doi.org/10.1287/opre.1060.0309>.
 
 <span id="ref-frangioni2009"></span>
-150. A. Frangioni, C. Gentile, F. Lacalandra. *Tighter approximated MILP
+152. A. Frangioni, C. Gentile, F. Lacalandra. *Tighter approximated MILP
      formulations for unit commitment problems.* IEEE Transactions on Power
      Systems **24**(1) (2009), 105–113,
      <https://doi.org/10.1109/TPWRS.2008.2004744>.
 
 <span id="ref-garver1962"></span>
-151. L. L. Garver. *Power generation scheduling by integer
+153. L. L. Garver. *Power generation scheduling by integer
      programming-development of theory.* Transactions of the American
      Institute of Electrical Engineers, Part III: Power Apparatus and
      Systems **81**(3) (1962), 730–734,
      <https://doi.org/10.1109/AIEEPAS.1962.4501405>.
 
 <span id="ref-guan2018"></span>
-152. Y. Guan, K. Pan, K. Zhou. *Polynomial time algorithms and extended
+154. Y. Guan, K. Pan, K. Zhou. *Polynomial time algorithms and extended
      formulations for unit commitment problems.* IISE Transactions **50**(8)
      (2018), 735–751, <https://doi.org/10.1080/24725854.2017.1397303>.
 
 <span id="ref-horsch2018"></span>
-153. J. Hörsch, H. Ronellenfitsch, D. Witthaut, T. Brown. *Linear optimal
+155. J. Hörsch, H. Ronellenfitsch, D. Witthaut, T. Brown. *Linear optimal
      power flow using cycle flows.* Electric Power Systems Research **158**
      (2018), 126–135, <https://doi.org/10.1016/j.epsr.2017.12.034>.
 
 <span id="ref-jenkins2018"></span>
-154. J. D. Jenkins, Z. Zhou, R. Ponciroli, R. B. Vilim, F. Ganda, F. de
+156. J. D. Jenkins, Z. Zhou, R. Ponciroli, R. B. Vilim, F. Ganda, F. de
      Sisternes, A. Botterud. *The benefits of nuclear flexibility in power
      system operations with renewable energy.* Applied Energy **222**
      (2018), 872–884, <https://doi.org/10.1016/j.apenergy.2018.03.002>.
 
 <span id="ref-knueven2020"></span>
-155. B. Knueven, J. Ostrowski, J.-P. Watson. *On mixed-integer programming
+157. B. Knueven, J. Ostrowski, J.-P. Watson. *On mixed-integer programming
      formulations for the unit commitment problem.* INFORMS Journal on
      Computing **32**(4) (2020), 857–876,
      <https://doi.org/10.1287/ijoc.2019.0944>.
 
 <span id="ref-knueven2020b"></span>
-156. B. Knueven, J. Ostrowski, J.-P. Watson. *A novel matching formulation
+158. B. Knueven, J. Ostrowski, J.-P. Watson. *A novel matching formulation
      for startup costs in unit commitment.* Mathematical Programming
      Computation **12**(2) (2020), 225–248,
      <https://doi.org/10.1007/s12532-020-00176-5>.
 
 <span id="ref-moralesespana2013"></span>
-157. G. Morales-España, J. M. Latorre, A. Ramos. *Tight and compact MILP
+159. G. Morales-España, J. M. Latorre, A. Ramos. *Tight and compact MILP
      formulation for the thermal unit commitment problem.* IEEE
      Transactions on Power Systems **28**(4) (2013), 4897–4908,
      <https://doi.org/10.1109/TPWRS.2013.2251373>.
 
 <span id="ref-queyranne2017"></span>
-158. M. Queyranne, L. A. Wolsey. *Tight MIP formulations for bounded up/down
+160. M. Queyranne, L. A. Wolsey. *Tight MIP formulations for bounded up/down
      times and interval-dependent start-ups.* Mathematical Programming
      **164**(1–2) (2017), 129–155,
      <https://doi.org/10.1007/s10107-016-1079-2>.
 
 <span id="ref-rajan2005"></span>
-159. D. Rajan, S. Takriti. *Minimum up/down polytopes of the unit commitment
+161. D. Rajan, S. Takriti. *Minimum up/down polytopes of the unit commitment
      problem with start-up costs.* IBM Research Report RC23628 (W0506-050),
      IBM T. J. Watson Research Center (2005).
      <!-- no published version on Crossref, OpenAlex (2026-12-24) -->
 
 <span id="ref-wuijts2021"></span>
-160. R. H. Wuijts, M. van den Akker, M. van den Broek. *An improved
+162. R. H. Wuijts, M. van den Akker, M. van den Broek. *An improved
      algorithm for single-unit commitment with ramping limits.* Electric
      Power Systems Research **190** (2021), 106720,
      <https://doi.org/10.1016/j.epsr.2020.106720>.
@@ -958,39 +970,39 @@ project that the text names in words (the last three sections).
 ## Stochastic programming
 
 <span id="ref-birge1985"></span>
-161. J. R. Birge. *Decomposition and partitioning methods for multistage
+163. J. R. Birge. *Decomposition and partitioning methods for multistage
      stochastic linear programs.* Operations Research **33**(5) (1985),
      989–1007, <https://doi.org/10.1287/opre.33.5.989>.
 
 <span id="ref-birge2011"></span>
-162. J. R. Birge, F. Louveaux. *Introduction to Stochastic Programming.* 2nd
+164. J. R. Birge, F. Louveaux. *Introduction to Stochastic Programming.* 2nd
      ed., Springer Series in Operations Research and Financial Engineering,
      Springer (2011), <https://doi.org/10.1007/978-1-4614-0237-4>.
 
 <span id="ref-dupacova2003"></span>
-163. J. Dupačová, N. Gröwe-Kuska, W. Römisch. *Scenario reduction in
+165. J. Dupačová, N. Gröwe-Kuska, W. Römisch. *Scenario reduction in
      stochastic programming: an approach using probability metrics.*
      Mathematical Programming **95**(3) (2003), 493–511,
      <https://doi.org/10.1007/s10107-002-0331-0>.
 
 <span id="ref-efraimidis2006"></span>
-164. P. S. Efraimidis, P. G. Spirakis. *Weighted random sampling with a
+166. P. S. Efraimidis, P. G. Spirakis. *Weighted random sampling with a
      reservoir.* Information Processing Letters **97**(5) (2006), 181–185,
      <https://doi.org/10.1016/j.ipl.2005.11.003>.
 
 <span id="ref-gevret-stopt"></span>
-165. H. Gevret, N. Langrené, J. Lelong, R. D. Lobato, T. Ouillon, X. Warin,
+167. H. Gevret, N. Langrené, J. Lelong, R. D. Lobato, T. Ouillon, X. Warin,
      A. Maheshwari, P. Gruet. *STochastic OPTimization library in C++.*
      Technical report, EDF Lab, HAL hal-01361291 (version 12),
      <https://hal.science/hal-01361291>.
 
 <span id="ref-heitsch2003"></span>
-166. H. Heitsch, W. Römisch. *Scenario reduction algorithms in stochastic
+168. H. Heitsch, W. Römisch. *Scenario reduction algorithms in stochastic
      programming.* Computational Optimization and Applications **24**(2–3)
      (2003), 187–206, <https://doi.org/10.1023/A:1021805924152>.
 
 <span id="ref-infanger1996"></span>
-167. G. Infanger, D. P. Morton. *Cut sharing for multistage stochastic
+169. G. Infanger, D. P. Morton. *Cut sharing for multistage stochastic
      linear programs with interstage dependency.* Mathematical Programming
      **75**(2) (1996), 241–256, <https://doi.org/10.1007/BF02592154>. The
      cuts of a stage shared among the scenarios, corrected by their dual
@@ -1000,12 +1012,12 @@ project that the text names in words (the last three sections).
      D](D-concept-block-map.md).
 
 <span id="ref-keutchayan2023"></span>
-168. J. Keutchayan, J. Ortmann, W. Rei. *Problem-driven scenario clustering
+170. J. Keutchayan, J. Ortmann, W. Rei. *Problem-driven scenario clustering
      in stochastic optimization.* Computational Management Science **20**(1)
      (2023), article 13, <https://doi.org/10.1007/s10287-023-00446-2>.
 
 <span id="ref-pereira1991"></span>
-169. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
+171. M. V. F. Pereira, L. M. V. G. Pinto. *Multi-stage stochastic
      optimization applied to energy planning.* Mathematical Programming
      **52**(1–3) (1991), 359–375, <https://doi.org/10.1007/BF01582895>.
      Stochastic Dual Dynamic Programming, the archetype application of the
@@ -1014,23 +1026,23 @@ project that the text names in words (the last three sections).
      D](D-concept-block-map.md).
 
 <span id="ref-philpott2008"></span>
-170. A. B. Philpott, Z. Guan. *On the convergence of stochastic dual dynamic
+172. A. B. Philpott, Z. Guan. *On the convergence of stochastic dual dynamic
      programming and related methods.* Operations Research Letters **36**(4)
      (2008), 450–455, <https://doi.org/10.1016/j.orl.2008.01.013>.
 
 <span id="ref-shapiro2011"></span>
-171. A. Shapiro. *Analysis of stochastic dual dynamic programming method.*
+173. A. Shapiro. *Analysis of stochastic dual dynamic programming method.*
      European Journal of Operational Research **209**(1) (2011), 63–72,
      <https://doi.org/10.1016/j.ejor.2010.08.007>.
 
 <span id="ref-vanslyke1969"></span>
-172. R. M. Van Slyke, R. J.-B. Wets. *L-shaped linear programs with
+174. R. M. Van Slyke, R. J.-B. Wets. *L-shaped linear programs with
      applications to optimal control and stochastic programming.* SIAM
      Journal on Applied Mathematics **17**(4) (1969), 638–663,
      <https://doi.org/10.1137/0117061>.
 
 <span id="ref-wolf2014"></span>
-173. C. Wolf, C. I. Fábián, A. Koberstein, L. Suhl. *Applying oracles of
+175. C. Wolf, C. I. Fábián, A. Koberstein, L. Suhl. *Applying oracles of
      on-demand accuracy in two-stage stochastic programming: a
      computational study.* European Journal of Operational Research
      **239**(2) (2014), 437–448,
@@ -1040,14 +1052,14 @@ project that the text names in words (the last three sections).
      ([§19](19-nondifferentiable.md)).
 
 <span id="ref-zou2019"></span>
-174. J. Zou, S. Ahmed, X. A. Sun. *Stochastic dual dynamic integer
+176. J. Zou, S. Ahmed, X. A. Sun. *Stochastic dual dynamic integer
      programming.* Mathematical Programming **175**(1–2) (2019), 461–502,
      <https://doi.org/10.1007/s10107-018-1249-5>.
 
 ## The programming language
 
 <span id="ref-iso2020"></span>
-175. ISO/IEC 14882:2020. *Programming languages: C++.* International
+177. ISO/IEC 14882:2020. *Programming languages: C++.* International
      Organization for Standardization, Geneva, 2020,
      <https://www.iso.org/standard/79358.html>. The rules of invalidation of
      the iterators of `std::vector` and `std::list` ([vector.modifiers],
@@ -1056,7 +1068,7 @@ project that the text names in words (the last three sections).
 ## Serialization
 
 <span id="ref-rew1990"></span>
-176. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
+178. R. Rew, G. Davis. *NetCDF: an interface for scientific data access.*
      IEEE Computer Graphics and Applications **10**(4) (1990), 76–82,
      <https://doi.org/10.1109/38.56302>. The serialization format used
      throughout SMS++ ([Chapter 18](18-factories-netcdf.md#ch-18)).
@@ -1064,7 +1076,7 @@ project that the text names in words (the last three sections).
 ## Floating-point arithmetic
 
 <span id="ref-ogita2005"></span>
-177. T. Ogita, S. M. Rump, S. Oishi. *Accurate sum and dot product.* SIAM
+179. T. Ogita, S. M. Rump, S. Oishi. *Accurate sum and dot product.* SIAM
      Journal on Scientific Computing **26**(6) (2005), 1955–1988,
      <https://doi.org/10.1137/030601818>. The compensated scalar product by
      which `intMPAlphaRef` of `BundleSolver` recomputes the constants of
@@ -1073,7 +1085,7 @@ project that the text names in words (the last three sections).
 ## Numerical linear algebra
 
 <span id="ref-businger1965"></span>
-178. P. Businger, G. H. Golub. *Linear least squares solutions by
+180. P. Businger, G. H. Golub. *Linear least squares solutions by
      Householder transformations.* Numerische Mathematik **7**(3) (1965),
      269–276, <https://doi.org/10.1007/BF01436084>. The rank-revealing QR
      by which `HQPDAQPSolver` eliminates the equality rows of the levels
@@ -1082,14 +1094,14 @@ project that the text names in words (the last three sections).
 ## Primal heuristics
 
 <span id="ref-achterberg2007fp"></span>
-179. T. Achterberg, T. Berthold. *Improving the feasibility pump.* Discrete
+181. T. Achterberg, T. Berthold. *Improving the feasibility pump.* Discrete
      Optimization **4**(1) (2007), 77–86,
      <https://doi.org/10.1016/j.disopt.2006.10.004>. The objective
      feasibility pump of `intRoundRelaxation` 2 of `MILPRelaxationSolver`
      ([§16.12](16-change.md#sec-16-12)).
 
 <span id="ref-fischetti2005"></span>
-180. M. Fischetti, F. Glover, A. Lodi. *The feasibility pump.* Mathematical
+182. M. Fischetti, F. Glover, A. Lodi. *The feasibility pump.* Mathematical
      Programming **104**(1) (2005), 91–104,
      <https://doi.org/10.1007/s10107-004-0570-3>. The feasibility pump of
      `intRoundRelaxation` 2 of `MILPRelaxationSolver`
@@ -1098,7 +1110,7 @@ project that the text names in words (the last three sections).
 ## Reoptimization
 
 <span id="ref-gamrath2015"></span>
-181. G. Gamrath, B. Hiller, J. Witzig. *Reoptimization techniques for MIP
+183. G. Gamrath, B. Hiller, J. Witzig. *Reoptimization techniques for MIP
      solvers.* Experimental Algorithms (SEA 2015), Lecture Notes in
      Computer Science **9125**, Springer (2015), 181–192,
      <https://doi.org/10.1007/978-3-319-20086-6_14>. The reoptimization of
@@ -1108,7 +1120,7 @@ project that the text names in words (the last three sections).
 ## Funding acknowledgement
 
 <span id="ref-resilient"></span>
-182. RESILIENT, *Resilient Energy System Infrastructure Layouts for
+184. RESILIENT, *Resilient Energy System Infrastructure Layouts for
      Industry, E-Fuels and Network Transition*, a project of the Clean
      Energy Transition Partnership (CETPartnership), which is co-funded by
      the European Union under the Horizon Europe research and innovation

@@ -199,8 +199,9 @@ Submodules add the following (nested) requirements:
   always built.
 
   The other QP solvers are optional backends in the same way: qpOASES,
-  Clarabel, ProxQP (ProxSuite), PIQP, OSQP, qpmad, quadprog and HPIPM (with
-  BLASFEO). The [README of MILPSolver](https://gitlab.com/smspp/milpsolver)
+  Clarabel, ProxQP (ProxSuite), PIQP, OSQP, qpmad, quadprog, HPIPM (with
+  BLASFEO) and, since SMS++ 0.9.0, PDHCG (not on Windows). The
+  [README of MILPSolver](https://gitlab.com/smspp/milpsolver)
   gives the minimum version of each and the `*_ROOT` it is looked for in, and
   `INSTALL.sh` installs them all but PERMON, which is installed only with
   `--with-permon` (PETSc being large); quadprog is under the GPL, so that a

@@ -1,0 +1,39 @@
+##############################################################################
+############################# makefile-libPDHCG ##############################
+##############################################################################
+#                                                                            #
+#   makefile of libPDHCG                                                     #
+#                                                                            #
+#   Input:  $(PDHCG_ROOT), the directory where PDHCG is installed, i.e.,     #
+#           pdhcg.h is in $(PDHCG_ROOT)/include and the shared library       #
+#           libpdhcg is in $(PDHCG_ROOT)/lib                                 #
+#                                                                            #
+#   Output: accordingly, there is no *H and *OBJ in output, since there is   #
+#           no need to check for changes in the .h and rebuild the .o / .a   #
+#           $(libPDHCGLIB) = external libraries + -L< libdirs > for libPDHCG #
+#           $(libPDHCGINC) = the -I$(include directories) for libPDHCG       #
+#                                                                            #
+#   The shared library carries its dependencies (OpenMP, BLAS/LAPACK and,    #
+#   if PDHCG is built with it, CUDA), hence nothing else is linked.          #
+#                                                                            #
+#                             Antonio Frangioni                              #
+#                         Dipartimento di Informatica                        #
+#                             Universita' di Pisa                            #
+#                                                                            #
+##############################################################################
+
+include $(dir $(lastword $(MAKEFILE_LIST)))makefile-sysinc
+
+# internal macros - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+# basic PDHCG directory without quotes, if any
+libPDHCGBSCDIR = $(subst $\",,$(PDHCG_ROOT))
+
+# macros to be exported - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+libPDHCGINC = $(call SMSppSYSINC,$(libPDHCGBSCDIR)/include)
+
+libPDHCGLIB = -L"$(libPDHCGBSCDIR)/lib" \
+	-Wl,-rpath,"$(libPDHCGBSCDIR)/lib" -lpdhcg
+
+######################## End of makefile-libPDHCG ############################
