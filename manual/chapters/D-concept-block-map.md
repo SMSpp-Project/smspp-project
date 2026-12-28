@@ -572,9 +572,11 @@ optimum on the random crosswords of the tool `smspp_cwgen`.
 the finite-domain (SAS+) representation
 ([`PlanningBlock.h`](https://gitlab.com/smspp/planningblock/-/blob/develop/include/PlanningBlock.h)):
 state variables with finite domains, an initial state, a partial goal and
-operators with prevail conditions, effects and costs, read from the file
-`output.sas` that the translator of Fast Downward writes out of a PDDL
-task, and the plan of least cost is sought. Its `set_structure()` gives
+operators with prevail conditions, effects, possibly conditional (since
+SMS++ 0.9.0), and costs, read from the file `output.sas` that the
+translator of Fast Downward writes out of a PDDL task ([Helmert
+2009](Z-bibliography.md#ref-helmert2009)), and the plan of least cost is
+sought. Its `set_structure()` gives
 it one of four trees of sub-`Block`s, all but the third with one
 `MCFBlock` per state variable, holding the unit flow from the initial
 value to the goal on its domain transition graph. In the first
@@ -598,7 +600,44 @@ in the graph of a factor share one set of arcs and one linking row, which
 keeps the value with fewer arcs, rows and multipliers. A fifth value
 (`kChoose`) picks `kGroups` or `kStatic` when the structure is set, the
 former when its graphs are small enough and its relaxation at the initial
-state is enough above that of the latter.
+state is enough above that of the latter. On a task with conditional
+effects, `kStatic` and `kGroups` give an operator an arc from each node of
+a graph to every node that its effects may lead to there (an effect being
+sure, false or open by its conditions on the factor), which keeps the
+relaxation a lower bound, weaker than with no conditions, with no
+compilation of the operators into one per set of firing effects, whose
+size is exponential ([Nebel 2000](Z-bibliography.md#ref-nebel2000)); LM-cut
+drops the conditions, a relaxation weaker than the version of [Röger et
+al. 2014](Z-bibliography.md#ref-roger2014), `prune_task()` skips the $h^2$
+mutexes, and `kTimeExpanded` and `kStar` refuse the task. On such a task
+`PlanningSearchSolver` runs without strong stubborn sets, its projections
+(`intPSSHeur` and `intPSSMaxSCP` 3, and 5, which keeps them alone) give an
+operator a transition to every abstract state that its effects may lead
+to, and the Cartesian abstractions of 4 refuse the task.
+
+A task may also have axioms (since SMS++ 0.9.0): its derived variables,
+which no operator sets, are a function of the primary ones, each reset to
+its default in every state and set by the rules of its layer, the layers
+applied in order until no rule changes anything, a rule asking the
+variables of lower layers also at their defaults (negation by failure);
+this is the stratified semantics of [Thiébaux et al.
+2005](Z-bibliography.md#ref-thiebaux2005), who show that in general the
+axioms cannot be compiled away keeping the task of polynomial size and
+the plans of linear length.
+`applicable()`, `apply_op()`, `is_goal()` and `is_plan()` read the states
+extended by `evaluate_axioms()`, and `PlanningSASTask` evaluates the rules
+of a layer in time linear in their size, by a counter of the unsatisfied
+facts of each body. In the flows of `kStatic` and `kGroups` only the
+primary variables move (`kStatic` keeps for a derived variable a graph
+with no arc of an operator, so that the flow of index $v$ stays that of
+variable $v$), the derived facts of the preconditions and of the goal
+being dropped, which is a relaxation; LM-cut takes the axioms as
+operators of cost 0, `prune_task()` skips the $h^2$ mutexes, and
+`kTimeExpanded` and `kStar` refuse a task that asks a derived variable.
+`PlanningSearchSolver` runs without strong stubborn sets, with its
+abstractions over the primary variables, and refuses those of
+`intPSSHeur` and `intPSSMaxSCP` 3 to 5 if a condition of a conditional
+effect asks a derived variable.
 
 In `kStatic` and `kGroups` the `AbstractBlock` of the counts may also
 hold dynamic rows that strengthen the relaxation. The landmark rows

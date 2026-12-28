@@ -120,6 +120,12 @@ change made through the abstract face still has to be folded back into
 the physical data; the `:Block`'s `add_Modification()` resets it once
 done ([Chapter 8](08-modification-janus.md#ch-8)).
 
+**Conditional effect.** An effect of an operator of a `PlanningBlock`
+that sets its variable only in the states that satisfy its conditions, a
+partial assignment read before the operator changes anything; of the
+effects on one variable that fire, the last one in the order of the
+operator wins (since SMS++ 0.9.0, [Appendix D](D-concept-block-map.md)).
+
 **Configuration.** A tree-shaped object mirroring the `Block` tree that
 parameterizes generation, solving, and computation;
 `SimpleConfiguration< T >`, the `[C/O/R]BlockConfig` family,
@@ -161,6 +167,15 @@ each incumbent ([§14.6](14-lag-benders-bfunction.md#sec-14-6)).
 the previous direction that gives the direction of `SubGradSolver`,
 chosen by one of the rules of its factory
 ([§19.6](19-nondifferentiable.md#sec-19-6)).
+
+**Derived variable.** A variable of a `PlanningBlock` that no operator
+sets, being a function of the others given by the axioms of the task: in
+each state it is reset to its default and the rules of its axiom layer
+are applied, layer by layer, until none changes anything, a rule asking
+the variables of lower layers also at their defaults (negation by
+failure); the stratified semantics of [Thiébaux et al.
+2005](Z-bibliography.md#ref-thiebaux2005) (since SMS++ 0.9.0, [Appendix
+D](D-concept-block-map.md)).
 
 **Direction (of a `Block`).** A ray of the feasible region along which
 the `Objective` is unbounded; by `is_direction( true )` the `Block` is
