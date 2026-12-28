@@ -408,6 +408,11 @@ which shifts the constants of the dual MP and caches the values needed to
 recover the unshifted value of the function, and `set_x_bar()` refreshes the
 coefficients of $z$; `set_xref_tol()` gives the tolerance of the lazy
 reference ([§19.3](19-nondifferentiable.md#sec-19-3), `dblMPXRefTol`).
+These methods, as `set_t()` and `set_linear_part()`, change the `Objective` of
+the MP at once in both forms, so that the `:Solver` of the MP may be called
+directly after them (since SMS++ 0.9.0; before, the primal one was rebuilt
+only by the next `solve_master()`, and a `compute()` called directly solved
+the old problem).
 `get_aggregated_alpha()` returns the shifted aggregate error, from which the
 level row is left out: the error that includes it gives with $z^*$ an
 inequality that only holds on the level set, which in general does not contain
@@ -1525,10 +1530,22 @@ measuring the gain of the re-optimization. With bit 3 (since SMS++ 0.9.0), a
 component whose change is only known to lie in an interval $[ lo , hi ]$
 ([§13.3](13-function-family.md#sec-13-3)), as that of a `LagBFunction` whose
 linear costs change, keeps its lower estimates and the global lower bound
-moved by $lo$ instead of losing them, while its values at the points are
-dropped as with a NaN `shift()` and the level target is set anew; in the next
-call, a value at the stability centre within the accuracy of the bound so
-kept stops it at once. Bit 3 is on by default (since SMS++ 0.9.0), and
+moved by $lo$ instead of losing them, and its values at the points moved by
+$hi$, if it is finite, as upper bounds on those of the function (since SMS++
+0.9.0; before, they were dropped as with a NaN `shift()`): the stability centre
+is kept, with an upper bound on its value, and the first point of the next call
+becomes the centre only if it improves on it. An infinite end drops the
+estimates of its side, and the values at the centre are dropped also when bit
+2 of `intFrcLstSS` computes the component there at the start of the next call;
+the level target is set anew. In the next call, a value at the stability
+centre within the accuracy of the bound so kept stops it at once. All these
+values and bounds are those of the `Function` of the component times the
+weight of the `Objective` of its sub-`Block`
+([§12.2](12-sub-block.md#sec-12-2)), and a change moves them by its
+`shift()`, or by its $lo$ and $hi$, times that weight (since SMS++ 0.9.0;
+before, by the `shift()` alone, which left a wrong value at the centre and
+a lower bound that could be above the optimum). Bit 3 is on by default (since
+SMS++ 0.9.0), and
 without it only `shift()` is read, as by the previous default 2. The state
 of `BundleSolver` is a `BundleSolverState`, holding the stability
 center, the parameters of the stabilization and the global pools of the hard
@@ -1554,7 +1571,8 @@ components could have been evaluated last elsewhere), and a point just
 evaluated is not evaluated again. Bit 2 (since SMS++ 0.9.0) is the
 counterpart at the beginning of `compute()`: every hard component whose value
 at the stability centre is not known (after a `Modification` with a NaN
-`shift()`, a reset, `Variable`s added or removed, or bit 1 after
+`shift()`, or one in an interval that leaves only an upper bound, a reset,
+`Variable`s added or removed, or bit 1 after
 `put_State()`) is computed there first, with no time limit, no cutoff and,
 under target management, the accuracy `dblRelAcc`, so that the method goes
 on from the same centre instead of taking as centre the first trial point
@@ -2328,7 +2346,12 @@ are those of the current and of the previous iterate (1), a bundle of them in a
 (3), or a primal-dual variant whose master minimizes a bound on the gap (4).
 Such a direction is accepted only if the decrease that the gradient promises
 towards its vertex is at least `dblFWAccept` times its gap, and otherwise
-`intFWOnReject` rules what happens. The direction 2 needs `strFWMPBCfg`, the
+`intFWOnReject` rules what happens. With the direction 2, a master problem
+whose `:Solver`
+returns neither `kOK` nor `kLowPrecision` (a limit reached, an error) gives the
+gradient as direction, as a failed one does (since SMS++ 0.9.0; before, the
+solution of an earlier master was read). The direction 2 needs `strFWMPBCfg`,
+the
 `BlockSolverConfig` of the `:Solver` of its `MasterProblemBlock` (`compute()`
 throws otherwise), and keeps `intFWBundleSize` pieces (10 by default). Finally,
 `intInitPoint` chooses where the iterates start from: the vertex given by the
