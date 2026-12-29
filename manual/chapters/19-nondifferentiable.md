@@ -91,7 +91,7 @@ for the `Objective` of the `Block`, if this is not empty), the cheaper path in
 which every component sees the whole $x$ is kept; a change of the active
 `Variable`s of a single component switches to the general one, and a quadratic
 0-th component, which need not have all of $x$, works with both
-([`BundleSolver.h:5692-5746`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L5692-5746)).
+([`BundleSolver.h:6049-6109`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L6049-6109)).
 `SubGradSolver` has no such restriction either.
 
 This is the shape of the `LagrangianDualBlock` built by a
@@ -411,8 +411,10 @@ reference ([§19.3](19-nondifferentiable.md#sec-19-3), `dblMPXRefTol`).
 These methods, as `set_t()` and `set_linear_part()`, change the `Objective` of
 the MP at once in both forms, so that the `:Solver` of the MP may be called
 directly after them (since SMS++ 0.9.0; before, the primal one was rebuilt
-only by the next `solve_master()`, and a `compute()` called directly solved
-the old problem).
+only by a method of the `MasterProblemBlock` that solved it, no longer there,
+and a `compute()` called directly solved the old problem). Since the linear
+part of the `Objective` may depend on both the center and $t$,
+`set_reference()` can take the two together.
 `get_aggregated_alpha()` returns the shifted aggregate error, from which the
 level row is left out: the error that includes it gives with $z^*$ an
 inequality that only holds on the level set, which in general does not contain
@@ -477,6 +479,17 @@ because another component sees it, the rows of that component are reloaded
 from its global pool through the new map from its indices to those of the MP
 (an easy component gets or loses its terms in the coupling row of the
 coordinate).
+
+*Solution of the MP.* The MP is solved as any other `Block` (since SMS++
+0.9.0): whoever drives it calls `compute()` of the `:Solver` registered to the
+`MasterProblemBlock`, then `get_var_solution()` and, if
+`needs_dual_solution()` says so or if the dual solution of the easy components
+is wanted, `get_dual_solution()`; the methods that return the results of the
+MP read them from there. `get_Solution()` returns a
+`MasterProblemBlockSolution`, which saves the solution and writes it back; its
+`Configuration` says which parts of it, primal and/or dual, of which hard and
+of which easy components, the latter with a `Configuration` for the `Solution`
+of each inner `Block`, if need be.
 
 ## 19.3 `BundleSolver` {#sec-19-3}
 
@@ -633,7 +646,7 @@ and 3 give it instead, as `dblRelAcc`, the gap between the two cutoffs (bit 2)
 or the part of the error tolerated by the step that falls to the component
 (bit 3, since SMS++ 0.9.0; (almost) the accuracy that the method had achieved
 before), the larger one if both are set
-([`BundleSolver.cpp:7587-7766`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L7587-7766)).
+([`BundleSolver.cpp:7882-8060`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/src/BundleSolver.cpp#L7882-8060)).
 In formulae, let $\bar\tau$ and $\underline\tau$ be the targets of $m_2$
 and $m_1$, and $\bar f(x)$ and $\underline f(x)$ the current upper and
 lower estimates of $f$ at the trial point ($\bar f_k$ and $\underline
@@ -1331,7 +1344,10 @@ linearizations) are removed only when no older row can be, and, if $t$ is at
 `dbltEmpty`, only after the MP has been solved once more with the previous
 $t$, since at so small a $t$ the stabilizing term may be negligible against
 the data of the easy components; without them the model is still a model of
-$f$. The recovery looks at the time limit as the main loop does. A `:Solver`
+$f$. The recovery looks at the time limit as the main loop does. The `:Solver`
+of the MP and the components are given the time that is left, unless their own
+`dblMaxTime` is shorter, and have the latter back at the end of `compute()`
+(since SMS++ 0.9.0). A `:Solver`
 may fail on the MP as a whole rather than on some of its rows (e.g., an
 active-set one that cannot tell that the MP is empty): each removed row then
 comes back with the next trial point, and the method gives up with `kError` as
@@ -1635,12 +1651,12 @@ so that its `:Solver`
 may stop at the first point whose predicted decrease is below $-\varepsilon$;
 only the cutting-plane MP, whose value is a bound, is solved to optimality.
 Having no dual solution, the MP gives only its point and the lower bound of its
-`:Solver` (`MasterProblemBlock::get_master_bound()`). We are then in the
+`:Solver` (its `get_lb()`). We are then in the
 stabilized
 cutting-plane method of [van Ackooij et al.
 2016](Z-bibliography.md#ref-vanackooij2016), with the stabilization relaxed by
 degrees as in [Baena et al. 2020](Z-bibliography.md#ref-baena2020)
-([`BundleSolver.h:3814-3920`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3814-3920)).
+([`BundleSolver.h:3967-4072`](https://gitlab.com/smspp/bundlesolver/-/blob/develop/include/BundleSolver.h#L3967-4072)).
 
 <span id="alg-19-2"></span>**Algorithm 19.2** (stabilized
 cutting-plane method with integer variables).
@@ -1705,7 +1721,7 @@ $\bar x$ (the local branching constraint of [Fischetti and Lodi
 2003](Z-bibliography.md#ref-fischetti2003), used in the stabilized Benders'
 method of [Baena et al. 2020](Z-bibliography.md#ref-baena2020)), and the
 reverse one is the same sum $\ge \kappa + 1$
-([`MasterProblemBlock.h:2004-2055`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L2004-2055)).
+([`MasterProblemBlock.h:2178-2229`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h#L2178-2229)).
 With the proximal term, $t_{max}$ is `dbltMaior` and $m_{incr}$ is `dblmxIncr`.
 Neither $t$ nor the fraction is ever decreased, as in the experiments of [Baena
 et al. 2020](Z-bibliography.md#ref-baena2020), where the radius is not reset
@@ -1918,12 +1934,14 @@ for instances on which the default settings fail. Since SMS++ 0.9.0, `dblLwCutOf
 `dblUpCutOff`, in the frame of the `Objective` of the MP, stop the solve
 with `kCutOff` at the first restricted optimum at which a point (whose
 value `get_ub()` then returns) or a bound (which `get_lb()` returns, and
-only with no box or with $t = +\infty$) reaches them, which is how the cutoff
-that `MasterProblemBlock::set_improvement_cutoff()` sets is honored. The
+only with no box or with $t = +\infty$) reaches them, which is how the
+improvement cutoff that `BundleSolver` sets with integer variables (the value
+of the function at the center less $\varepsilon$, brought in the frame of the
+`Objective` by `MasterProblemBlock::get_objective_shift()`) is honored. The
 cutoffs are ignored when the MP has a quadratic 0-th component, the
 stabilization has no quadratic term, and some variables have none either.
-A `kCutOff` with no point, which only the upper cutoff gives, is returned
-by `solve_master()` with no solution read.
+A `kCutOff` with no point, which only the upper cutoff gives, leaves the
+solution written in the `MasterProblemBlock` as it was.
 We remark that the module is private: its submodule is not checked out by
 default (`update = none`), and `BUILD_BDMinQuadSolver` stays off until it is.
 
