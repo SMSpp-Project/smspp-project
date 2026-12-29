@@ -1798,9 +1798,12 @@ key `"UnitBlockConfig"` of the extra `Configuration` is the `BlockConfig`,
 read from a file, of every `UCBlock` of the inner `Block`, whose extra
 `Configuration` is the `BlockSolverConfig` of one copy of a replicated unit
 (since SMS++ 0.9.0). The copy is solved alone, for the derivative where the
-unit has no copies and for the coefficient of the copies in a feasibility cut,
-and its `Solver` has to solve it as the unit is solved in the inner `Block`
-(e.g., its continuous relaxation); without the key, neither can be computed.
+unit has fewer than `UCBlock::kMinReadCopies` ($10^{-6}$) copies and for the
+coefficient of the copies in a feasibility cut, and its `Solver` has to solve
+it as the unit is solved in the inner `Block` (e.g., its continuous
+relaxation), which a `LagrangianDualSolver` cannot do, since the `Block` of
+the copy has a nonempty `Objective`; without the key, neither can be
+computed, and `compute()` returns `kError`.
 Also, `set_global_lower_bound()` and `set_phase_one()` are those of
 `BendersBFunction` (both since SMS++ 0.9.0).
 
