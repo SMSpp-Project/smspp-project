@@ -1604,6 +1604,30 @@ completion can take below a feasible schedule. The bounds are controlled
 by `intWCtg` (0 none, 1 the default, the cost-to-go of the relaxation
 that keeps the ramps, 2 also one per label for a `NuclearUnitBlock`),
 `intWCtgMinStates` (default 4) and `intCBMinStates` (default 0).
+Since SMS++ 0.9.0, `intWCtgIntervals` gives the intervals of the band of
+the reserves in that cost-to-go with the values of the parameter of the
+same name of `ThermalUnitDPSolver` above, its default being $-1$, the
+fixed tent at every horizon, and a value below $-1$ no cost-to-go at all,
+as `intWCtg` 0. With `intBoundLag` and `intBoundLagSteps`, also since
+SMS++ 0.9.0 and with the defaults of `ThermalUnitDPSolver`, a state of a
+unit with no labels is removed by the Lagrangian bound of its completion
+as well, with the same rows and multipliers: the smaller of the cost of a
+run that goes on, made of the least cost of each instant in its role in
+the run (first, inside, last, alone) with the term of the next row in the
+output of the state, and of the shut-down of the state at the next
+instant, which the bound has to cover, since the shut-down of a state is
+read after its bounding. Bits 0 and 2 ask for this same test, while bit
+1, the cost-to-go with the multipliers of `ThermalUnitDPSolver`, is
+ignored. With the multipliers at 0 the bound, which `intCBRoles` 1 (since
+SMS++ 0.9.0, 0 by default) uses alone, is not smaller than the one of
+`intCBMinStates`, since the start-up and shut-down limits make the boxes
+of the first and of the last instant of a run smaller; the multipliers are
+moved at each call as in `ThermalUnitDPSolver`, on the bound from the
+initial state, and kept until the data are loaded again or the initial
+state or the fixings change. None of the three changes the value, and
+with a log the line of a run gives the seconds of the bounding of the
+states (`bounds time`), of the building of the cost-to-go (`bounds W
+time`) and of the ascent (`bounds LAG time`), as in `ThermalUnitDPSolver`.
 With `intMaxSol` larger than 1 (since SMS++ 0.9.0),
 `ThermalUnitExtDPSolver` also gives, after the optimal schedule, up to
 `intMaxSol` - 1 others, the backtracks of the other states at the last

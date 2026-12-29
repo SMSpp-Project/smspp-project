@@ -354,7 +354,14 @@ special treatment.
 A specific `:Solver` typically extends the enums with further parameters (for
 instance, `DPBinaryKnapsackSolver` adds `dblReopt`, `LagrangianDualSolver` a
 number of parameters that control the inner method, and `MILPSolver` those of
-[§6.10](06-solver.md#sec-6-10)). All the parameters are set by
+[§6.10](06-solver.md#sec-6-10)). Two `:Solver`s of the same `Block`
+give the same name and values to a parameter with the same meaning, so
+that one `ComputeConfig` does the same in both, as `intWCtgIntervals`,
+`intBoundLag` and `intBoundLagSteps` of the two dynamic programs of a
+`ThermalUnitBlock` do (since SMS++ 0.9.0,
+[§D.2](D-concept-block-map.md#sec-D-2)); when the meaning differs, the
+documentation of each says so, as for their `intBoundPrune`. All the
+parameters are set by
 `set_par( idx , value )`, overloaded on the type of the value, and read by
 `get_int_par( idx )`, `get_dbl_par( idx )`, `get_str_par( idx )`,
 `get_vint_par( idx )` and so on (each also by the name of the parameter). They

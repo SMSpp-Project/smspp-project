@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `ThermalUnitExtDPSolver` of UCBlock has `intWCtgIntervals`,
+  `intBoundLag` and `intBoundLagSteps` with the names and the values of
+  those of `ThermalUnitDPSolver`, and `intCBRoles`, the bound of the
+  completion by the roles of the instants; section 6.4 and appendix D of
+  the manual say so, and the batteries of `tests/UCBlock` attach them
+
 - `InvestmentBlock` gives a feasibility cut also where a unit is replicated:
   the coefficient of its copies is read by
   `"UCBlock::get_replicate_feasibility_cut"`, which solves one copy of the
