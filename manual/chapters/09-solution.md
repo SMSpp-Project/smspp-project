@@ -2,7 +2,7 @@
 
 [Source: [`SMS++/include/Solution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/Solution.h), [`ColVariableSolution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColVariableSolution.h),
 [`RowConstraintSolution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraintSolution.h), [`ColRowSolution.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColRowSolution.h);
-[`RowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraint.h); [`ColVariable.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColVariable.h) (`reduced_cost()`); [`MCFBlock/include/MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h) (`MCFSolution`)]
+[`RowConstraint.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/RowConstraint.h); [`ColVariable.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/ColVariable.h) (`reduced_cost()`); [`MasterProblemBlock.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h) (`MasterProblemBlockSolution`); [`MCFBlock/include/MCFBlock.h`](https://gitlab.com/smspp/mcfblock/-/blob/develop/include/MCFBlock.h) (`MCFSolution`)]
 
 We are concerned in this chapter with `Solution`, the object that stores a
 solution of a `Block` apart from the `Block` itself, so that it can be kept,
@@ -466,7 +466,15 @@ variables, with the part to keep chosen by a `Configuration`. Such a
 `Solution` reads and writes the physical data of the `Block` directly,
 without needing the abstract representation; this makes it the vehicle
 of the change of interface discussed in
-[§9.7](09-solution.md#sec-9-7).
+[§9.7](09-solution.md#sec-9-7). A `:Solution` may also be made of those of
+other `Block`s: the `MasterProblemBlockSolution` of the master problem of
+the bundle methods (since SMS++ 0.9.0;
+[§19.2](19-nondifferentiable.md#sec-19-2)) holds the values and the dual
+values of the master itself and of its hard components, and the `Solution`
+of the inner `Block` of each easy component, which is one of those of
+[§9.4](09-solution.md#sec-9-4) or the one that a `Configuration` asks of
+that `Block`, so that whoever drives the master can save its solution and
+write it back, all of it or one component at a time.
 
 ## 9.6 Example: a CFL solution to netCDF and back {#sec-9-6}
 

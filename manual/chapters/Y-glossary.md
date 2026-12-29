@@ -310,8 +310,10 @@ there (since SMS++ 0.9.0;
 
 **Master problem.** The problem whose solution gives the next trial
 point of a stabilized method, i.e., the cutting-plane model plus a
-stabilizing term; in SMS++, a `MasterProblemBlock`
-([§19.2](19-nondifferentiable.md#sec-19-2)).
+stabilizing term; in SMS++, a `MasterProblemBlock`, which is solved by
+`compute()` of its `:Solver` as any other `Block` and whose solution a
+`MasterProblemBlockSolution` saves (since SMS++ 0.9.0;
+[§19.2](19-nondifferentiable.md#sec-19-2)).
 
 **memo_cast().** The function template of `SMSTypedefs.h` that gives
 what `dynamic_cast` gives under the hypotheses of [Lemma

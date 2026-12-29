@@ -556,7 +556,9 @@ following concrete leaf classes.
   `dblMaxTime` and the absolute accuracies `dblAbsAcc`, `dblAAccLin` and
   `dblAAccMlt`, which the group keeps and shares out among them, and which
   `get_dbl_par()` returns as they were given to the group (since SMS++
-  0.9.0). The share of a member is
+  0.9.0); a member with a shorter `dblMaxTime` of its own keeps it during
+  `compute()` of the group, and has it back when this ends, also with an
+  exception (since SMS++ 0.9.0). The share of a member is
   proportional to the absolute value of its last evaluation, raised to at
   least $1 / (10 |J|)$ before the shares are normalized, or the same for all
   with `set_equal_shares()` (since SMS++ 0.9.0) and until each member has a
