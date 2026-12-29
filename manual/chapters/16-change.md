@@ -777,10 +777,19 @@ the base `Solution` has no comparison of its own, two solutions of the
 same value (up to a relative $10^{-12}$) are told apart by writing them in
 turn in the `Block` and comparing the values of its `ColVariable`s, which
 are then written back as they were; this costs two writes per tie and
-nothing otherwise. Each solution of the pool is a
-`Solution` of the whole `Block`, as the incumbent is, and therefore $k$ is
-also a bound on the memory that the pool takes; with the default $k = 1$
-there is no pool at all, and the search runs as it does without it. A
+nothing otherwise. Each solution of the pool, as the incumbent, is the
+`Solution` that the `Block` gives when it is asked for one with no
+`Configuration`, since `BranchAndXSolver` asks every inner `:Solver` for
+its solutions that way (`get_true_solution()` with no argument), and hence
+what it keeps is chosen by `f_solution_Configuration` in the `BlockConfig`
+of the `Block` ([§11.3](11-configuration.md#sec-11-3)) (since SMS++
+0.9.0): a `Solution` that keeps only some of the `Variable`s, say, makes
+the pool take less memory, of which $k$ times that of one `Solution` is a
+bound in any case. The copies of the `Block` of a parallel exploration are
+given its `BlockConfig`, while the `AbstractBlock` that mirrors a `Block`
+giving no copy of itself is not, and the solutions that its workers find
+are then `ColVariableSolution`s. With the default $k = 1$ there is no pool
+at all, and the search runs as it does without it. A
 `compute()` with no change since a solve that has ended reads again from
 the incumbent, as `CPXMILPSolver` does
 ([Table 6.3](06-solver.md#tab-6-3)), and does not look for further
@@ -1118,11 +1127,23 @@ region, and valued again if the `Objective` has changed (which is possible
 only for a solution whose value is the one that the `Objective` gives, as
 checked at the end of each solve), and otherwise dropped; a change by
 `eModAll`, or `intReoptimize` 0, empties the pool at the start of the next
-exploration (since SMS++ 0.9.0).
-A solution of the pool that survives while the incumbent is lost is not
-taken as the new incumbent, since the nodes fenced against the old one
-would then need the argument of [§16.8](16-change.md#sec-16-8) to be
-checked again.
+exploration (since SMS++ 0.9.0). Where the incumbent is kept, i.e., in
+the serial exploration and in the tree of the schemes, the best solution of
+the pool that survives takes its place if it is better than it, which may
+happen after a change of the `Objective`, or if the incumbent is lost and
+the solution is better than the cutoff, the incumbent, if not lost, going
+to the pool (since SMS++ 0.9.0). This needs no new argument: the solution is
+feasible for the new problem and its value is the one that it has there,
+and the nodes fenced against the old incumbent, which was at least as good
+before the changes, are tested again against the new one, when extracted
+in the serial exploration and by the repair in the tree of the schemes, as
+they are when the incumbent kept is worse after a change of the
+`Objective`. In the tree of the schemes, whose incumbent is that of a node,
+the node of the incumbent is given a copy of the solution of the pool, and
+an incumbent lost is told to the tree, since that node may then no longer
+contain its solution. The parallel depth-first exploration and the schemes
+that do not keep their tree start with no incumbent, and therefore promote
+no solution of the pool.
 
 The reoptimization of SCIP ([Gamrath, Hiller and Witzig
 2015](Z-bibliography.md#ref-gamrath2015)), which `SCIPMILPSolver` uses with
