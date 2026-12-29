@@ -423,12 +423,11 @@ of the dual MP the combination of the stored constants $f_k(\bar x) - a_i$
 gives the first two terms of $\sigma_k = \sum_i \theta_i ( f_k(\bar x) - a_i -
 \langle g_i , \bar x \rangle )$ at once, while the last one needs the
 aggregate subgradient $g^*_k = \sum_i \theta_i g_i$, at the cost of $O( |B^k|
-\, n )$, which is not paid when only a scalar for the stopping test is
-required, since the optimal value of the MP may already give it.
+\, n )$.
 In the primal MP the total comes from $\langle z^* , d^* \rangle$, the values
 of the epigraph variables and the multiplier of the global lower bound, at a
-cost linear in $n$; in the dual MP it comes from the optimal value under the
-proximal stabilization, and otherwise row by row (the rows of the components,
+cost linear in $n$; in the dual MP it comes row by row, under every
+stabilization (the rows of the components,
 plus the bounds, the box, the linear constraints and the easy components),
 which in the iterate form costs a product $\langle g_i , \bar x \rangle$ per
 row and also gives the value of each component at the solution of the MP.
@@ -550,7 +549,17 @@ rounded, as before. At line 5,
 $\varepsilon = \min \{$ `dblAbsAcc` $,$ `dblRelAcc` $\cdot \max \{ |f(\bar x)|
 , 1 \} \}$, $t^*$ is `dbltStar`, and the norm and the threshold
 $\varepsilon_z$ come from `intWZNorm` and `dblNZEps`; a nonpositive `dbltStar`
-leaves only the second test. With the pure level stabilization the first test
+leaves only the second test. In the primal MP with the proximal
+stabilization $z^* = - d^* / t$ is read from the solution, which is the
+optimal one only if the MP is solved exactly: an answer $d^* = 0$ with a gap
+$\gamma > 0$ between the bounds of its `:Solver` gives $z^* = 0$ and $\sigma^*
+= 0$ whatever $f$ is. Then (since SMS++ 0.9.0; before, the method stopped
+there and declared the lower bound $f(\bar x) - \gamma$) both tests are made on the
+aggregate $z^o$ of the optimal solution of the MP, which is within $\sqrt{2
+\gamma / t}$ of $z^*$ in the 2-norm, the MP being strongly convex with modulus
+$1 / t$, and whose $D_t(z^o) + \sigma^o$ is at most $D_t(z^*) + \sigma^* +
+\gamma$, and the bound over the box below is not used. With the pure level
+stabilization the first test
 is applied to the aggregate of the level MP, divided by the multiplier of the
 level row, when it is valid and the MP is not the initial proximal probe
 (since SMS++ 0.9.0), and both tests with $\lambda$ fixed to 1, when the MP is
@@ -558,7 +567,10 @@ a proximal one (see [§19.2](19-nondifferentiable.md#sec-19-2)); besides, the
 method stops when the gap between $f(\bar x)$ and the lower bound given by an
 empty level set is within $\varepsilon$. A lower bound comes
 from $z^*$ being "0" in this sense, from the model over the box of the
-variables, from an empty level set, or from a valid bound of the `Block`. The
+variables, from an empty level set (not while some component has the
+fictitious lower bound described below, with which the model is not
+a minorant of $f$, since SMS++ 0.9.0), or from a valid bound of the
+`Block`. The
 second is the minimum over the box of the linearization $f(\bar x) + \min \{
 v^* , 0 \} + \langle s , x - y^* \rangle$ at the trial point $y^* = \bar x +
 d^*$, which is a certified bound, and the centre is optimal when its value is
@@ -687,11 +699,14 @@ the remaining components without cutoffs), nor while some component has no
 linearization. The accuracy of bit 2 is $( \bar u_k - \underline
 u_k ) / \max \{ 1 , |\bar f_k(\bar x)| \}$, and that of bit 3 is
 $$
-\beta_k ( m_2 - |m_1| ) ( 1 - \chi ) \min \{ 1 , t / |t^*| \} \,
+\beta_k \rho \min \{ 1 , t / |t^*| \} \,
 \Delta^*_{t^*} / \max \{ 1 , |\bar f_k(\bar x)| \} ,
 $$
-with $\chi = \min \{$ `dblMPAcc` $, 0.9 \}$ the part of the margin
-$m_2 - |m_1|$ left to the error of the MP and $\Delta^*_{t^*}$ the
+with $\rho = \max \{ ( 1 - \chi ) m_2 - m_1 , 0 \}$ if $m_1 \ge 0$ and $\rho
+= ( 1 - \chi ) ( m_2 + m_1 )$ otherwise (since SMS++ 0.9.0; $( m_2 - |m_1| ) (
+1 - \chi )$ before, larger by $\chi m_1$ than what is left to the oracles when
+$m_1 > 0$), $\chi = \min \{$ `dblMPAcc` $, 0.9 \}$ the fraction of
+$\Delta^*$ left to the error of the MP, and $\Delta^*_{t^*}$ the
 $\Delta^*$ of the stopping test, i.e., with $|t^*|$ in place of $t$: this is
 what component $k$ may be wrong by for the step to be decided. Neither
 accuracy is ever below the same formula with $\varepsilon$ in place of
@@ -1078,7 +1093,7 @@ oracle has for the component in the iteration, and the method goes on, since
 The parameter `intVrtMng` (since SMS++ 0.9.0) says how the vertical rows
 are treated: with 0, the default, as described above; with 1 they are never
 removed for their age, under any stabilization (as under the trust region
-anyway), but they may still be freed and aggregated when the bundle is full;
+and with no stabilization anyway), but they may still be freed and aggregated when the bundle is full;
 with 2 they are never removed, freed nor aggregated, i.e., they stay in the
 bundle as long as their component, and a full bundle with no diagonal row
 to free ends `compute()` with `kError`. A vertical row that leaves the
@@ -1300,14 +1315,17 @@ the OSI MP); in SMS++ the `:Solver` of the `MasterProblemBlock` is chosen by
 either form of the MP.
 
 *Accuracy of the master problem.* Before each MP its `:Solver` is given,
-as `dblAbsAcc`, the fraction `dblMPAcc` (0.5 by default, since SMS++ 0.9.0) of
-the accuracy $\varepsilon$ of the stopping test, unless it has a tighter one
+as `dblAbsAcc`, the fraction $\chi = \min \{$ `dblMPAcc` $, 0.9 \}$
+(`dblMPAcc` is 0.5 by default, since SMS++ 0.9.0) of the accuracy
+$\varepsilon$ of the stopping test, unless it has a tighter one
 already, so that its configuration (`strMPBSolverCfg`) can ask for more and
 not for less; its `dblRelAcc`, which is relative to the value of the MP and
 not of $f$, is left as it is. With the proximal stabilization the error on
 the value of the MP and the violation of its rows together must stay below
-$\varepsilon$ for the method to stop with that accuracy, hence `dblMPAcc`
-has to be smaller than 1; with the pure level stabilization the value of the
+$\varepsilon$ for the method to stop with that accuracy, hence $\chi$
+has to be smaller than 1 (a value of `dblMPAcc` above 0.9 is used as 0.9,
+since SMS++ 0.9.0; before, the test below took it up to 1, which accepts an
+answer $d^* = 0$ whose error is the whole $\Delta^*$); with the pure level stabilization the value of the
 MP is a squared distance, and it is left to the `:Solver` unless $\lambda$ is
 fixed to 1. The predicted decrease $v^*$ that the targets of the step, the
 cutoffs of `intTrgtMng` and the test of the NS use is the value of the model
@@ -1319,15 +1337,17 @@ and `MasterProblemBlock::get_model_values()` computes it otherwise. After
 each MP, and before any component is computed, the error that has actually
 been made is measured as the sum of the gap between the bounds of the
 `:Solver` and of how much that value of the model is above the one of the
-solution (since SMS++ 0.9.0). If it is more than `dblMPAcc` times $\Delta^*$,
+solution (in the dual form, where that excess already contains the gap, the
+larger of the two) (since SMS++ 0.9.0). If it is more than $\chi$ times
+$\Delta^*$,
 or times $\varepsilon \min \{ 1 , t / |t^*| \}$ if this is larger, the
 oracles may be unable to decide the step however accurate they are: then the
 violation allowed to the rows (`dblFAccSol` of the `:Solver`, divided by 10
 until the end of `compute()`), its `dblAbsAcc`, or both, according to where
 the error comes from, are tightened and the same MP is solved again with the
-same $t$; the pure level MP must also give at least $1 -$ `dblMPAcc` times
+same $t$; the pure level MP must also give at least $1 - \chi$ times
 the decrease that the level asks for. The rest of the margin of the step is
-left to the oracles (bit 3 of `intTrgtMng`), hence the larger `dblMPAcc`, the
+left to the oracles (bit 3 of `intTrgtMng`), hence the larger $\chi$, the
 cheaper the MP and the more accurate the oracles have to be. A step that is
 not decided with an MP accurate enough, or whose `:Solver` cannot be made so
 (e.g., $10^{-9}$ for the feasibility tolerance of Gurobi, or a tightening that
@@ -1355,7 +1375,11 @@ may fail on the MP as a whole rather than on some of its rows (e.g., an
 active-set one that cannot tell that the MP is empty): each removed row then
 comes back with the next trial point, and the method gives up with `kError` as
 soon as the MP has failed in more iterations, since the last SS or the start of
-the call, than the rows the bundle can hold. Under the pure level
+the call, than the rows the bundle can hold. In the doubly stabilized MP the
+first answer to a failure is to solve it again without the level row, i.e.,
+as the proximal MP, and an iteration in which this happens counts among those
+in which the MP fails, although it removes no row (since SMS++ 0.9.0; before,
+nothing bounded these iterations). Under the pure level
 stabilization no row is dropped, since the failure may come from the
 normalization of the level MP: the row of the cutoff is removed, if any, and
 the iteration is restarted from a proximal MP with the same center and bundle
@@ -1705,8 +1729,10 @@ components return (if none does, $F(x)$ exceeds the value of the MP by at most
 $\varepsilon$);
 `dblMinNrEvls` and `dblIncrCost` may still require more evaluations, as in the
 continuous method. At line 16 the center moves at every decrease of $F$, with
-no minimum decrease. With the trust region, line 5 has the box $\| x - \bar x
-\|_\infty \le t$ in place of the proximal term. Lines 8-9 then enlarge the
+no minimum decrease. With the trust region, line 5 has in place of the
+proximal term the box $| x_j - \bar x_j | \le r_j$ on each variable that is
+not binary, with the radius $r_j$ given below, and the local branching
+constraint on the binary ones. Lines 8-9 then enlarge the
 region by the fraction $p$ = `dblIntRad` (0.1 by default) of the whole one,
 i.e., after $k - 1$ enlargements a variable with a finite box may move by $\min
 \{ 1 , k p \}$ of its width (by at least 1 if it is integer), a variable with
@@ -1714,7 +1740,10 @@ no finite bound by $t$, multiplied by `dblmxIncr` at each enlargement within
 [`dbltMinor`, `dbltMaior`], and the binary variables (the integer ones with box
 $[0, 1]$, $B$ being their set) are limited by a local branching constraint with
 $\kappa = \max \{ 1 , \lceil k p |B| \rceil \}$, so that after $\lceil 1 / p
-\rceil$ enlargements it is the whole one. With only binary variables, a region
+\rceil - 1$ enlargements it is the whole one (since SMS++ 0.9.0 the
+enlargements are counted, so that the fraction is exactly $\min \{ 1 , k p
+\}$; before, it was summed, and with $p = 0.1$ the rounding of the sum took
+one enlargement more). With only binary variables, a region
 in which the center is optimal is then excluded by the reverse local branching
 constraint, and a stabilized MP that these constraints make empty is taken as a
 local optimum. The local branching constraint is $\sum_{j : \bar x_j = 1} (1 -
@@ -1735,8 +1764,10 @@ only when it is optimal in its region, and then the unstabilized MP is solved;
 here the center moves at every decrease of $F$, a local optimum enlarges the
 region, and the cutting-plane MP is only solved when the region cannot grow
 further. With reverse local branching constraints, $\ell$ in the test of line
-13 is replaced by $\min \{ \ell , F(\bar x) \}$, the excluded regions being
-worse than $F(\bar x)$ by at most $\varepsilon$, and a cutting-plane MP that
+13 is replaced by $\min \{ \ell , F(\bar x) - \varepsilon \}$, the excluded
+regions being better than $F(\bar x)$ by at most $\varepsilon$ (since SMS++
+0.9.0; before, $\min \{ \ell , F(\bar x) \}$, which `get_lb()` gave as a
+lower bound that may be above the minimum by up to $\varepsilon$), and a cutting-plane MP that
 they make empty proves $\bar x$ $\varepsilon$-optimal. After a point of the
 cutting-plane MP that is not lower than $F(\bar x)$, that MP is solved again
 until the center moves; if the value at that point exceeds its prediction by at
