@@ -1200,7 +1200,9 @@ finite or all of them are 0. A relative accuracy is passed to each member as
 it is. The time limit `dblMaxTime` is not divided among the members but
 cascaded: a member evaluated after others is given what they have left, and
 the members evaluated together on different threads are each given all that
-is left, which they spend together.
+is left, which they spend together. A member with a `dblMaxTime` of its own
+keeps the smaller of the two during the evaluation, and has its own back when
+`compute()` of the sum ends, also with an exception (since SMS++ 0.9.0).
 
 *Form of the master problem.* With `intMPV2Form` 0, the default, the
 MP is in the displacement form, i.e., in the variable $d = x - \bar x$,
