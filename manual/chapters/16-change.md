@@ -1970,12 +1970,12 @@ starts at `dblPumpAlpha` and is multiplied by `dblPumpAlphaDecay` at each
 iteration. For $j \in G$ the column $d_j \geq 0$ and the rows $x_j - d_j
 \leq \tilde{x}_j$ and $- x_j - d_j \leq - \tilde{x}_j$ make $d_j \geq | x_j
 - \tilde{x}_j |$; they are columns and rows of the engine that
-`MILPRelaxationSolver` asks for itself when the problem is loaded
-(`own_slots()`, [§6](06-solver.md#ch-6)), one column and two rows for each
+`MILPRelaxationSolver` reserves for itself when the problem is loaded
+(`reserved_slots()`, [§6](06-solver.md#ch-6)), one column and two rows for each
 integer variable whose bounds in the `Block` are more than 1 apart, plus
 one row for the cutoff, if `intRoundRelaxation` is 2, `intRelaxIntVars` 1,
 `intCutSepPar` not set, and the engine can write them
-(`can_write_own_slots()`). Otherwise, as when `intRoundRelaxation` is set
+(`can_write_reserved_slots()`). Otherwise, as when `intRoundRelaxation` is set
 to 2 after the load (which the log says once) or a dynamic integer variable
 finds no free column, an integer variable rounded strictly within its
 bounds is out of $\Delta$, and is rounded anew at each iteration. When the
@@ -1998,7 +1998,7 @@ after `intPumpIter` iterations. The costs are written in the engine only,
 with no `Modification` (`MILPSolver::write_obj_coefs()`, which
 `GRBMILPSolver`, `CPXMILPSolver`, `HiGHSMILPSolver` and `SCIPMILPSolver`
 have), and the solves of the pump have no cutoff but the row above;
-afterwards the own rows are emptied, and the costs and
+afterwards its reserved rows are emptied, and the costs and
 the `State` of the engine are given back (`MILPSolver::give_back_obj_coefs()`)
 and the relaxation is solved again, warm, so that the bound, the solution,
 the duals and the `State` of the node are those of the relaxation. A

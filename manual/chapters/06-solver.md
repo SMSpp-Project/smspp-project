@@ -689,7 +689,16 @@ them, and the solutions, the duals and the KKT check skip them), and
 `get_numcols()` and `get_numrows()` count them, `get_num_reserved_cols()`
 and `get_num_fake_cols()` (and those of the rows) saying how many there
 are; hence the index of a column is the same for the base and for the
-back-end. `MOSEKMILPSolver` keeps $\tau$ in a reserved column, so that
+back-end. The reserved block grows along the hierarchy of the classes, as
+the parameters do: each class that redefines `reserved_slots()` calls the
+one of its base class, takes its own range right after the columns and
+rows returned there (counted from `first_reserved_col()` and
+`first_reserved_row()`) and returns the total, so that a class derived
+from it adds its own after them without either knowing the other; the
+whole block is counted by `get_num_reserved_cols()` and
+`get_num_reserved_rows()`, and `is_reserved_col( j , c , n )` tells
+whether $j$ is in the range of one class. `MOSEKMILPSolver` keeps $\tau$
+in a reserved column, so that
 adding and removing dynamic columns does not load the problem again (a
 column entering the quadratic part takes a free position of the cone of
 $\tau$, or makes the cone one row larger, and a removed one leaves its
@@ -1245,23 +1254,22 @@ costs that are not those of the `Block`; the first `compute()` after
 `give_back_obj_coefs()` applies them to the costs of the `Block`. Meanwhile
 `compute()` does no separation either, and its check of `dblKKTTol` is that
 of the primal residual only, the duals being those of other costs.
-A class derived from `MILPSolver` may also ask for columns and rows of its
-own when the problem is loaded, by the protected virtual `own_slots()`
-(since SMS++ 0.9.0): they form a block right after the reserved ones of the
-engine, are inert as those ($[0,0]$ columns with no cost, rows $a^\top x
-\leq +\infty$ with no entry) and counted apart (`get_num_own_cols()`,
-`first_own_col()`, `is_own_col()`, and those of the rows), and their
-entries, right-hand sides and column bounds are written in the engine only
-by `write_own_coefs()`, `write_own_rhs()` and `write_own_col_bounds()`, in
-an engine for which `can_write_own_slots()` is `true`: `CPXMILPSolver`,
+The entries, right-hand sides and column bounds of the reserved rows and
+columns, inert at the load ($[0,0]$ columns with no cost, rows $a^\top x
+\leq +\infty$ with no entry), are written in the engine only by
+`write_reserved_coefs()`, `write_reserved_rhs()` and
+`write_reserved_col_bounds()` (since SMS++ 0.9.0), each class in its own
+range, in an engine for which `can_write_reserved_slots()` is `true`:
+`CPXMILPSolver`,
 `GRBMILPSolver`, `SCIPMILPSolver`, and `HiGHSMILPSolver` as long as its
 interior point cannot run (no `intIPMFallback`, no interior point on an
 LP). Like `write_obj_coefs()`, they do not touch the `Block`.
 Both serve the use of every `:MILPSolver` as the `:RelaxationSolver` of the
 nodes of `BranchAndXSolver`, which all the engines have from their common
 base `MILPRelaxationSolver` ([§16.12](16-change.md#sec-16-12)), whose
-feasibility pump changes the costs so, and puts in its own columns and rows
-the distance of the general integer variables and its cutoff.
+feasibility pump changes the costs so, and puts in its reserved columns and
+rows, the first range of the block, the distance of the general integer
+variables and its cutoff.
 
 With `intIPMFallback` $k > 0$ (since SMS++ 0.9.0; it is 0 by default) the
 simplex of a continuous problem is stopped after $k$ iterations, and the
