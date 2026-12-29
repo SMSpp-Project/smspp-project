@@ -1789,9 +1789,13 @@ constant of an `Objective` inside is the exact shift; removing an active
 `Variable` fixes its assets to 0, with the shift of their cost there. The
 key `"UnitBlockConfig"` of the extra `Configuration` is the `BlockConfig`,
 read from a file, of every `UCBlock` of the inner `Block`, whose extra
-`Configuration` is the `BlockSolverConfig` of the copy of a unit with no
-copies; `set_global_lower_bound()` and `set_phase_one()` are those of
-`BendersBFunction` (all since SMS++ 0.9.0).
+`Configuration` is the `BlockSolverConfig` of one copy of a replicated unit
+(since SMS++ 0.9.0). The copy is solved alone, for the derivative where the
+unit has no copies and for the coefficient of the copies in a feasibility cut,
+and its `Solver` has to solve it as the unit is solved in the inner `Block`
+(e.g., its continuous relaxation); without the key, neither can be computed.
+Also, `set_global_lower_bound()` and `set_phase_one()` are those of
+`BendersBFunction` (both since SMS++ 0.9.0).
 
 *`TwoStageStochasticBlock`.* This `Block` holds the extensive form of the
 two-stage program $\min\{ c^\top x + \sum_s p_s Q(x, \xi_s) : x \in X \}$
