@@ -628,6 +628,22 @@ written them, and these are the duals of the component at the returned
 multipliers, where it is solved again if the inner `:Solver` has not
 evaluated it there last (since SMS++ 0.9.0).
 
+When $(B)$ is empty, `get_dual_direction()` writes multipliers $\lambda$
+that prove it, i.e., where the Lagrangian function with the costs at 0,
+$L_0(\lambda)$, is positive (negative for a maximization), together with
+the duals of each component for its subproblem there. Two candidates are
+tried, the violation of the relaxed constraints at the convexified solution
+and then the multipliers where the inner `:Solver` has stopped, each at the
+price of one more solve of every component with its costs at 0, which
+`LagBFunction::swap_original_costs()` takes away and puts back without
+telling anyone above; `get_dual_direction_value()` is $L_0(\lambda)$, out of
+the bounds of these solves, so that a component whose `:Solver` has no
+duals (as a `ThermalUnitDPSolver`) is counted all the same, and a value
+within the accuracy of the `:Solver` of the components is no proof. The
+same check is made by `compute()` when the inner `:Solver` stops for the
+iterations or for low precision, which then returns `kInfeasible` if the
+violation is a proof (since SMS++ 0.9.0).
+
 <span id="thm-14-1"></span>**Theorem 14.1.** *Let $(O)$ be $\max \{ c x : G
 x = d ,\; x \in X \}$ with $X \subseteq \mathbb{R}^n$ nonempty and such that
 $\mathrm{conv}(X)$ is a polytope, $c$ and $G$ linear, and let $\varphi(y) =
