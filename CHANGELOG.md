@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `InvestmentBlock` gives a feasibility cut also where a unit is replicated:
+  the coefficient of its copies is read by
+  `"UCBlock::get_replicate_feasibility_cut"`, which solves one copy of the
+  unit by the `Solver` that `"UnitBlockConfig"` of the `InvestmentFunction`
+  gives; sections 15.3 and 15.5 and appendix D of the manual say so
+
 - `packaging/tarball.sh` writes at the root of the tarball, which has no
   `.git`, the pins of the submodules, `smspp-pins.tsv`, by
   `SMS++/cmake/SMSppPins.cmake`, which the core then installs next to the

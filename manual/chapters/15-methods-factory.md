@@ -149,14 +149,15 @@ $h$-th value for the $h$-th index of the slice) or into a `double &`, and it
 takes a `c_Subset &`, which is not consumed, in place of the `Subset &&`.
 
 `UCBlock` uses half of them
-([`UCBlock.h:3002-3170`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L3002-3170)).
+([`UCBlock.h:3020-3223`](https://gitlab.com/smspp/ucblock/-/blob/develop/include/UCBlock.h#L3020-3223)).
 It registers `"UCBlock::resize_unit"` in four setter families, with one span
 or two (for the units whose size is a pair) and with a `Subset` or a `Range`,
 and the getter `"UCBlock::get_resize_unit_linearization"` in the four query
 families of the same shapes. Furthermore, the getter
 `"UCBlock::get_replicate_linearization"` goes with the setter
-`"UCBlock::replicate"`, and `"UCBlock::has_design"` is an `MS_qry_dbl` that
-answers 1 or 0. Similarly, the lines are resized by
+`"UCBlock::replicate"`, as does `"UCBlock::get_replicate_feasibility_cut"`
+for a feasibility cut (since SMS++ 0.9.0), and `"UCBlock::has_design"` is an
+`MS_qry_dbl` that answers 1 or 0. Similarly, the lines are resized by
 `"UCBlock::resize_line"` and `"UCBlock::get_resize_line_linearization"`, and
 the setters `"UCBlock::set_active_power_demand"`,
 `"UCBlock::set_energy_demand"`, `"UCBlock::set_pollutant_budget"` and
@@ -387,18 +388,19 @@ The `InvestmentFunction` of `InvestmentBlock` is the value of a problem in
 which some assets of an inner `Block` (e.g., the units and the lines of a
 `UCBlock`) are resized or replicated. It changes their size through setters,
 and it reads the coefficients of its linearizations back through queries, both
-found by name. Which setter applies to a unit is decided by a capability test,
-as in the second point of the contract. If the factory has a setter `"<class
-of the unit>::resize"` in the family `MS_dbl`, the size of the unit is changed
-by `"UCBlock::resize_unit"` and read back by
+found by name. Which setter applies to a unit is given by the instance
+(`AssetSetter` and `AssetLinearization`) or, if it gives none, decided by a
+capability test, as in the second point of the contract. If the factory has a
+setter `"<class of the unit>::resize"` in the family `MS_dbl`, the size of the
+unit is changed by `"UCBlock::resize_unit"` and read back by
 `"UCBlock::get_resize_unit_linearization"`; otherwise, the unit is replicated
 by `"UCBlock::replicate"` and read back by
 `"UCBlock::get_replicate_linearization"`
-([`InvestmentFunction.cpp:2778-2787`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2778-2787)).
+([`InvestmentFunction.cpp:2765-2772`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2765-2772)).
 These functions are resolved once, when the assets are grouped, and a missing
 one throws `std::logic_error`, whose message gives the form in which it was
 looked for
-([`InvestmentFunction.cpp:3148-3189`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L3148-3189)):
+([`InvestmentFunction.cpp:3129-3171`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L3129-3171)):
 
 ```cpp
 g.setter = Block::get_method_fs< Block::MF_dbl_sp , Block::Subset && ,
@@ -410,18 +412,29 @@ g.linearization = Block::get_query_fs< Block::MF_dbl_msp ,
 
 After each solve of the inner `Block`, the coefficients of a linearization are
 read by calling the query on the indices of the group
-([`InvestmentFunction.cpp:2953-2954`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2953-2954)),
+([`InvestmentFunction.cpp:2923-2926`](https://gitlab.com/smspp/investmentblock/-/blob/develop/src/InvestmentFunction.cpp#L2923-2926)),
 
 ```cpp
-std::invoke( *group.linearization , piece , Block::MF_dbl_msp( answer ) ,
-             group.indices , group.ordered );
+std::invoke(
+  direction ? *group.direction_linearization : *group.linearization ,
+  piece ,
+  Block::MF_dbl_msp( answer ) , group.indices , group.ordered );
 ```
 
 which requires, as in the fourth point of the contract, that the inner
-`Block` has just been solved by a `:Solver` that gives its dual solution.
+`Block` has just been solved by a `:Solver` that gives its dual solution. If
+the solve has ended infeasible (`direction`), the same query reads the
+coefficients of the feasibility cut off the unbounded dual direction, except
+for the copies of a unit. These multiply the columns of the unit, hence their
+coefficient is the minimum, over one copy of the unit, of the value of its
+columns in the rows of the `UCBlock` weighted by the direction; it is read by
+`"UCBlock::get_replicate_feasibility_cut"` (since SMS++ 0.9.0), which solves
+the copy alone (cf. `"UnitBlockConfig"` in
+[Appendix D](D-concept-block-map.md#app-D)).
 `InvestmentFunction` never names `UCBlock` as a type, since the names of the
 functions are strings; a `:Block` of another class that registered functions
-with the same names and shapes would be resized in the same way.
+of the same shapes under names of its own would be resized in the same way,
+if the instance gives those names.
 
 ## 15.6 Relation to the class-name factories {#sec-15-6}
 
