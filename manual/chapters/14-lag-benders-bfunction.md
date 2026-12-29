@@ -1598,20 +1598,31 @@ examples, used by `batch-planning` of the suite
 
 *The coupling of the Benders forms.* In the forms of `TwoStageStochasticBlock`
 and `MultiStageStochasticBlock` the copy $u$ of a here-and-now `Variable` in a
-subproblem is coupled to its master $z$ by $u - z \le 0$
-(`TwoStageStochasticBlock::add_Benders_link()`), not by $u - z = 0$, so that
-the value of a subproblem is the least value of its leaf over all the $u \le
-z$. This is the problem only under the hypothesis of *monotone recourse*:
-raising $z$ never increases the value of the stages below, i.e., a capacity
-that is not used costs nothing, as for the design of a network or of a
-facility. Where the hypothesis does not hold (e.g., a commitment whose
-imbalance is paid both ways, or a leaf whose rows bound $u$ from below), the
-non-anticipativity of that `Variable` is relaxed, and the value of the form is
-a lower bound on that of the stochastic `Block`, not the value itself; on a
-three-stage energy-community instance, where the declarations are of this
-kind, the form gives 3617419 against the 3637574 of the problem, which the
-coupling $u - z = 0$ gives. The hypothesis is not checked, and it is up to
-whoever uses the form to know that it holds.
+subproblem is coupled to its master $z$ by $u - z = 0$
+(`TwoStageStochasticBlock::add_Benders_link()`), which makes the form the
+problem whatever the recourse (since SMS++ 0.9.0; before, the coupling was
+always $u - z \le 0$). Bit 1 (value 2) of the `SimpleConfiguration<int>`
+`f_static_constraints_Configuration` of the `BlockConfig` of the stochastic
+`Block` (of the root, for `MultiStageStochasticBlock`) declares the recourse
+*monotone*, and then the coupling is $u - z \le 0$, so that the value of a
+subproblem is the least value of its leaf over all the $u \le z$: raising $z$
+never increases the value of the stages below, i.e., a capacity that is not
+used costs nothing, as for the design of a network or of a facility, and the
+two couplings give the same problem. Where the hypothesis does not hold (e.g.,
+a commitment whose imbalance is paid both ways, or a leaf whose rows bound $u$
+from below), the inequality relaxes the non-anticipativity of that `Variable`,
+and the value of the form is a lower bound on that of the stochastic `Block`,
+not the value itself; on a three-stage energy-community instance, where the
+declarations are of this kind, $u - z \le 0$ gives 3617419 against the 3637574
+of the problem, which $u - z = 0$ gives. The declaration is not checked. Bit 0
+of the same value still chooses the form of the non-anticipativity
+constraints ([§D.2](D-concept-block-map.md#sec-D-2)), so that 3 asks for the
+sequential form and the monotone coupling. With $u - z = 0$ the nested forms
+of `batch-planning` of the suite `MultiStageStochasticBlock`, solved in the
+convex regime with a `BundleSolver` master at each level, stop far below the
+optimum (3.56 against 14.09), while with $u - z \le 0$ they reach it in 27
+iterations; the battery therefore declares the recourse monotone
+(`InnerBCfg-le.txt` of the suite `TwoStageStochasticBlock`).
 
 <span id="tab-14-1"></span>**Table 14.1.** The parameters of
 `BendersDecompositionSolver` and their defaults.

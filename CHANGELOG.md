@@ -377,6 +377,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the Benders forms of `TwoStageStochasticBlock` and
+  `MultiStageStochasticBlock` couple the copy of a here-and-now `Variable`
+  to its master by u - z = 0, which makes them the problem whatever the
+  recourse, and by u - z <= 0 only when bit 1 of the
+  `f_static_constraints_Configuration` declares the recourse monotone, bit 0
+  alone choosing the form of the non-anticipativity; sections 14.6 and D.2
+  of the manual say so
+
 - the README and the manual ask for MOSEK 12.0 or later, the minimum
   version of `MOSEKMILPSolver`, whose configurations use the parameter
   names of MOSEK 12, and the examples of `packaging/` (Spack, Nix) give

@@ -66,7 +66,7 @@ develops, together with two results on their decompositions that follow from
 | The nested Benders' decomposition in the convex regime of `BendersDecompositionSolver`: no dual solution while the lower bound is not finite, the phase one of a nested subproblem with the `Variable`s of the `Objective` of its root (since SMS++ 0.9.0) | the nested Benders forms of `MultiStageStochasticBlock` in `batch-planning` (`BSPar-NBDS.txt`, `BSPar-NBDS-4.txt`) | [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
 | The stop of the cut loop of the MILP regime of `BendersDecompositionSolver` when the master value is within `dblRelAcc` of the best upper bound, at the solution of that bound (since SMS++ 0.9.0) | the master with an optimal face of more than one point of `AbstractBlock_BDS_test` (`BSPar-BDS-Gap.txt`) | [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
 | The reformulation of `BendersDecompositionSolver` that throws, which leaves $(B)$ as it was (since SMS++ 0.9.0) | the two-stage `AbstractBlock` of `AbstractBlock_BDS_test` whose second subproblem has no sense | [§14.6](14-lag-benders-bfunction.md#sec-14-6) |
-| The coupling $u - z \le 0$ of the Benders forms, exact only under monotone recourse | the forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [§D.2](D-concept-block-map.md#sec-D-2) |
+| The coupling $u - z = 0$ of the Benders forms, $u - z \le 0$ where bit 1 of `static_constraints` declares the recourse monotone | the forms of `TwoStageStochasticBlock` and `MultiStageStochasticBlock` | [§14.6](14-lag-benders-bfunction.md#sec-14-6), [§D.2](D-concept-block-map.md#sec-D-2) |
 | The feasibility pump of `intRoundRelaxation` 2 of `MILPRelaxationSolver` inside `BranchAndXSolver`, and the source of each true solution of a `RelaxationSolver` (`get_true_solution_source()`), counted by `BranchAndXSolver::get_incumbent_sources()` (since SMS++ 0.9.0) | the linear instances and the equality knapsacks with a planted solution of `batch-pump` of `tests/MILPSolver/ConvexMIQP` (`BSPar-MILP.txt`), `test_rounding` of `MILPSolver` | [§16.7](16-change.md#sec-16-7), [§16.9](16-change.md#sec-16-9), [§16.12](16-change.md#sec-16-12) |
 | The pool of solutions of `BranchAndXSolver` (`intMaxSol`, `dblRAccSol`, `dblAAccSol`, `new_var_solution()`), in which the points of the feasibility pump end when they are bettered, carried across `compute()` with `intReoptimize` and written to the checkpoint file (since SMS++ 0.9.0) | the rows 41-43 of `BSPar.txt` and 12 of `BSPar-reopt.txt` of `tests/BinaryKnapsackBlock`, the rows 24-25 of `BSPar-MILP.txt` of `tests/MILPSolver/ConvexMIQP`, `test_solution_pool` of `BranchAndXSolver` | [§16.8](16-change.md#sec-16-8), [§16.9](16-change.md#sec-16-9), [§16.10](16-change.md#sec-16-10), [§16.12](16-change.md#sec-16-12) |
 | Writing a new `:Block`, `:Solver`, `:Modification` / `:Change` from scratch | `BinPackingBlock` (pedagogical) | Appendices [A](A-writing-block.md#app-A), [B](B-writing-solver.md#app-B), [C](C-writing-modification.md#app-C) |
@@ -1807,11 +1807,12 @@ weight of its `Objective`, plus the non-anticipativity constraints, its
 static constraints, which tie the here-and-now `Variable`s of the copies.
 These take one of two forms, chosen by the `SimpleConfiguration<int>`
 `f_static_constraints_Configuration` of its `BlockConfig`: the anchor form
-$x^0 = x^s$ with 0, the default (since SMS++ 0.9.0; before, the sequential
-one was), and the sequential form $x^{s-1} = x^s$ with any nonzero value,
-for $s = 1, \dots, S - 1$. Both forms define the same set and the same
-Lagrangian bound, but the dual of the anchor form is better conditioned;
-in fact (the argument is ours), the Gram matrix $A A^\top$ of the $S - 1$
+$x^0 = x^s$ with bit 0 at 0, the default (since SMS++ 0.9.0; before, the
+sequential one was), and the sequential form $x^{s-1} = x^s$ with bit 0 at 1
+(before SMS++ 0.9.0, any nonzero value), for $s = 1, \dots, S - 1$. Both
+forms define the same set and the same Lagrangian bound, but the dual of
+the anchor form is better conditioned; in fact (the argument is ours), the
+Gram matrix $A A^\top$ of the $S - 1$
 rows is $I + \mathbf{1}\mathbf{1}^\top$ for the anchor form, with
 eigenvalues 1 and $S$, while for the sequential form it is the tridiagonal
 matrix with 2 on the diagonal and $-1$ beside it, with eigenvalues
@@ -1819,11 +1820,13 @@ $2 - 2\cos(k\pi/S)$, $k = 1, \dots, S - 1$, and hence the condition
 numbers are $S$ and about $4S^2/\pi^2$. Its
 `get_Benders_form()` gives the same problem in the form of the L-shaped
 method of [Van Slyke and Wets 1969](Z-bibliography.md#ref-vanslyke1969)
-([§14.6](14-lag-benders-bfunction.md#sec-14-6)), provided that the recourse
-is monotone, i.e., that raising a here-and-now `Variable` never increases the
-value of a scenario, since the copy in a scenario is coupled to its master by
-$u - z \le 0$; otherwise the form is a relaxation of the problem, and this is
-not checked. The inner `Block` may be of
+([§14.6](14-lag-benders-bfunction.md#sec-14-6)), the copy in a scenario
+being coupled to its master by $u - z = 0$ (since SMS++ 0.9.0; before, by
+$u - z \le 0$); bit 1 of the same value declares the recourse monotone, i.e.,
+that raising a here-and-now `Variable` never increases the value of a
+scenario, and then the coupling is $u - z \le 0$, a relaxation of the
+problem where the declaration is wrong, which is not checked. The inner
+`Block` may be of
 any class that registers in the methods factory the setters its scenarios
 name ([§15.3](15-methods-factory.md#sec-15-3)); for instance, a `SATBlock`
 (since SMS++ 0.9.0), whose scenarios change the weights of its clauses, the
@@ -1847,8 +1850,10 @@ of the rows that the value function of the level above changes at each
 evaluation ([§14.6](14-lag-benders-bfunction.md#sec-14-6)), and the
 leaves go back to the `MultiStageStochasticBlock` with
 `give_back_Benders_form()`. As for `TwoStageStochasticBlock`, the coupling
-$u - z \le 0$ makes the form the problem only if the recourse is monotone at
-every stage, a relaxation otherwise.
+is $u - z = 0$, and $u - z \le 0$ at every stage if bit 1 of the
+`f_static_constraints_Configuration` of the root declares the recourse
+monotone, which makes the form the problem only if the recourse is monotone
+at every stage, a relaxation otherwise.
 
 *`SDDPBlock`.* This `Block` represents a multistage stochastic program
 whose stages are sub-`Block`s, each with a polyhedral approximation of its
