@@ -323,7 +323,10 @@ In the next sections we will see how we can speed up the process.
 Since we are dealing with an LP problem, it is good to know that the
 AbstractBlock can read a problem from an MPS file.
 The `load()` method reads a model from an input stream (MPS by default;
-pass `'L'` as the second argument for the CPLEX LP format).
+pass `'L'` as the second argument for the CPLEX LP format); the MPS
+file is read in free format, and its comment lines, which start with
+`*`, may be anywhere (since 0.9.0; before, only those before
+`NAME` were skipped, while Gurobi 14 writes one in `BOUNDS`).
 If we have a `tutorial.mps` describing the above problem,
 we can simplify our code as follows:
 
