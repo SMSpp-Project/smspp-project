@@ -1208,11 +1208,13 @@ Under any change that keeps the variables and their integrality, condition (b)
 holds for a branching that partitions the integer values of the variables it
 acts upon, as $x \leq \lfloor v \rfloor$ and $x \geq \lceil v \rceil$ for an
 integer variable, or the fixings of a binary variable at 0 and at 1; the tests
-of `keeps_tree()` are meant to ensure (a). Since the incumbent of the previous
-solve cannot be relied upon, each `compute()` starts with no incumbent (but
-the cutoff, if any), and while the tree is retained `BranchAndXSolver` also
-clears `LocalFixingAllowed`, and therefore the relaxations do not fold into
-their branchings the fixings that depend on the incumbent.
+of `keeps_tree()` are meant to ensure (a). The incumbent of the previous solve
+is kept only if it survives the changes, with its value computed again, and
+otherwise `compute()` starts with no incumbent (but the cutoff, if any; since
+SMS++ 0.9.0, see [§16.10](16-change.md#sec-16-10)). Since a fixing that
+depends on the incumbent may not hold under the new data, while the tree is
+retained `BranchAndXSolver` also clears `LocalFixingAllowed`, and therefore
+the relaxations do not fold into their branchings such fixings.
 
 <span id="alg-16-4"></span>**Algorithm 16.4** (REOPTIMIZE, the re-evaluation
 of the frontier of a retained tree).
