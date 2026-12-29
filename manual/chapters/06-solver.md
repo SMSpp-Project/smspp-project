@@ -674,6 +674,13 @@ returns `kLowPrecision` with the primal solution if its largest violation
 is within the primal tolerance of MOSEK, relaxed by its factor `NEAR_REL`
 and relative to the largest side and bound, and `kError` otherwise; the
 dual solution is not given (since SMS++ 0.9.0).
+`PERMONMILPSolver` gives PermonQP neither a column whose two bounds
+coincide, which MPGP cannot take in its bounds, nor a row left with no
+other column: the value of the fixed columns goes to the sides of the rows
+and to the linear term, and the problem is `kInfeasible` if they violate
+such a row by more than `dblFAccSol` (relative to the largest of 1 and the
+side), the only case in which it returns `kInfeasible`, as PermonQP has no
+detection of infeasibility (since SMS++ 0.9.0).
 
 Columns and rows that a back-end needs for itself, and that the `Block`
 does not see, are numbered by `MILPSolver` together with those of the
