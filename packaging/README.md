@@ -191,7 +191,7 @@ not tried an upload, which needs an account; the steps are
         https://gitlab.com/api/v4/projects/15006687/packages/conan
     conan remote login smspp <user> -p <token with api scope>
     U="--user smspp --channel stable"
-    conan create packaging/conan/netcdf-cxx4 --version 4.3.1 $U --build=missing
+    conan create packaging/conan/netcdf-cxx4 --version 4.3.2 $U --build=missing
     conan create packaging/conan/stopt --version 7.1 $U --build=missing
     conan create packaging/conan/ablemon --version 1.10.0 $U --build=missing
     conan create packaging/conan/smspp --version X.Y.Z $U --build=missing \
