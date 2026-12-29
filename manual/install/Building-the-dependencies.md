@@ -180,7 +180,7 @@ Submodules add the following (nested) requirements:
     - [HiGHS] (minimum 1.8.0, or **1.14** for the HiPO interior-point
       solver, the only HiGHS solver able to handle convex QPs reliably;
       INSTALL scripts build it with `FAST_BUILD=ON` and `HIPO=ON`)
-    - [MOSEK](https://www.mosek.com) (minimum 11.0.1), with a license of
+    - [MOSEK](https://www.mosek.com) (minimum 12.0), with a license of
       its own
       [see [the options of the scripts](Installing-SMS++.md#skipping-individual-dependencies)].
 

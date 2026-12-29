@@ -5,8 +5,8 @@
 #     mosek:
 #       buildable: false
 #       externals:
-#       - spec: mosek@11.0
-#         prefix: /opt/mosek/11.0
+#       - spec: mosek@12.0
+#         prefix: /opt/mosek/12.0
 
 from spack_repo.builtin.build_systems.generic import Package
 
@@ -23,11 +23,10 @@ class Mosek(Package):
 
     license("LicenseRef-MOSEK")
 
-    version("11.0")
-    version("10.2")
+    version("12.0")
 
     def install(self, spec, prefix):
         raise InstallError(
             "MOSEK is not redistributable: declare a local installation as "
             "the external mosek in packages.yaml (prefix: the directory of "
-            "its version, e.g., /opt/mosek/11.0)")
+            "its version, e.g., /opt/mosek/12.0)")

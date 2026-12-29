@@ -377,6 +377,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the README and the manual ask for MOSEK 12.0 or later, the minimum
+  version of `MOSEKMILPSolver`, whose configurations use the parameter
+  names of MOSEK 12, and the examples of `packaging/` (Spack, Nix) give
+  the directory of MOSEK 12.0
+
 - `deps.tsv` has the record `soplex`, the release of SoPlex that
   `install_milp_backends.sh` of `MILPSolver` builds for SCIP 10 and later
   (8.1.x, the one of the SCIP Optimization Suite 10.1), and its comment on

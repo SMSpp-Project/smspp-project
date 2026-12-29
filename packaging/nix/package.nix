@@ -8,7 +8,7 @@
 # against them, CPLEX and Gurobi from the unfree packages of nixpkgs (which
 # want allowUnfree, and CPLEX its installer as cplex.releasePath), unless
 # localRoots gives the directory of a local installation, as it must for
-# MOSEK, e.g., localRoots = { mosek = "/opt/mosek/11.0"; } (outside the
+# MOSEK, e.g., localRoots = { mosek = "/opt/mosek/12.0"; } (outside the
 # store, hence with the directory among the extra-sandbox-paths of Nix).
 {
   lib,

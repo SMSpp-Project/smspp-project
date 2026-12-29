@@ -636,7 +636,7 @@ class can give, respectively, a direction of unboundedness of the primal
 | `GRBMILPSolver` | Gurobi (11.0), [reference manual](Z-bibliography.md#ref-gurobi) | MI-QCQP | yes | yes | yes | no |
 | `SCIPMILPSolver` | SCIP (7.0), [Achterberg 2007](Z-bibliography.md#ref-achterberg2007), [Bolusani et al. 2024](Z-bibliography.md#ref-bolusani2024) | MI-QCQP, also with non-convex quadratic rows | yes | yes | yes | no |
 | `HiGHSMILPSolver` | HiGHS (1.8), [Huangfu and Hall 2018](Z-bibliography.md#ref-huangfu2018) | LP, MILP, convex QP; no quadratic row, no MIQP | yes | yes | yes | no |
-| `MOSEKMILPSolver` | MOSEK (11.0.1), [reference manual](Z-bibliography.md#ref-mosek) | LP, convex QP and QCQP, and their mixed-integer versions | yes | yes | yes | yes |
+| `MOSEKMILPSolver` | MOSEK (12.0), [reference manual](Z-bibliography.md#ref-mosek) | LP, convex QP and QCQP, and their mixed-integer versions | yes | yes | yes | yes |
 | `PIPSMILPSolver` | PIPS-IPM++, [Rehfeldt et al. 2022](Z-bibliography.md#ref-rehfeldt2022) | LP, convex QP with a Hessian separable by sub-`Block`; at least one sub-`Block` | relaxed | no | no | no |
 | `DAQPMILPSolver` | DAQP (0.8.2), [Arnström et al. 2022](Z-bibliography.md#ref-arnstrom2022) | convex QP, dense | relaxed | no | no | no |
 | `QPOASESMILPSolver` | qpOASES (3.2), [Ferreau et al. 2014](Z-bibliography.md#ref-ferreau2014) | convex QP, dense | relaxed | no | no | no |

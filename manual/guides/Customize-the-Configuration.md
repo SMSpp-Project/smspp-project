@@ -211,7 +211,7 @@ If a library is installed somewhere non-standard, point CMake at it with the mat
 | `HiGHS_ROOT`     | HiGHS root directory             |
 | `PIPSIPMPP_ROOT` | PIPS-IPM++ checkout root         |
 | `DAQP_ROOT`      | DAQP root directory              |
-| `MOSEK_ROOT`     | MOSEK root directory (of a version, e.g. `/opt/mosek/11.0`, or the one above it) |
+| `MOSEK_ROOT`     | MOSEK root directory (of a version, e.g. `/opt/mosek/12.0`, or the one above it) |
 | `qpOASES_ROOT`, `Clarabel_ROOT`, `proxsuite_ROOT`, `piqp_ROOT`, `osqp_ROOT`, `qpmad_ROOT`, `quadprog_ROOT`, `HPIPM_ROOT`, `PDHCG_ROOT` (since SMS++ 0.9.0) | root directories of the QP solvers of MILPSolver |
 | `StOpt_ROOT`     | StOpt root directory             |
 | `FastFlow_ROOT`  | FastFlow root directory          |

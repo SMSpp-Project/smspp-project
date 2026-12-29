@@ -142,14 +142,14 @@ stands for the installation alone: each is declared as an external in
       mosek:
         buildable: false
         externals:
-        - spec: mosek@11.0
-          prefix: /opt/mosek/11.0
+        - spec: mosek@12.0
+          prefix: /opt/mosek/12.0
 
 Nix has the arguments `withCplex`, `withGurobi` and `withMosek`: CPLEX and
 Gurobi come from the unfree packages of nixpkgs (with `allowUnfree`, and
 CPLEX with its installer given as `cplex.releasePath`), unless `localRoots`
 gives the directory of a local installation, which MOSEK, not in nixpkgs,
-always needs (e.g., `localRoots = { mosek = "/opt/mosek/11.0"; }`, with that
+always needs (e.g., `localRoots = { mosek = "/opt/mosek/12.0"; }`, with that
 directory among the `extra-sandbox-paths` of Nix). A solver asked for and not
 given stops the build with a message that says what is missing, and so does
 a solver given where MILPSolver does not find it, instead of a package
