@@ -252,7 +252,10 @@ main predefined parameters are the following:
   solution, to which `CDASolver` adds `dblRAccDSol`, `dblAAccDSol` and
   `dblFAccDSol` for the dual solutions;
 - of type `std::string`: `strLogFileName` (the name of the file of
-  the log), from `Solver`.
+  the log) and, since SMS++ 0.9.0, `strExecutor` (the kind of the
+  `Executor` of the parallel parts of a `:Solver` at the root, `""`
+  meaning `"ThreadPool"`, see [§17.7](17-parallel.md#sec-17-7)), from
+  `Solver`.
 
 The defaults are `intMaxIter` $= \infty$, `intMaxThread` $= 1$,
 `intEverykIt` $= 0$, `intMaxSol` $= 1$, `intLogVerb` $= 0$, `intMaxDSol`

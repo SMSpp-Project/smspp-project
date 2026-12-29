@@ -21,8 +21,10 @@ computation ([§17.2](17-parallel.md#sec-17-2)) and the `State` of a
 ([§17.3](17-parallel.md#sec-17-3)). A parallel Lagrangian dual of the CFL
 illustrates how these pieces combine ([§17.4](17-parallel.md#sec-17-4)),
 the other parallel `:Solver`s are listed in
-[§17.5](17-parallel.md#sec-17-5), and the idioms close the chapter
-([§17.6](17-parallel.md#sec-17-6)).
+[§17.5](17-parallel.md#sec-17-5), and the idioms follow
+([§17.6](17-parallel.md#sec-17-6)); the chapter closes with the `Executor`,
+by which the threads of nested parallel parts are split along the tree of
+`Block`s ([§17.7](17-parallel.md#sec-17-7)).
 
 ## 17.1 Locking a `Block` {#sec-17-1}
 
@@ -368,7 +370,9 @@ together, so that the two levels do not multiply (since SMS++ 0.9.0).
   reads `intMaxThread` in both regimes for attaching the `:Solver`s of the
   subproblems when the reformulation is made and for solving the subproblems
   once more at the design of the master in the recovery of `strRecoveryBSC`,
-  and in the MILP regime also for evaluating the subproblems of a round. In
+  and in the MILP regime also for evaluating the subproblems of a round,
+  each of these loops running on its `Executor`
+  ([§17.7](17-parallel.md#sec-17-7)) since SMS++ 0.9.0. In
   the convex regime, the default, the subproblems are evaluated by the master
   `:Solver`, which asks the value functions for their linearizations, and
   hence they are evaluated in parallel only if this is a
@@ -481,3 +485,47 @@ structure that `LagrangianDualSolver` (and hence `ParallelBundleSolver` on
 the dual) requires, while the natural formulation does not, and the Benders
 one has a single (transportation) subproblem, i.e., no evaluations to run in
 parallel.
+
+## 17.7 Threads split along the tree of `Block`s {#sec-17-7}
+
+Since SMS++ 0.9.0 the threads of the parallel parts of a `:Solver` come
+from an `Executor` (in `Executor.h`), which can be split recursively as the
+tree of `Block`s is: a `:Solver` that solves its sub-`Block`s in parallel
+gives each of their `:Solver`s a share of its own threads, and these may do
+the same with theirs, so that the threads of the nested levels do not
+multiply. The `Executor` offers three ways of running work, i.e., (i)
+`parallel_for( n , f )`, which calls `f( i )` for each `i` in `[0, n)`,
+(ii) `run_gang( k , f )`, which calls `f( i , w )` for each `i` in `[0, w)`
+with all the `w <= k` calls running at once (for the methods whose calls
+wait for each other, as in a barrier), where `w` is the number of threads
+that are free at that moment, since a gang never waits for threads, and
+(iii) `new_TaskGroup()`, a group of tasks that are added while others run
+and waited for one at a time (`wait_any()`), as the subproblems of a
+branch-and-bound or of an asynchronous method are. In all three, the first
+exception thrown by a call reaches the caller, after the calls that have
+started have ended, and the calls that have not started are not made.
+
+`split( q )` gives a child `Executor` with at most `q` threads, and the
+calls running in its subtree never exceed them, whatever the children of the
+child do; the shares of the children of an `Executor` may add up to more
+than its threads, which then bound their sum, so that a child that finds its
+siblings idle takes the threads they leave, and the threads of a loop are
+given back to the father as its calls end, for the loops started later. The
+`Executor` whose loop or group runs the calling thread is
+`Executor::current()`, and hence a `:Solver` called inside a parallel part
+of another one finds its share there without being told.
+
+A `:Solver` gets its `Executor` by the protected method `executor()`, with
+this rule: (i) if a caller has given it one by `set_executor()` (a method
+of `ThinComputeInterface`), a share of it; (ii) otherwise, if it runs
+inside a parallel part, a share of `Executor::current()`; (iii) otherwise
+an `Executor` of its own, kept from one call to the next, of the kind named
+by the string parameter `strExecutor` (`"ThreadPool"`, the default, or
+`"Sequential"`) and with `max_thread( intMaxThread )` threads. In the
+first two cases `intMaxThread` bounds the share, and 0 means no bound,
+i.e., the whole `Executor` of the caller; a sequential root (`intMaxThread`
+1, the default) gives every level below it a single thread. The
+`"ThreadPool"` `Executor` runs on the pool of threads of ADS, which is a
+dependency of the core since SMS++ 0.9.0. We remark that the threads of a
+solver of MILP are outside the `Executor`, and are bounded by its own
+parameters.

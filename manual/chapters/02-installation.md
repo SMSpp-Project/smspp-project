@@ -31,7 +31,12 @@ the CMake build fetches the header-only
 [FastFlow](https://github.com/fastflow/fastflow) library at
 configuration time, at a fixed commit (the same that a release tarball
 carries), and therefore needs the network, unless a local
-copy is given by `FETCHCONTENT_SOURCE_DIR_FASTFLOW`. A release
+copy is given by `FETCHCONTENT_SOURCE_DIR_FASTFLOW`; the same holds (since
+SMS++ 0.9.0) for the header-only [ADS](https://github.com/dmeoli/ADS), at
+the commit `SMSpp_ADS_COMMIT` of `cmake/ADS.cmake` of the core, unless
+`FETCHCONTENT_SOURCE_DIR_SMSPP_ADS` gives a local copy, on whose pool of
+threads the `Executor` of [§17.7](17-parallel.md#sec-17-7) runs (the
+makefiles take it from `ADS_ROOT`). A release
 tarball, instead, carries FastFlow in its `third-party/` directory,
 together with the RECORD code of `BinaryKnapsackBlock` and with the
 PBeFS and ADS described below, and hence its build fetches nothing.

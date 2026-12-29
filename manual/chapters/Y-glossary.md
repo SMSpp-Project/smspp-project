@@ -214,6 +214,12 @@ iterations, every $T$ seconds, or each time a partial solution is
 written into the `Block`, or at events of a `:Solver` of its own, such as
 the nodes of a `BranchAndXSolver` ([Chapter 6](06-solver.md#ch-6)).
 
+**Executor.** The threads of the parallel parts of a `:Solver`, which
+can be split recursively along the tree of `Block`s, each child getting at
+most a given number of them, and which run loops, gangs of calls that run
+all at once and groups of tasks (since SMS++ 0.9.0,
+[§17.7](17-parallel.md#sec-17-7)).
+
 **Factory.** A map from a class name (`std::string`) to a constructor,
 allowing a `:Block`, `:Solver`, `:Configuration`, `:Solution`,
 `:Change` or `:State` to be created by name and reconstructed from
