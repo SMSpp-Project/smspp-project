@@ -2101,9 +2101,12 @@ one solver, i.e., of one worker of a parallel exploration, and emptied when
 the goal, the costs, the available operators or the budgets change other
 than by a step, since the cost of a state then changes too; with finite
 budgets of the operators, a state is the initial state together with the
-budgets left). An empty node returns `kInfeasible` with the lower
-bound $+\infty$, by which `BranchAndXSolver` fences it, since a `kInfeasible`
-with no bound proves nothing ([§16.7](16-change.md#sec-16-7)). Its
+budgets left). Such a node is only dominated under the current costs, not
+empty, and therefore it is pruned only while `LocalFixingAllowed` is true,
+i.e., not when the tree is retained across changes of the data. An empty
+node returns `kInfeasible` with the lower bound $+\infty$, by which
+`BranchAndXSolver` fences it, since a `kInfeasible` with no bound proves
+nothing ([§16.7](16-change.md#sec-16-7)). Its
 `branch()` gives a child per available operator that applies to the state,
 and whose budget is not 0, so that the children partition the plans with
 the prefix; the `PlanningStepChange` of a child takes 1 from the finite
