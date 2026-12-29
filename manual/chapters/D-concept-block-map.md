@@ -1566,9 +1566,11 @@ reserves either by a fixed tent or, splitting the range of the power into
 intervals, by the ramp terms of each of them, as many as
 `intWCtgIntervals` says (since SMS++ 0.9.0): 0, the default, $\lfloor T
 / 8 \rfloor$ from $T = 128$ on and the fixed tent below, $K > 0$ $K$
-intervals at every horizon and a negative value the fixed tent at every
-horizon; each choice changes the work only, not the value nor the
-schedule. A node whose bound exceeds
+intervals at every horizon, $-1$ the fixed tent at every horizon and a
+value below $-1$ no cost-to-go at all, so that $h$ is the shortest path
+alone and no dispatch is stopped by the cost-to-go (nor by the one with the
+multipliers of bit 1 of `intBoundLag` below, which is built only with it);
+each choice changes the work only, not the value nor the schedule. A node whose bound exceeds
 the cost of the best schedule found is not expanded, and the dispatch of
 an expanded node is stopped as soon as its bound does. The scheme is the
 bounding of a dynamic program by a lower bound and an incumbent of [Morin
@@ -1700,7 +1702,11 @@ incumbent. The multipliers are moved at each call by `intBoundLagSteps`
 from those of the last call, and dropped with the costs of `intReuse`; every
 choice is a lower bound whatever the multipliers, so that the value and the
 schedule remain those of `intBoundPrune` 0, and both parameters are
-ignored with `intBoundPrune` 0. `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
+ignored with `intBoundPrune` 0. With a log, the line of a search by bounds
+gives the seconds of all its bounds (`bounds time`), of which those of the
+building of the cost-to-go (`bounds W time`, with the one with the
+multipliers) and, with `intBoundLag`, of the ascent of the multipliers
+(`bounds LAG time`). `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
 bounds its states as `intUseCutOff` does, with the same rule when no
 schedule is within it. Both count, as `MILPSolver` does, the calls that the
 estimate has limited and those made again without it
