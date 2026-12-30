@@ -986,7 +986,9 @@ a minimization) give the engine the cutoff that the dual simplex certifies
 A few other parameters of `MILPSolver` concern the model more than the
 solve. With `intUseCustomNames` (1 by default) the rows and the columns are
 named after the groups of `Constraint`s and `Variable`s they come from,
-which makes the file of `strOutputFile` readable. If this name is not
+which makes the file of `strOutputFile` readable (`HiGHSMILPSolver` gives
+them to HiGHS only when it writes the problem, its only use of them, since
+SMS++ 0.9.0). If this name is not
 empty, the problem is written there before each solve, in the format that
 the engine infers from the extension, and hence the file holds the last
 one. With `intSingleBound` (0 by default) `load_problem()` throws
@@ -1059,7 +1061,9 @@ engine is then that of `ePhaseCompute` and `ePhaseSolution` less that of
 `ePhaseSetup` and `ePhaseSolve`. A starting solution
 of a mixed-integer problem is given by `add_mip_starts()`, with the indices
 of the columns (`HiGHSMILPSolver` and `MOSEKMILPSolver` take only the first
-one). The parameters `intConsModification`, `intHomogeneousDirection`,
+one); with none, `HiGHSMILPSolver` starts a mixed-integer problem solved
+again from the last solution of the previous solve, which HiGHS drops if it
+is no longer feasible (since SMS++ 0.9.0). The parameters `intConsModification`, `intHomogeneousDirection`,
 `strWarmStartSolution` and `strWarmStartVariables`, instead, are accepted
 only in order for the configurations that set them not to be refused, and
 have no effect.
@@ -1092,6 +1096,12 @@ rows whose sides are, say, 1e+10, as in a Benders master problem with the
 costs of a power system; on such a problem HiGHS may refuse an optimal
 solution, and the primal simplex from scratch may even declare the LP
 unbounded.
+With the interior point (`solver` `ipm`, `ipx` or `hipo`), `HiGHSMILPSolver`
+applies the `Modification`s in place, as with the simplex, and gives HiGHS
+the changed LP whole again, from the model that HiGHS has, before solving
+it, since the interior point of HiGHS 1.15.1 may fail on a model changed in
+place (since SMS++ 0.9.0; before, each `Modification` made it load the
+problem again from the `Block`).
 
 The main parameters that `MILPSolver` adds to those of
 [§6.4](06-solver.md#sec-6-4) decide how the integrality and the dynamic
