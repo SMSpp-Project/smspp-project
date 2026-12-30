@@ -783,10 +783,14 @@ $m_2$ (e.g., when $|m_1| < m_2$ with $m_1 \le 0$), and then the SS is
 preferred. The condition $|m_1| \le m_2$ is checked by `compute()`, so that
 `dblm1` and `dblm2` can be set in any order. Line 7 is a noise reduction,
 meant for oracles that do not deliver the accuracy they promise, which shows
-in a "too negative" aggregate error. In the primal MP solved with a gap
-$\gamma$, $\sigma^*$ may be as low as $-2\gamma$ with exact oracles, and line
-7 tests $\sigma^* + 2\gamma$ (since SMS++ 0.9.0; before, $\sigma^*$, which
-raised $t$ for a fault of the MP).
+in a "too negative" aggregate error. In the primal proximal MP solved with
+an error $\epsilon$ (the gap of its `:Solver` plus the excess of the model
+over the value it gives), $\sigma^*$ may be as low as $-\max \{ \| z^* \|
+\sqrt{2 t \epsilon} , \epsilon + (t/2) \| z^* \|^2 \}$ with exact oracles,
+and line 7 tests $\sigma^* + \max \{ 2 , 1/m_3 \} \epsilon$, which the error
+of the MP alone cannot make hold (since SMS++ 0.9.0; before, $\sigma^*$,
+which could raise $t$ for a fault of the MP); with the other stabilizations
+$\sigma^*$ is tested as it is.
 A NS is taken before all the components are evaluated only if the target of
 $m_1$ is above the model at the trial point (since SMS++ 0.9.0), which
 $v^* < 0$ ensures: with an inexact oracle a negative $\sigma^*$ within the
