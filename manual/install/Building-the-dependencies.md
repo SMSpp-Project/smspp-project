@@ -175,7 +175,7 @@ Submodules add the following (nested) requirements:
 - [MILPSolver] — needs at least one of:
     - [CPLEX] (minimum 12.8.0; user-provided installer)
     - [GUROBI] (minimum 11.0.0)
-    - [SCIP] (minimum 7.0.0, at most 9.x)
+    - [SCIP] (minimum 7.0.0, at most 10.x)
       together with [PaPILO](https://github.com/scipopt/papilo) and TBB
     - [HiGHS] (minimum 1.8.0, or **1.14** for the HiPO interior-point
       solver, the only HiGHS solver able to handle convex QPs reliably;
