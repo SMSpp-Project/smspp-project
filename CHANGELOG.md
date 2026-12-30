@@ -389,6 +389,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the `ThermalUnitDPSolver` of `UCBlock` computes the bound h( v ) of its
+  search on a `ThermalUnitBlock` in O( T log T ) rather than O( T^2 ),
+  with the same value bit for bit, and recovers the schedule by one sweep
+  of each run on of the optimal path rather than two; appendix D of the
+  manual says so
+
 - the Benders forms of `TwoStageStochasticBlock` and
   `MultiStageStochasticBlock` couple the copy of a here-and-now `Variable`
   to its master by u - z = 0, which makes them the problem whatever the

@@ -1559,6 +1559,10 @@ best-first search in the order of $\Lambda(v) + h(v)$. Here $\Lambda(v)$
 is the cost of the best path from the source to $v$ found so far, and
 $h(v)$ that of the shortest path from $v$ to the sink with each dispatch
 replaced by the sum over its instants of the least cost of an instant.
+On a `ThermalUnitBlock` $h$ costs $O(T \log T)$ rather than a scan of
+the $O(T^2)$ arcs, since the bound of most arcs is a term of the head
+minus one of the tail, and its value is that of the scan bit for bit
+(since SMS++ 0.9.0).
 This $h$ is consistent, and since it accounts for the minimum up and down
 times but not for the ramps, it is strengthened by the cost-to-go of the
 relaxation that keeps the ramps and drops those times. At an instant at
