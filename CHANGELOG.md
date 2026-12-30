@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   completion by the roles of the instants; section 6.4 and appendix D of
   the manual say so, and the batteries of `tests/UCBlock` attach them
 
+- the dynamic programs of `UCBlock` write in `get_var_solution()` the
+  reduced cost of each free commitment u_t, exact on the whole graph of
+  `ThermalUnitDPSolver` and a lower bound on the penalty of the single
+  fixing after a search by bounds, as the dual of the `ZOConstraint`
+  "Commitment_bound_Thermal" that the `BlockConfig` of the
+  `ThermalUnitBlock` asks for; appendix D of the manual says so
+
 - `InvestmentBlock` gives a feasibility cut also where a unit is replicated:
   the coefficient of its copies is read by
   `"UCBlock::get_replicate_feasibility_cut"`, which solves one copy of the

@@ -1765,25 +1765,38 @@ travels in it, so that a convex combination of `Solution`s, as a
 costs. A deep decrease fixed to 1 is honored, keeping only the deep moves
 at that instant (since SMS++ 0.9.0).
 
-`get_fixing_penalties()` of `ThermalUnitDPSolver` (since SMS++ 0.11.0)
-says, after a `compute()` that has found the optimum $z^*$ on a
-`ThermalUnitBlock` with no labels, by how much the optimum rises if a free
-commitment $u_t$ is fixed to 0 or to 1, i.e., $p^s_t = \min \{\,
-\lambda(v) + c(v, w) + \beta(w) : (v, w)$ an arc of state $s$ covering
-$t\,\} - z^*$, with $\lambda$ the cost of the best path from the source and
-$\beta$ that of the best path to the sink; one backward pass and a sweep
-of the arcs by their tail, $O(T^2)$, give them all. On the whole graph
-(`intBoundPrune` 0) they are exact; after a search by the bounds an arc
-whose dispatch has not been solved costs its bound, hence they are lower
-bounds. With a design variable, let $W$ be the value of the unit built
-(the best schedule, the reactive power and the investment cost) and $\phi
-= \min\{0, W\}$ that of the unit; fixing the design to 0 or to 1 costs
-$-\phi$ or $W - \phi$, and a penalty $\delta^s$ of the schedules becomes
-$\delta^1 + W - \phi$ for $s = 1$, which forces the unit built, and
-$\min\{0, \delta^0 + W\} - \phi$ for $s = 0$. `BatteryUnitDPSolver` has no
-binary to give, and `ConversionUnitDPSolver` gives those of its inner
-`ThermalUnitDPSolver` on a unit of one module; the other `:Solver`s of the
-unit give none.
+`get_var_solution()` of `ThermalUnitDPSolver` (since SMS++ 0.9.0) also
+writes the reduced cost of each free commitment $u_t$ of the problem of
+the last `compute()`, if the `BlockConfig` of the `ThermalUnitBlock` asks
+for its `ZOConstraint` ("Commitment_bound_Thermal", `static_constraints`
+1): with $z^*$ the optimum and $p^s_t = \min \{\, \lambda(v) + c(v, w) +
+\beta(w) : (v, w)$ an arc of state $s$ covering $t\,\} - z^*$ by how much
+it rises with $u_t$ fixed to $s$, $\lambda$ the cost of the best path from
+the source and $\beta$ that of the best path to the sink, the reduced cost
+is $rc_t = p^1_t - p^0_t$ and the dual of the `ZOConstraint` is $-rc_t$,
+as `MILPSolver` writes it, so that a reader gets back $p^1_t = \max\{0,
+rc_t\}$ and $p^0_t = \max\{0, -rc_t\}$; one backward pass and a sweep of
+the arcs by their tail, $O(T^2)$, give them all. The contract is that
+$|rc_t|$ is always a valid lower bound on the rise of the optimum when
+$u_t$ alone takes the other value, hence a fixing by $L(\lambda) +
+|rc_t|$ is valid with $L(\lambda)$ at the same $\lambda$ as the last
+`compute()`, and 0 is written where nothing is known: on the whole graph
+(`intBoundPrune` 0) the values are exact; after a search by the bounds an
+arc whose dispatch has not been solved, or whose sweep the domination of
+`intSweepDom` has stopped before the end of its run, costs the largest of its bound, of that of `intBoundLag` and of
+$h(v) - h(w)$ of the search, hence they are lower bounds; after a cutoff,
+with labels (`NuclearUnitDPSolver`) and in `ThermalUnitExtDPSolver` they
+are 0, as for a $u_t$ fixed in the `Block`, while a value that the rules
+exclude gets $+\infty$. With a design variable, let $W$ be the value of the
+unit built (the best schedule, the reactive power and the investment cost)
+and $\phi = \min\{0, W\}$ that of the unit; a penalty $\delta^s$ of the
+schedules becomes $\delta^1 + W - \phi$ for $s = 1$, which forces the unit
+built, and $\min\{0, \delta^0 + W\} - \phi$ for $s = 0$. Only the $u_t$
+are written. `ConversionUnitDPSolver` writes those of its inner
+`ThermalUnitDPSolver` on a unit of one module in the bounds
+"Commitment_Bound_Conversion" of the commitment; all of them go through
+`ThermalUnitDPSolverBase::write_reduced_cost()`, the one place where they
+are stored.
 
 `BatteryUnitDPSolver` (since SMS++ 0.9.0) solves a `BatteryUnitBlock`
 without the binary variables of the charge exactly, by a dynamic program on
