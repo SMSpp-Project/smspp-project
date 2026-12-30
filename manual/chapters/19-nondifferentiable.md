@@ -1348,8 +1348,9 @@ $t$, since at so small a $t$ the stabilizing term may be negligible against
 the data of the easy components; without them the model is still a model of
 $f$. The recovery looks at the time limit as the main loop does. The `:Solver`
 of the MP and the components are given the time that is left, unless their own
-`dblMaxTime` is shorter, and have the latter back at the end of `compute()`
-(since SMS++ 0.9.0). A `:Solver`
+`dblMaxTime` is shorter, and have the latter back when `compute()` ends,
+also with an exception, when the `BundleSolver` is given another `Block` and
+when it is deleted (since SMS++ 0.9.0). A `:Solver`
 may fail on the MP as a whole rather than on some of its rows (e.g., an
 active-set one that cannot tell that the MP is empty): each removed row then
 comes back with the next trial point, and the method gives up with `kError` as
