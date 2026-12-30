@@ -230,6 +230,10 @@ of the linear part of $f_0$ plus the other components), which is also one of
 $f$ since $Q \ge 0$, while a bound of $f$ alone may cut off the optimum and is
 not to be set. The row translates it with $f(\bar x) - Q(\bar x)$, and the
 cutoff $f_c$ below, a value of $f$, never enters it (since SMS++ 0.9.0).
+A quadratic $f_0$ also requires that every other component, and every group
+of components (*Aggregation of the components* below), has all the
+variables active in the same order: otherwise `set_Block()` (or the
+aggregation of the components) throws `std::logic_error`.
 
 We remark that more than an optimal value is required of the `:Solver` of
 the MP ([`MasterProblemBlock.h`](https://gitlab.com/smspp/smspp/-/blob/develop/include/MasterProblemBlock.h),
@@ -1084,8 +1088,9 @@ freed since, and otherwise that of a row of the combination other than the
 one freed. If the combination has a single row (up to the tolerance of the
 `:Solver` of the MP), that row is kept as the aggregate of the iteration, and
 if it is the one chosen another row of the base is freed in its place, by the
-same rule (a diagonal one first); if no other row of the base exists, the new
-row is discarded. A later new row of the same iteration may find no row to
+same rule (a diagonal one first); if no other row of the base exists, no row
+is freed, which, as below, ends `compute()` with `kError` if the new row is
+the first one of the iteration and discards it otherwise. A later new row of the same iteration may find no row to
 free (e.g., when all the rows of the bundle have entered it in the
 iteration); it is then discarded, together with the further rows that the
 oracle has for the component in the iteration, and the method goes on, since
@@ -1764,11 +1769,13 @@ only when it is optimal in its region, and then the unstabilized MP is solved;
 here the center moves at every decrease of $F$, a local optimum enlarges the
 region, and the cutting-plane MP is only solved when the region cannot grow
 further. With reverse local branching constraints, $\ell$ in the test of line
-13 is replaced by $\min \{ \ell , F(\bar x) - \varepsilon \}$, the excluded
-regions being better than $F(\bar x)$ by at most $\varepsilon$ (since SMS++
-0.9.0; before, $\min \{ \ell , F(\bar x) \}$, which `get_lb()` gave as a
-lower bound that may be above the minimum by up to $\varepsilon$), and a cutting-plane MP that
-they make empty proves $\bar x$ $\varepsilon$-optimal. After a point of the
+13 is replaced by $\min \{ \ell , F(\bar x) - \varepsilon' \}$, the
+excluded regions being better than $F(\bar x)$ by at most the $\varepsilon'$
+of the cutoff of line 5 (since SMS++ 0.9.0; before, $\min \{ \ell , F(\bar
+x) \}$, which `get_lb()` gave as a lower bound that may be above the minimum
+by up to $\varepsilon'$), and the test of line 13 holds with $\varepsilon'$
+in place of $\varepsilon$, and a cutting-plane MP that
+they make empty proves $\bar x$ $\varepsilon'$-optimal. After a point of the
 cutting-plane MP that is not lower than $F(\bar x)$, that MP is solved again
 until the center moves; if the value at that point exceeds its prediction by at
 most $\varepsilon$, the gap left can only be that of the `:Solver` of the MP,
@@ -1793,7 +1800,10 @@ Ackooij et al. 2016](Z-bibliography.md#ref-vanackooij2016) with their $\alpha$
 set to $1 - m_l$ (since SMS++ 0.9.0; before, $\max \{ \varepsilon , m_l (
 F(\bar x) - \underline F ) \}$, the same at the default 0.5). The level is
 moved only when $F(\bar x)$ has decreased
-by more than $\varepsilon$ or the last level set was empty. An empty level set
+by at least $\varepsilon$, when $F(\bar x) \le \ell$ or when the last level
+set was empty (since SMS++ 0.9.0; before, only by more than $\varepsilon$ or
+after an empty level set, and a trial point with $F = \ell$ moved the center
+to the level, which then stayed there). An empty level set
 makes $\ell$ a lower bound, but it only shrinks the gap by the factor $1 -
 m_l$, and the cutting-plane MP, whose bound is exact, is solved as well each
 time this happens; $\varepsilon$ has to be positive, since a level set can
