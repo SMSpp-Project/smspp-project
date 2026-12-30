@@ -1731,11 +1731,27 @@ incumbent. The multipliers are moved at each call by `intBoundLagSteps`
 from those of the last call, and dropped with the costs of `intReuse`; every
 choice is a lower bound whatever the multipliers, so that the value and the
 schedule remain those of `intBoundPrune` 0, and both parameters are
-ignored with `intBoundPrune` 0. With a log, the line of a search by bounds
+ignored with `intBoundPrune` 0. With `intSweepDom` 1 (since SMS++ 0.9.0,
+0 by default), on a `ThermalUnitBlock` with no labels and with one node
+expanded at a time (`intBoundPrune` 1, or 2 by `strAStarScheme` `astar` or
+with one thread), the dispatch of an on node $i$ stops at an instant $k$
+where the state $\Lambda(w) + z_{w,k}(p)$ of the dispatch of another on
+node $w$ of the same search, $\Lambda$ being the label and $z_{w,k}(p)$
+the least cost of the run of $w$ up to $k$ with the power $p$ there, is
+below its own by more than the rounding of the search on its whole domain,
+provided every shut-down after $k$ allowed to the run of $i$ is allowed to
+that of $w$. The states are taken only before the first instant fixed off,
+they are emptied at every search, a dispatch stopped is made again when
+its label decreases, and the arcs it leaves unknown are not taken as
+infeasible by `intReuse`; with `dblDomEps` $\varepsilon > 0$ the margin
+grows by $\varepsilon / T$ and `get_lb()` subtracts the error, as for the
+labels, while with 0 the value and the schedule are those of
+`intBoundPrune` 0. With a log, the line of a search by bounds
 gives the seconds of all its bounds (`bounds time`), of which those of the
 building of the cost-to-go (`bounds W time`, with the one with the
-multipliers) and, with `intBoundLag`, of the ascent of the multipliers
-(`bounds LAG time`). `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
+multipliers), with `intBoundLag`, of the ascent of the multipliers
+(`bounds LAG time`), and with `intSweepDom` the dispatches stopped by it
+(`sweeps dominated`). `ThermalUnitExtDPSolver` has `intUseEstimate` as well, which
 bounds its states as `intUseCutOff` does, with the same rule when no
 schedule is within it. Both count, as `MILPSolver` does, the calls that the
 estimate has limited and those made again without it
