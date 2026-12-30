@@ -1719,7 +1719,9 @@ the profit of the fill, and the position from which the next `compute()`
 resumes the search of the critical item, each child carrying the state of its
 fill.
 Any `Modification` of the `Block`, instead, makes the next `compute()` rebuild
-the fill from the data.
+the fill from the data; in a tree retained across the `Modification` the
+fixings of the path to a node are then applied in $O(1)$ each, and the fill is
+rebuilt once per `compute()` (since SMS++ 0.9.0).
 
 With `intIncremental` = 0, when there is an incumbent and `LocalFixingAllowed`
 is true, each child also carries the reduced-cost pegging valid in its subtree
