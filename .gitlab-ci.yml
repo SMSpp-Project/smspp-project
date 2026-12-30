@@ -461,24 +461,14 @@ nightly:unitcommitment:
     CTEST_TIMEOUT: "3600"
 
 # the dynamic programming of the thermal units is a job of its own: with the
-# unit commitment it does not fit the time a job is given. The validation of
-# the claim of the paper, which re-runs four batteries end to end, is another
+# unit commitment it does not fit the time a job is given
 nightly:tudps:
   extends: .nightly:test
   resource_group: gurobi-b
   variables:
     CTEST_WHICH: -R
     CTEST_RE: ^(TUDPS_test|extract_uc)
-    CTEST_SKIP: ^TUDPS_test/batches-tub/run-validation
     CTEST_TIMEOUT: "3600"
-
-nightly:validation:
-  extends: .nightly:test
-  resource_group: gurobi-b
-  variables:
-    CTEST_WHICH: -R
-    CTEST_RE: ^TUDPS_test/batches-tub/run-validation
-    CTEST_TIMEOUT: "7200"
 
 # the flows are two jobs: the batteries of the min-cost flow take 40 minutes
 # each on a machine of ours, hence more than an hour here
@@ -605,11 +595,6 @@ integration:tudps:
   extends: .integration:test
   resource_group: gurobi-b
   variables: !reference [ nightly:tudps , variables ]
-
-integration:validation:
-  extends: .integration:test
-  resource_group: gurobi-b
-  variables: !reference [ nightly:validation , variables ]
 
 integration:mcf:
   extends: .integration:test
