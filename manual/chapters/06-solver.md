@@ -758,7 +758,16 @@ solution to the new numbering by `previous_column_index()` and
 `previous_row_index()`, which map to the problem it has last read. What
 cannot be done so (a row that is not linear, a cone, a dynamic
 `OneVarConstraint`, a change of the weights of a sub-`Block`, a
-`Variable` taken out of a row) still loads the problem again. The master
+`Variable` taken out of a row) still loads the problem again, and so does
+a queue that holds more changes than `dblMaxInPlaceQueue` (0.1 by
+default) times the entries of the problem (its nonzeros, rows and
+columns), each `Variable` of a `FunctionModVars` counting as one change,
+since processing them one by one would then cost more than the load (the
+first queue of a master problem whose cuts are columns is one such). A
+change of the diagonal of the quadratic part only, as that of the
+stabilization, has `OSQPMILPSolver` make $P$ again and give it to OSQP
+already set up, which refactorizes its KKT matrix without setting it up
+again, if the pattern of $P$ is the same. The master
 problem of a bundle method, which gets a cut and a change of its
 stabilization at every iteration
 ([§19.2](19-nondifferentiable.md#sec-19-2)), is thus no longer read
