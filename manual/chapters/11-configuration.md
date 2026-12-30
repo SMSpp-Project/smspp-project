@@ -555,6 +555,30 @@ follow when the stream ends after them. Note that when the override is in a
 file read by name (`*file.txt` in another file) the exception is caught
 there, and the file is then read as `nullptr`.
 
+The name after `*` is taken relative to the working directory of the
+program (after the prefix above), and not to the directory of the file in
+which it is written. Hence, a fragment that files of directories at
+different depths include must include no other file, i.e., it must be a
+leaf of the chain, since a name written in it would be read from a
+different place by each of them; furthermore, the body of an override
+cannot include a fragment of its own, and therefore a file has one base
+only. The tests use such leaves for the parameters that the stabilizations
+of `BundleSolver` ask for (since SMS++ 0.9.0):
+[`BundleSolver/BSCfg-prox.txt`](https://gitlab.com/smspp/tests/-/blob/develop/BundleSolver/BSCfg-prox.txt)
+has the entries that the proximal bundles of the suites have in common,
+and each suite writes `*../BundleSolver/BSCfg-prox.txt +` followed by its
+own (`*../../BundleSolver/BSCfg-prox.txt +` from the directories of
+`SMS++`), while
+[`BundleSolver/BSCfg-Kelley.txt`](https://gitlab.com/smspp/tests/-/blob/develop/BundleSolver/BSCfg-Kelley.txt)
+is the cutting-plane method of Kelley, on which the `BSCfg-Kelley.txt` of
+a suite writes the `:Solver` of the master problem. The other
+stabilizations are overrides of the `ComputeConfig` of the suite, named by
+the stabilization (`-level`, `-doubly`, `-TR`), as
+[`SMS++/LagBFunction/BSCfg-level.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SMS++/LagBFunction/BSCfg-level.txt),
+which is its `BSCfg.txt` with `intMPStbl` 1; thus, the parameters of a
+stabilization other than the proximal one are written once in each suite,
+and not once for all of them.
+
 The body of a `ComputeConfig` is, in this order, the differential
 and relaxed flags (bit 0 and bit 1 of one number), the number of
 integer parameters followed by their names and values, and likewise

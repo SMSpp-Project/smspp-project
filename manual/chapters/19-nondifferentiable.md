@@ -2639,13 +2639,14 @@ also trains the network online. [Recipe R4](R4-cfl-lagrangian.md#rec-R4)
 develops a complete example with `BundleSolver` on CFL.
 
 *`BDMinQuadSolver`.* In the core suite, the `BlockSolverConfig`
-[`SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ.txt)
-registers it with the `ComputeConfig` of `BDMQCfg.txt`, i.e., `dblRelAcc`
-$10^{-10}$, which the level stabilization needs, and the other parameters at
-their default; `MPBCfg-BDMQ-prox.txt` includes the same `ComputeConfig` with
-`*BDMQCfg.txt +` and changes only `dblRelAcc` to $10^{-6}$, which is enough
-for the proximal bundles of the suites `MMCFBlock` and `CSPBlock` and keeps
-them in time (since SMS++ 0.9.0). The list `MPBSolvers.txt` of the
+[`SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ-level.txt`](https://gitlab.com/smspp/tests/-/blob/develop/SMS++/PolyhedralFunctionBlock/MPBCfg-BDMQ-level.txt)
+registers it with the `ComputeConfig` of `BDMQCfg.txt`, which has all the
+parameters at their default, and `dblRelAcc` $10^{-10}$ written on top of
+it with `*file +`, which the level stabilization needs;
+`MPBCfg-BDMQ-prox.txt` includes the same `ComputeConfig` and changes only
+`dblRelAcc` to $10^{-6}$, which is enough for the proximal bundles of the
+suites `MMCFBlock` and `CSPBlock` and keeps them in time (since SMS++
+0.9.0). The list `MPBSolvers.txt` of the
 suite `SMS++/MasterProblemBlock` has it beside the `GRBMILPSolver` of reference
 and nine other `:MILPSolver`s (among which `CPXMILPSolver`, `DAQPMILPSolver`
 and `OSQPMILPSolver`), which solve the same master problems.

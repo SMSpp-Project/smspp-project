@@ -1572,7 +1572,7 @@ $(B)$ in the master, as the bounds are, and the convex one the duals that the
 `:Solver` of the master problem of the `BundleSolver` writes in the rows of
 the copy of $(B)$, which are written back into $(B)$. That `:Solver` writes
 them only when the master problem hosts the copy, i.e., with the primal
-master (`intMPPrimal` 1) and continuous `Variable`s, as in `KelleyCfg.txt`;
+master (`intMPPrimal` 1) and continuous `Variable`s, as in `BSCfg-Kelley.txt`;
 with the dual master the rows of the copy keep the duals they had, since
 `BundleSolver::get_dual_solution()` writes the dual solution of the value
 functions and not that of the rows of its `Block`, and the cut read off them
