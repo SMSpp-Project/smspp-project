@@ -432,14 +432,15 @@ jobs:
         with:
           token: ${{ secrets.GITLAB_STATUS_TOKEN }}
           name: Platforms / windows-msvc (${{ matrix.toolchain }})
-      # the workspace and its parent closed to the others, as in
-      # windows-msys2, which some images of the runner leave open
+      # the workspace and every directory above it but the root of the
+      # drive closed to the others, as in windows-msys2, since some images
+      # of the runner leave them open
       - name: the workspace closed to the others
         shell: pwsh
         run: |
           $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
           $w = "${{ github.workspace }}"
-          foreach( $d in @( ( Split-Path $w ) , $w ) ) {
+          for( $d = $w ; Split-Path $d ; $d = Split-Path $d ) {
             icacls $d /inheritance:r `
                    /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
                    "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
@@ -605,14 +606,15 @@ jobs:
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue `
             C:\Android, C:\hostedtoolcache\windows\CodeQL
           Get-PSDrive C | Format-Table Used, Free
-      # the workspace and its parent closed to the others, as in
-      # windows-msys2, which some images of the runner leave open
+      # the workspace and every directory above it but the root of the
+      # drive closed to the others, as in windows-msys2, since some images
+      # of the runner leave them open
       - name: the workspace closed to the others
         shell: pwsh
         run: |
           $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
           $w = "${{ github.workspace }}"
-          foreach( $d in @( ( Split-Path $w ) , $w ) ) {
+          for( $d = $w ; Split-Path $d ; $d = Split-Path $d ) {
             icacls $d /inheritance:r `
                    /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
                    "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
@@ -673,14 +675,15 @@ jobs:
     steps:
       - uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
         with: { token: "${{ secrets.GITLAB_STATUS_TOKEN }}" }
-      # the workspace and its parent closed to the others, as in
-      # windows-msys2, which some images of the runner leave open
+      # the workspace and every directory above it but the root of the
+      # drive closed to the others, as in windows-msys2, since some images
+      # of the runner leave them open
       - name: the workspace closed to the others
         shell: pwsh
         run: |
           $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
           $w = "${{ github.workspace }}"
-          foreach( $d in @( ( Split-Path $w ) , $w ) ) {
+          for( $d = $w ; Split-Path $d ; $d = Split-Path $d ) {
             icacls $d /inheritance:r `
                    /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
                    "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
@@ -1207,14 +1210,14 @@ jobs:
       # the workspace closed to the others, as INSTALL.ps1 closes its root,
       # since the loader of the plugins does not read the tables of a build
       # tree where they may write, and the one of the runner lets the Users;
-      # its parent too, which the loader also checks and which some images
-      # of the runner leave open
+      # every directory above it but the root of the drive too, which the
+      # loader also checks and which some images of the runner leave open
       - name: the workspace closed to the others
         shell: pwsh
         run: |
           $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
           $w = "${{ github.workspace }}"
-          foreach( $d in @( ( Split-Path $w ) , $w ) ) {
+          for( $d = $w ; Split-Path $d ; $d = Split-Path $d ) {
             icacls $d /inheritance:r `
                    /grant:r "*${me}:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" `
                    "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
