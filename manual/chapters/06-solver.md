@@ -1307,7 +1307,18 @@ model that follows the deletion of dynamic columns to the next solve or read
 (since SMS++ 0.9.0), instead of updating it at each deletion. Yet, it makes
 the pending deletions effective before adding a column, since Gurobi, given
 columns deleted and added in the same update, loses the basis and solves the
-next problem from scratch.
+next problem from scratch. The rows that the `BlockModRmv<FRowConstraint>`
+one after the other in the queue remove, as the cuts that a bundle method
+drops one at a time, go to the back-end together, in one
+`remove_dynamic_constraints()` (since SMS++ 0.9.0; before, one call per
+`Modification`), which `GRBMILPSolver` makes with one deletion and one
+update of the model. Besides, `GRBMILPSolver` keeps the basis of the last
+optimal solve through the deletions of rows and columns, as
+`CPXMILPSolver` does, and gives it back after a change of the quadratic
+part of the `Objective`, which makes Gurobi drop its own (since SMS++
+0.9.0; before, a deletion dropped the basis, and the solve after a change
+of the proximal parameter of a bundle method in a round that removed
+cuts started from scratch).
 
 The dual values that the engines return are written in the `RowConstraint`s
 with the sign changed, so that they follow the convention of
