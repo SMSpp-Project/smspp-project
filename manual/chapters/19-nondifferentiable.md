@@ -1886,7 +1886,11 @@ stabilizations: the proximal and the doubly stabilized one and, since SMS++
 with no stabilization the MP is a linear program, and all the variables must
 have finite bounds, which a finite trust region always gives; otherwise
 `compute()` returns `kError`, unless it can prove that the MP is empty or
-unbounded. Also since SMS++ 0.9.0 it handles the separable quadratic 0-th
+unbounded. A claim that the MP is empty may be relaxed, whatever the accuracy
+asked for, up to a relative perturbation of the data of $10^{-2}$, and then
+`compute()` returns `kInfeasible` (since SMS++ 0.9.0); an MP that a small
+perturbation makes empty therefore no longer ends in `kError` with the default
+accuracy. Also since SMS++ 0.9.0 it handles the separable quadratic 0-th
 component of the primal MP; with the trust region and with no stabilization,
 only the variables with no quadratic term then need finite bounds. When the
 coefficients of that component are not all equal, all the scalar products
