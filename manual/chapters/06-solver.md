@@ -737,6 +737,36 @@ e.g., a nonconvex one) makes the load or the `Modification` throw
 `std::invalid_argument`, and every later `compute()` refuses the problem
 until the row is removed.
 
+The back-ends of convex QPs from `DAQPMILPSolver` to `PDHCGMILPSolver` in
+[Table 6.2](06-solver.md#tab-6-2) build the data of their library from the
+arrays of `MILPSolver` (the matrix by columns, the costs, the bounds and
+the sides), and load the problem again from the `Block` at any
+`Modification` that changes more than these data, which they change in
+place (`reload_on_modification()` and `updates_in_place()`). One for which
+`updates_structure_in_place()` is `true`, `OSQPMILPSolver` (since SMS++
+0.9.0), also has the rows and the columns added and removed, the
+`Variable`s added to a linear row or to the `Objective`, the coefficients
+of a linear row and the linear and quadratic coefficients of a
+`DQuadFunction` in the `Objective` changed in place in those arrays, by
+the same methods that serve the back-ends with a model of their own (the
+whole columns of a `VariableGroupMod` in one go, by `add_columns()` and
+`remove_columns()`): the
+dictionaries and the vectors change at once, the matrix in one pass at
+the end of the queue, after which it is what a load would write, and the
+back-end then makes its data again from the arrays and moves its last
+solution to the new numbering by `previous_column_index()` and
+`previous_row_index()`, which map to the problem it has last read. What
+cannot be done so (a row that is not linear, a cone, a dynamic
+`OneVarConstraint`, a change of the weights of a sub-`Block`, a
+`Variable` taken out of a row) still loads the problem again. The master
+problem of a bundle method, which gets a cut and a change of its
+stabilization at every iteration
+([§19.2](19-nondifferentiable.md#sec-19-2)), is thus no longer read
+again from the `Block` at each iteration by `OSQPMILPSolver`. `MILPSolver` used alone keeps its
+arrays up to date in the same way (since SMS++ 0.9.0; before, the rows
+and the columns added left its matrix as it was, and a removal threw
+`std::logic_error`).
+
 HiGHS solves a continuous QP adding to every diagonal entry of the Hessian
 its parameter `qp_regularization_value` (by default $10^{-7}$), so that the
 Cholesky factor of the reduced Hessian exists also when the Hessian is
