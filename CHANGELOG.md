@@ -21,6 +21,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unit by the `Solver` that `"UnitBlockConfig"` of the `InvestmentFunction`
   gives; sections 15.3 and 15.5 and appendix D of the manual say so
 
+- `--modules=<Module>,...|all` of `INSTALL.sh` (`-modules` of
+  `INSTALL.ps1`), the modules whose dependencies are installed, with the
+  modules they need as `SMSPP_MODULE_DEPENDENCIES` says, SMS++ being
+  configured with them on and the others off; without it, the modules that
+  the `CMakeCache.txt` of the build of the clone turns on (e.g., by
+  `ccmake`), and else all of them. The new column `users` of `packages.tsv`
+  says which modules use each dependency; `ci/installers-plan` has the
+  cases `gcc-modules`, `msvc-modules` and `gcc-cache`
+
 - the column `license` of `packages.tsv`, `yes` for a dependency whose
   installation accepts a license for the user (Gurobi, MOSEK), which the
   resolver of SMS++ leaves to the user; the manual (chapter 18 and
@@ -434,6 +443,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cap of SCIP no longer says that SCIP 10 changes the API that
   `SCIPMILPSolver` uses, which builds with it unchanged; the manual tells
   how to build SoPlex before SCIP 10 from the sources
+
+- `INSTALL.sh` and `INSTALL.ps1` install no dependency themselves: each is
+  installed by the installer of the module that uses it, which its record
+  of `packages.tsv` names, those of the core by the new record `core-deps`
+  (`SMS++/tools/install_core_deps.sh`), CPLEX by the backend `cplex` of
+  `MILPSolver/tools/install_milp_backends.sh` (to which
+  `--cplex-installer` is handed), Torch by
+  `BundleSolver/tools/install_torch.sh`, LIBSVM and LIBLINEAR by `SVMBlock/tools/install_svm_libs.sh`, MS-MPI by
+  `SDDPBlock/tools/install_stopt.ps1`, Python for Fast Downward by
+  `PlanningBlock/tools/install_fast_downward.ps1` and the package of HiGHS
+  in MSYS2 by `install_milp_backends.sh`; the scripts keep the choice of
+  the toolchain, of the method and of the root, the options and the build
+  of SMS++, so that a new module adds its installer and its records and
+  the scripts do not change. On macOS CPLEX is installed in
+  `ibm/ILOG/CPLEX_Studio` under the root, as on Linux
 
 - `FlatZincCSPSolver` of `CSPBlock` and `FastDownwardSolver` of
   `PlanningBlock` run their programs by `SMSppRunner`, the runner of the

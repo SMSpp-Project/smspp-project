@@ -168,14 +168,21 @@ CMake and the package manager of the libraries (a record of
 package of SMS++ of the channel of that toolchain. Since SMS++ 0.9.0 the
 two scripts have the same options, one to one, the same sections and
 helpers, and read the same tables, which `./installers check` compares in
-the CI (what only one of them has, such as the Visual Studio and MS-MPI of
+the CI (what only one of them has, such as the Visual Studio and vcpkg of
 Windows, sits in helpers of its own, listed there with the reason), install
-the Build Tools of the latest Visual Studio when Windows has none, write no
-version of what they download, which is taken at run time within the caps
-of `deps.tsv`, and leave a dependency that only one module needs (the
-back-ends of `MILPSolver`, the solvers of `SATBlock`, the MiniZinc bundle
-of `CSPBlock`, Fast Downward of `PlanningBlock`, and so on) to an installer
-in the `tools/` of that module, which they call.
+the Build Tools of the latest Visual Studio when Windows has none, and
+write no version of what they download, which is taken at run time within
+the caps of `deps.tsv`. They install no dependency themselves: each is
+installed by an installer in the `tools/` of the module that uses it (the
+dependencies of the core by `SMS++/tools/install_core_deps.sh`, the
+back-ends of `MILPSolver` and CPLEX by `install_milp_backends.sh`, Torch by
+that of `BundleSolver`, the solvers of `SATBlock`, the MiniZinc bundle of
+`CSPBlock`, Fast Downward of `PlanningBlock`, and so on), as the record of
+the dependency in `packages.tsv` says, and since SMS++ 0.9.0 only for the
+modules of the build: those of `--modules`, or else those that the
+`CMakeCache.txt` of a build of the clone turns on (e.g., by `ccmake`), or
+else all of them, each with the modules that it needs. Hence a new module
+adds its installer and its records, and the two scripts do not change.
 
 SMS++ is also distributed in binary form, by the PPA
 `ppa:smspp-project/smspp` (one package per module and per tool), by

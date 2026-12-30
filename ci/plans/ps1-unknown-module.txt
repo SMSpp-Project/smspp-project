@@ -1,0 +1,2 @@
+INSTALL.ps1: -modules Foo: no module Foo [see the BUILD_<Module> of the CMakeLists.txt of the umbrella].
+exit code: 2

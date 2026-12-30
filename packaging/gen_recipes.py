@@ -125,14 +125,18 @@ def replace_table(path, table, comment="#"):
 
 def channel_table(column, minimum=None):
     """The externals of the channel whose column of packages.tsv is column:
-    a package is taken where the column names one, and None where it says
-    that the channel has none (-), that nothing is needed (+) or that an
-    installer builds it (@); minimum gives the least version of some."""
+    a package is taken where the column names one, or where an installer
+    (@) installs the package that the record <name>-pkg of role build names
+    (e.g., highs-pkg in MSYS2), and None where it says that the channel has
+    none (-), that nothing is needed (+) or that an installer builds it
+    (@); minimum gives the least version of some."""
     minimum = minimum or {}
     with open(os.path.join(HERE, "..", "packages.tsv")) as f:
         text = re.sub(r"\\\n\s*", " ", f.read())
     fields = None
     table = {}
+    packages = {}
+    rows = []
     for line in text.split("\n"):
         f = line.split()
         if not f:
@@ -146,17 +150,21 @@ def channel_table(column, minimum=None):
         # the programs of the toolchains, the packages that the installers
         # build with and the package of SMS++ are no dependencies of a recipe
         if f[fields.index("role")] in ("tool", "build", "package"):
+            packages[f[0]] = f[fields.index(column)]
             continue
-        e = f[fields.index(column)]
+        rows.append((f[0], f[fields.index(column)]))
+    for name, e in rows:
+        if e.startswith("@") and packages.get(f"{name}-pkg", "-") != "-":
+            e = packages[f"{name}-pkg"]
         if "," in e:
-            sys.exit(f"packages.tsv: {f[0]} has more than one package "
+            sys.exit(f"packages.tsv: {name} has more than one package "
                      f"in {column}")
         if e in ("-", "+") or e.startswith("@"):
-            table[f[0]] = None
+            table[name] = None
         else:
-            if f[0] in minimum:
-                e = f"{e}>={minimum[f[0]]}"
-            table[f[0]] = (e, e)
+            if name in minimum:
+                e = f"{e}>={minimum[name]}"
+            table[name] = (e, e)
     return table
 
 

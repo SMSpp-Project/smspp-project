@@ -63,7 +63,11 @@ beyond the `git submodule add` and the `BUILD_<module>` option that
 - the `BUILD_*` table in `manual/guides/Customize-the-Configuration.md`
   and the module lists in the [Developer's Guide](SMS++-Project-Developer's-Guide);
 - `manual/install/Building-the-dependencies.md`, but only if the module
-  brings in an external dependency of its own;
+  brings in an external dependency of its own, which its
+  `tools/install_<what>.sh` and `.ps1` install and a record of
+  `packages.tsv` names, with the module in its column `users`: `INSTALL.sh`
+  and `INSTALL.ps1` then call that installer when the module is built,
+  with nothing in them to change;
 - the test suite in `tests/`, with its entry in `tests/CMakeLists.txt`, its
   label in `tests/cmake/TestLabels.cmake` and its description in
   `tests/README.md`;

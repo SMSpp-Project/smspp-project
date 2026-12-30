@@ -100,7 +100,8 @@ def check_tables(repo, toolchains, packages):
     names = {r["name"]: r for r in packages}
     roles = ("tool", "core", "dep", "opt", "build", "package")
     managers = [k for k in packages[0] if k not in
-                ("name", "role", "modules", "dir", "windir")]
+                ("name", "role", "modules", "dir", "windir", "license",
+                 "users")]
     with open(os.path.join(repo, ".gitmodules")) as f:
         submodules = set(re.findall(r"^\s*path\s*=\s*(\S+)", f.read(),
                                     re.M))
@@ -120,6 +121,19 @@ def check_tables(repo, toolchains, packages):
         for m in r["modules"].split(","):
             if m != "-" and m not in submodules:
                 bad.append(f"packages.tsv: {r['name']}: no module {m}")
+        # the modules that use it, by which INSTALL.sh and INSTALL.ps1
+        # choose what to install for the modules of a build
+        users = [u for u in r["users"].split(",") if u != "-"]
+        for u in users:
+            if u not in submodules:
+                bad.append(f"packages.tsv: {r['name']}: no module {u} in "
+                           f"users")
+        if r["role"] in ("dep", "opt") and not users:
+            bad.append(f"packages.tsv: {r['name']}: no users")
+        for m in r["modules"].split(","):
+            if m != "-" and m not in users:
+                bad.append(f"packages.tsv: {r['name']}: {m} needs it, and "
+                           f"is not among its users")
         for k in managers:
             g = re.match(r"^@([^/:]+)/", r[k])
             if g and g.group(1) not in submodules:
@@ -142,8 +156,15 @@ def check_tables(repo, toolchains, packages):
         deps += feat.get("dependencies", [])
     ports = {d if isinstance(d, str) else d["name"] for d in deps}
     listed = set()
+    features = manifest.get("features", {})
     for r in packages:
         e = r["vcpkg"]
+        # an installer that completes the feature of the same name (e.g.,
+        # MS-MPI for stopt), whose ports come from vcpkg.json
+        if e.startswith("@") and r["name"] in features:
+            listed |= {d if isinstance(d, str) else d["name"]
+                       for d in features[r["name"]].get("dependencies", [])}
+            continue
         if e in ("-", "+") or e.startswith("@"):
             continue
         for p in e.split(","):
@@ -201,10 +222,6 @@ def helpers(text, begin=BEGIN, end=END):
 # the helpers of INSTALL.sh and those of INSTALL.ps1 that do the same
 PAIRS = {
     "stop_with": "Stop-With",
-    "cleanup_on_error": "Restore-SetAside",
-    "version_differs": "Test-VersionDiffers",
-    "set_aside": "Set-Aside",
-    "mark_version": "Set-InstalledVersion",
     "dep_field": "Get-DepField",
     "dep_expand": "Expand-DepTemplate",
     "dep_source": "Get-DepSource",
@@ -228,10 +245,9 @@ PAIRS = {
     "is_installed": "Test-Installed",
     "choose_jobs": "Select-Jobs",
     "bootstrap_toolchain": "Initialize-Toolchain",
-    "install_packages": "Install-Packages",
-    "system_deps": "Get-VcpkgFeatures",
-    "install_cplex": "Install-Cplex",
-    "install_torch": "Install-Torch",
+    "module_graph": "Get-ModuleGraph",
+    "build_modules": "Select-BuildModules",
+    "used_by_build": "Test-UsedByBuild",
     "fetch_smspp": "Sync-SMSpp",
     "run_module_installer": "Invoke-ModuleInstaller",
     "module_installers": "Get-ModuleInstallers",
@@ -247,10 +263,7 @@ PAIRS = {
 
 # the helpers that only one of the two has, and why
 SH_ONLY = {
-    "read_only": "an installation of root under /opt, when run without "
-                 "sudo",
     "resolve_dep_root": "the default root /opt of Linux, looked into first",
-    "extract_zip": "unzip may be missing, PowerShell has Expand-Archive",
     "dep_os": "the deps helpers of INSTALL.ps1 know the system: windows",
     "tc_path": "the paths of MSYS2 in the form of its compilers",
     "sh_keys": "the toolchains of MSYS2 on Windows, the others being "
@@ -264,6 +277,8 @@ SH_ONLY = {
     "install_package": "--method=package by the PPA and the tap, which "
                        "vcpkg has not",
     "ensure_libstdcxx": "the libstdc++ that clang takes on Linux",
+    "installer_args": "the arguments of an installer, which "
+                      "Get-ModuleInstallers gives with each in INSTALL.ps1",
     "print_help": "the help of PowerShell (Get-Help) reads the comment of "
                   "INSTALL.ps1",
 }
@@ -276,13 +291,11 @@ PS1_ONLY = {
     "Get-ShOptions": "the options handed over to INSTALL.sh (MSYS2, WSL)",
     "Invoke-InstallSh": "the hand-over to INSTALL.sh in MSYS2",
     "Show-WslPointer": "the command of INSTALL.sh to run in WSL",
-    "Get-MsMpiInstalledInfo": "MS-MPI",
-    "Uninstall-ProgramSilent": "MS-MPI",
-    "Ensure-MsMpiVersion": "MS-MPI",
-    "Install-MsMpi": "MS-MPI",
+    "Initialize-Vcpkg": "vcpkg, the manager of the libraries of the "
+                        "toolchains of Visual Studio",
+    "Get-VcpkgFeatures": "the features of vcpkg.json, flags of the "
+                         "configuration of SMS++ on vcpkg",
     "Add-ToSystemPath": "the PATH of the machine in the registry",
-    "Update-EnvironmentVariables": "the variables of the machine in the "
-                                   "registry",
     "Invoke-Native": "the stop on the exit code of a native command, by "
                      "set -e and the trap on ERR in INSTALL.sh",
 }
@@ -306,9 +319,7 @@ DEFAULTS_DIFFER = {
     "jobs": "MAX_JOBS in the environment, 0 (that is, all the cores)",
 }
 # the sections whose titles differ, and why
-SECTIONS_DIFFER = {
-    8: "MS-MPI, which only Windows installs",
-}
+SECTIONS_DIFFER = {}
 
 
 def kebab(name):
@@ -471,7 +482,9 @@ def main():
     texts = {}   # installer -> {language: text}
     for module, script in calls(packages):
         sha = pinned(args.repo, module)
-        url = (f"https://gitlab.com/smspp/{module.lower()}/-/raw/{sha}/"
+        # the repository of SMS++ is smspp
+        repo = module.lower().replace("+", "p")
+        url = (f"https://gitlab.com/smspp/{repo}/-/raw/{sha}/"
                f"tools/{script}")
         with urllib.request.urlopen(url) as r:
             text = r.read().decode()

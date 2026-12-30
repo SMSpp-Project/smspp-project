@@ -85,6 +85,17 @@ plan ucrt64-ps1 ps1_plan -toolchain ucrt64 -installRoot 'D:\smspp' \
      -withoutGurobi -withoutLemon -jobs 2
 plan msvc-without ps1_plan -withoutCplex -withoutGurobi -withoutStopt \
      -withoutHighs -withExperiments -jobs 2
+# the modules of the build, from --modules (-modules) and from the
+# CMakeCache.txt of a build of SMS++, with the modules that they need
+plan gcc-modules sh_plan linux ubuntu --modules=SDDPBlock,MMCFBlock
+plan msvc-modules ps1_plan -modules SVMBlock,CSPBlock
+cache=/tmp/smspp-plan-cache
+mkdir -p "${cache}/smspp-project/build"
+printf '%s\n' BUILD_UCBlock:BOOL=ON BUILD_MILPSolver:BOOL=ON \
+       BUILD_SATBlock:BOOL=OFF > "${cache}/smspp-project/build/CMakeCache.txt"
+plan gcc-cache env SMSPP_OS=linux SMSPP_DISTRO=ubuntu bash INSTALL.sh \
+     --dry-run --install-root="$cache"
+rm -rf "$cache"
 # the packages of SMS++
 plan gcc-package sh_package linux ubuntu
 plan appleclang-package sh_package macos ""
@@ -105,5 +116,8 @@ plan ps1-msys2-latest-build-tools ps1_plan -toolchain clang64 \
 plan ps1-not-available ps1_plan -withPermon
 plan sh-unknown sh_plan linux ubuntu --without-scipp
 plan sh-unknown-option sh_plan linux ubuntu --bogus
+plan sh-unknown-module sh_plan linux ubuntu --modules=SDDPBlock,Foo
+plan sh-package-modules sh_package linux ubuntu --modules=SDDPBlock
+plan ps1-unknown-module ps1_plan -modules Foo
 plan ps1-unknown ps1_plan --without-scip
 exit "$rc"

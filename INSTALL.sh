@@ -4,8 +4,9 @@
 # SYNOPSIS
 #     INSTALL.sh [--toolchain=<toolchain>] [--method=build|package]
 #                [--install-root=<dir>] [--jobs=<n>] [--cplex-installer=<file>]
-#                [--without-<dependency>]... [--with-<dependency>]...
-#                [--without-smspp] [--with-experiments] [--dry-run] [--help]
+#                [--modules=<Module>,...|all] [--without-<dependency>]...
+#                [--with-<dependency>]... [--without-smspp]
+#                [--with-experiments] [--dry-run] [--help]
 #
 #     Installs SMS++ and all its dependencies on Linux (Debian, Ubuntu and
 #     their derivatives), macOS and Windows, in a shell of MSYS2 (UCRT64 or
@@ -35,6 +36,12 @@
 #                              processors, as many as the memory allows
 #     --cplex-installer=<file> the installer of IBM ILOG CPLEX Optimization
 #                              Studio, which is never downloaded
+#     --modules=<Module>,...   the modules of SMS++ to build, with those they
+#                              need, whose dependencies only are installed
+#                              (all, all of them); without it, those that
+#                              the CMakeCache.txt of the build of SMS++
+#                              turns on (say, by ccmake), if there is one,
+#                              else all of them
 #     --without-<dependency>   skips a dependency, one of those that --help
 #                              lists after this text
 #     --with-<dependency>      installs a dependency that is not installed
@@ -60,15 +67,18 @@
 #
 # DESCRIPTION
 #     The toolchain (the compilers, the generator of CMake, and the package
-#     manager of the libraries) is a record of toolchains.tsv, and how each
-#     dependency is installed with that manager is a record of packages.tsv,
-#     both next to this script: only the programs and the libraries of the
-#     toolchain chosen are installed, by its manager those it has, and by
-#     the installers in the tools of the modules (CSPBlock, PlanningBlock,
-#     MILPSolver, SATBlock, BinaryKnapsackBlock, SDDPBlock, MCFLemonSolver)
-#     the others [see run_module_installer], taken from the clone of SMS++,
-#     which is made before them, or from the develop of the modules with
-#     --without-smspp; CPLEX and Torch are installed by this script. With
+#     manager of the libraries) is a record of toolchains.tsv, and who
+#     installs each dependency with that manager is a record of
+#     packages.tsv, both next to this script: this script installs the
+#     manager and the programs of the toolchain, and every dependency is
+#     installed by the installer in the tools of the module that uses it
+#     [see run_module_installer], that of the core (SMS++) first, each
+#     taken from the clone of SMS++, which is made before them, or from the
+#     develop of its module with --without-smspp. Only the dependencies of
+#     the modules of the build are installed, with those of the core: the
+#     modules of --modules, or else those that the CMakeCache.txt of the
+#     build turns on, or else all of them, with the modules that they need
+#     as the CMakeLists.txt of the umbrella says [see build_modules]. With
 #     clang, SMS++ and the dependencies that the installers build are built
 #     by Ninja with Clang, on the libstdc++ of GCC, and the C++20 modules of
 #     SMS++ are built where the check of SMS++/cmake/CheckModule.cmake says
@@ -96,10 +106,9 @@
 #     The script is made of the sections of INSTALL.ps1, in the same order:
 #     (1) the options, (2) the helpers of the installations, (3) those of
 #     deps.tsv and (4) those of the tables, (5) the system and the
-#     toolchain, (6) the bootstrap of the toolchain, (7) the packages of its
-#     manager, (8) CPLEX and Torch, (9) the clone of SMS++, (10) the
-#     dependencies that the modules install, (11) SMS++, (12) the
-#     environment.
+#     toolchain, (6) the bootstrap of the toolchain, (7) the modules of the
+#     build, (8) the clone of SMS++, (9) the installers of the
+#     dependencies, (10) SMS++, (11) the environment.
 #
 # AUTHOR
 #     Donato Meoli
@@ -108,6 +117,10 @@
 #     Inside the cloned repository:
 #
 #         sudo ./INSTALL.sh --install-root=<dir> --without-<dependency>
+#
+#     Only what SDDPBlock and MCFLemonSolver need, with the core:
+#
+#         sudo ./INSTALL.sh --modules=SDDPBlock,MCFLemonSolver
 #
 #     Without a clone of the SMS++ repository, by curl or by wget:
 #
@@ -129,6 +142,7 @@ method="build"
 install_root=""
 jobs="${MAX_JOBS:-}"
 cplex_installer=""
+modules=""
 install_smspp=${install_smspp:-1}
 install_experiments=${install_experiments:-0}
 dry_run=0
@@ -154,6 +168,7 @@ do
       cplex_installer="${arg#*=}"
       given+=( cplex-installer )
       ;;
+    --modules=*) modules="${arg#*=}" ; given+=( modules ) ;;
     --without-smspp) install_smspp=0 ; given+=( without-smspp ) ;;
     --with-experiments)
       install_experiments=1
@@ -186,74 +201,13 @@ stop_with() {
   exit "$code"
 }
 
-cleanup_on_error() {
-  if [ -n "$CURRENT_INSTALL_FOLDER" ]; then
-    rm -Rf "$CURRENT_INSTALL_FOLDER"
-  fi
-  # an installation set aside to be replaced is put back [see set_aside]
-  if [ -n "${OLD_INSTALL_FOLDER:-}" ] && [ -d "${OLD_INSTALL_FOLDER}.old" ]; then
-    $AS_ROOT rm -rf "$OLD_INSTALL_FOLDER"
-    $AS_ROOT mv "${OLD_INSTALL_FOLDER}.old" "$OLD_INSTALL_FOLDER"
-  fi
-  exit 1
-}
-
-# The command that moves and removes the installations of the dependencies
-# from an archive, which on macOS (where INSTALL.sh runs without sudo) the
-# installers of some leave to root
+# The command that makes a directory where only root may (e.g., /Library on
+# macOS, where INSTALL.sh runs without sudo) [see user_dir]
 if [ "$(uname)" == "Darwin" ] && [ "$(id -u)" -ne 0 ]; then
   AS_ROOT="sudo"
 else
   AS_ROOT=""
 fi
-
-# Whether the installation in $1 is one that this run cannot change, e.g.,
-# one under /opt made by root, when the script runs without sudo: it is then
-# used as it is, neither updated nor installed again
-read_only() {
-  if [ -d "$1" ] && [ ! -w "$1" ]; then
-    echo "$1 is not writable, so it is used as it is."
-    return 0
-  fi
-  return 1
-}
-
-# Whether the dependency installed from an archive in $1 is not at the
-# version $2, i.e., whether to install it (again): the version that an
-# installation is at is kept in its file .smspp-version, and an installation
-# made before that file existed is taken to be at the version asked for
-version_differs() {
-  [ -d "$1" ] || return 0
-  read_only "$1" && return 1
-  if [ ! -f "$1/.smspp-version" ]; then
-    echo "$2" | $AS_ROOT tee "$1/.smspp-version" > /dev/null
-    return 1
-  fi
-  [ "$(cat "$1/.smspp-version")" != "$2" ]
-}
-
-# Before a dependency is installed again, its installation is moved aside:
-# it is removed once the new one is in place [see mark_version], and put
-# back if the installation fails [see cleanup_on_error]
-set_aside() {
-  CURRENT_INSTALL_FOLDER=$1
-  if [ -d "$1" ]; then
-    $AS_ROOT rm -rf "$1.old"
-    $AS_ROOT mv "$1" "$1.old"
-    OLD_INSTALL_FOLDER=$1
-  fi
-}
-
-# The version $2 of the dependency just installed in $1, if it was (on some
-# systems a dependency is skipped), and the installation it replaced removed
-mark_version() {
-  [ -n "$1" ] || return 0
-  if [ -d "$1" ]; then
-    echo "$2" | $AS_ROOT tee "$1/.smspp-version" > /dev/null
-  fi
-  $AS_ROOT rm -rf "$1.old"
-  OLD_INSTALL_FOLDER=""
-}
 
 # Resolve where a dependency lives: reuse an existing install under the
 # default system root (DEFAULT_ROOT, set on Linux only) if present, otherwise
@@ -265,17 +219,6 @@ resolve_dep_root() {
     echo "${DEFAULT_ROOT}/$1"
   else
     echo "${INSTALL_ROOT}/$1"
-  fi
-}
-
-# Extract a .zip archive ($1) into a destination directory ($2). unzip is not
-# installed on every system (and cannot be apt-installed without sudo) and GNU
-# tar cannot read zip, so fall back to python3, which is always available.
-extract_zip() {
-  if command -v unzip >/dev/null 2>&1; then
-    unzip -q "$1" -d "$2"
-  else
-    python3 -m zipfile -e "$1" "$2"
   fi
 }
 
@@ -550,15 +493,15 @@ tc_manager() {
   echo "$m"
 }
 
-# The field $2 (name, role, modules, dir, windir, or a manager: apt, aur,
-# msys2, brew, choco, vcpkg) of the dependency $1 of packages.tsv, nothing
-# if it is "-"
+# The field $2 (name, role, modules, dir, windir, license, users, or a
+# manager: apt, aur, msys2, brew, choco, vcpkg) of the dependency $1 of
+# packages.tsv, nothing if it is "-"
 pkg_field() {
   local n
   case "$2" in
     name) n=1 ;; role) n=2 ;; apt) n=3 ;; aur) n=4 ;; msys2) n=5 ;;
     brew) n=6 ;; choco) n=7 ;; vcpkg) n=8 ;; modules) n=9 ;; dir) n=10 ;;
-    windir) n=11 ;;
+    windir) n=11 ;; license) n=12 ;; users) n=13 ;;
     *) return 1 ;;
   esac
   tc_record "${SMSPP_PACKAGES:-}" "$1" "$n"
@@ -573,8 +516,8 @@ pkg_names() {
 
 # What the manager $2 gives of the dependency $1: the names of its packages
 # separated by ",", + if nothing is to be installed, @<Module>/<what>
-# [:<backend>] if an installer installs it, @cplex or @torch, and nothing if
-# it is not available [see packages.tsv]
+# [:<backend>] if an installer installs it, and nothing if it is not
+# available [see packages.tsv]
 pkg_name() {
   pkg_field "$1" "$2"
 }
@@ -859,7 +802,7 @@ check_options() {
   case "$method" in
     build) ;;
     package)
-      for o in install-root jobs cplex-installer without-smspp \
+      for o in install-root jobs cplex-installer modules without-smspp \
                with-experiments; do
         if given "$o"; then
           stop_with 2 "--${o}: no option of --method=package, which" \
@@ -1050,198 +993,113 @@ can_install_packages() {
   [ "$MANAGER" = brew ] || [ "$MANAGER" = msys2 ] || [ "$HAS_SUDO" -eq 1 ]
 }
 
-# ----- 7. the packages of the manager ----------------------------------------
+# ----- 7. the modules of the build -------------------------------------------
 
-# The dependencies whose packages the manager of the toolchain installs
-# [see pkg_list]: those of the core, and those of the others that are not
-# skipped
-system_deps() {
-  local d
-  pkg_names core
+# The modules of the umbrella, one per line in the order of its options
+# (BUILD_<Module>), each followed by the modules that it needs directly, as
+# SMSPP_MODULE_DEPENDENCIES of the CMakeLists.txt of the umbrella says: that
+# of the clone of SMS++, or else the one next to this script, or else that
+# of the develop of the umbrella, downloaded
+module_graph() {
+  local here f="" g
+  here=$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2> /dev/null && pwd)
+  for g in "${SMSPP_ROOT}/CMakeLists.txt" "${here}/CMakeLists.txt"; do
+    if [ -f "$g" ] && grep -q '^set(SMSPP_MODULE_DEPENDENCIES' "$g"; then
+      f=$g
+      break
+    fi
+  done
+  if [ -z "$f" ]; then
+    f=$(mktemp)
+    curl -fsL -o "$f" \
+         https://gitlab.com/smspp/smspp-project/-/raw/develop/CMakeLists.txt ||
+      stop_with 1 "the CMakeLists.txt of the umbrella cannot be read."
+  fi
+  awk '
+    /^smspp_option\(BUILD_/ {
+      m = $0
+      sub( /^smspp_option\(BUILD_/ , "" , m )
+      sub( /[ )].*/ , "" , m )
+      if( m != "tools" && m != "tests" && m != "experiments" ) order[ ++n ] = m
+      next }
+    /^set\(SMSPP_MODULE_DEPENDENCIES/ { deps = 1 ; next }
+    deps && /"/ {
+      l = $0 ; sub( /^[^"]*"/ , "" , l ) ; sub( /".*/ , "" , l )
+      split( l , w , " " )
+      need[ w[ 1 ] ] = substr( l , length( w[ 1 ] ) + 2 ) }
+    deps && /\)/ { deps = 0 }
+    END { for( i = 1 ; i <= n ; i++ ) print order[ i ] , need[ order[ i ] ] }
+  ' "$f"
+}
+
+# The modules of the build, in BUILD_MODULES, and where they come from, in
+# BUILD_FROM: those of --modules (all, all of them), or else those that the
+# CMakeCache.txt of the build of SMS++ turns on (say, by ccmake), or else all
+# of them; each with the modules that it needs, as the CMake of the umbrella
+# switches them on [see module_graph]. A dependency of role dep or opt that
+# none of them uses [see used_by_build] is not installed.
+build_modules() {
+  local graph all want=" " m d n changed
+  local cache="${SMSPP_ROOT}/build/CMakeCache.txt"
+  graph=$(module_graph)
+  all=" $(echo "$graph" | awk '{ print $1 }' | tr '\n' ' ')"
+  if [ -n "$modules" ] && [ "$modules" != all ]; then
+    BUILD_FROM="--modules"
+    for m in ${modules//,/ }; do
+      if [[ $all != *" $m "* ]]; then
+        stop_with 2 "--modules=${modules}: no module ${m} [see the" \
+                    "BUILD_<Module> of the CMakeLists.txt of the umbrella]."
+      fi
+      want+="$m "
+    done
+  elif [ -z "$modules" ] && [ -f "$cache" ]; then
+    BUILD_FROM="$cache"
+    for m in $(sed -n 's/^BUILD_\([A-Za-z0-9_]*\):BOOL=ON$/\1/p' "$cache")
+    do
+      [[ $all != *" $m "* ]] || want+="$m "
+    done
+  else
+    BUILD_FROM="all"
+    want=$all
+  fi
+  changed=1
+  while [ "$changed" -eq 1 ]; do
+    changed=0
+    while read -r m n; do
+      [[ $want == *" $m "* ]] || continue
+      for d in $n; do
+        if [[ $want != *" $d "* ]]; then
+          want+="$d "
+          changed=1
+        fi
+      done
+    done <<< "$graph"
+  done
+  BUILD_MODULES=()
+  for m in $all; do
+    [[ $want != *" $m "* ]] || BUILD_MODULES+=( "$m" )
+  done
   for d in $(pkg_names "dep|opt"); do
-    if is_installed "$d"; then
-      echo "$d"
+    if is_installed "$d" && ! used_by_build "$d"; then
+      printf -v "install_${d}" '%s' 0
     fi
   done
 }
 
-install_packages() {
-  if can_install_packages; then
-    echo "Installing the packages of ${MANAGER}..."
-    pkg_install "$MANAGER" $(system_deps)
-  fi
+# Whether one of the modules that use the dependency $1 [see the users of
+# packages.tsv] is among those of the build [see build_modules]
+used_by_build() {
+  local u
+  [ "$BUILD_FROM" != all ] || return 0
+  for u in $(pkg_field "$1" users | tr ',' ' '); do
+    if [[ " ${BUILD_MODULES[*]} " == *" $u "* ]]; then
+      return 0
+    fi
+  done
+  return 1
 }
 
-# The binary package of SMS++ of the channel of the toolchain, with
-# --method=package: the metapackage smspp-project of the PPA of the project
-# on Ubuntu, the formula smspp of its tap of Homebrew
-install_package() {
-  case "$MANAGER" in
-    apt)
-      pkg_install apt ppa
-      $( [ "$(id -u)" -eq 0 ] || echo sudo ) \
-        add-apt-repository -y ppa:smspp-project/smspp
-      smspp_apt_updated=""
-      pkg_install apt smspp
-      ;;
-    brew)
-      # Homebrew loads no formula of a tap that is not trusted: that of
-      # SMS++ and that of abLEMON, which the formula depends on (a Homebrew
-      # with no trust trusts every tap)
-      local f
-      for f in $(pkg_field smspp brew) $(pkg_field ablemon-tap brew); do
-        brew tap "${f%/*}"
-        if brew help trust > /dev/null 2>&1; then
-          brew trust "${f%/*}"
-        fi
-      done
-      pkg_install brew smspp
-      ;;
-    *)
-      stop_with 2 "--method=package: no package of SMS++ for" \
-                  "${MANAGER}."
-      ;;
-  esac
-}
-
-# ----- 8. CPLEX and Torch ----------------------------------------------------
-
-# CPLEX, from the installer that --cplex-installer gives, under the root
-install_cplex() {
-  local properties
-  is_installed cplex || return 0
-  echo "Installing CPLEX..."
-  if [ "$OS" = "Linux" ]; then
-    CPLEX_ROOT="$(resolve_dep_root ibm/ILOG/CPLEX_Studio)"
-    CURRENT_INSTALL_FOLDER="${INSTALL_ROOT}/ibm"
-  else
-    CPLEX_ROOT="${INSTALL_ROOT}/CPLEX_Studio"
-    CURRENT_INSTALL_FOLDER=${CPLEX_ROOT}
-  fi
-  if [ -d "$CPLEX_ROOT" ]; then
-    echo "CPLEX already installed."
-    CURRENT_INSTALL_FOLDER=""
-    return 0
-  fi
-  cd "$INSTALL_ROOT"
-  if [ -z "$cplex_installer" ] || [ ! -f "$cplex_installer" ]; then
-    echo "CPLEX installer not provided. Download IBM ILOG CPLEX Optimization"
-    echo "Studio yourself (e.g. through the IBM Academic Initiative) and either"
-    echo "install it manually or re-run with --cplex-installer=<path-to-installer>."
-    echo "Skipping CPLEX."
-    install_cplex=0
-    CURRENT_INSTALL_FOLDER=""
-    return 0
-  fi
-  if [ "$OS" = "Linux" ]; then
-    chmod u+x "$cplex_installer"
-    cat <<EOL > installer.properties
-INSTALLER_UI=silent
-LICENSE_ACCEPTED=TRUE
-USER_INSTALL_DIR=$CPLEX_ROOT
-EOL
-    "$cplex_installer" -f ./installer.properties &
-    wait $! # wait for CPLEX installer to finish
-    INSTALLER_EXIT_CODE=$?
-    if [ $INSTALLER_EXIT_CODE -eq 0 ]; then
-      rm installer.properties
-      export CPLEX_HOME="${CPLEX_ROOT}/cplex"
-      export PATH="${PATH}:${CPLEX_HOME}/bin/x86-64_linux"
-      export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:${CPLEX_HOME}/lib/x86-64_linux/static_pic"
-      if [ "$HAS_SUDO" -eq 1 ]; then
-        sh -c "echo '${CPLEX_HOME}/lib/x86-64_linux/static_pic' > /etc/ld.so.conf.d/cplex.conf"
-        ldconfig
-      else
-        rm -R javasharedresources
-      fi
-    else
-      echo "CPLEX installation failed with exit code $INSTALLER_EXIT_CODE."
-      exit 1
-    fi
-  else
-    # the directory of the binaries of CPLEX for the architecture
-    if [ "$(uname -m)" == "x86_64" ]; then
-      OSX_ARCH="x86-64_osx"
-    else
-      OSX_ARCH="arm64_osx"
-    fi
-    # Create a temporary directory to extract the files
-    TEMP_DIR="/tmp/cplex_install"
-    mkdir -p "$TEMP_DIR"
-    # Extract directly into the temporary directory
-    sudo unzip "$cplex_installer" -d "$TEMP_DIR"
-    # Locate the extracted installer app, whose name embeds the CPLEX version
-    CPLEX_APP=$(find "$TEMP_DIR" -maxdepth 1 -name '*.app' | head -n 1)
-    CPLEX_NAME=$(basename "${CPLEX_APP%.app}")
-    # Remove macOS quarantine attribute to allow execution of unsigned app
-    sudo xattr -r -d com.apple.quarantine "$CPLEX_APP"
-    # Launch the installer
-    sudo "${CPLEX_APP}/Contents/MacOS/${CPLEX_NAME}" &
-    wait $! # wait for the installer to finish
-    INSTALLER_EXIT_CODE=$?
-    if [ $INSTALLER_EXIT_CODE -eq 0 ]; then
-      sudo rm -Rf "$TEMP_DIR"
-      # the installer creates /Applications/CPLEX_Studio<ver>
-      CPLEX_INSTALL_DIR=$(find /Applications -maxdepth 1 -type d -name 'CPLEX_Studio*' | head -n 1)
-      sudo mv "$CPLEX_INSTALL_DIR" "$CPLEX_ROOT"
-      export CPLEX_HOME="${CPLEX_ROOT}/cplex"
-      export PATH="${PATH}:${CPLEX_HOME}/bin/${OSX_ARCH}"
-      export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH:-}:${CPLEX_HOME}/lib/${OSX_ARCH}/static_pic"
-    else
-      echo "CPLEX installation failed with exit code $INSTALLER_EXIT_CODE."
-      exit 1
-    fi
-  fi
-  CURRENT_INSTALL_FOLDER=""
-}
-
-# Torch (libtorch), at the version of deps.tsv, under the root; there is no
-# prebuilt libtorch for macOS x86_64 past 2.2.2, and Torch is optional
-install_torch() {
-  is_installed torch || return 0
-  echo "Installing or updating Torch..."
-  Torch_ROOT="$(resolve_dep_root torch)"
-  TORCH_VERSION=$(dep_version torch)
-  if version_differs "$Torch_ROOT" "$TORCH_VERSION"; then
-    set_aside "$Torch_ROOT"
-    cd "$INSTALL_ROOT"
-    if [ "$OS" = "Darwin" ] && [ "$(uname -m)" == "x86_64" ]; then
-      echo "No prebuilt libtorch for macOS x86_64; skipping Torch."
-    else
-      # -f fails on HTTP errors (no error page saved as a fake zip),
-      # -L follows download.pytorch.org's redirect
-      curl -fL -o libtorch.zip "$(dep_url torch "$TORCH_VERSION")"
-      extract_zip libtorch.zip .
-      rm libtorch.zip
-      # the archive unpacks as libtorch, rename to the version-less torch
-      mv ./libtorch "$Torch_ROOT"
-      if [ "$OS" = "Darwin" ]; then
-        export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH:-}:${Torch_ROOT}/lib"
-      else
-        export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:${Torch_ROOT}/lib"
-        if [ "$HAS_SUDO" -eq 1 ]; then
-          sh -c "echo '${Torch_ROOT}/lib' > /etc/ld.so.conf.d/torch.conf"
-          ldconfig
-        fi
-      fi
-    fi
-    mark_version "$Torch_ROOT" "$TORCH_VERSION"
-  else
-    echo "Torch already at its version."
-  fi
-  # the libgfortran.so.5 that libtorch ships, of an old GCC, is needed by
-  # none of its libraries, and on the paths of the loader above it hides
-  # that of the system from what needs a newer one (MUMPS, for PIPS-IPM++)
-  if [ "$OS" = "Linux" ] && [ -e "${Torch_ROOT}/lib/libgfortran.so.5" ]; then
-    rm -f "${Torch_ROOT}/lib/libgfortran.so.5" || true
-    if [ "$HAS_SUDO" -eq 1 ]; then
-      ldconfig
-    fi
-  fi
-  CURRENT_INSTALL_FOLDER=""
-}
-
-# ----- 9. the clone of SMS++ -------------------------------------------------
+# ----- 8. the clone of SMS++ -------------------------------------------------
 
 # Whether others may write in $1, i.e., anyone, by the permissions of POSIX,
 # as for the loader of the plugins of SMS++, which does not read a table
@@ -1336,7 +1194,7 @@ fetch_smspp() {
   cd "$here"
 }
 
-# ----- 10. the dependencies that the modules install -------------------------
+# ----- 9. the installers of the dependencies ---------------------------------
 
 # clang builds against the libstdc++ of the newest GCC it finds, which a
 # package that an installer of a module installs (gfortran, say) may bring
@@ -1358,21 +1216,23 @@ ensure_libstdcxx() {
 # Run the installer $2 of the module $1 with the arguments that follow: the
 # copy in the submodule of the checkout of SMS++ (at the commit it pins) if
 # there is one, that of $SMSPP_INSTALLERS_REF (develop by default) of the
-# repository of the module otherwise, downloaded into a file and run from
-# there. Every installer takes the same arguments [see its header]:
-# --toolchain, --jobs, --env-file, --prefix (given here), and --system where
-# this script may install the packages of the system (where the installer may
-# use its manager); it exits with 3 where its dependency cannot be installed, which is
-# not an error. The env-file it writes says where the dependency is
-# (<NAME>_ROOT, which is set here and kept in ROOT_VARS), its libraries and its
-# programs, which go on the paths of this run.
+# repository of the module otherwise (smspp for SMS++, the "+" of a name
+# being a "p"), downloaded into a file and run from there. Every installer
+# takes the same arguments [see its header]: --toolchain, --jobs,
+# --env-file, --prefix and --backend (given here), and --system where this
+# script may install the packages of the system (where the installer may
+# use its manager); it exits with 3 where its dependency cannot be
+# installed, which is not an error. The env-file it writes says where the
+# dependency is (<NAME>_ROOT, which is set here and kept in ROOT_VARS, and
+# <name>_DIR, which is exported for the installers that follow), its
+# libraries and its programs, which go on the paths of this run.
 run_module_installer() {
   local module=$1 script=$2 repo installer env rc key value dir
   shift 2
   ensure_libstdcxx
   installer="${SMSPP_ROOT}/${module}/tools/${script}"
   if [ ! -f "$installer" ]; then
-    repo=$(echo "$module" | tr '[:upper:]' '[:lower:]')
+    repo=$(echo "$module" | tr '[:upper:]+' '[:lower:]p')
     installer=$(mktemp)
     curl -fsSL -o "$installer" \
       "https://gitlab.com/smspp/${repo}/-/raw/${SMSPP_INSTALLERS_REF:-develop}/tools/${script}"
@@ -1392,6 +1252,7 @@ run_module_installer() {
           printf -v "$key" '%s' "$value"
           ROOT_VARS+=( "$key" )
           ;;
+        *_DIR) export "${key}=${value}" ;;
         LIBDIR)
           if [ "$OS" = "Darwin" ]; then
             export DYLD_LIBRARY_PATH="${DYLD_LIBRARY_PATH:-}:${value}"
@@ -1426,67 +1287,113 @@ run_module_installer() {
   return "$rc"
 }
 
-# The installers of the modules that this run calls, one per line, in the
-# order of packages.tsv: the dependency, the module, the installer
-# (install_<what>.sh), the backend (or -) and the prefix, for each
-# dependency that the manager does not give but that an installer of a
-# module installs, as its record says (@<Module>/<what>[:<backend>]), and
-# that is not skipped
+# The installers that this run calls, one per line, in the order of
+# packages.tsv: the dependency, the module, the installer
+# (install_<what>.sh), the backend (or -) and the prefix (or -, for a
+# record with no dir), for each record that names an installer for the
+# manager (@<Module>/<what>[:<backend>]): that of the core, and those of the
+# dependencies that are not skipped and that the modules of the build use
+# [see build_modules]
 module_installers() {
-  local d e what backend
-  for d in $(pkg_names "dep|opt"); do
+  local d e what backend prefix=-
+  for d in $(pkg_names "core|dep|opt"); do
     e=$(pkg_name "$d" "$MANAGER")
     case "$e" in
-      @cplex | @torch) continue ;;
       @*/*) ;;
       *) continue ;;
     esac
-    is_installed "$d" || continue
+    if [ "$(pkg_field "$d" role)" != core ] && ! is_installed "$d"; then
+      continue
+    fi
     e=${e#@}
     what=${e#*/}
     backend=-
     case "$what" in
       *:*) backend=${what#*:} ; what=${what%%:*} ;;
     esac
-    echo "$d ${e%%/*} install_${what}.sh $backend" \
-         "$(resolve_dep_root "$(pkg_field "$d" dir)")"
+    prefix=-
+    if [ -n "$(pkg_field "$d" dir)" ]; then
+      prefix=$(resolve_dep_root "$(pkg_field "$d" dir)")
+    fi
+    echo "$d ${e%%/*} install_${what}.sh $backend $prefix"
   done
 }
 
-# Install the dependencies that a module installs itself, by the installer in
-# its tools [see module_installers]: the backends of MILPSolver but CPLEX,
-# the SAT solvers of SATBlock (CaDiCaL, MiniSat), RECORD of
-# BinaryKnapsackBlock, StOpt of SDDPBlock and abLEMON of MCFLemonSolver (the
-# variable of the prefix of each, e.g., HiGHS_ROOT, is set from its
-# env-file, for the makefile-paths and the flags of CMake below), the
-# MiniZinc bundle that the FlatZincCSPSolver of CSPBlock runs, and the
-# planner Fast Downward that the FastDownwardSolver of PlanningBlock runs,
-# which builds its LP heuristics if it finds CPLEX (installed before). They
-# are installed last, since their installers are taken from the clone of
-# SMS++ that fetch_smspp makes first, and no dependency installed before
-# them needs them.
+# The arguments of the installer of the dependency $1 [see
+# module_installers], with the backend $2 and the prefix $3, in the array
+# installer_args: the installer of the record cplex also takes the file
+# of --cplex-installer
+installer_args() {
+  installer_args=()
+  if [ "$2" != - ]; then
+    installer_args+=( --backend="$2" )
+  fi
+  if [ "$3" != - ]; then
+    installer_args+=( --prefix="$3" )
+  fi
+  if [ "$1" = cplex ] && [ -n "$cplex_installer" ]; then
+    installer_args+=( --cplex-installer="$cplex_installer" )
+  fi
+}
+
+# Install the dependencies by the installers of the core and of the modules
+# [see module_installers], in the order of packages.tsv, that of the core
+# first; the variable of the prefix of each (e.g., HiGHS_ROOT) is set from
+# its env-file, for the makefile-paths and the flags of CMake below. Their
+# installers are taken from the clone of SMS++, which fetch_smspp makes
+# first.
 install_module_deps() {
-  local d module script backend prefix args
+  local d module script backend prefix
   if [ "$install_smspp" -eq 1 ]; then
     fetch_smspp
-  fi
-  if [ -n "${CPLEX_ROOT:-}" ] && [ -d "${CPLEX_ROOT}/cplex" ]; then
-    export cplex_DIR="${CPLEX_ROOT}/cplex"
   fi
   # the installers read from the standard input of this script, not from the
   # list
   while read -r d module script backend prefix <&3; do
     echo "Installing ${d} by the installer of ${module}..."
-    args=( --prefix="$prefix" )
-    if [ "$backend" != - ]; then
-      args+=( --backend="$backend" )
+    installer_args "$d" "$backend" "$prefix"
+    if [ "$prefix" = - ]; then
+      run_module_installer "$module" "$script" "${installer_args[@]}"
+    else
+      install_into "$prefix" run_module_installer "$module" "$script" \
+        "${installer_args[@]}"
     fi
-    install_into "$prefix" run_module_installer "$module" "$script" \
-      "${args[@]}"
   done 3< <(module_installers)
 }
 
-# ----- 11. SMS++ -------------------------------------------------------------
+# ----- 10. SMS++ -------------------------------------------------------------
+
+# The binary package of SMS++ of the channel of the toolchain, with
+# --method=package: the metapackage smspp-project of the PPA of the project
+# on Ubuntu, the formula smspp of its tap of Homebrew
+install_package() {
+  case "$MANAGER" in
+    apt)
+      pkg_install apt ppa
+      $( [ "$(id -u)" -eq 0 ] || echo sudo ) \
+        add-apt-repository -y ppa:smspp-project/smspp
+      smspp_apt_updated=""
+      pkg_install apt smspp
+      ;;
+    brew)
+      # Homebrew loads no formula of a tap that is not trusted: that of
+      # SMS++ and that of abLEMON, which the formula depends on (a Homebrew
+      # with no trust trusts every tap)
+      local f
+      for f in $(pkg_field smspp brew) $(pkg_field ablemon-tap brew); do
+        brew tap "${f%/*}"
+        if brew help trust > /dev/null 2>&1; then
+          brew trust "${f%/*}"
+        fi
+      done
+      pkg_install brew smspp
+      ;;
+    *)
+      stop_with 2 "--method=package: no package of SMS++ for" \
+                  "${MANAGER}."
+      ;;
+  esac
+}
 
 # The flags of CMake for SMS++, in smspp_cmake_flags: those of the
 # toolchain, the C++20 modules off where the toolchain does not build them
@@ -1495,9 +1402,10 @@ install_module_deps() {
 # turned off, so that configuration does not fail looking for a library
 # the user asked not to install; a module that uses a dependency optionally
 # (e.g., Torch in BundleSolverML, the back-ends of MILPSolver, LIBSVM and
-# LIBLINEAR in SVMBlock) does without it by itself. Each prefix that an
-# installer of a module wrote (e.g., LEMON_ROOT, when abLEMON is not where
-# extlib says) is given too.
+# LIBLINEAR in SVMBlock) does without it by itself. With --modules, the
+# modules of the build are turned on and the others off [see
+# build_modules], before those. Each prefix that an installer wrote (e.g.,
+# LEMON_ROOT, when abLEMON is not where extlib says) is given too.
 smspp_cmake_args() {
   local a d m
   smspp_cmake_flags=( -DCMAKE_BUILD_TYPE=Release
@@ -1513,6 +1421,15 @@ smspp_cmake_args() {
   else
     smspp_cmake_flags+=( -DBUILD_experiments=OFF )
   fi
+  if [ "$BUILD_FROM" = --modules ]; then
+    for m in $(module_graph | awk '{ print $1 }'); do
+      if [[ " ${BUILD_MODULES[*]} " == *" $m "* ]]; then
+        smspp_cmake_flags+=( "-DBUILD_${m}=ON" )
+      else
+        smspp_cmake_flags+=( "-DBUILD_${m}=OFF" )
+      fi
+    done
+  fi
   for d in $(pkg_names "dep|opt"); do
     if ! is_installed "$d"; then
       for m in $(pkg_field "$d" modules | tr ',' ' '); do
@@ -1526,11 +1443,12 @@ smspp_cmake_args() {
 }
 
 # Configure, build and install SMS++ in $SMSPP_ROOT, from its clone: where
-# the root is not the default one, extlib/makefile-paths says where the
+# the root is not the default one, the makefile-paths of extlib, and of the
+# extlib of each nested submodule (MCFClassSolver/MCFClass), say where the
 # dependencies are, for the makefiles; on a terminal, ccmake lets one choose
 # the modules before the build
 build_smspp() {
-  local a
+  local a f
   echo "Compiling SMSpp..."
   fetch_smspp
   cd "$SMSPP_ROOT"
@@ -1539,26 +1457,14 @@ build_smspp() {
   if [[ ("$OS" == "Linux" && "$INSTALL_ROOT" != "/opt") ||
         ("$OS" == "Darwin" && "$INSTALL_ROOT" != "/Library") ||
         ("$OS" == "MSYS2" && "$INSTALL_ROOT" != "$(tc_path /opt)") ]]; then
-    umbrella_extlib_file="$SMSPP_ROOT/extlib/makefile-paths"
-    # the prefixes that this run set: those of CPLEX and Torch, and those
-    # that the installers of the modules wrote
-    {
-      for a in CPLEX_ROOT Torch_ROOT "${ROOT_VARS[@]}"; do
-        if [ -n "${!a:-}" ]; then
-          echo "${a} = ${!a}"
-        fi
-      done
-    } > "$umbrella_extlib_file"
-    echo "Created $umbrella_extlib_file file."
-
-    # If the nested submodule MCFClassSolver/MCFClass is initialized, i.e., its
-    # extlib folder exists
-    if [ -d "$SMSPP_ROOT/MCFClassSolver/MCFClass/extlib" ] &&
-       [ -n "${CPLEX_ROOT:-}" ]; then
-      mcf_extlib_file="$SMSPP_ROOT/MCFClassSolver/MCFClass/extlib/makefile-paths"
-      echo "CPLEX_ROOT = ${CPLEX_ROOT}" > "$mcf_extlib_file"
-      echo "Created $mcf_extlib_file file."
-    fi
+    # the prefixes that the installers wrote, in each extlib that is there
+    for f in "$SMSPP_ROOT"/extlib "$SMSPP_ROOT"/*/*/extlib; do
+      [ -d "$f" ] || continue
+      for a in "${ROOT_VARS[@]}"; do
+        echo "${a} = ${!a}"
+      done > "${f}/makefile-paths"
+      echo "Created ${f}/makefile-paths file."
+    done
   fi
 
   smspp_cmake_args
@@ -1609,7 +1515,7 @@ build_smspp() {
   fi
 }
 
-# ----- 12. the environment ---------------------------------------------------
+# ----- 11. the environment ---------------------------------------------------
 
 # The programs of SMS++ on the PATH, in the rc file of the shell and in this
 # session; no library path: the installed programs and libraries find the
@@ -1680,10 +1586,10 @@ print_help() {
 }
 
 # With --dry-run, the plan of the run, and nothing else: the toolchain, the
-# packages of the manager, the dependencies that the script and the
-# installers of the modules install and where, and how SMS++ is configured
+# programs of the manager, the modules of the build, the installers that
+# install the dependencies and where, and how SMS++ is configured
 print_plan() {
-  local d module script backend prefix
+  local d module script backend prefix from=""
   echo "INSTALL.sh --dry-run: nothing is installed"
   echo "system:     ${SYSTEM} (${MANAGER})"
   echo "toolchain:  ${TOOLCHAIN}"
@@ -1697,23 +1603,20 @@ print_plan() {
   if can_install_packages; then
     echo "programs:   $(pkg_list "$MANAGER" $(tc_field "$TOOLCHAIN" tools |
                                             tr ',' ' ') | tr '\n' ' ')"
-    echo "packages:   $(pkg_list "$MANAGER" $(system_deps) | tr '\n' ' ')"
   else
-    echo "packages:   none, without sudo"
+    echo "programs:   none, without sudo"
   fi
-  for d in cplex torch; do
-    if is_installed "$d"; then
-      echo "${d}:$(printf '%*s' $((11 - ${#d})) '')by INSTALL.sh"
-    fi
-  done
+  if [ "$BUILD_FROM" = all ]; then
+    echo "modules:    all"
+  else
+    echo "modules:    ${BUILD_MODULES[*]} (${BUILD_FROM})"
+  fi
   while read -r d module script backend prefix <&3; do
-    if [ "$backend" = - ]; then
-      backend=""
-    else
-      backend=" --backend=${backend}"
+    installer_args "$d" "$backend" "$prefix"
+    if [ "${#installer_args[@]}" -gt 0 ]; then
+      script+=" ${installer_args[*]}"
     fi
-    echo "installer:  ${d} by ${module}/tools/${script}${backend}" \
-         "--prefix=${prefix}"
+    echo "installer:  ${d} by ${module}/tools/${script}"
   done 3< <(module_installers)
   if [ "$install_smspp" -eq 1 ]; then
     smspp_cmake_args
@@ -1740,6 +1643,7 @@ check_options
 choose_root
 choose_jobs
 if [ "$method" = build ]; then
+  build_modules
   echo "Building with ${MAX_JOBS} parallel jobs (--jobs=<n> to change it)"
 fi
 if [ "$dry_run" -eq 1 ]; then
@@ -1748,7 +1652,6 @@ if [ "$dry_run" -eq 1 ]; then
 fi
 
 set -e  # Exit immediately if a command exits with a non-zero status
-trap 'cleanup_on_error' ERR
 echo "Starting the installation process with the toolchain ${TOOLCHAIN}..."
 if [ "$method" = package ]; then
   bootstrap_toolchain
@@ -1759,13 +1662,6 @@ fi
 [ -d "$INSTALL_ROOT" ] || mkdir -p "$INSTALL_ROOT" 2> /dev/null ||
   $AS_ROOT mkdir -p "$INSTALL_ROOT"
 bootstrap_toolchain
-install_packages
-if [ "$OS" = "Linux" ]; then
-  install_into "${INSTALL_ROOT}/ibm" install_cplex
-else
-  install_into "${INSTALL_ROOT}/CPLEX_Studio" install_cplex
-fi
-install_into "$(resolve_dep_root torch)" install_torch
 install_module_deps
 echo "Installation of the dependencies completed successfully."
 if [ "$install_smspp" -eq 1 ]; then

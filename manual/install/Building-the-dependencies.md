@@ -3,8 +3,10 @@
 This page gives, for a build of SMS++ by hand from its source tree [see
 [Installing SMS++](Installing-SMS++.md#from-the-source-tree-with-cmake)], the
 tools it needs on each platform and each dependency with its commands; the
-installation scripts `INSTALL.sh` and `INSTALL.ps1` do all of it by
-themselves [see [Installing SMS++](Installing-SMS++.md#installsh)].
+installation scripts `INSTALL.sh` and `INSTALL.ps1` do all of it by the
+installers of the modules, which they call (`SMS++/tools/install_core_deps.sh`
+for the dependencies of the core) [see
+[Installing SMS++](Installing-SMS++.md#installsh)].
 
 
 ## Required tools
@@ -293,7 +295,8 @@ vcpkg install boost-mpi --triplet x64-windows
 
 > **Note:** if the second `vcpkg` command fails, run
 > `vcpkg\downloads\msmpisetup-<x.y.z>.exe` as suggested by the error
-> message (or let `INSTALL.ps1` handle MS-MPI version pinning, see
+> message (or let `SDDPBlock/tools/install_stopt.ps1` handle MS-MPI
+> version pinning, see
 > [MS-MPI](#ms-mpi-windows-only)).
 
 ### NetCDF-C++
@@ -349,23 +352,26 @@ On Windows the MSVC toolchain provides OpenMP natively.
 
 ### CPLEX
 
-Install CPLEX using IBM's installer, which you provide yourself. The INSTALL
-scripts can run it for you when pointed at it with `--cplex-installer=<path>`
-(`-cplexInstaller <path>` on Windows). Recommended default paths:
+Install CPLEX using IBM's installer, which you provide yourself. The
+installer of MILPSolver (`MILPSolver/tools/install_milp_backends.sh
+--backend=cplex`, which the INSTALL scripts call) can run it for you when
+pointed at it with `--cplex-installer=<path>` (`-cplexInstaller <path>` of
+the INSTALL scripts on Windows, `-CplexInstaller` of
+`install_milp_backends.ps1`). Recommended default paths:
 
 - macOS: `/Applications/CPLEX_Studio<ver>` (the script moves it under
-  `${INSTALL_ROOT}/CPLEX_Studio`);
+  `${INSTALL_ROOT}/ibm/ILOG/CPLEX_Studio`, since SMS++ 0.9.0);
 - Linux: `/opt/ibm/ILOG/CPLEX_Studio<ver>`;
 - Windows: `C:\IBM\ILOG\CPLEX_Studio<ver>` (space-free path **strongly
   recommended**).
 
 > **Windows note:** the IBM installer defaults to
-> `C:\Program Files\IBM\...`. `INSTALL.ps1` moves the install under
-> `C:\IBM\ILOG\CPLEX_Studio` (space-free) and then walks every system
-> environment variable rewriting any reference to the old path via
-> `Update-EnvironmentVariables`. When installing manually, do the same
-> rename + update `PATH` so that SMS++ at
-> runtime can locate `cplex<ver>.dll`.
+> `C:\Program Files\IBM\...`. `install_milp_backends.ps1` moves the
+> install under `C:\IBM\ILOG\CPLEX_Studio` (space-free) and then walks
+> every system environment variable rewriting any reference to the old
+> path via `Update-EnvironmentVariables`. When installing manually, do the
+> same rename + update `PATH` so that SMS++ at runtime can locate
+> `cplex<ver>.dll`.
 >
 > **macOS note:** the CPLEX `.app` shipped inside the official zip is not
 > notarized for Gatekeeper, so on Apple-silicon machines it gets a
@@ -403,7 +409,7 @@ says. Recommended default paths:
 > ```
 > `INSTALL.sh` writes this file automatically when run with sudo.
 >
-> **Windows note:** as `INSTALL.ps1` does for CPLEX,
+> **Windows note:** as it does for CPLEX,
 > `install_milp_backends.ps1` of MILPSolver renames the installed folder to
 > a version-less path (`C:\gurobi`) and patches every system environment
 > variable that referenced the old version-suffixed one
@@ -669,6 +675,8 @@ LEMON of the distribution is installed too; elsewhere, pass
 [LIBSVM] is required by (and only by) the `LIBSVMSolver` of SVMBlock, which
 hands the training problem over to it; the module is built anyway when LIBSVM
 is not found, only without that Solver. Any version from **3.0** on does.
+`SVMBlock/tools/install_svm_libs.sh --backend=libsvm` (since SMS++ 0.9.0),
+which `INSTALL.sh` calls, installs the package below.
 
 *macOS*:
 
@@ -697,7 +705,8 @@ vcpkg install libsvm --triplet x64-windows
 [LIBLINEAR] is required by (and only by) the `LIBLINEARSolver` of SVMBlock,
 which hands the training problem over to it; the module is built anyway when
 LIBLINEAR is not found, only without that Solver. Any version from **2.0** on
-does.
+does. `SVMBlock/tools/install_svm_libs.sh --backend=liblinear` (since SMS++
+0.9.0), which `INSTALL.sh` calls, installs the package below.
 
 *macOS*:
 
@@ -837,7 +846,8 @@ at once.
 
 [Torch] (the PyTorch C++ API) is required by (and only by)
 BundleSolverML, which BundleSolver builds automatically when Torch is
-found. The INSTALL scripts take its latest CPU distribution [see
+found. `BundleSolver/tools/install_torch.sh` (`.ps1`, since SMS++ 0.9.0),
+which the INSTALL scripts call, takes its latest CPU distribution [see
 `deps.tsv`]; `<version>` below is the one you want.
 Recommended default paths (the archive unpacks as `libtorch`, renamed
 to the version-less `torch` by the scripts):
@@ -886,9 +896,10 @@ Move-Item -Path "C:\libtorch" -Destination "C:\torch"
 
 SDDPBlock+StOpt require an MPI runtime. On Windows that's
 [Microsoft MPI](https://www.microsoft.com/en-us/download/details.aspx?id=100593).
-`INSTALL.ps1` installs the version of the port `msmpi` of vcpkg and
-uninstalls any other version automatically (see `Ensure-MsMpiVersion`),
-unless `-withoutStopt` leaves StOpt out: the ports that only SDDPBlock uses
+`SDDPBlock/tools/install_stopt.ps1`, which `INSTALL.ps1` calls (since
+SMS++ 0.9.0), installs the version of the port `msmpi` of vcpkg and
+uninstalls any other version automatically, unless `-withoutStopt` leaves
+StOpt out: the ports that only SDDPBlock uses
 (Boost.MPI, MS-MPI and the libraries of Boost that StOpt needs) are in the
 feature `stopt` of `vcpkg.json`.
 
@@ -954,17 +965,15 @@ source ~/.bashrc   # or ~/.zshrc
 
 ### System PATH and env vars (Windows)
 
-`INSTALL.ps1` uses two helpers:
-
-- `Add-ToSystemPath` adds `$SMSPP_ROOT\bin` and the vcpkg `bin` folder
-  (`$SMSPP_ROOT\build\vcpkg_installed\$TRIPLET\bin`) to the system `PATH`
-  (HKLM), idempotently;
-- `Update-EnvironmentVariables` walks every machine-scope env var and
-  rewrites any reference to the original installer path
-  (`C:\Program Files\IBM\...`) with the version-less destination path
-  (`C:\IBM\...`); `install_milp_backends.ps1` of MILPSolver does the same
-  for `C:\gurobi<ver>` and `C:\Program Files\SCIPOptSuite <ver>`
-  (`C:\gurobi`, `C:\Program Files\SCIPOptSuite`).
+`INSTALL.ps1` adds by `Add-ToSystemPath` `$SMSPP_ROOT\bin`, the vcpkg
+`bin` folder (`$SMSPP_ROOT\build\vcpkg_installed\$TRIPLET\bin`) and the
+directories of the DLLs that the installers of the modules write to the
+system `PATH` (HKLM), idempotently. `install_milp_backends.ps1` of
+MILPSolver walks by `Update-EnvironmentVariables` every machine-scope env
+var and rewrites any reference to the original installer path
+(`C:\Program Files\IBM\...`, `C:\gurobi<ver>`, `C:\Program
+Files\SCIPOptSuite <ver>`) with the version-less destination path
+(`C:\IBM\...`, `C:\gurobi`, `C:\Program Files\SCIPOptSuite`).
 
 To refresh the current PowerShell session without logging out, the
 script calls `refreshenv` (provided by Chocolatey). When installing

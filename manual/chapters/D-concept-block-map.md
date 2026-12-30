@@ -166,7 +166,8 @@ that learns its branching rule while the branch-and-bound proceeds
 separate library (`BundleSolverML`, `LagrangianDualSolverML`), built only
 where Torch is found, which a program has to link in order to use them
 (with the makefiles, since SMS++ 0.9.0, they are plugins of their
-modules, loaded when they are asked for).
+modules, loaded when they are asked for); `tools/install_torch.sh`
+(`.ps1`) of `BundleSolver` installs Torch (since SMS++ 0.9.0).
 
 *`BDMinQuadSolver`.* A `:Solver` of the `MasterProblemBlock` of
 `BundleSolver`, in its primal and (since SMS++ 0.9.0) in its dual form
@@ -563,7 +564,8 @@ are more) with no process to start; in the Lagrangian decomposition of a
 crossword, it is the `:Solver` of the sub-`CSPBlock` of each slot
 ([`TableCSPSolver.h`](https://gitlab.com/smspp/cspblock/-/blob/develop/include/TableCSPSolver.h)).
 The MiniZinc bundle is a dependency at run time only, installed by
-`INSTALL.sh` and `INSTALL.ps1`. The tool `smspp_cspblock_solver`
+`tools/install_flatzinc_backends.sh` (`.ps1`) of the module, which
+`INSTALL.sh` and `INSTALL.ps1` call. The tool `smspp_cspblock_solver`
 (`tools/cspblock_solver/`) reads a `CSPBlock` from FlatZinc or from
 netCDF and solves it, by default with CP-SAT. The tests of the module are
 in its `test/` directory, and the battery on the RCPSP, graph coloring,

@@ -1,0 +1,28 @@
+Building with 4 parallel jobs (--jobs=<n> to change it)
+INSTALL.sh --dry-run: nothing is installed
+system:     linux (apt)
+toolchain:  gcc
+method:     build
+root:       /tmp/smspp-plan-cache
+jobs:       4
+programs:   build-essential cmake cmake-curses-gui git curl 
+modules:    UCBlock MILPSolver (/tmp/smspp-plan-cache/smspp-project/build/CMakeCache.txt)
+installer:  core-deps by SMS++/tools/install_core_deps.sh
+installer:  cplex by MILPSolver/tools/install_milp_backends.sh --backend=cplex --prefix=/tmp/smspp-plan-cache/ibm/ILOG/CPLEX_Studio
+installer:  gurobi by MILPSolver/tools/install_milp_backends.sh --backend=gurobi --prefix=/tmp/smspp-plan-cache/gurobi
+installer:  mosek by MILPSolver/tools/install_milp_backends.sh --backend=mosek --prefix=/tmp/smspp-plan-cache/mosek
+installer:  scip by MILPSolver/tools/install_milp_backends.sh --backend=scip --prefix=/tmp/smspp-plan-cache/scip
+installer:  highs by MILPSolver/tools/install_milp_backends.sh --backend=highs --prefix=/tmp/smspp-plan-cache/HiGHS
+installer:  daqp by MILPSolver/tools/install_milp_backends.sh --backend=daqp --prefix=/tmp/smspp-plan-cache/daqp
+installer:  qpoases by MILPSolver/tools/install_milp_backends.sh --backend=qpoases --prefix=/tmp/smspp-plan-cache/qpOASES
+installer:  proxsuite by MILPSolver/tools/install_milp_backends.sh --backend=proxsuite --prefix=/tmp/smspp-plan-cache/proxsuite
+installer:  piqp by MILPSolver/tools/install_milp_backends.sh --backend=piqp --prefix=/tmp/smspp-plan-cache/piqp
+installer:  osqp by MILPSolver/tools/install_milp_backends.sh --backend=osqp --prefix=/tmp/smspp-plan-cache/osqp
+installer:  qpmad by MILPSolver/tools/install_milp_backends.sh --backend=qpmad --prefix=/tmp/smspp-plan-cache/qpmad
+installer:  hpipm by MILPSolver/tools/install_milp_backends.sh --backend=hpipm --prefix=/tmp/smspp-plan-cache/hpipm
+installer:  quadprog by MILPSolver/tools/install_milp_backends.sh --backend=quadprog --prefix=/tmp/smspp-plan-cache/quadprog
+installer:  clarabel by MILPSolver/tools/install_milp_backends.sh --backend=clarabel --prefix=/tmp/smspp-plan-cache/clarabel
+installer:  pdhcg by MILPSolver/tools/install_milp_backends.sh --backend=pdhcg --prefix=/tmp/smspp-plan-cache/pdhcg
+installer:  pips by MILPSolver/tools/install_milp_backends.sh --backend=pips --prefix=/tmp/smspp-plan-cache/pips-ipmpp
+SMS++:      /tmp/smspp-plan-cache/smspp-project, by cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/tmp/smspp-plan-cache/smspp-project -Wno-dev -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DSMSpp_BUILD_MODULE=OFF -DBUILD_experiments=OFF -DBUILD_SDDPBlock=OFF -DBUILD_MCFLemonSolver=OFF
+exit code: 0

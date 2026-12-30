@@ -486,8 +486,10 @@ of the wiki describes every way of installing SMS++: the ready-made packages
 registry of SMS++, and the recipes of the AUR, Conan, Spack, Nix, MSYS2 and
 xmake), the `INSTALL.sh` and `INSTALL.ps1` scripts, which install the
 dependencies and build SMS++ in one go with the toolchain chosen (the records
-of [`toolchains.tsv`](toolchains.tsv), and of [`packages.tsv`](packages.tsv)
-for the dependencies), and the build of the sources by CMake, inside a CMake
+of [`toolchains.tsv`](toolchains.tsv)), each dependency by the installer of
+the module that uses it (the records of [`packages.tsv`](packages.tsv)) and
+only for the modules of the build (`--modules`, or those turned on by
+`ccmake`), and the build of the sources by CMake, inside a CMake
 project and by the makefiles, on Linux, macOS and Windows. The options of the
 build, and the location of the external libraries, are in [Customize the
 Configuration](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration),

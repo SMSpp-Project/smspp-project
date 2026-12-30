@@ -6,8 +6,9 @@ method:     build
 root:       /opt/smspp-plan
 jobs:       2
 programs:   build-essential cmake cmake-curses-gui git curl 
-packages:   libboost-dev libeigen3-dev libnetcdf-c++4-dev netcdf-bin libsvm-dev liblinear-dev 
-torch:      by INSTALL.sh
+modules:    all
+installer:  core-deps by SMS++/tools/install_core_deps.sh
+installer:  torch by BundleSolver/tools/install_torch.sh --prefix=/opt/smspp-plan/torch
 installer:  gurobi by MILPSolver/tools/install_milp_backends.sh --backend=gurobi --prefix=/opt/smspp-plan/gurobi
 installer:  mosek by MILPSolver/tools/install_milp_backends.sh --backend=mosek --prefix=/opt/smspp-plan/mosek
 installer:  scip by MILPSolver/tools/install_milp_backends.sh --backend=scip --prefix=/opt/smspp-plan/scip
@@ -27,6 +28,8 @@ installer:  pips by MILPSolver/tools/install_milp_backends.sh --backend=pips --p
 installer:  cadical by SATBlock/tools/install_sat_solvers.sh --backend=cadical --prefix=/opt/smspp-plan/cadical
 installer:  minisat by SATBlock/tools/install_sat_solvers.sh --backend=minisat --prefix=/opt/smspp-plan/minisat
 installer:  record by BinaryKnapsackBlock/tools/install_record.sh --prefix=/opt/smspp-plan/record
+installer:  libsvm by SVMBlock/tools/install_svm_libs.sh --backend=libsvm
+installer:  liblinear by SVMBlock/tools/install_svm_libs.sh --backend=liblinear
 installer:  flatzinc by CSPBlock/tools/install_flatzinc_backends.sh --prefix=/opt/smspp-plan/minizinc
 installer:  fastdownward by PlanningBlock/tools/install_fast_downward.sh --prefix=/opt/smspp-plan/fast-downward
 SMS++:      /opt/smspp-plan/smspp-project, by cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/smspp-plan/smspp-project -Wno-dev -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DSMSpp_BUILD_MODULE=OFF -DBUILD_experiments=ON -DBUILD_SDDPBlock=OFF -DBUILD_MCFLemonSolver=OFF

@@ -401,6 +401,37 @@ place, and only the missing ones are installed under `$HOME`. Passing an
 explicit `--install-root=<path>` installs everything there directly, without
 probing the default location.
 
+### Choosing the modules
+
+Since SMS++ 0.9.0 the two scripts install nothing themselves: each
+dependency is installed by an installer of the module that uses it, i.e.,
+`<Module>/tools/install_<what>.sh` (`.ps1` on Windows), which the record of
+the dependency in
+[`packages.tsv`](https://gitlab.com/smspp/smspp-project/-/blob/develop/packages.tsv)
+names for the manager of the toolchain (e.g., `@MILPSolver/milp_backends:scip`),
+the dependencies of the core (Boost, Eigen, netCDF-C++4, OpenMP) by
+`SMS++/tools/install_core_deps.sh`, which runs first. The scripts only
+choose the toolchain, the method and the root, and call the installers in
+the order of the records, then build SMS++. Which installers run follows
+the modules of the build: those of `--modules=<Module>,...`
+(`-modules <Module>,...`), else those that the `CMakeCache.txt` of the
+`build` directory of the clone turns on (as one chooses them by `ccmake`
+or `cmake-gui`), else all of them; each with the modules that it needs, as
+`SMSPP_MODULE_DEPENDENCIES` of the `CMakeLists.txt` of the umbrella says.
+A dependency is installed when one of the modules of its column `users` in
+`packages.tsv` is among them, and with `--modules` SMS++ is configured with
+those modules on and the others off. For example,
+
+```sh
+sudo bash INSTALL.sh --modules=SDDPBlock,MCFLemonSolver
+```
+
+builds `SDDPBlock` and `MCFLemonSolver` with `StochasticBlock` and
+`MCFBlock`, which they need, and installs the dependencies of the core,
+StOpt and abLEMON only. A new module that needs a library adds its
+installer to its `tools/` and the record of the library to `packages.tsv`,
+and the scripts call it without any change.
+
 ### Skipping individual dependencies
 
 To exclude one or more dependencies, append the matching flags from the
@@ -415,6 +446,7 @@ module off (StOpt `SDDPBlock`, abLEMON `MCFLemonSolver`).
 | `--method=build\|package` | `-method build\|package` | build, or install the package of SMS++ |
 | `--install-root=<d>` | `-installRoot <d>` | the root of the installation          |
 | `--jobs=<n>`       | `-jobs <n>`       | the parallel jobs of the builds (`MAX_JOBS` by default) |
+| `--modules=<M>,...\|all` | `-modules <M>,...\|all` | the modules whose dependencies to install, with those they need (since SMS++ 0.9.0) [see above] |
 | `--cplex-installer=<f>` | `-cplexInstaller <f>` | the installer of CPLEX      |
 | `--without-cplex`  | `-withoutCplex`   | skip CPLEX installation                  |
 | `--without-torch`  | `-withoutTorch`   | skip Torch installation                  |
@@ -474,15 +506,18 @@ comes from vcpkg follows the commit of vcpkg at hand, which `INSTALL.ps1`
 writes as the builtin-baseline of `vcpkg.json`, and its overrides. CPLEX,
 whose installer comes with its license, is left as it is.
 
-The back-ends of MILPSolver but CPLEX (Gurobi, MOSEK, SCIP, HiGHS,
-PIPS-IPM++, DAQP, qpOASES, ProxSuite, PIQP, OSQP, qpmad, HPIPM, PERMON,
-quadprog, Clarabel and, since SMS++ 0.9.0, PDHCG) are installed by the
-installer of MILPSolver, `MILPSolver/tools/install_milp_backends.sh`, which
-`INSTALL.sh` calls once
+The back-ends of MILPSolver (Gurobi, MOSEK, SCIP, HiGHS, PIPS-IPM++, DAQP,
+qpOASES, ProxSuite, PIQP, OSQP, qpmad, HPIPM, PERMON, quadprog, Clarabel
+and, since SMS++ 0.9.0, PDHCG and CPLEX) are installed by the installer of
+MILPSolver, `MILPSolver/tools/install_milp_backends.sh`, which `INSTALL.sh`
+calls once
 per back-end not skipped by the options above, with the directory under the
 installation root as its prefix; on Windows, `install_milp_backends.ps1`
-installs Gurobi, MOSEK, SCIP and Clarabel in the same way for
-`INSTALL.ps1`. It can
+installs Gurobi, MOSEK, SCIP, Clarabel and CPLEX in the same way for
+`INSTALL.ps1`. In the same way (since SMS++ 0.9.0) Torch is installed by
+`BundleSolver/tools/install_torch.sh`, LIBSVM and LIBLINEAR by
+`SVMBlock/tools/install_svm_libs.sh`, and on Windows the runtime of
+MS-MPI by `SDDPBlock/tools/install_stopt.ps1`. It can
 also be run alone, e.g., to install or update HiGHS under your home, by
 `bash MILPSolver/tools/install_milp_backends.sh --backend=highs` (its header
 lists the back-ends, their default directories and its arguments). Every
@@ -495,8 +530,12 @@ say (e.g., OpenBLAS for HiGHS).
 
 CPLEX is not redistributable, so the scripts do not download it. To install it,
 point the script to your own installer via `--cplex-installer=<path>` on Unix or
-`-cplexInstaller <path>` on Windows. If no installer is provided, CPLEX is
-skipped and the build proceeds with the other solvers.
+`-cplexInstaller <path>` on Windows, which the scripts hand to the installer
+of MILPSolver; it installs CPLEX in `ibm/ILOG/CPLEX_Studio` under the
+installation root (`C:\IBM\ILOG\CPLEX_Studio` on Windows; on macOS, since
+SMS++ 0.9.0, no more in `CPLEX_Studio`). If no installer is provided, an
+installation already there is used, and else CPLEX is skipped and the build
+proceeds with the other solvers.
 
 MOSEK is not redistributable either, but its archives can be downloaded
 freely: the scripts install its latest release within the major version
@@ -562,9 +601,10 @@ whatever its version, and vcpkg builds its ports with the same one.
 > vcpkg does not carry, come from the
 > [SMS++ vcpkg registry](https://gitlab.com/smspp/vcpkg-registry). CPLEX,
 > Gurobi, MOSEK, SCIP, Torch and Clarabel (whose C interface is built with
-> cargo, Rust being installed if needed) are instead installed by
-> `INSTALL.ps1` outside of vcpkg (Gurobi, MOSEK, SCIP and Clarabel by the
-> installer of MILPSolver).
+> cargo, Rust being installed if needed) are instead installed outside of
+> vcpkg by the installers of the modules that `INSTALL.ps1` calls (Torch by
+> that of BundleSolver, the others by that of MILPSolver), and the runtime
+> of MS-MPI, which the feature `stopt` needs, by that of SDDPBlock.
 > quadprog is under the GPL, so that a MILPSolver built with it is too.
 >
 > `INSTALL.ps1` rewrites the `"builtin-baseline"` field of `vcpkg.json`

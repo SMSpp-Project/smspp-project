@@ -1,0 +1,13 @@
+Building with 4 parallel jobs (-jobs <n> to change it)
+INSTALL.ps1 -dryRun: nothing is installed
+system:     windows (vcpkg)
+toolchain:  msvc
+method:     build
+root:       C:
+jobs:       4
+programs:   git wget cmake[ADD_CMAKE_TO_PATH=System]
+packages:   boost-* eigen3 netcdf-cxx4 zlib bzip2 getopt pthreads msmpi libsvm liblinear
+modules:    SVMBlock CSPBlock (-modules)
+installer:  flatzinc by CSPBlock\tools\install_flatzinc_backends.ps1 -Prefix C:\minizinc
+SMS++:      C:\smspp-project, by cmake -S . -B build -G <the Visual Studio found> -DCMAKE_INSTALL_PREFIX=C:\smspp-project -Wno-dev -DSMSpp_BUILD_MODULE=OFF -DBUILD_experiments=OFF -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON -DVCPKG_MANIFEST_FEATURES=libsvm;liblinear -DBUILD_BinaryKnapsackBlock=OFF -DBUILD_UCBlock=OFF -DBUILD_MCFBlock=OFF -DBUILD_MMCFBlock=OFF -DBUILD_LukFiBlock=OFF -DBUILD_StochasticBlock=OFF -DBUILD_SDDPBlock=OFF -DBUILD_CapacitatedFacilityLocationBlock=OFF -DBUILD_InvestmentBlock=OFF -DBUILD_TwoStageStochasticBlock=OFF -DBUILD_MultiStageStochasticBlock=OFF -DBUILD_SVMBlock=ON -DBUILD_SingleFlowDCRBlock=OFF -DBUILD_SATBlock=OFF -DBUILD_SatellitesBlock=OFF -DBUILD_MultiKnapsackAssignBlock=OFF -DBUILD_GeneralizedAssignmentBlock=OFF -DBUILD_HQPBlock=OFF -DBUILD_CSPBlock=ON -DBUILD_PlanningBlock=OFF -DBUILD_MILPSolver=OFF -DBUILD_BendersDecompositionSolver=OFF -DBUILD_BranchAndXSolver=OFF -DBUILD_FrankWolfeSolver=OFF -DBUILD_BundleSolver=OFF -DBUILD_SubGradSolver=OFF -DBUILD_LagrangianDualSolver=OFF -DBUILD_MCFClassSolver=OFF -DBUILD_MCFLemonSolver=OFF -DBUILD_ScenarioReductionSolver=OFF -DBUILD_BDMinQuadSolver=OFF -DBUILD_SDDPBlock=OFF -DBUILD_MCFLemonSolver=OFF
+exit code: 0
