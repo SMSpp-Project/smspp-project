@@ -179,7 +179,8 @@ Submodules add the following (nested) requirements:
       together with [PaPILO](https://github.com/scipopt/papilo) and TBB
     - [HiGHS] (minimum 1.8.0, or **1.14** for the HiPO interior-point
       solver, the only HiGHS solver able to handle convex QPs reliably;
-      INSTALL scripts build it with `FAST_BUILD=ON` and `HIPO=ON`)
+      INSTALL scripts build it with `FAST_BUILD=ON`, `HIPO=ON` and
+      `BUILD_SHARED_EXTRAS_LIB=OFF`)
     - [MOSEK](https://www.mosek.com) (minimum 12.0), with a license of
       its own
       [see [the options of the scripts](Installing-SMS++.md#skipping-individual-dependencies)].
@@ -512,7 +513,13 @@ Build from source. Recommended default paths:
 `HIPO=ON` builds the HiPO interior-point solver (HiGHS >= **1.14**), which
 is the only HiGHS solver able to handle convex QPs reliably. It needs a
 system BLAS: on Debian/Ubuntu install `libopenblas-dev`, on macOS the
-Accelerate framework is used, so no extra dependency is needed.
+Accelerate framework is used, so no extra dependency is needed. Since
+HiGHS 1.15 HiPO and its BLAS are by default in a library of their own,
+`libhighs_extras`, which HiGHS loads at run time from the directory of
+`libhighs` and which `cmake --install` does not install: without
+`BUILD_SHARED_EXTRAS_LIB=OFF`, which links them into `libhighs`, the
+option `solver hipo` prints that HiPO is not available and falls back to
+the active-set QP solver (since SMS++ 0.9.0).
 
 ```sh
 git clone https://github.com/ERGO-Code/HiGHS.git
@@ -520,7 +527,8 @@ cd HiGHS
 
 # Linux / macOS
 sudo apt install libopenblas-dev   # Linux only, needed by HiPO
-cmake -S . -B build -DFAST_BUILD=ON -DHIPO=ON -DCMAKE_INSTALL_PREFIX=/opt/HiGHS
+cmake -S . -B build -DFAST_BUILD=ON -DHIPO=ON -DBUILD_SHARED_EXTRAS_LIB=OFF \
+      -DCMAKE_INSTALL_PREFIX=/opt/HiGHS
 cmake --build build -j$(nproc)
 sudo cmake --install build
 
