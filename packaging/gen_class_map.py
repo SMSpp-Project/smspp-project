@@ -437,7 +437,9 @@ def check_tables(recs, build):
     for table in sorted(plugin_dir(build).rglob("*.smspp")):
         for line in table.read_text().splitlines():
             f = line.split(None, 1)
-            if len(f) < 2:
+            # the line of the core that wrote the table, "@core <version>
+            # <build>", names no class [see SMSpp_core_identity() in SMS++]
+            if len(f) < 2 or f[0].startswith("@"):
                 continue
             tgt = table_target(f[1].strip(), targets)
             if f[0] not in recs:

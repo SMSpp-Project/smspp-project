@@ -330,7 +330,8 @@ package("smspp")
         local configs = {
             "-DBUILD_SHARED_LIBS=ON", "-DBUILD_tests=OFF",
             "-DBUILD_TESTING=OFF", "-DBUILD_experiments=OFF",
-            "-DUSE_MPI=OFF", "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "-DUSE_MPI=OFF", "-DSMSpp_CHANNEL=xmake",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
             "-DFETCHCONTENT_SOURCE_DIR_FASTFLOW=" .. ff[1]}
         table.insert(configs, "-DBUILD_tools="
                      .. (package:config("tools") and "ON" or "OFF"))

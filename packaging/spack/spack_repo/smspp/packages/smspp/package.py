@@ -235,6 +235,7 @@ class Smspp(CMakePackage):
             self.define("BUILD_experiments", False),
             self.define_from_variant("BUILD_tools", "tools"),
             self.define("USE_MPI", False),
+            self.define("SMSpp_CHANNEL", "spack"),
             self.define(
                 "FETCHCONTENT_SOURCE_DIR_FASTFLOW",
                 join_path(self.stage.source_path, "fastflow"),

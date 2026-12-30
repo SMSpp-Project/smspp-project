@@ -303,6 +303,7 @@ def gen_aur(rel, base):
     w("    -DBUILD_tests=OFF \\")
     w("    -DBUILD_TESTING=OFF \\")
     w("    -DBUILD_experiments=OFF \\")
+    w("    -DSMSpp_CHANNEL=aur \\")
     for d in off:
         w(f"    -DBUILD_{d}=OFF \\")
     w("    -DCMAKE_SKIP_INSTALL_RPATH=ON \\")
@@ -626,6 +627,7 @@ def gen_msys2(rel, base):
     w("      -DBUILD_TESTING=OFF \\")
     w("      -DBUILD_experiments=OFF \\")
     w("      -DSMSpp_BUILD_MODULE=OFF \\")
+    w("      -DSMSpp_CHANNEL=msys2 \\")
     for d in off:
         w(f"      -DBUILD_{d}=OFF \\")
     w("      -DUSE_MPI=OFF \\")

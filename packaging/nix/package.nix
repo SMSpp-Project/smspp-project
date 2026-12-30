@@ -477,6 +477,7 @@ stdenv.mkDerivation {
     (lib.cmakeBool "BUILD_experiments" false)
     (lib.cmakeBool "BUILD_tools" withTools)
     (lib.cmakeBool "USE_MPI" false)
+    (lib.cmakeFeature "SMSpp_CHANNEL" "nix")
     (lib.cmakeBool "FETCHCONTENT_FULLY_DISCONNECTED" true)
   ]
   ++ map (m: lib.cmakeBool "BUILD_${m.dir}" (lib.elem m.acr wanted)) (

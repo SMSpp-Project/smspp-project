@@ -115,6 +115,7 @@ build() {
     -DBUILD_tests=OFF \
     -DBUILD_TESTING=OFF \
     -DBUILD_experiments=OFF \
+    -DSMSpp_CHANNEL=aur \
     -DCMAKE_SKIP_INSTALL_RPATH=ON \
     -DFETCHCONTENT_SOURCE_DIR_FASTFLOW="$srcdir/fastflow-$_ff" \
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON \

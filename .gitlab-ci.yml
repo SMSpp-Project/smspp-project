@@ -92,6 +92,33 @@ class-map-tables:
     - git submodule update --init --depth 1 SMS++
     - python3 packaging/gen_class_map.py --tables --check
 
+# The interface of the C++20 module of the core, SMS++/src/SMSpp.cppm, is
+# the one that its headers give: it is written again from them with the
+# flags of a configuration of SMS++ alone, which builds nothing [see
+# --beside in SMS++/cmake/smspp_module_exports.py], and the job fails on a
+# difference (e.g., a header that has gained a name that the module does
+# not export), as the workflow Tables of GitHub does; those of the other
+# modules need all of them, and are checked by nightly:modules.
+module-interface:
+  stage: check
+  image: ghcr.io/smspp-project/smspp-project:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $SMSPP_MODULE
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+  before_script: []
+  script:
+    - git submodule update --init --depth 1 SMS++
+    - cmake -S SMS++ -B /tmp/core -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+            -DBUILD_TESTING=OFF -DSMSpp_BUILD_MODULE=OFF > /tmp/core.log
+      || { cat /tmp/core.log; exit 1; }
+    - python3 SMS++/cmake/smspp_module_exports.py --clang clang++
+              --compdb /tmp/core/compile_commands.json
+              --beside --check --update SMS++/src/SMSpp.cppm
+
 # The map of the classes in SMS++ brought up to date with the modules that
 # develop pins, and proposed by a merge request when a module has added or
 # removed a class [see ci/class-map], as the workflow Class map of GitHub

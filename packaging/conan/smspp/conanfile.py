@@ -297,6 +297,7 @@ class SmsppConan(ConanFile):
         tc.cache_variables["BUILD_experiments"] = False
         tc.cache_variables["BUILD_tools"] = bool(self.options.tools)
         tc.cache_variables["USE_MPI"] = False
+        tc.cache_variables["SMSpp_CHANNEL"] = "conan"
         tc.cache_variables["FETCHCONTENT_SOURCE_DIR_FASTFLOW"] = \
             os.path.join(self.source_folder, "fastflow").replace("\\", "/")
         tc.cache_variables["FETCHCONTENT_FULLY_DISCONNECTED"] = True

@@ -21,6 +21,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unit by the `Solver` that `"UnitBlockConfig"` of the `InvestmentFunction`
   gives; sections 15.3 and 15.5 and appendix D of the manual say so
 
+- the column `license` of `packages.tsv`, `yes` for a dependency whose
+  installation accepts a license for the user (Gurobi, MOSEK), which the
+  resolver of SMS++ leaves to the user; the manual (chapter 18 and
+  appendix D) describes the externals that the resolver installs by the
+  installers of the modules, the trust in the owners of the tree (which
+  the loader asks of the directories of the tables as well), the journal
+  of the resolver and `SMSpp_first_available()`
+
+- the job `interface` of the workflow `Tables` and `module-interface` of
+  GitLab, which write again the interface of the C++20 module of the core,
+  `SMS++/src/SMSpp.cppm`, from its headers with the flags of a
+  configuration of `SMS++` alone (`smspp_module_exports.py --beside`),
+  which builds nothing, and fail on a difference, at each push, while those
+  of the other modules stay with `nightly:modules`
+
+- The manual (chapter 18) describes `SMSppRunner`, the runner of the
+  external commands of the core, and the resolver, off by default, which
+  with `SMSpp_RESOLVE` on builds the module of a missing class in the
+  build tree of the umbrella or in the installation of `INSTALL.sh`
+
 - `packaging/tarball.sh` writes at the root of the tarball, which has no
   `.git`, the pins of the submodules, `smspp-pins.tsv`, by
   `SMS++/cmake/SMSppPins.cmake`, which the core then installs next to the
@@ -414,6 +434,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cap of SCIP no longer says that SCIP 10 changes the API that
   `SCIPMILPSolver` uses, which builds with it unchanged; the manual tells
   how to build SoPlex before SCIP 10 from the sources
+
+- `FlatZincCSPSolver` of `CSPBlock` and `FastDownwardSolver` of
+  `PlanningBlock` run their programs by `SMSppRunner`, the runner of the
+  core, in place of their two copies on Boost.Process 1, so that neither
+  module needs Boost.Process, nor the compiled Boost.Filesystem below Boost
+  1.80: `packages.tsv` (and its copy in `SMS++/lib`) no longer installs
+  `libboost-filesystem-dev`, `vcpkg.json` no longer takes `boost-process`,
+  and the plans of `ci/plans` and the manual say so
+
+- the port `smspp` of the registry of vcpkg (0.8.0#6, which the gitlink
+  `vcpkg-registry` pins), the packaging of the PPA (`debian/rules` of
+  `smspp/ppa`) and the formula of the tap of Homebrew set `SMSpp_CHANNEL`
+  to `vcpkg`, `apt` and `brew`, so that the core of each says how to get a
+  module that its package lacks in its own channel
+
+- `channels.tsv` has the rows of Homebrew, MSYS2, Conan, Nix and xmake, and
+  `install+externals`, the row of a target that needs external libraries at
+  build time in the installation of `INSTALL.sh`; the recipes of the AUR,
+  MSYS2, Conan, Nix, Spack and xmake in `packaging/` (and `gen_recipes.py`,
+  which writes the two PKGBUILDs) set `SMSpp_CHANNEL`, by which the core
+  says how to get a module that its package lacks in its own channel
+
+- `packaging/gen_class_map.py --check <build>` passes over the first line
+  of each table of the plugins, `@core` followed by the version and the
+  build identifier of the core that has written it, which names no class
+  [see `SMSpp_core_identity()` in `SMS++/include/SMSFactory.h`]; the
+  manual says how the loader reads a table only with its core
 
 - `INSTALL.ps1` closes the root of SMS++ (`C:\smspp-project` by default)
   to the others when it makes it, and again when it finds it open: by

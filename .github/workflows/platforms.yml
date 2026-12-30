@@ -165,8 +165,7 @@ jobs:
 
   # INSTALL.sh on the Ubuntu LTS of the runner, as root as on Linux it is
   # run, with the packages of the distribution, which are older than those
-  # of the image of the nightly pipeline (e.g., Boost 1.83, for which
-  # CSPBlock writes the shim of Boost.Process v1 [see CSPBlock/shim]), with
+  # of the image of the nightly pipeline (e.g., Boost 1.83), with
   # each toolchain of Linux: gcc, and clang, by Ninja and with the C++20
   # modules where the check of the core says they can be built; gcc also on
   # the arm64 runner, where MiniZinc has no bundle, so that the tests of

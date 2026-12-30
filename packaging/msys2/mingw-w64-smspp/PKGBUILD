@@ -66,6 +66,7 @@ build() {
       -DBUILD_TESTING=OFF \
       -DBUILD_experiments=OFF \
       -DSMSpp_BUILD_MODULE=OFF \
+      -DSMSpp_CHANNEL=msys2 \
       -DBUILD_SDDPBlock=OFF \
       -DBUILD_MCFLemonSolver=OFF \
       -DUSE_MPI=OFF \

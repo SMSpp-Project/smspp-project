@@ -541,7 +541,21 @@ container.
 
 *Tables.* The plugin that registers a class is found in the *tables*, the
 files with extension `.smspp`, each line of which is the name of a class and
-the file of its plugin, relative to the directory of the table. The build
+the file of its plugin, relative to the directory of the table, but the
+first, which is `@core` followed by the version and the build identifier of
+the core that wrote it, as `SMSpp_core_identity()` gives them (since SMS++
+0.9.0). The build identifier is the one that the linker writes in the file
+of the core (the GNU build-id of ELF, the `LC_UUID` of Mach-O, the CodeView
+GUID of a DLL linked with `/DEBUG`), which a new link changes and a change
+of the run paths (by `cmake --install` or by conda) keeps. A table of
+another core is not read, since its plugin is linked to another build of
+the core, with which it may not work (or, on Windows, whose DLLs have no
+version in their name, it may load another core beside the one that runs):
+a class named only there makes `SMSpp_load_plugin()` throw
+`std::runtime_error`, telling the table and its core. A field that either
+side does not know (`-`, e.g., the version with the makefiles, which do not
+derive it, or the build identifier where the linker writes none) is not
+compared, and a table with no such line, of an older core, is read. The
 writes them after the link, by the tool `smspp_plugin_names` of the core,
 which loads the shared libraries that the plugin links (whose classes are
 not its own) and then the plugin, and lists each class that the plugin has
@@ -606,6 +620,32 @@ throws saying why. The same function may also say whether the license of
 the library is there, as those of `GRBMILPSolver`, `CPXMILPSolver` and
 `MOSEKMILPSolver` do (since SMS++ 0.9.0): a `:Solver` without it is
 constructed, but its solves fail.
+
+A class may instead run an external program (e.g., a solver that is only
+an executable), for which the core has the class `SMSppRunner` of
+`details/SMSppRunner.h` (since SMS++ 0.9.0): its `run()` starts the program
+with no shell, the arguments as a vector and an explicit environment, the
+standard input from the null device and the two outputs merged (or, with
+`Options::merge_error` false, the standard error left as that of the
+program, for an output that the caller parses) and given to a function of
+the caller as they come, in a group of processes of its own (a Job Object
+on Windows), and ends the group at a timeout or when a function of the
+caller asks it to stop; `search_path()` finds an executable in the
+`PATH`, with the extensions of `path_extensions()` (those of `PATHEXT` on
+Windows). `FlatZincCSPSolver` of `CSPBlock` and `FastDownwardSolver` of
+`PlanningBlock` run their programs by it. Under POSIX the command is started by
+`posix_spawn()`, which copies no memory of the program, gets no descriptor
+of the program but the three standard ones, and has the default action of
+the signals that the program handles and of `SIGCHLD`, `SIGPIPE` and
+`SIGXFSZ`; the runner installs no handler of `SIGCHLD`, as it asks
+`waitid()` every 10 ms whether the command has ended. A process that leaves
+the group (by `setsid()` or `setpgid()`) is not reached under POSIX, and
+where the C library has neither `POSIX_SPAWN_CLOEXEC_DEFAULT` (macOS) nor
+`posix_spawn_file_actions_addclosefrom_np()` (glibc 2.34, FreeBSD) a
+descriptor that another thread opens without `O_CLOEXEC` while the command
+starts may reach it; OpenBSD and NetBSD are tested only through the branch
+that the environment variable `SMSpp_RUNNER_CLOSE=2` forces on Linux
+(`Runner_test`, `RunnerPosix_test`).
 
 <span id="tab-18-1"></span>**Table 18.1.** The classes that wrap an
 optional external library, each in a plugin of its own when the libraries
@@ -691,11 +731,16 @@ authenticated user has in `C:\`, does not suffice to take away the one
 there); the root of a file system (`/`, or `C:\` and every other volume
 of Windows), whose rights are the system's, is not asked as a parent; the
 error then tells the parent, or the directory itself, and the
-command that closes it. Of course, under POSIX the owner of a directory and
-of those above it is not looked at, unlike on Windows: a directory owned by
-another user (but the superuser) is read if its permissions and those of its
-parent let no one else write, although its owner may change them. This matters on
-Windows, where `C:\` lets every authenticated user create a directory and
+command that closes it. Under POSIX the owner and the group of the
+directory, and of every directory above its real path, are asked as well
+(since SMS++ 0.9.0; `SMSpp_path_owner_untrusted()`, as for the resolver
+below): a directory that belongs to another user than the one that runs and
+the superuser, or that a group which is not trusted may write in, is not
+read, since its owner or the members of the group could put a table there,
+and the error tells the command that closes it (`chown` to the user, which
+root runs, or `chmod g-w`); hence the tables of an installation shared by a
+group that may write in it are not read, unless the group is trusted. The
+rights matter most on Windows, where `C:\` lets every authenticated user create a directory and
 change what is in those that he has not made: `INSTALL.ps1` closes the root
 that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
 full control to the user, the administrators and the system and the right
@@ -724,11 +769,15 @@ class).
  5           for each table t in d do
  6              for each line (name, file) of t do
  7                 if others may write in d (or above it), or replace d
-                       or a directory above it, then
+                       or a directory above it, or (under POSIX) d or a
+                       directory above it has an owner or a group that is
+                       not trusted, then
  8                    if name ∉ R then R[name] ← d
- 9                 else if name ∉ T then T[name] ← the file, as a path in d
+ 9                 else if name ∉ T and t is of the core that runs then
+                       T[name] ← the file, as a path in d
 10        mark the tables as read
-11     if c ∉ T and c ∈ R then throw runtime_error, telling R[c]
+11     if c ∉ T and c ∈ R, or c is only in tables of another core, then
+          throw runtime_error, telling R[c] or the table
 12     if c ∉ T or T[c] has been loaded then return false
 13     load T[c], its symbols global and resolved at once
 14     if the loading fails then throw runtime_error
@@ -892,9 +941,11 @@ push (the workflow `Tables` and the job `class-map-tables` of GitLab). It
 also copies `channels.tsv` of the umbrella, the table of the channels of
 the core and of what gets a module in each, which the core copies and
 installs next to the map and from which the line below is written, so that
-a new channel (e.g., Homebrew, MSYS2, Conan, Nix or xmake, which today get
-the generic line of a channel that has no record) is a new record of the
-table and no change of the code.
+a new channel is a new record of the table and no change of the code (as
+were those of Homebrew, MSYS2, Conan, Nix and xmake, since SMS++ 0.9.0); a
+record `<channel>+externals` is taken instead of that of its channel for a
+target that needs external libraries at build time, which is how the
+installation of `INSTALL.sh` names the options that have left them out.
 Next to the map the core also installs (since SMS++ 0.9.0) the *pins* of
 the umbrella that built it, `smspp-pins.tsv`, each line of which gives the
 path of a submodule (nested ones included, e.g., `MCFClassSolver/MCFClass`,
@@ -939,10 +990,15 @@ such), and how to get it where the core runs:
   `conda-meta` above the directory of the library that lists the library,
   so that a core installed by `cmake --install` in an environment of conda
   or pixi is not taken for it), or with the package of a channel, named
-  at build time by the option `SMSpp_CHANNEL` of the core (e.g., `apt`,
-  `aur`, `vcpkg`, `spack`) or at run time by the environment variable of the
-  same name, which comes first, the package of the module (e.g., `sudo apt
-  install libsmspp-ucblock`), or the umbrella with `-DBUILD_<module>=ON` when
+  at build time by the option `SMSpp_CHANNEL` of the core (`aur`, `msys2`,
+  `conan`, `nix`, `spack` and `xmake`, which their recipes in
+  `packaging/` set since SMS++ 0.9.0, and `apt`, `vcpkg` and `brew`, which
+  the packaging of the PPA, the port of the registry of vcpkg and the
+  formula of the tap of Homebrew set from the same release) or at run time
+  by the environment variable of the same name, which comes first,
+  the package of the module (e.g., `sudo apt install libsmspp-ucblock`, the
+  option `smspp/*:ucblock=True` of Conan, `smspp.override { modules = [
+  "ucblock" ]; }` of Nix), or the umbrella with `-DBUILD_<module>=ON` when
   the channel has no package of the module (the package of conda has all the
   modules it builds, as those of Homebrew and MSYS2 do);
 - otherwise, the umbrella with `-DBUILD_<module>=ON`, or `INSTALL.sh`.
@@ -957,3 +1013,106 @@ from any directory of `SMSpp_PLUGIN_PATH`, nor by
 `has_Solver()`, whose caller asks whether a `:Solver` is there and goes on
 without it. `ClassMap_test` checks the line of each case, and
 `PluginBuildDir_test` the channel of conda.
+
+With the environment variable `SMSpp_RESOLVE` set to `on` or `1` (it is
+off by default), in the build tree of the umbrella and in the installation
+of `INSTALL.sh`, `SMSpp_resolve_class()` builds the module instead (the
+resolver, since SMS++ 0.9.0, on Linux and macOS): it turns its option on
+by `cmake`, whose configuration also clones its submodule if missing,
+builds its target (in the installation, all of the module, then installs
+it), with the jobs of `CMAKE_BUILD_PARALLEL_LEVEL` or as many as the
+threads of the hardware, reads the tables again and loads the plugin of
+the class, which the factory then constructs; if the configuration or the
+build fails, it turns the option off again, when it was off. The commands
+run under `SMSppRunner`, with no prompt of git, their output in the file
+`smspp/smspp-resolve.log` of `XDG_STATE_HOME` (or of `~/.local/state`);
+one process at a time builds in a tree, by a lock on its file
+`.smspp-resolve.lock`, and each module is tried at most once per run, so
+that the times of the run include the build, as the line that ends it
+says. The resolver does not build under a channel of packages, under MPI
+(the variables of the launchers of Open MPI, MPICH, Intel MPI, MVAPICH and
+PMIx are set), on Windows, or where others may write or replace the tree
+or its sources, up to the prefix of the installation (as for the tables);
+it then writes the line, and a second one that says why.
+
+Since the resolver runs the CMake code of the tree, it also asks who owns
+it (since SMS++ 0.9.0): every directory from the real path of the build
+tree and of the sources up to the root, and the `CMakeLists.txt` and the
+config of git of the umbrella, of `SMS++` and of the modules to build
+(those that the module needs included, as the map says), must belong to
+the user or to root, and a group may write in them only if it is the
+private group of the user (named as the user, with the uid of the user as
+its identifier, as `USERGROUPS_ENAB` makes them) or a group that may write
+in a directory of the `PATH` of root (by `ENV_SUPATH` of `/etc/login.defs`,
+else by `/etc/paths`, else the usual six directories), whose members may
+already put there a program that root runs. Otherwise the second line
+names the path and the command that closes it (`chmod g-w`, or `chown` to
+the user, which root runs). This is
+`SMSpp_path_owner_untrusted()` of `SMSFactoryDir.h`. It is a heuristic:
+the `PATH` of `sudo`, of systemd and of cron is not read, and the right to
+write that an access list of macOS or of NFSv4 gives is not seen, as the
+permissions do not show it. The resolver does not check the CMake code of
+the packages that `find_package()` finds, nor the hooks of git, which the
+configuration runs as well. The loader asks the same of the directories
+of the tables and of the map, as said above.
+
+When the build of a module does not give the class (since SMS++ 0.9.0),
+because an external that the class needs at build time is missing, the
+resolver installs that external by the installer of a module and builds
+again. The installer is the one that `packages.tsv` of the umbrella names
+for the manager of the toolchain of the core (the record
+`@<Module>/<what>[:<backend>]`, i.e., `<Module>/tools/install_<what>.sh
+--backend=<backend>`), the toolchain being the record of `toolchains.tsv`
+whose C++ compiler is the one of the build; it runs with the fallback
+version of `deps.tsv`, which the CI tests, in a prefix of the user,
+`smspp/externals` of `XDG_DATA_HOME` (or of `~/.local/share`), and never
+with `--system`. The resolver then configures with the `<NAME>_ROOT` that
+the installer writes in its file of the environment, and builds again. An
+external that only the package manager or `INSTALL.sh` install (CPLEX,
+PyTorch), one for which the installer exits with 3 (it cannot be
+installed there), and one whose record of `packages.tsv` has `yes` in its
+column `license` (Gurobi and MOSEK, whose installation accepts a license
+for the user, which a program does not do in place of the user) are left
+to the user, and the second line says why. The externals needed at run
+time only (MiniZinc, Fast Downward), whose targets build without them, are
+not installed.
+
+Next to the lock, the journal `smspp-resolve.journal` (since SMS++ 0.9.0)
+records who builds (the host, with the namespace of its processes on
+Linux, the identifier of the boot, the process and its start time, by
+`SMSFactoryProc.h`), the class, the entry of the option of the module in
+the cache as it was and, while a command runs, the group of its processes
+and the start time of its leader, which `SMSppRunner` gives to the
+function `Options::started` as soon as the command exists. The next
+resolution in the tree that finds the journal of a process gone (another
+boot, or no process with its identifier and its start time, e.g., one
+killed by `SIGKILL`), or of one whose command was stopped, kills the group
+of the command that it left running, if its leader still has that start
+time, puts the option back as it was (off if it was missing) unless the
+tables have the class, and removes the journal; the journal of a living
+process, or of another host, is left, and the second line names it. A
+process that dies between the start of a command and the record of its
+group leaves that command unmarked; this window is left open, since
+`cmake` writes on its pipe within its first step and dies there by
+`SIGPIPE`. A program whose interrupt does not reach the commands of the
+resolver, which run in a group of processes of their own (e.g., an
+interpreter of Python with a handler of `SIGINT`), sets by
+`SMSpp_set_resolve_stop()` a function that the resolver calls every 10 ms
+while a command runs and while it waits for the lock of the tree: when it
+returns true, the command gets `SIGTERM` and then `SIGKILL` after its grace
+(5 seconds, 60 for an installer, which may undo a transaction), the
+journal records the stop, and no other command of the resolver starts in
+that process.
+
+A `:Solver` that takes the first available `:Solver` of a list (e.g., of a
+`BlockSolverConfig`) calls `SMSpp_first_available()` of `SMSFactory.h`
+(since SMS++ 0.9.0), with the list and `Solver::has_Solver`: it returns
+the index of the first that is there, or else, with the resolver on, of
+the first that the resolver builds, trying in their order those that
+`SMSpp_resolvable()` says it would build (its module may be built where
+the core runs, and each external that the class needs at build time has
+an installer, as above), and the size of the list if none. A list that
+starts with `CPXMILPSolver` thus gets the first after it whose externals
+the resolver installs. The function is free, and not a member of
+`Solver`, so that no class knows of the resolver; `HQPSolver` and
+`MMCFMaxMinSolver` use it for their inner `:Solver`s.

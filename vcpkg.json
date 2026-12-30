@@ -5,9 +5,9 @@
   "dependencies": [
     "boost-algorithm",
     "boost-dll",
+    "boost-interprocess",
     "boost-multi-array",
     "boost-preprocessor",
-    "boost-process",
     "eigen3",
     "getopt",
     "netcdf-cxx4",

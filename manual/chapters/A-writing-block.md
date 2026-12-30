@@ -55,8 +55,12 @@ pieces are sketched in [§A.8](A-writing-block.md#sec-A-8), and
 > `src/<Name>.cppm`, has to be generated again by
 > `SMS++/cmake/smspp_module_exports.py` whenever a header gains or loses a
 > name (say, when the `BinPackingBlockMod` of
-> [Appendix C](C-writing-modification.md#app-C) is added); the details are
-> in the wiki page
+> [Appendix C](C-writing-modification.md#app-C) is added). That of the
+> core, `SMS++/src/SMSpp.cppm`, is checked at each push (since SMS++
+> 0.9.0) by the workflow `Tables` and the job `module-interface`, which
+> write it again with the flags of a configuration of `SMS++` alone
+> (`--beside`) and fail on a difference, those of the other modules by
+> the nightly pipeline; the details are in the wiki page
 > [Creating a new module](https://gitlab.com/smspp/smspp-project/-/wikis/Creating-a-new-module).
 
 The Bin Packing problem: given $n$ items of sizes $s_0, \dots,
