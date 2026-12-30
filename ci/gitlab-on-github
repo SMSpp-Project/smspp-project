@@ -568,7 +568,9 @@ def context():
         v["CI_COMMIT_BRANCH"] = ref
     v["CI_PIPELINE_SOURCE"] = {"push": "push", "schedule": "schedule"}.get(
         event, "web")
-    for kv in os.environ.get("GL_VARS", "").split():
+    for kv in re.split(r"[,\s]+", os.environ.get("GL_VARS", "").strip()):
+        if not kv:
+            continue
         k, _, val = kv.partition("=")
         v[k] = val
     mr = None
