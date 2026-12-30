@@ -740,6 +740,8 @@ read, since its owner or the members of the group could put a table there,
 and the error tells the command that closes it (`chown` to the user, which
 root runs, or `chmod g-w`); hence the tables of an installation shared by a
 group that may write in it are not read, unless the group is trusted. The
+group of a directory above that has the sticky bit (as `/tmp`) is not
+asked, since its members may not rename an entry of another. The
 rights matter most on Windows, where `C:\` lets every authenticated user create a directory and
 change what is in those that he has not made: `INSTALL.ps1` closes the root
 that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
@@ -1045,9 +1047,10 @@ private group of the user (named as the user, with the uid of the user as
 its identifier, as `USERGROUPS_ENAB` makes them) or a group that may write
 in a directory of the `PATH` of root (by `ENV_SUPATH` of `/etc/login.defs`,
 else by `/etc/paths`, else the usual six directories), whose members may
-already put there a program that root runs. Otherwise the second line
-names the path and the command that closes it (`chmod g-w`, or `chown` to
-the user, which root runs). This is
+already put there a program that root runs; the group of a directory
+above with the sticky bit is not asked, as for the loader. Otherwise the
+second line names the path and the command that closes it (`chmod g-w`,
+or `chown` to the user, which root runs). This is
 `SMSpp_path_owner_untrusted()` of `SMSFactoryDir.h`. It is a heuristic:
 the `PATH` of `sudo`, of systemd and of cron is not read, and the right to
 write that an access list of macOS or of NFSv4 gives is not seen, as the

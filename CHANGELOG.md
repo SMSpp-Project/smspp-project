@@ -35,8 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resolver of SMS++ leaves to the user; the manual (chapter 18 and
   appendix D) describes the externals that the resolver installs by the
   installers of the modules, the trust in the owners of the tree (which
-  the loader asks of the directories of the tables as well), the journal
-  of the resolver and `SMSpp_first_available()`
+  the loader asks of the directories of the tables as well, neither asking
+  the group of a directory above with the sticky bit, as `/tmp`), the
+  journal of the resolver and `SMSpp_first_available()`
 
 - the job `interface` of the workflow `Tables` and `module-interface` of
   GitLab, which write again the interface of the C++20 module of the core,
