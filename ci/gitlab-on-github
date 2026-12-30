@@ -19,6 +19,9 @@
 # ci_quota_exceeded, in which case CI_ON_GITHUB is also set in every project  #
 # at once, as the switch does. A schedule runs only with CI_ON_GITHUB on,     #
 # GitLab running its own schedules otherwise.                                 #
+# A pipeline that runs here with no job (e.g., a commit that only touches     #
+# the CHANGELOG, with [skip changelog]) puts the status pipeline, success,    #
+# on the commit, which would otherwise show no outcome on GitLab.             #
 #                                                                             #
 # What is not run here: the jobs with trigger and release, which act on       #
 # GitLab itself, those with tags (a runner of their own) and the manual       #
@@ -862,6 +865,12 @@ def cmd_plan():
             stages = [by[s] for s in order if by.get(s)]
     if len(stages) > 6:
         sys.exit("more than 6 stages with jobs")
+    # a pipeline that stands for that of GitLab and has no job (e.g., a
+    # commit that touches only the CHANGELOG, with [skip changelog]) says so
+    # on the commit, which would otherwise show no outcome at all
+    if run and not stages:
+        cmd_status("success", "pipeline", ctx,
+                   "GitHub Actions: no job of .gitlab-ci.yml applies")
     for i in range(6):
         out["s%d" % (i + 1)] = json.dumps(stages[i] if i < len(stages)
                                           else [])
@@ -1108,11 +1117,12 @@ def cmd_run(name):
 
 # ----------------------------- status -------------------------------------- #
 
-def cmd_status(state, name):
+def cmd_status(state, name, ctx=None, desc="GitHub Actions"):
     if not os.environ.get("GITLAB_TOKEN"):
         log("no GitLab token: the status is not posted")
         return 0
-    ctx = json.loads(os.environ["GL_CTX"])
+    if ctx is None:
+        ctx = json.loads(os.environ["GL_CTX"])
     v = ctx["vars"]
     state = {"success": "success", "running": "running",
              "cancelled": "canceled", "canceled": "canceled"}.get(state,
@@ -1128,7 +1138,7 @@ def cmd_status(state, name):
                                                    v["CI_COMMIT_SHA"]),
                      "POST", {"state": state, "name": n, "ref": ref,
                               "target_url": url,
-                              "description": "GitHub Actions"})
+                              "description": desc})
         if code in (200, 201):
             log("%s: %s on %s@%s" % (n, state, ctx["project"],
                                      v["CI_COMMIT_SHA"][:8]))

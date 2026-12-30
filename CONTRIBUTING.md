@@ -152,7 +152,8 @@ private `smspp-develop` group of the SMS++ developers): its
    hour. With `CI_ON_GITHUB` at 1, GitLab creates no pipeline, and each job
    of GitHub posts its state on the commit of GitLab under its name of
    GitLab, so that the commit and the merge request show the outcome with a
-   link to the run; a branch with an open merge request runs the pipeline
+   link to the run (a commit on which no job runs, e.g., one that only
+   touches the CHANGELOG, gets the state `pipeline`, success); a branch with an open merge request runs the pipeline
    of the merge request, and the schedules of the umbrella (the nightly
    build and test, the CHANGELOG of every module) run on GitHub too. The
    switch also starts the workflow on the last commit of a branch whose push
