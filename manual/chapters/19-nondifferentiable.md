@@ -1604,7 +1604,12 @@ becomes the centre only if it improves on it. An infinite end drops the
 estimates of its side, and the values at the centre are dropped also when bit
 2 of `intFrcLstSS` computes the component there at the start of the next call;
 the level target is set anew. In the next call, a value at the stability
-centre within the accuracy of the bound so kept stops it at once. All these
+centre within the accuracy of the bound so kept stops it at once; if the
+call stops instead by the ordinary test, with the bound so kept looser than
+the accuracy, `get_lb()` / `get_ub()` report the value at the centre less the
+accuracy, which is what the stop claims, while the next call still starts
+from the bound kept, so that the two bounds of a `kOK` are never further
+apart than the accuracy asked. All these
 values and bounds are those of the `Function` of the component times the
 weight of the `Objective` of its sub-`Block`
 ([§12.2](12-sub-block.md#sec-12-2)), and a change moves them by its
