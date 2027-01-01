@@ -1190,6 +1190,34 @@ jobs:
   # Visual Studio, the Chocolatey and the vcpkg of the runner; then the tests
   # by CMake and the makefiles of every module. SDDPBlock (StOpt) is left
   # out, as INSTALL.sh does in MSYS2
+  # branch only: the libtorch of the wheel on Linux on arm64
+  torch-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: smspp-project
+      - name: the installer of BundleSolver, and a program on libtorch
+        working-directory: smspp-project
+        run: |
+          git submodule update --init BundleSolver
+          bash BundleSolver/tools/install_torch.sh \
+               --prefix="$RUNNER_TEMP/torch" --env-file="$RUNNER_TEMP/env"
+          cat "$RUNNER_TEMP/env"
+          mkdir "$RUNNER_TEMP/t" && cd "$RUNNER_TEMP/t"
+          printf '%s\n' 'cmake_minimum_required(VERSION 3.18)' \
+            'project(t CXX)' 'find_package(Torch REQUIRED)' \
+            'add_executable(t t.cpp)' \
+            'target_link_libraries(t PRIVATE ${TORCH_LIBRARIES})' \
+            > CMakeLists.txt
+          printf '%s\n' '#include <torch/torch.h>' '#include <iostream>' \
+            'int main() { auto a = torch::ones( { 2 , 2 } );' \
+            'std::cout << a.sum().item< double >() << std::endl;' \
+            'return a.sum().item< double >() != 4; }' > t.cpp
+          cmake -S . -B b -DTorch_ROOT="$RUNNER_TEMP/torch"
+          cmake --build b
+          ./b/t
   windows-msys2:
     strategy:
       fail-fast: false
