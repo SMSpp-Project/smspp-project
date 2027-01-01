@@ -1075,13 +1075,14 @@ whose C++ compiler is the one of the build; it runs with the fallback
 version of `deps.tsv`, which the CI tests, in a prefix of the user,
 `smspp/externals` of `XDG_DATA_HOME` (or of `~/.local/share`), and never
 with `--system`. The resolver then configures with the `<NAME>_ROOT` that
-the installer writes in its file of the environment, and builds again. An
-external that only the package manager or `INSTALL.sh` install (CPLEX,
-PyTorch), one for which the installer exits with 3 (it cannot be
-installed there), and one whose record of `packages.tsv` has `yes` in its
-column `license` (Gurobi and MOSEK, whose installation accepts a license
-for the user, which a program does not do in place of the user) are left
-to the user, and the second line says why. The externals needed at run
+the installer writes in its file of the environment, and builds again
+(PyTorch included, by the installer of `BundleSolver`). An external that
+no installer of a module installs for the toolchain of the core, one for
+which the installer exits with 3 (it cannot be installed there), and one
+whose record of `packages.tsv` has `yes` in its column `license` (CPLEX,
+Gurobi and MOSEK, whose installation accepts a license for the user, which
+a program does not do in place of the user) are left to the user, and the
+second line says why. The externals needed at run
 time only (MiniZinc, Fast Downward), whose targets build without them, are
 not installed.
 
