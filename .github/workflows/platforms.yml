@@ -1290,17 +1290,76 @@ jobs:
           minizinc --version
           minizinc --solvers
           ctest --test-dir build -L '^CSPBlock$' --output-on-failure
+      # the C library of CPLEX, which has no build for MinGW, linked by the
+      # compiler of MSYS2 through an import library in the form of MSVC, as
+      # the one of CPLEX, and run on a small LP: the DLL is that of the
+      # Community Edition of the package cplex of PyPI, and the import
+      # library is made from its exports by the llvm-lib of the runner
+      - name: the C library of CPLEX with the compiler of MSYS2
+        if: ${{ !cancelled() }}
+        run: |
+          pacman -S --needed --noconfirm unzip "${MINGW_PACKAGE_PREFIX}-tools"
+          d=$(mktemp -d)
+          cd "$d"
+          url=$(curl -fsSL https://pypi.org/pypi/cplex/json |
+                grep -o 'https://[^"]*cp312-cp312-win_amd64\.whl' | head -1)
+          curl -fsSL -o cplex.whl "$url"
+          unzip -q -j cplex.whl '*/scripts/*.dll'
+          dll=$(ls cplex[0-9]*.dll)
+          gendef "$dll"
+          "/c/Program Files/LLVM/bin/llvm-lib.exe" -machine:x64 \
+              -def:"${dll%.dll}.def" -out:"${dll%.dll}.lib"
+          cat > lp.c << 'EOF'
+          #include <stdio.h>
+          typedef struct cpxenv *CPXENVptr;
+          typedef struct cpxlp *CPXLPptr;
+          CPXENVptr CPXopenCPLEX( int * );
+          const char * CPXversion( CPXENVptr );
+          CPXLPptr CPXcreateprob( CPXENVptr , int * , const char * );
+          int CPXnewcols( CPXENVptr , CPXLPptr , int , const double * ,
+                          const double * , const double * , const char * ,
+                          char ** );
+          int CPXaddrows( CPXENVptr , CPXLPptr , int , int , int ,
+                          const double * , const char * , const int * ,
+                          const int * , const double * , char ** , char ** );
+          int CPXchgobjsen( CPXENVptr , CPXLPptr , int );
+          int CPXlpopt( CPXENVptr , CPXLPptr );
+          int CPXgetobjval( CPXENVptr , CPXLPptr , double * );
+          int CPXfreeprob( CPXENVptr , CPXLPptr * );
+          int CPXcloseCPLEX( CPXENVptr * );
+          int main( void ) {
+           int st = 0;
+           CPXENVptr e = CPXopenCPLEX( &st );
+           if( ! e ) { printf( "CPXopenCPLEX: %d\n" , st ); return 1; }
+           printf( "CPLEX %s\n" , CPXversion( e ) );
+           CPXLPptr lp = CPXcreateprob( e , &st , "lp" );
+           /* max x + y, x + 2 y <= 4, 3 x + y <= 6, x, y >= 0: 2.8 */
+           double c[] = { 1 , 1 } , l[] = { 0 , 0 } , u[] = { 1e20 , 1e20 };
+           double b[] = { 4 , 6 } , a[] = { 1 , 2 , 3 , 1 } , v = 0;
+           int beg[] = { 0 , 2 } , ind[] = { 0 , 1 , 0 , 1 };
+           CPXnewcols( e , lp , 2 , c , l , u , NULL , NULL );
+           CPXaddrows( e , lp , 0 , 2 , 4 , b , "LL" , beg , ind , a , NULL ,
+                       NULL );
+           CPXchgobjsen( e , lp , -1 );
+           st = CPXlpopt( e , lp );
+           CPXgetobjval( e , lp , &v );
+           printf( "optimal value %g\n" , v );
+           CPXfreeprob( e , &lp );
+           CPXcloseCPLEX( &e );
+           return( st || v < 2.79 || v > 2.81 );
+           }
+          EOF
+          ${{ matrix.cxx }} -o lp.exe -x c lp.c -x none "${dll%.dll}.lib"
+          ./lp.exe
       # the paths of extlib/makefile-default-paths-mingw, and those that
-      # INSTALL.sh wrote into extlib/makefile-paths for the root; SDDPBlock
-      # is left out, as StOpt has no build in MSYS2 and INSTALL.sh turns it
-      # off there (see CHANGELOG)
+      # INSTALL.sh wrote into extlib/makefile-paths for the root
       - name: the makefiles of every module
         if: ${{ !cancelled() }}
         working-directory: smspp-project
         run: |
           cat extlib/makefile-paths || true
           . "$(cygpath -u "$GITHUB_WORKSPACE")/dll-path.sh"
-          SKIP="SDDPBlock" bash ci/makefiles CC=${{ matrix.cxx }}
+          bash ci/makefiles CC=${{ matrix.cxx }}
       - if: always()
         uses: SMSpp-Project/smspp-project/.github/actions/gitlab-status@develop
         with:

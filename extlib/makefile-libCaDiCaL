@@ -43,4 +43,9 @@ libCaDiCaLLIBDIR = $(firstword $(wildcard \
 libCaDiCaLINC = $(call SMSppSYSINC,$(dir $(libCaDiCaLINCDIR)))
 libCaDiCaLLIB = -L"$(dir $(libCaDiCaLLIBDIR))" -lcadical
 
+# on Windows (MinGW) CaDiCaL reads its memory by the PSAPI
+ifeq ($(OS),Windows_NT)
+libCaDiCaLLIB += -lpsapi
+endif
+
 ######################### End of makefile-libCaDiCaL #########################

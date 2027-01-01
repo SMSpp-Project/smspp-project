@@ -8,6 +8,7 @@ jobs:       4
 programs:   mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-clang-tools-extra mingw-w64-clang-x86_64-llvm-openmp mingw-w64-clang-x86_64-ninja mingw-w64-clang-x86_64-cmake make git mingw-w64-clang-x86_64-pkgconf 
 modules:    all
 installer:  core-deps by SMS++/tools/install_core_deps.sh
+installer:  cplex by MILPSolver/tools/install_milp_backends.sh --backend=cplex --prefix=/opt/smspp-plan/ibm/ILOG/CPLEX_Studio
 installer:  gurobi by MILPSolver/tools/install_milp_backends.sh --backend=gurobi --prefix=/opt/smspp-plan/gurobi
 installer:  mosek by MILPSolver/tools/install_milp_backends.sh --backend=mosek --prefix=/opt/smspp-plan/mosek
 installer:  scip by MILPSolver/tools/install_milp_backends.sh --backend=scip --prefix=/opt/smspp-plan/scip
@@ -18,10 +19,16 @@ installer:  proxsuite by MILPSolver/tools/install_milp_backends.sh --backend=pro
 installer:  piqp by MILPSolver/tools/install_milp_backends.sh --backend=piqp --prefix=/opt/smspp-plan/piqp
 installer:  osqp by MILPSolver/tools/install_milp_backends.sh --backend=osqp --prefix=/opt/smspp-plan/osqp
 installer:  qpmad by MILPSolver/tools/install_milp_backends.sh --backend=qpmad --prefix=/opt/smspp-plan/qpmad
+installer:  hpipm by MILPSolver/tools/install_milp_backends.sh --backend=hpipm --prefix=/opt/smspp-plan/hpipm
 installer:  quadprog by MILPSolver/tools/install_milp_backends.sh --backend=quadprog --prefix=/opt/smspp-plan/quadprog
 installer:  clarabel by MILPSolver/tools/install_milp_backends.sh --backend=clarabel --prefix=/opt/smspp-plan/clarabel
+installer:  pdhcg by MILPSolver/tools/install_milp_backends.sh --backend=pdhcg --prefix=/opt/smspp-plan/pdhcg
+installer:  cadical by SATBlock/tools/install_sat_solvers.sh --backend=cadical --prefix=/opt/smspp-plan/cadical
+installer:  minisat by SATBlock/tools/install_sat_solvers.sh --backend=minisat --prefix=/opt/smspp-plan/minisat
 installer:  record by BinaryKnapsackBlock/tools/install_record.sh --prefix=/opt/smspp-plan/record
+installer:  stopt by SDDPBlock/tools/install_stopt.sh --prefix=/opt/smspp-plan/StOpt
 installer:  ablemon by MCFLemonSolver/tools/install_ablemon.sh --prefix=/opt/smspp-plan/abLEMON
 installer:  flatzinc by CSPBlock/tools/install_flatzinc_backends.sh --prefix=/opt/smspp-plan/minizinc
-SMS++:      /opt/smspp-plan/smspp-project, by cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/smspp-plan/smspp-project -Wno-dev -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_experiments=OFF -DBUILD_SDDPBlock=OFF
+installer:  fastdownward by PlanningBlock/tools/install_fast_downward.sh --prefix=/opt/smspp-plan/fast-downward
+SMS++:      /opt/smspp-plan/smspp-project, by cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/smspp-plan/smspp-project -Wno-dev -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_experiments=OFF
 exit code: 0

@@ -28,11 +28,18 @@ libCPLEXBSCDIR = $(subst $\",,$(CPLEX_ROOT))/cplex
 
 # lib Cplex directory, the one of the layouts that is there
 libCPLEXINCDIR = $(firstword $(wildcard $(addprefix $(libCPLEXBSCDIR)/lib/, \
-	x86-64_linux/static_pic arm64_osx/static_pic x86-64_osx/static_pic)))
+	x86-64_linux/static_pic arm64_osx/static_pic x86-64_osx/static_pic \
+	x64_windows_msvc14/stat_mda)))
 
 # macros to be exported - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
+# on Windows (MinGW) the C library of CPLEX is a DLL, linked by its import
+# library, whose name has the version (e.g., cplex2212.lib)
+ifeq ($(OS),Windows_NT)
+libCPLEXLIB = "$(firstword $(wildcard $(libCPLEXINCDIR)/cplex*.lib))"
+else
 libCPLEXLIB = -L"$(libCPLEXINCDIR)" -lilocplex -lcplex $(libCPLEXEXTLIB)
+endif
 libCPLEXINC = -I"$(libCPLEXBSCDIR)/include" -DBUILD_CPXSTATIC \
 	-DCPXSIZE_BITS_TEST_DISABLE
 
