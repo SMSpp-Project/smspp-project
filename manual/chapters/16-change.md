@@ -1116,34 +1116,47 @@ old bounds, and a node is evaluated only if, when extracted, it can still
 improve the incumbent. When the whole frontier has to be re-evaluated,
 instead, and it has more nodes than the last solve from scratch has
 evaluated, the tree is discarded and the solve starts from scratch (since
-SMS++ 0.9.0). The incumbent of the last solve is kept by the same rule as in
-the tree of the schemes (see below), so that the frontier is pruned against
-it from the start, and `get_frontier_counts()` says whether it has been
-(since SMS++ 0.9.0). With `intReoptimize` > 0 the solutions of the pool
-([§16.8](16-change.md#sec-16-8)) are carried across `compute()` by the same
-rule, whatever the exploration: each one is written in the `Block`, kept
-if it is still feasible after every `Modification` that may restrict the
-region, and valued again if the `Objective` has changed (which is possible
-only for a solution whose value is the one that the `Objective` gives, as
-checked at the end of each solve), and otherwise dropped; a change by
-`eModAll`, or `intReoptimize` 0, empties the pool at the start of the next
-exploration (since SMS++ 0.9.0). Where the incumbent is kept, i.e., in
-the serial exploration and in the tree of the schemes, the best solution of
-the pool that survives takes its place if it is better than it, which may
-happen after a change of the `Objective`, or if the incumbent is lost and
-the solution is better than the cutoff, the incumbent, if not lost, going
-to the pool (since SMS++ 0.9.0). This needs no new argument: the solution is
-feasible for the new problem and its value is the one that it has there,
+SMS++ 0.9.0).
+
+The incumbent and the pool of solutions ([§16.8](16-change.md#sec-16-8)),
+instead, are not part of the tree, and `compute()` carries them across the
+changes in the same way whatever the exploration, i.e., the serial one, the
+parallel depth-first one and the schemes, whether they keep their tree or
+not (`carry_solutions()`, since SMS++ 0.9.0; before, the parallel
+depth-first exploration and the schemes that keep no tree started with no
+incumbent). With `intReoptimize` > 0 each solution, the incumbent included,
+is written in the `Block`, kept if it is still feasible after every
+`Modification` that may restrict the region, by the rule of the tree of the
+schemes (see below), and valued again if the `Objective` has changed (which
+is possible only for a solution whose value is the one that the `Objective`
+gives, as checked at the end of each solve), and otherwise dropped; the
+incumbent is kept only if it is better than the cutoff. The best solution
+of the pool that survives takes the place of the incumbent if it is better
+than it, which may happen after a change of the `Objective`, or if the
+incumbent is lost and the solution is better than the cutoff, the
+incumbent, if not lost, going to the pool. The exploration then starts from
+the incumbent so carried, so that the nodes, the frontier of a retained
+tree included, are pruned against it from the start, and
+`get_frontier_counts()` says whether it has. A change by `eModAll`, or
+`intReoptimize` 0, carries nothing and empties the pool at the start of the
+next exploration, unless the schemes keep their tree (`intBnXIncremental`),
+which is a reoptimization as well. This needs no new argument: the solution
+is feasible for the new problem and its value is the one that it has there,
 and the nodes fenced against the old incumbent, which was at least as good
-before the changes, are tested again against the new one, when extracted
-in the serial exploration and by the repair in the tree of the schemes, as
+before the changes, are tested again against the new one, when extracted in
+the serial exploration and by the repair in the tree of the schemes, as
 they are when the incumbent kept is worse after a change of the
-`Objective`. In the tree of the schemes, whose incumbent is that of a node,
-the node of the incumbent is given a copy of the solution of the pool, and
-an incumbent lost is told to the tree, since that node may then no longer
-contain its solution. The parallel depth-first exploration and the schemes
-that do not keep their tree start with no incumbent, and therefore promote
-no solution of the pool.
+`Objective`; an exploration that keeps no tree prunes against it as it
+would against a cutoff. All this is done before any worker exists, and
+hence all of them read the incumbent so carried when they start. In the tree
+of the schemes, whose incumbent is that of a node, the node of the
+incumbent is given a copy of the solution that `compute()` carries, and an
+incumbent lost is told to the tree, since that node may then no longer
+contain its solution; a tree that has no incumbent to be given it (a new
+one, say) searches without it, with the cutoff as the incumbent of the
+`GlobalInformation`, since what the relaxations fence against the
+incumbent carried would be taken as infeasible by a search that has none,
+and its solution replaces the incumbent carried only if it is not worse.
 
 The reoptimization of SCIP ([Gamrath, Hiller and Witzig
 2015](Z-bibliography.md#ref-gamrath2015)), which `SCIPMILPSolver` uses with
@@ -1210,8 +1223,9 @@ acts upon, as $x \leq \lfloor v \rfloor$ and $x \geq \lceil v \rceil$ for an
 integer variable, or the fixings of a binary variable at 0 and at 1; the tests
 of `keeps_tree()` are meant to ensure (a). The incumbent of the previous solve
 is kept only if it survives the changes, with its value computed again, and
-otherwise `compute()` starts with no incumbent (but the cutoff, if any; since
-SMS++ 0.9.0, see [§16.10](16-change.md#sec-16-10)). Since a fixing that
+otherwise `compute()` starts from the best solution of the pool that
+survives, if any, or with no incumbent (but the cutoff, if any; since SMS++
+0.9.0, see [§16.10](16-change.md#sec-16-10)). Since a fixing that
 depends on the incumbent may not hold under the new data, while the tree is
 retained `BranchAndXSolver` also clears `LocalFixingAllowed`, and therefore
 the relaxations do not fold into their branchings such fixings.
@@ -1366,7 +1380,8 @@ the `Change`s of the path with undo
 `Change`s of its own (since SMS++ 0.9.0), and therefore it can claim any node
 hanging off the tree, also one not evaluated yet, which it evaluates first.
 Unlike the serial one, the parallel exploration retains no tree for
-reoptimization (`intReoptimize` is ignored) and writes no CSV line per node;
+reoptimization (`intReoptimize` only carries the incumbent and the pool,
+as for any exploration, see above) and writes no CSV line per node;
 when stopped by a budget it keeps its frontier, as described below, and the
 bound of the solve is the best among those of the frontier (since SMS++ 0.9.0;
 before, it was that of the root, which may be rather weak). Of course, it is
@@ -1579,7 +1594,7 @@ kept tree); the testers of `BinaryKnapsackBlock` and of
 | `dblPlungeQuot` | $+\infty$ | $\gamma$: a dive of `BestFSDive` goes on to a child within $\gamma$ times the gap from the best bound (since SMS++ 0.9.0) |
 | `intBoundingProtocol` | `Eager` (0) | `Eager`: a node is evaluated when created; `Lazy` (1): when extracted |
 | `intThreadForDifferentSolvers` | 1 | threads over the inner `:Solver`s of a node (positive) |
-| `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations); 2: the frontier is bounded again by `shifted_bound()` first (since SMS++ 0.9.0) |
+| `intReoptimize` | 0 | > 0: the tree is retained across `compute()` calls (serial explorations), and the incumbent and the pool are carried by every exploration (since SMS++ 0.9.0); 2: the frontier is bounded again by `shifted_bound()` first (since SMS++ 0.9.0) |
 | `intMaxNodes` | `INT_MAX` | the node budget; $\leq 0$ means no limit; a stopped solve is resumed by the next `compute()` (since SMS++ 0.9.0) |
 | `intMaxThread` (inherited) | 1 | $K > 1$: $K$ workers of the parallel depth-first exploration (with `DFS`) or of the branch-and-bound schemes (with `intTreeExplorer` = `SchemeExplorer`, whatever `intSolveMethod`), 0 one per core; ignored by the other explorations of `OwnExplorer` |
 | `dblMaxTime` (inherited) | $+\infty$ | the time budget of the whole solve, in seconds |
