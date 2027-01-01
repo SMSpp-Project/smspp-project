@@ -774,7 +774,9 @@ larger of the two is the one that the MP, the level and the stopping test
 use, in that `compute()` only: what the MP proves with the estimate $L$ in
 it is a bound on $\max \{ f , L \}$, hence one on $f$ when it is clearly
 above $L$, and at the start of the next `compute()` the bounds within the
-accuracy of $L$ are dropped and the others kept. For the NS, the target of $m_1$
+accuracy of $L$ are dropped and the others kept. So are, since SMS++
+0.9.0, those proved with a global lower bound of the `Block` that has since
+got looser or has been removed. For the NS, the target of $m_1$
 (`dblm1`) is $f(\bar x) + (1 + m_1) v^*$ when $m_1 \le 0$, as in the shipped
 configurations (e.g., $m_1 = -0.30$), and $f(\bar x) + v^* + m_1 \Delta^*$
 when $m_1 > 0$ (the default 0.01), with the $\Delta^*$ defined above. Note that
