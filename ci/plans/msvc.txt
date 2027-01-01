@@ -13,6 +13,7 @@ installer:  torch by BundleSolver\tools\install_torch.ps1 -Prefix C:\torch
 installer:  gurobi by MILPSolver\tools\install_milp_backends.ps1 -Backend gurobi -Prefix C:\gurobi
 installer:  mosek by MILPSolver\tools\install_milp_backends.ps1 -Backend mosek -Prefix C:\Program Files\Mosek
 installer:  scip by MILPSolver\tools\install_milp_backends.ps1 -Backend scip -Prefix C:\Program Files\SCIPOptSuite
+installer:  hpipm by MILPSolver\tools\install_milp_backends.ps1 -Backend hpipm -Prefix C:\hpipm
 installer:  clarabel by MILPSolver\tools\install_milp_backends.ps1 -Backend clarabel -Prefix C:\clarabel
 installer:  stopt by SDDPBlock\tools\install_stopt.ps1
 installer:  flatzinc by CSPBlock\tools\install_flatzinc_backends.ps1 -Prefix C:\minizinc
