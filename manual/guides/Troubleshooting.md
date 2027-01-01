@@ -114,6 +114,30 @@ for the full setup, see the [installation guide](../install/Installing-SMS++.md)
   compiled against. `pips_pars` also needs to be told where the PIPS-IPM++
   sources are, `./pips_pars -s "$PIPSIPMPP_ROOT" ../include`.
 
+- **`dyld: Library not loaded: libmosek64.12.0.dylib`** (macOS).
+
+  The library of MOSEK 12.0 has a bare install name, not under `@rpath/` as
+  the one of MOSEK 11.2, with which programs link (by CMake or by the
+  makefiles) but do not start, since macOS then ignores their run path. The
+  scripts fix that in the MOSEK they install, and `FindMOSEK` warns of it
+  with the commands to run (since SMS++ 0.9.0); for a MOSEK installed by
+  hand, run once, in `tools/platform/osxaarch64/bin` of the MOSEK
+  installation,
+
+  ```sh
+  install_name_tool -id @rpath/libmosek64.12.0.dylib libmosek64.12.0.dylib
+  codesign --force --sign - libmosek64.12.0.dylib
+  ```
+
+  (the second command signs the library again, as the first invalidates its
+  signature), then build again. The libraries of MOSEK are not notarised
+  either, hence those of an archive downloaded by a browser are in
+  quarantine: after checking the SHA-256 of the archive, take them out with
+
+  ```sh
+  xattr -d com.apple.quarantine libmosek64.12.0.dylib libtbb.12.8.dylib
+  ```
+
 ## Windows / vcpkg
 
 - **vcpkg packages are not picked up.**

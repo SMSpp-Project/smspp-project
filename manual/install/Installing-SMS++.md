@@ -505,6 +505,11 @@ has no build), and using it requires a license of your own,
 free for academic use, put in `~/mosek/mosek.lic`
 (`%USERPROFILE%\mosek\mosek.lic` on Windows) or pointed to by the
 `MOSEKLM_LICENSE_FILE` environment variable.
+On macOS the library of MOSEK 12.0 has a bare install name
+(`libmosek64.12.0.dylib`, not under `@rpath/`), with which a program links
+but does not start; the scripts fix that in the MOSEK they install (since
+SMS++ 0.9.0), while a MOSEK installed by hand is fixed once as
+[Troubleshooting](../guides/Troubleshooting.md#build-errors) says.
 
 Example:
 

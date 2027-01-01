@@ -624,6 +624,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The comments of `extlib/makefile-libMOSEK` and the manual (the section
+  on MOSEK of `manual/install/Installing-SMS++.md` and
+  `manual/guides/Troubleshooting.md`) say how to fix once, on macOS, the
+  bare install name of the library of MOSEK 12.0 (`libmosek64.12.0.dylib`,
+  not under `@rpath/`), with which programs link but do not start ("dyld:
+  Library not loaded"), and how to take the libraries of an archive
+  downloaded by a browser out of quarantine; `FindMOSEK` of `MILPSolver`
+  warns of it, and `install_milp_backends.sh` of `MILPSolver` fixes it in
+  the MOSEK it installs
+
 - `INSTALL.ps1` stops at the first native command that fails (git, choco,
   the bootstrap of vcpkg, the configuration, build and installation of
   SMS++ by CMake, an installer of a module, the installer of MS-MPI) with

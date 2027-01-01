@@ -17,6 +17,22 @@
 #           $(libMOSEKINC) = the -I$(include directories) for libMOSEK       #
 #           $(MOSEK_PRESENT) = non-empty if and only if mosek.h is there     #
 #                                                                            #
+#   Note:   on macOS, the library of MOSEK 12.0 has a bare install name      #
+#           (libmosek64.12.0.dylib, where the one of 11.2 was under          #
+#           @rpath/), with which a program links but does not start ("dyld:  #
+#           Library not loaded"), since the -rpath below is ignored. It is   #
+#           fixed once, in the bin directory of the platform directory of    #
+#           MOSEK, by                                                        #
+#             install_name_tool -id @rpath/libmosek64.12.0.dylib \           #
+#                 libmosek64.12.0.dylib                                      #
+#             codesign --force --sign - libmosek64.12.0.dylib                #
+#           then linking again; if the archive was downloaded by a browser,  #
+#           its libraries, not notarised, are also taken out of quarantine,  #
+#           after checking its SHA-256, by                                   #
+#             xattr -d com.apple.quarantine libmosek64.12.0.dylib \          #
+#                 libtbb.12.8.dylib                                          #
+#           [see the README of MILPSolver]                                   #
+#                                                                            #
 #                             Antonio Frangioni                              #
 #                         Dipartimento di Informatica                        #
 #                             Universita' di Pisa                            #
