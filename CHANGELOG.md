@@ -698,6 +698,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The jobs of the umbrella and of every module give the sticky bit to the
+  directory of the builds (`$CI_BUILDS_DIR`), which the docker executor of
+  GitLab leaves writable by anyone with none, so that anyone could replace
+  the checkout and SMS++ read no plugin table in it (the integration
+  pipelines, `integration:core` and `integration:rest` among them, failed
+  on every class of a plugin, and the tests of the modules found none in
+  the factories), by the new `ci/runner.yml`, which has also the umask of
+  the image [`FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR`] and which the umbrella
+  and `ci/changelog.yml`, included by every module, include
+
 - The jobs of `.gitlab-ci.yml` run with the umask of their image, by
   `FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR`, and not with the umask 0000 of
   the docker executor of GitLab, under which the checkout, the home of

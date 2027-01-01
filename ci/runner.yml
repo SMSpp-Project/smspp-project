@@ -1,0 +1,22 @@
+# --------------------------------------------------------------------------- #
+# How the docker executor of GitLab runs the jobs, included by the umbrella   #
+# and by ci/changelog.yml, which every module includes.                       #
+#                                                                             #
+# The executor runs every job with umask 0000, whence the checkout and all    #
+# that the job makes are writable by anyone, and it leaves the directory of   #
+# the builds (CI_BUILDS_DIR) writable by anyone with no sticky bit, so that   #
+# anyone may replace the checkout: SMS++ reads no plugin table there [see     #
+# section 18.2 of the manual], and no class of a plugin is in the factories   #
+# of the tests. The job then makes its files with the umask of its image,     #
+# and the directory of the builds gets the sticky bit before the checkout.    #
+# A cache saved before by such a job keeps its modes, and is closed by the    #
+# job that restores it (chmod -R go-w).                                       #
+# --------------------------------------------------------------------------- #
+
+variables:
+  FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
+
+default:
+  hooks:
+    pre_get_sources_script:
+      - chmod +t "$CI_BUILDS_DIR"

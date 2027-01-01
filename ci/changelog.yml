@@ -30,12 +30,14 @@
 # at all, and a broken CHANGELOG would show only at the next commit to the    #
 # code.                                                                       #
 #                                                                             #
-# It brings along the workflow of every module [see ci/workflow.yml], read    #
-# from the same commit of the umbrella.                                       #
+# It brings along the workflow of every module [see ci/workflow.yml] and      #
+# the way the docker executor runs its jobs [see ci/runner.yml], read from    #
+# the same commit of the umbrella.                                            #
 # --------------------------------------------------------------------------- #
 
 include:
   - local: /ci/workflow.yml
+  - local: /ci/runner.yml
 
 changelog:
   stage: build                         # not .pre [see above]
