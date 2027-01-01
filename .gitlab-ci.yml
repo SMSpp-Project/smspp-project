@@ -16,6 +16,13 @@ workflow:
         on_new_commit: none
     - when: always
 
+# The docker executor of GitLab runs every job with umask 0000, whence the
+# checkout and all that the job makes are writable by anyone, and SMS++
+# reads no plugin table there [see section 18.2 of the manual]: the job
+# then makes its files as a user does, with the umask of the image
+variables:
+  FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
+
 stages:
   - check
   - deploy
@@ -786,6 +793,8 @@ packaging:conan:
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends build-essential
         ca-certificates cmake git pipx python3 help2man pkg-config
+    # the cache may come from a job run with umask 0000 [see variables]
+    - mkdir -p .conan2 && chmod -R o-w .conan2
     - pipx install conan && export PATH="$HOME/.local/bin:$PATH"
     - conan profile detect --force
     - U="--user smspp --channel stable"
@@ -887,6 +896,8 @@ packaging:xmake:
     - curl -fsSL -o /usr/local/bin/xmake
            "$X/xmake-bundle-$XMAKE_VERSION.linux.x86_64"
     - chmod +x /usr/local/bin/xmake
+    # the cache may come from a job run with umask 0000 [see variables]
+    - mkdir -p .xmake-global && chmod -R o-w .xmake-global
     - !reference [.packaging:off, script]
     - mkdir use && cp packaging/consumer/consumer.cpp use/
     - |

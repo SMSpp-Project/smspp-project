@@ -624,6 +624,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The jobs of `.gitlab-ci.yml` run with the umask of their image, by
+  `FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR`, and not with the umask 0000 of
+  the docker executor of GitLab, under which the checkout, the home of
+  Conan of `packaging:conan` and that of xmake of `packaging:xmake` were
+  writable by anyone, so that SMS++ read no plugin table there and the
+  tools of the packages stopped at start (also the batteries of
+  `nightly:tudps`); the two jobs close a cache saved by such a job, and
+  `manual/guides/Troubleshooting.md` says the same for a user's CI
+
 - The comments of `extlib/makefile-libMOSEK` and the manual (the section
   on MOSEK of `manual/install/Installing-SMS++.md` and
   `manual/guides/Troubleshooting.md`) say how to fix once, on macOS, the

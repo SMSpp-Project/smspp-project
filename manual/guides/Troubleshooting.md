@@ -154,6 +154,20 @@ for the full setup, see the [installation guide](../install/Installing-SMS++.md)
 
   (with the version of yours in place of 120), then build again.
 
+## Run-time errors
+
+- **`SMSpp_load_plugin: ... is only in tables that are not read, since others may write in ...`.**
+
+  The directory named by the error, or one above it, is writable by
+  anyone, and SMS++ reads no plugin table there
+  ([§18.2](../chapters/18-factories-netcdf.md#sec-18-2)); the error gives
+  the command that closes it. A common cause is a job of GitLab CI run by
+  the docker executor, which runs with umask 0000, so that the checkout and
+  all that the job makes (e.g., a `CONAN_HOME` or an `XMAKE_GLOBALDIR` in
+  it) are open to anyone: set the variable
+  `FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"` in the `.gitlab-ci.yml`,
+  and close by `chmod -R o-w` a cache that such a job has saved.
+
 ## Windows / vcpkg
 
 - **vcpkg packages are not picked up.**
