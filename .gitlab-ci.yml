@@ -1209,3 +1209,23 @@ vcpkg_gitlink:
     - git diff --cached --quiet && echo "already pinned" && exit 0
     - git commit -q -m "updated vcpkg-registry"
     - git push "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git" HEAD:develop
+
+# branch only: MSYS2 (UCRT64) on the Windows runner of GitLab, while the
+# runners of GitHub do not start
+tmp:msys2:
+  stage: check
+  tags: [ saas-windows-medium-amd64 ]
+  timeout: 3h
+  rules:
+    - if: $CI_COMMIT_BRANCH == "ci/toolchain-limits-b"
+  variables:
+    GIT_STRATEGY: none
+  before_script: []
+  script:
+    - git config --global core.autocrlf false
+    - git clone -q "https://gitlab-ci-token:$env:CI_JOB_TOKEN@gitlab.com/smspp/smspp-project.git" C:\w\smspp-project
+    - cd C:\w\smspp-project
+    - git checkout -q $env:CI_COMMIT_SHA
+    - git -c submodule.experiments.update=none submodule update -q --init --recursive
+    - ./INSTALL.ps1 -toolchain ucrt64 -installRoot C:\w -modules MILPSolver,SATBlock,SDDPBlock,PlanningBlock,SVMBlock -withoutGurobi -withoutMosek -withoutSCIP -withoutDefenderExclusions
+    - C:\msys64\usr\bin\env.exe MSYSTEM=UCRT64 CHERE_INVOKING=1 C:\msys64\usr\bin\bash.exe --login -c "grep -E 'USE_|_FOUND:|HAS_' build/CMakeCache.txt | grep -iE 'cadical|minisat|stopt|hpipm|pdhcg|libsvm|liblinear|mpi' ; ls /c/w"
