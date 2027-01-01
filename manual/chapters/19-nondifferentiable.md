@@ -1611,11 +1611,12 @@ estimates of its side, and the values at the centre are dropped also when bit
 2 of `intFrcLstSS` computes the component there at the start of the next call;
 the level target is set anew. In the next call, a value at the stability
 centre within the accuracy of the bound so kept stops it at once; if the
-call stops instead by the ordinary test, with the bound so kept looser than
-the accuracy, `get_lb()` / `get_ub()` report the value at the centre less the
-accuracy, which is what the stop claims, while the next call still starts
-from the bound kept, so that the two bounds of a `kOK` are never further
-apart than the accuracy asked. All these
+call stops instead by the ordinary test, `kOK` claims the accuracy on the
+value at the centre only, and `get_lb()` / `get_ub()` report the best bound
+proven, possibly the one so kept, which is valid but may be looser than the
+accuracy (as it is $-\infty$ when there is no global lower bound at all):
+the bounds of `BundleSolver` are always proven ones, and those of a `kOK`
+may be further apart than the accuracy asked. All these
 values and bounds are those of the `Function` of the component times the
 weight of the `Objective` of its sub-`Block`
 ([§12.2](12-sub-block.md#sec-12-2)), and a change moves them by its
