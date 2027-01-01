@@ -382,7 +382,9 @@ value is nonzero. For a dual direction (a certificate
 of infeasibility), the values written for the columns are rather those of
 the ray of the homogeneous system, in which the `Objective` has no part.
 The back-ends give such a direction as for a minimization, whatever the
-sense; in a maximization, since SMS++ 0.9.0, `write_dual_solution()`
+sense (MOSEK, which gives it in the sign of the dual of the problem as it
+is posed, is brought to it by `MOSEKMILPSolver`, since SMS++ 0.9.0); in a
+maximization, since SMS++ 0.9.0, `write_dual_solution()`
 changes the sign of all its multipliers, so that the direction written in
 the `Block` is in the convention of a maximization, as the dual solution
 is, and each multiplier of a column goes to the same bound as in a
