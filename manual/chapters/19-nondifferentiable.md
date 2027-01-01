@@ -918,7 +918,9 @@ exceeds $10^{-8}$), and after more than `intMnSSC` consecutive SS, with a
 known $LB$, it is capped at $(1 - m_l)$ times the new gap. Otherwise $\Delta$
 is exogenous. It starts from the decrease
 predicted by a proximal MP with the level row off (under the pure level
-stabilization the MP keeps this proximal objective until a level is set), or
+stabilization the MP keeps this proximal objective until a level is set),
+which is solved again whenever a change of the function resets the level,
+at the first iteration of the next call as well (since SMS++ 0.9.0), or
 from `dblLStabDlt` $\cdot
 \max \{ |f(\bar x)| , 1 \}$ (`dblLStabDlt` is 0.1 by default) when this is
 not positive; in the doubly stabilized mode the latter is also a minimum of
