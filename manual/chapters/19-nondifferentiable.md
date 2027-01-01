@@ -481,7 +481,15 @@ a component starts (or stops) depending on a coordinate that stays in the MP
 because another component sees it, the rows of that component are reloaded
 from its global pool through the new map from its indices to those of the MP
 (an easy component gets or loses its terms in the coupling row of the
-coordinate).
+coordinate). If instead the rows of each hard component are kept on its
+support $S_k$, the indices of the coordinates the component depends on, in
+any order (the supports given to `configure()`, with `intMPSupports` 1 of
+`BundleSolver`, since SMS++ 0.9.0), the change is made in place:
+`remove_from_support( k , vars )` drops the columns of those coordinates from
+the rows of component $k$, and `add_to_support( k , vars , coefficients )`
+appends them with their coefficients, no row leaving the MP, while
+`PolyhedralFunctionBlock::remove_coupling_terms()` takes the terms of the
+component out of the coupling rows of the dual MP.
 
 *Solution of the MP.* The MP is solved as any other `Block` (since SMS++
 0.9.0): whoever drives it calls `compute()` of the `:Solver` registered to the
@@ -1441,6 +1449,7 @@ to the domain, by the same rule.
 | `intMPV2Form` | 0 | form of the MP: 0 displacement, 1 iterate |
 | `intMPFixQuad` | 0 | 1 writes the proximal dual MP in $z' = \sqrt t \, z$ |
 | `intMPHScaling` | 1 | bit-wise scaling of the hard components: bit 0 rows, bit 1 epigraph variable |
+| `intMPSupports` | 0 | 1 keeps the rows of each hard component of the MP on its support, with the sparse multipliers; 0 on all the variables, as `BDMinQuadSolver` requires (since SMS++ 0.9.0) |
 | `intDoEasy` | 1 | bit-wise: easy components, and which of their duals are kept; with one not scaled, the pure level MP is a proximal one, stopped by its tests (since SMS++ 0.9.0) |
 | `intRstAlg` | 10 | bit-wise: what a new `Block` resets, the starting point, a reset at each call, the bounds kept through a change in an interval (since SMS++ 0.9.0) |
 | `intFrcLstSS` | 0 | bit-wise: bit 0 hard components evaluated last at the returned point, bit 1 function values of a `State` put back not trusted, bit 2 hard components whose value at the stability center is not known computed there at the start of `compute()` (since SMS++ 0.9.0) |
@@ -1932,7 +1941,9 @@ changed, which lets it restart from the previous base, as
 Likewise, the variables that have left the MP since the previous `compute()`
 are removed all at once (since SMS++ 0.9.0), rather than the variables being
 given again: the remaining ones keep their bounds and whether they are at one,
-and if the removed ones are at a bound the base is kept as well.
+and if the removed ones are at a bound the base is kept as well. It reads the
+rows as dense on all the variables of the MP, hence it requires
+`intMPSupports` 0 of `BundleSolver`.
 It handles the MP in its primal form and, since SMS++ 0.9.0, in its dual one:
 the method solves the two problems at once, and the form only determines where
 the data is read and where the solution is written. It also handles all the
