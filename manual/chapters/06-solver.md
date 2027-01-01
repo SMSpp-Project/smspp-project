@@ -681,6 +681,28 @@ returns `kLowPrecision` with the primal solution if its largest violation
 is within the primal tolerance of MOSEK, relaxed by its factor `NEAR_REL`
 and relative to the largest side and bound, and `kError` otherwise; the
 dual solution is not given (since SMS++ 0.9.0).
+
+A continuous problem that a back-end solves without a proof of optimality is
+not `kLowPrecision` for the caller if the gap it has reached is within the
+accuracy asked: `MILPSolver::compute()` asks the back-end the gap of its
+solution (`low_precision_gap()`, by default `get_ub()` minus `get_lb()`) and
+returns `kOK` if it is within `dblRelAcc`, relative to the value of the
+solution, or within `dblAbsAcc`; otherwise the back-end may solve the
+problem once more in its own way (`low_precision_retry()`), the gap is
+looked at again, and `kLowPrecision` is returned only if it is still beyond
+the accuracy (since SMS++ 0.9.0). `GRBMILPSolver` measures the gap of a
+solution that Gurobi ends `GRB_SUBOPTIMAL` (the barrier stopped short of
+its tolerances) out of its multipliers $\pi$: the minimum over the box of
+the Lagrangian $f(y) + \pi^\top (b - A y)$, exact for a separable
+quadratic $f$, a column with no bound on the side of its reduced cost $z_j$
+counting $|z_j| \max \{ 1 , |x_j| \}$ instead of $-\infty$, since the
+barrier leaves some dual infeasibility on thousands of free columns of a
+solve that ends optimal too. If that gap is beyond the accuracy, the model
+is solved once more without the presolve, keeping the basis if any. On
+the dual master problem of a bundle method with easy components this tells
+apart the two kinds of `GRB_SUBOPTIMAL` that Gurobi gives: those within
+$10^{-9}$ of the optimum, accepted as they are, and those $5 \cdot
+10^{-4}$ away from it, which the same model without the presolve solves.
 `PERMONMILPSolver` gives PermonQP neither a column whose two bounds
 coincide, which MPGP cannot take in its bounds, nor a row left with no
 other column: the value of the fixed columns goes to the sides of the rows

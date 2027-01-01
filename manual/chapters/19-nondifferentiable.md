@@ -1367,6 +1367,22 @@ has not halved the error), calls for the noise reduction, and a final
 `kLowPrecision` says in the log which of the two is inexact. With `dblMPAcc`
 0 the accuracies of the `:Solver` are left as they are.
 
+*A master problem not proved optimal.* The value of an easy component at the
+trial point is read from the solution of the MP, and it is exact only if the
+`:Solver` of the MP has proved that solution optimal. After `kLowPrecision`
+the solution of each easy component is only feasible, and its value is a
+lower estimate of the component, which may show a null step but never a
+serious one; the ex-ante noise reduction and the stopping test do not read
+$\Sigma^*$ and $z^*$ of such an MP, and a step that the lower estimates
+leave undecided stops the method with `kLowPrecision`, logged as an inexact
+master problem, instead of increasing $t$, which would not cure it (since
+SMS++ 0.9.0). Taken as exact, such values make serious steps that are not,
+a negative $\Sigma^*$ and a noise reduction that multiplies $t$ by 10 at a
+time, as a dual MP that the barrier of Gurobi ends sub-optimal does. Since
+every `:MILPSolver` returns `kOK` when the gap it reaches is within its
+accuracy ([§6.10](06-solver.md#sec-6-10)), these rules act only on an MP
+whose gap is beyond it.
+
 *Failures of the master problem.* A failure of the `:Solver` of the MP,
 including a solution that it reports but cannot hand over, or hands over
 infeasible (as may happen with `kLowPrecision`), is answered by removing rows
