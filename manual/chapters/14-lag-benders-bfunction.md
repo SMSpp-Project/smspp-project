@@ -50,9 +50,10 @@ pattern that both follow has four parts:
 
 - to *evaluate* the function at given values of the outer `Variable`s, the
   hybrid sets up $(B)$ accordingly and calls `compute()` of a generic
-  `:Solver` registered to $(B)$ (in a `LagBFunction`, the first one, unless
-  the parameter `intInnrSlvr` names another, or is negative, in which case
-  there is none and `compute()` throws);
+  `:Solver` registered to $(B)$ (in a `LagBFunction`, since SMS++ 0.9.0,
+  the one that it registers itself, as described below; before, the first
+  `:Solver` of $(B)$, unless the parameter `intInnrSlvr` named another, or
+  was negative, in which case there was none and `compute()` threw);
 - the *linearization* of the function at that point is read off the primal or
   the dual solution of $(B)$, as in [Lemma
   13.1](13-function-family.md#lem-13-1), and a `LagBFunction` takes it
@@ -68,6 +69,30 @@ pattern that both follow has four parts:
   value and of the pools, and issued as a `C05FunctionMod` ([Chapter
   8](08-modification-janus.md#ch-8), [Chapter
   13](13-function-family.md#ch-13)) to whoever solves the outer problem.
+
+A `LagBFunction` (since SMS++ 0.9.0) derives from
+[`C05FunctionBlock`](https://gitlab.com/smspp/smspp/-/blob/develop/include/C05FunctionBlock.h),
+the common base of the hybrids that owns the inner `:Solver` and always
+registers it itself: a `:Solver` that someone else has registered to $(B)$
+is never used. It is given in one of two ways, either a `BlockSolverConfig`,
+of which it keeps a copy (`set_inner_BlockSolverConfig()`, which the
+`BlockSolverConfig` in the `ComputeConfig` of the `LagBFunction` reaches),
+or a `:Solver` already built (`set_inner_Solver()`, which is how a test
+gives the `BoxSolver` of a small $(B)$); each returns a ticket, with which
+`reset_inner_BlockSolverConfig()` takes the given one back only if it is
+still the current one, so that whoever gave it (say, a `Solver` that has
+borrowed the hybrid) does not remove one given since by somebody else. The
+`:Solver` is registered at the first `compute()`, or before it by
+`attach_inner_Solver()`, and `intInnrSlvr` is its index among the `Solver`s
+of the `BlockSolverConfig` (0 for one already built; negative values are
+refused, one too large throws at the attach). An attach that fails leaves
+nothing registered, and `get_inner_Solver()` is `nullptr` until the attach
+and after `detach_inner_Solver()`, which the next `compute()` undoes.
+Finally, `suspend_inner_Solver()` un-registers the `:Solver`, without
+deleting it, until `resume_inner_Solver()` registers it again, which is
+what two `LagrangianDualSolver`s that share a component do
+([§14.2](14-lag-benders-bfunction.md#sec-14-2)); with neither a `BlockSolverConfig` nor a `:Solver`,
+or a suspended one, `compute()` throws.
 
 Both hybrids also apply the weight of the `Objective` of their inner `Block`
 ([§12.2](12-sub-block.md#sec-12-2)), which the `:Solver` of $(B)$ does not
@@ -96,8 +121,8 @@ value of `set_value_estimate()` ([§6.4](06-solver.md#sec-6-4)) goes the same
 way to the inner `:Solver` of both, and of `InvestmentFunction`, at once and
 for its next `compute()` only (since SMS++ 0.9.0): the `Function` keeps
 nothing, drops the estimate when there is no inner `:Solver` yet (for a
-`LagBFunction`, also when the `BlockSolverConfig` of
-`set_lazy_inner_BlockSolverConfig()` is still to be applied), and takes it
+`LagBFunction`, also when its inner `:Solver` is still to be attached),
+and takes it
 back from the inner `:Solver` when its `compute()` does not reach the one of
 the `:Solver`. With no inner
 `:Solver`, nothing being known of the value, the lower estimate of a
@@ -315,35 +340,34 @@ The other parameters of `LagBFunction`
 the parameters of the inner `:Solver` can be given to the `LagBFunction` as
 well, by name or by index (shifted past its own, `int_par_is()` and the
 like). These are kept and given to the inner `:Solver` by `compute()`: all
-of them to a new one (another `intInnrSlvr`, a new `BlockSolverConfig`), and
+of them to a new one (another `intInnrSlvr`, a new `BlockSolverConfig` or
+`:Solver`), and
 only those that have changed to the same one, while `get_*_par()` read the
 value given until it is passed (since SMS++ 0.9.0; before, a new inner
 `:Solver` got only those given after it, and those given by index when
 there was no inner `:Solver` were lost). A name that neither the
 `LagBFunction` nor `C05Function` know, given by `set_ComputeConfig()` when
-there is no inner `:Solver` yet, or before the first `compute()` when the
-`BlockSolverConfig` of $(B)$ is applied then (which is what
-`LagrangianDualSolver` does), is kept as well; if the inner `:Solver` does
+there is no inner `:Solver` yet, or before the first `compute()`, which
+attaches it, is kept as well; if the inner `:Solver` does
 not know it, it ignores it when the `ComputeConfig` is relaxed, while
 `compute()` throws when it is not, as `set_ComputeConfig()` does when there
 is an inner `:Solver` (since SMS++ 0.9.0; before, it was
 dropped with no message, e.g., the names that `BundleSolver` gives to each
 component with `vstr_C05_SPAR_Names` and `vstr_C05_EI_SPAR_Names`). One
 given by index before that first `compute()` is kept by index, and the
-inner `:Solver` that the `BlockSolverConfig` installs gives it its name,
-the `:Solver` that $(B)$ already has being asked neither for names nor for
-indices meanwhile (since SMS++ 0.9.0; before, it gave the name, which may
-be that of another parameter). In the same way,
+inner `:Solver` that the attach installs gives it its name, the `:Solver`
+that $(B)$ already has being asked neither for names nor for indices
+meanwhile (since SMS++ 0.9.0; before, it gave the name, which may be that
+of another parameter). In the same way,
 `set_inner_log()` gives a log stream
-([§6.8](06-solver.md#sec-6-8)) to the inner `:Solver`, now if there is one
-and no such `BlockSolverConfig` is waiting, and to each new one at the
+([§6.8](06-solver.md#sec-6-8)) to the inner `:Solver`, now if it is
+attached, and to each new one at the
 first `compute()` that uses it, so that a caller can give the log to the
 `:Solver` of $(B)$ that do not exist yet, as `LagrangianDualSolver` does
-with its own log (since SMS++ 0.9.0). The `BlockSolverConfig` of
-`set_lazy_inner_BlockSolverConfig()` can also be applied before the first
-`compute()` by `apply_lazy_inner_BlockSolverConfig()` (since SMS++ 0.9.0),
-which whoever lends its identity to the `LagBFunction` by `set_id()` has to
-call before locking $(B)$: the identity goes only to the `:Solver`s already
+with its own log (since SMS++ 0.9.0). Whoever lends its identity to the
+`LagBFunction` by `set_id()` has to call `attach_inner_Solver()` before
+locking $(B)$ (since SMS++ 0.9.0): the identity goes only to the
+`:Solver`s already
 registered, and one registered later that locks $(B)$ to load it, as
 `MILPSolver` does, fails. With
 `intNoSol` 1 the solutions of $(B)$ are neither stored nor used, which is
@@ -542,8 +566,10 @@ compares several configurations of the Lagrangian Dual on one `Block`): the
 `Solver` that each `LagBFunction` registers on $(B_i)$ at its first
 `compute()` stay there while the other `LagrangianDualSolver` compute, and
 hence each of them, when it starts computing, suspends those of the others
-that are idle, i.e., unregisters them without deleting them, so that they do
-not queue the `Modification` of the Lagrangian costs it writes; a suspended
+that are idle, i.e., unregisters them without deleting them (by
+`suspend_inner_Solver()` of their `LagBFunction`s, since SMS++ 0.9.0), so
+that they do not queue the `Modification` of the Lagrangian costs it
+writes; a suspended
 `LagrangianDualSolver` registers its own again (and they reload $(B_i)$) at
 its next `compute()`, or before it is unregistered, and with only one
 `LagrangianDualSolver` on the `Block` nothing of this happens (since SMS++
@@ -735,8 +761,13 @@ sub-`Block`s (`str_LagBF_BCfg`, `str_LagBF_BSCfg`), one per sub-`Block` out of
 the list of files `vstr_LDSl_Cfg` (positionally with `vint_LDSl_WBCfg` and
 `vint_LDSl_WBSCfg`, or for the sub-`Block`s listed in `vint_LDSl_W2BCfg` and
 `vint_LDSl_W2BSCfg`), and one for the whole $(LB)$ (`str_LDBlck_BCfg`,
-`str_LDBlck_BSCfg`), which is applied last. A sub-`Block` that gets no
-`Solver` from any of them is assumed never to be computed. A `ComputeConfig`
+`str_LDBlck_BSCfg`), which is applied last. The `BlockSolverConfig`s of the
+sub-`Block`s are given to their `LagBFunction`s, which register the
+`Solver`s at their first `compute()`, while that of $(LB)$ does not reach the
+inner `Block`s (since SMS++ 0.9.0; before, a `LagBFunction` with no
+`BlockSolverConfig` of its own used the first `Solver` that it registered
+there). A sub-`Block` that gets no `Solver` from any of them is assumed never
+to be computed. A `ComputeConfig`
 for all the `LagBFunction`s, or a meta-configuration of them by the
 `classname()` of the inner `Block`, comes from `str_LagBF_CCfg` (since SMS++
 0.9.0), applied right after their `BlockSolverConfig`: it may set only what a

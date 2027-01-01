@@ -421,6 +421,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `LagBFunction` derives from the new `C05FunctionBlock` of SMS++, which
+  owns its inner `Solver` and always registers it itself, from a
+  `BlockSolverConfig` or from a `Solver` already built, at the first
+  `compute()`; `LagrangianDualSolver` gives each `LagBFunction` its
+  `BlockSolverConfig` and no longer looks up the `Solver` in the list of
+  the component; section 14 and appendix D of the manual, and its glossary,
+  say so
+
 - the `ThermalUnitDPSolver` of `UCBlock` computes the bound h( v ) of its
   search on a `ThermalUnitBlock` in O( T log T ) rather than O( T^2 ),
   with the same value bit for bit, and recovers the schedule by one sweep

@@ -76,6 +76,12 @@ respectively, first-order information (values and linearizations, not
 necessarily from continuous gradients) and second-order information
 (approximations of the Hessian) ([Chapter 13](13-function-family.md#ch-13)).
 
+**C05FunctionBlock.** The common base of the `C05Function`s that are
+also a `Block` with an inner `Block` solved by an inner `Solver`
+(`LagBFunction`, since SMS++ 0.9.0): it owns that `Solver` and always
+registers it itself, from a `BlockSolverConfig` or already built, at the
+first `compute()` ([Chapter 14](14-lag-benders-bfunction.md#ch-14)).
+
 **CDASolver.** "Convex Duality Aware" `Solver`: one that, besides a
 primal solution, produces (possibly several) dual solutions / valid
 bounds. `MCFSolver` and the `MILPSolver` family are `CDASolver`s
