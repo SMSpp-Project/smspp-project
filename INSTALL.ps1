@@ -186,7 +186,7 @@ param(
     [string]$installRoot = "C:\",
     [int]$jobs = 0,
     [string]$cplexInstaller = "",
-    [string]$modules = "",
+    [string[]]$modules = @(),
     [switch]$withoutCplex,
     [switch]$withoutTorch,
     [switch]$withoutGurobi,
@@ -226,6 +226,9 @@ param(
 
 # Remove trailing backslash from installRoot if present
 $installRoot = $installRoot.TrimEnd('\')
+# the modules as one list separated by commas, as a PowerShell gives
+# -modules A,B as an array and pwsh -File as a string
+$modules = $modules -join ','
 
 # ----- 2. the helpers of the installations -----------------------------------
 
@@ -1018,7 +1021,7 @@ function Get-ShOptions
                 $o += "--cplex-installer=$($v -replace '\\', '/')"
                 break
             }
-            '^modules$' { $o += "--modules=$v"; break }
+            '^modules$' { $o += "--modules=$($v -join ',')"; break }
             '^dryRun$' { $o += "--dry-run"; break }
             '^withoutSMSpp$' { $o += "--without-smspp"; break }
             '^withExperiments$' { $o += "--with-experiments"; break }
