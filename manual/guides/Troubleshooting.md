@@ -130,7 +130,8 @@ for the full setup, see the [installation guide](../install/Installing-SMS++.md)
   ```
 
   (the second command signs the library again, as the first invalidates its
-  signature), then build again. The libraries of MOSEK are not notarised
+  signature), then run cmake and build again (the run path is decided when
+  configuring, so a build alone does not fix it). The libraries of MOSEK are not notarised
   either, hence those of an archive downloaded by a browser are in
   quarantine: after checking the SHA-256 of the archive, take them out with
 
@@ -152,7 +153,7 @@ for the full setup, see the [installation guide](../install/Installing-SMS++.md)
   codesign --force --sign - libgurobi120.dylib
   ```
 
-  (with the version of yours in place of 120), then build again.
+  (with the version of yours in place of 120), then run cmake and build again.
 
 ## Run-time errors
 
