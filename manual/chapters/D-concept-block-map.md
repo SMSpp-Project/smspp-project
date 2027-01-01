@@ -2045,8 +2045,15 @@ relaxation in the backward pass and the integer problem in the forward
 one. In this case the cuts are valid for the relaxation, and they are not
 the Lagrangian cuts of SDDiP ([Zou, Ahmed and Sun
 2019](Z-bibliography.md#ref-zou2019)), which `SDDPSolver` does not
-compute. A subproblem whose `Solver` does not end with `kOK` or
-`kLowPrecision` ends `compute()` with an exception, unless
+compute. The state that a forward pass hands to the next stage has each
+integer state `Variable` within 1e-5 of an integer at that integer (since
+SMS++ 0.9.0; before, it kept the value of the `Solver`, integer up to its
+tolerance, and a binary state $10^{-6}$ away from 0 or 1 gave the next
+stage a Lagrangian dual of the copy that ended with no finite value and
+with steep cuts, which kept the forward value of SDDiP above the backward
+one). A subproblem whose
+`Solver` does not end with `kOK` or `kLowPrecision` ends `compute()` with
+an exception, unless
 `intAcceptStop` is 1 (since SMS++ 0.9.0): then a backward pass takes the
 cut of a `Solver` stopped at its limit on the iterations or on the time,
 if the `BendersBFunction` has a linearization and the bound its constant

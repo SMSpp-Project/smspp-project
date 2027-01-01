@@ -500,7 +500,17 @@ MP read them from there. `get_Solution()` returns a
 `MasterProblemBlockSolution`, which saves the solution and writes it back; its
 `Configuration` says which parts of it, primal and/or dual, of which hard and
 of which easy components, the latter with a `Configuration` for the `Solution`
-of each inner `Block`, if need be.
+of each inner `Block`, if need be. With $\lambda \neq 1$ the variables of an
+inner `Block` scaled by $\lambda$ hold $\lambda u^k$; with `kEasyUnit` (16)
+the `Solution` saves $u^k$, writes it back into the inner `Block` and gives
+the copy, if any, $\lambda u^k$ again, and `write_sized()` gives $\lambda u^k$
+back to an inner `Block` that is in the MP itself (since SMS++ 0.9.0; before,
+whoever read the solution of an easy component got $\lambda u^k$). The value
+of an easy component that `get_model_values()` gives at a point $\bar x + d$
+other than that of the MP is the value there of the $u^k$ of the MP, which is
+feasible, hence a lower estimate of the component in the units of the MP,
+exact at $d = d^*$ only (since SMS++ 0.9.0; before, it was the value at $d^*$
+whatever $d$ was).
 
 ## 19.3 `BundleSolver` {#sec-19-3}
 
@@ -1542,7 +1552,19 @@ in the value of the component (since SMS++ 0.9.0; before, the MP read the
 multiplies its Lagrangian term too, or whose `LagBFunction` has one of its
 own, is not easy (since SMS++ 0.9.0; before, the weight of the
 `LagBFunction` was ignored, and the value of such a dual with `intDoEasy` 1
-was wrong). The bits of `intDoEasy` choose what is kept of them. Bit 1 (+2) keeps the reduced costs of
+was wrong). The MP gives the exact value of an easy component at its own point, up to
+its tolerance: at the point of the MP put into the box or with the integer
+`Variable`s rounded, it is the value there of the solution of the MP,
+while at a trial point along a step scaled by the ratio of the $t$
+(`Tau` other than the $t$ of the MP) that value is only a lower estimate,
+and the value at the point of the MP plus the Lipschitz constant of the
+component times the distance is an upper one, unknown if the constant is
+(since SMS++ 0.9.0; before, the value at the point of the MP was taken as
+the exact one at the other point). `get_dual_solution()` gives the solution
+$u^k$ of the inner `Block` whatever the mass $\lambda$ of the MP is, and
+gives the MP back $\lambda u^k$ after the event handlers (since SMS++ 0.9.0;
+before, it gave $\lambda u^k$ when the MP scaled the inner `Block`).
+The bits of `intDoEasy` choose what is kept of them. Bit 1 (+2) keeps the reduced costs of
 their `ColVariable`s at each MP, and bits 1 and 2 together (+6) also the dual
 values of their `RowConstraint`s, which are needed to read the dual
 solution of the easy components (`get_var_solution()` throws
