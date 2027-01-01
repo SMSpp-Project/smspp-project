@@ -741,7 +741,10 @@ and the error tells the command that closes it (`chown` to the user, which
 root runs, or `chmod g-w`); hence the tables of an installation shared by a
 group that may write in it are not read, unless the group is trusted. The
 group of a directory above that has the sticky bit (as `/tmp`) is not
-asked, since its members may not rename an entry of another. The
+asked, since its members may not rename an entry of another, and a group
+whose members may already become the superuser is trusted (the group 0 and
+those named `admin`, as the one of macOS that may write in the prefix of
+Homebrew, `wheel` and `sudo`). The
 rights matter most on Windows, where `C:\` lets every authenticated user create a directory and
 change what is in those that he has not made: `INSTALL.ps1` closes the root
 that it makes (`C:\smspp-project` by default) by `icacls`, which leaves the
@@ -1047,8 +1050,10 @@ private group of the user (named as the user, with the uid of the user as
 its identifier, as `USERGROUPS_ENAB` makes them) or a group that may write
 in a directory of the `PATH` of root (by `ENV_SUPATH` of `/etc/login.defs`,
 else by `/etc/paths`, else the usual six directories), whose members may
-already put there a program that root runs; the group of a directory
-above with the sticky bit is not asked, as for the loader. Otherwise the
+already put there a program that root runs, or one whose members may
+already become the superuser (the group 0, `admin`, `wheel` and `sudo`);
+the group of a directory above with the sticky bit is not asked, as for
+the loader. Otherwise the
 second line names the path and the command that closes it (`chmod g-w`,
 or `chown` to the user, which root runs). This is
 `SMSpp_path_owner_untrusted()` of `SMSFactoryDir.h`. It is a heuristic:
