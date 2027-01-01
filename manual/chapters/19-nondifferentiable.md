@@ -1993,7 +1993,10 @@ same without its constant if this is smaller (since SMS++ 0.9.0; before, it was
 always the latter, and the gap could be larger than asked for where the
 constant cancels part of the value), and `dblFAccSol`, on the feasibility of
 the multipliers (since SMS++ 0.9.0), a
-value out of $(0, \infty)$ giving the built-in $10^{-6}$. Also since SMS++ 0.9.0, `intBDMQQMode` chooses how the
+value out of $(0, \infty)$ giving the built-in $10^{-6}$. The gap is not pursued
+below what the rounding errors allow at the given $t$, and if the solve with a
+smaller tolerance fails, or its gap is not smaller, the solution is the one
+found before it (since SMS++ 0.9.0). Also since SMS++ 0.9.0, `intBDMQQMode` chooses how the
 entries of the matrix $Q$ of the method are computed (eagerly, a whole row
 when an item enters, or lazily, the default), and `intBDMQPricing` whether the
 reduced costs are computed by $Q$, by $z$ or, by default, by a choice made at
