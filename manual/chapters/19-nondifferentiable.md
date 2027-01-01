@@ -1564,6 +1564,19 @@ the exact one at the other point). `get_dual_solution()` gives the solution
 $u^k$ of the inner `Block` whatever the mass $\lambda$ of the MP is, and
 gives the MP back $\lambda u^k$ after the event handlers (since SMS++ 0.9.0;
 before, it gave $\lambda u^k$ when the MP scaled the inner `Block`).
+After `compute()` $u^k$ is that of the last MP; to an event handler it is
+that of the MP whose solution is the point evaluated last, i.e., where the
+hard components are, which at `eEverykIteration` and `eBeforeTermination`,
+run after the MP that gives the next point, is the MP before the last,
+kept in a second `Solution` only while a handler of either event is there;
+if the point evaluated last is not that of an MP (the starting point, or
+one scaled, put into the box or made integer), nothing is written for the
+easy components and `has_dual_solution()` is false (since SMS++ 0.9.0;
+before, the handler got the $u^k$ of the MP of the next point). The $u^k$ of
+an MP is optimal at its point, the MP being exact for the easy components,
+except under the level stabilization alone with the level row inactive,
+where the MP says nothing on it and $u^k$ is only a feasible solution of
+the component, whose value bounds the component on one side only.
 The bits of `intDoEasy` choose what is kept of them. Bit 1 (+2) keeps the reduced costs of
 their `ColVariable`s at each MP, and bits 1 and 2 together (+6) also the dual
 values of their `RowConstraint`s, which are needed to read the dual
