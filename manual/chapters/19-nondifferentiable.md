@@ -1929,6 +1929,10 @@ rows of the cuts and of the level. Its state is kept from one `compute()` to
 the next, and it only receives the rows that have been added, removed or
 changed, which lets it restart from the previous base, as
 [§19.2](19-nondifferentiable.md#sec-19-2) requires of the `:Solver` of the MP.
+Likewise, the variables that have left the MP since the previous `compute()`
+are removed all at once (since SMS++ 0.9.0), rather than the variables being
+given again: the remaining ones keep their bounds and whether they are at one,
+and if the removed ones are at a bound the base is kept as well.
 It handles the MP in its primal form and, since SMS++ 0.9.0, in its dual one:
 the method solves the two problems at once, and the form only determines where
 the data is read and where the solution is written. It also handles all the
@@ -1937,7 +1941,13 @@ stabilizations: the proximal and the doubly stabilized one and, since SMS++
 with no stabilization the MP is a linear program, and all the variables must
 have finite bounds, which a finite trust region always gives; otherwise
 `compute()` returns `kError`, unless it can prove that the MP is empty or
-unbounded. A claim that the MP is empty may be relaxed, whatever the accuracy
+unbounded. The linear program is solved as the proximal MP for increasing
+finite $t$, each solve starting from the base of the previous one, until the
+solution is optimal within the tolerance; only the solve at the last $t$ is as
+accurate as asked for, $t$ grows by at most 30 times at once, and the next
+`compute()` starts from the base of the first $t$ of this one, which is closer
+than that of the last (since SMS++ 0.9.0). A claim that the MP is empty may
+be relaxed, whatever the accuracy
 asked for, up to a relative perturbation of the data of $10^{-2}$, and then
 `compute()` returns `kInfeasible` (since SMS++ 0.9.0); an MP that a small
 perturbation makes empty therefore no longer ends in `kError` with the default
@@ -1955,8 +1965,12 @@ $t$ of the proximal term in the dual one. With the level alone the MP has to be
 solved accurately, e.g., with `dblRelAcc` $10^{-10}$: close to the optimum the
 level is only slightly below the value at the center, and with a loose
 tolerance $d = 0$ is accepted as a solution, so that the method does not move.
-The tolerances of the solver are `dblRelAcc`, on the relative duality gap, and
-`dblFAccSol`, on the feasibility of the multipliers (since SMS++ 0.9.0), a
+The tolerances of the solver are `dblRelAcc`, on the duality gap relative to
+$\max \{ 1 , |v| \}$, $v$ being the value of the `Objective` of the MP, or the
+same without its constant if this is smaller (since SMS++ 0.9.0; before, it was
+always the latter, and the gap could be larger than asked for where the
+constant cancels part of the value), and `dblFAccSol`, on the feasibility of
+the multipliers (since SMS++ 0.9.0), a
 value out of $(0, \infty)$ giving the built-in $10^{-6}$. Also since SMS++ 0.9.0, `intBDMQQMode` chooses how the
 entries of the matrix $Q$ of the method are computed (eagerly, a whole row
 when an item enters, or lazily, the default), and `intBDMQPricing` whether the
