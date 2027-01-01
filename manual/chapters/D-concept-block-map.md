@@ -1320,9 +1320,15 @@ of low precision of this `CDASolver` is used only if its bounds
 $\underline{v} \leq v \leq \bar v$ on the value $v$ satisfy $\bar v -
 \underline{v} \leq \varepsilon \max\{ 1 , |\underline{v}| \}$, where
 $\varepsilon$ is `dblLevelTol` (default $10^{-6}$). After each program,
-the commodities whose row has a dual larger than `dblFreezeTol` (default
-$10^{-6}$) in absolute value are frozen, or the one of largest absolute
-dual if there is none, at the level that the primal solution certifies
+the commodities whose row has a dual larger in absolute value than
+`dblFreezeTol` (default $10^{-6}$) times the largest one among the rows
+not yet frozen are frozen (since SMS++ 0.9.0; the threshold was absolute
+before), or the one of largest absolute dual if there is none. The duals of
+these rows sum up to 1, and a solution in the relative interior of the
+optimal face (an interior point method without crossover, a
+`LagrangianDualSolver`) shares that among all the pairs at the level, so
+that with thousands of them an absolute threshold froze one pair per
+program. They are frozen at the level that the primal solution certifies
 (since SMS++ 0.9.0): its flows, divided by their largest ratio $\rho \geq
 1$ to the capacities (mutual and individual), give each pair $(D_h -
 s_h)/\rho$, and the level is the smallest of these over the pairs not yet
@@ -1332,10 +1338,16 @@ simplex method. An inexact `CDASolver` (e.g., an interior point method
 without crossover) thus does not freeze the pairs above the level, which
 would make the excess sum up from one program to the next until one is
 empty, although it may still end a program with low precision and bounds
-too far apart, which makes `compute()` fail; a frozen pair that loses more
-than `dblLevelTol` times $\max\{ 1 , D_h \}$ in that solution makes
-`compute()` fail too, and `get_level_gaps()` gives by how much the level
-is below $t$. The same `CDASolver` solves all the programs, each
+too far apart, or with a solution in which a frozen pair loses more than
+`dblLevelTol` times $\max\{ 1 , D_h \}$. Then the same program is solved
+by the `Solver` of the `BlockSolverConfig` named by `strFallbackBSC` (e.g.,
+a dual simplex), if there is one, and the pairs are frozen by its duals
+(since SMS++ 0.9.0); if the rates of the frozen pairs are not routable each
+is lowered by `dblLevelTol` times $\max\{ 1 , \mathrm{rate} \}$, for
+the programs that follow too, and `compute()` returns `kLowPrecision`.
+Without `strFallbackBSC` `compute()` fails, as before. `get_level_gaps()`
+gives by how much the level is below $t$, and `get_level_closings()` which
+levels were closed by the program of `strFallbackBSC`. The same `CDASolver` solves all the programs, each
 one starting from the solution of the previous one. With `intScratch` 1,
 instead, each program is solved by a new `CDASolver` made out of the same
 `BlockSolverConfig`, which loads the `Block` as it is and starts from
