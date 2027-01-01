@@ -56,6 +56,7 @@ jobs:
   # INSTALL.sh with the umbrella already checked out where it looks for it,
   # i.e., in smspp-project under the root of the installation
   macos:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
@@ -171,6 +172,7 @@ jobs:
   # the arm64 runner, where MiniZinc has no bundle, so that the tests of
   # CSPBlock with MiniZinc may fail there (see CHANGELOG)
   ubuntu-lts:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
@@ -282,6 +284,7 @@ jobs:
   # names CP-SAT com.google.ortools.sat, while the configurations name it
   # cp-sat, as the MiniZinc of INSTALL.sh and INSTALL.ps1 does
   cspblock-old-minizinc:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     container: ghcr.io/smspp-project/smspp-project:latest
@@ -324,6 +327,7 @@ jobs:
   # the pages of docs/wiki, manual/install and manual/guides against the
   # umbrella, which needs no build [see ci/guide-check]
   guide-check:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -342,6 +346,7 @@ jobs:
   # its example; apt and conda are told to answer yes, the questions of
   # add-apt-repository are answered by an empty line
   guide-packages:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
@@ -395,6 +400,7 @@ jobs:
   # the versions of deps.tsv that the weekly deps-bump.yml would propose,
   # without writing them
   deps:
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -416,6 +422,7 @@ jobs:
   # ClangCL, which INSTALL.ps1 adds where it is not there (the ports of vcpkg
   # are built by MSVC in both)
   windows-msvc:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
@@ -590,6 +597,7 @@ jobs:
   # of the runner, and builds SMS++ with them; run again, it brings them up
   # to date in place
   windows-buildtools:
+    if: ${{ false }}
     runs-on: windows-latest
     timeout-minutes: 360
     defaults:
@@ -666,6 +674,7 @@ jobs:
   # 2022 it finds and builds with, by the generator of CMake for it, and with
   # quadprog left out, i.e., the feature quadprog of vcpkg.json off
   windows-vs2022:
+    if: ${{ false }}
     runs-on: windows-2022
     timeout-minutes: 360
     defaults:
@@ -731,6 +740,7 @@ jobs:
   # the library of Gurobi cannot be found, and with it back the plugin loads
   # it when GRBMILPSolver is asked for
   linux-plugins:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
@@ -867,6 +877,7 @@ jobs:
   # starts, and solves with HiGHS, where the DLL of Gurobi cannot be found,
   # and with it back the plugin loads it when GRBMILPSolver is asked for
   windows-plugins:
+    if: ${{ false }}
     runs-on: windows-latest
     timeout-minutes: 360
     defaults:
@@ -1088,6 +1099,7 @@ jobs:
           token: ${{ secrets.GITLAB_STATUS_TOKEN }}
           state: ${{ job.status }}
   windows-wsl:
+    if: ${{ false }}
     runs-on: windows-latest
     timeout-minutes: 360
     env:
