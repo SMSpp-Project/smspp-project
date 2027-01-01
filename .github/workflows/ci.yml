@@ -21,9 +21,13 @@ on:
         default: ''
 
 # a branch runs its last commit only; develop and master run each commit,
-# one after the other, unless a newer one is waiting
+# one after the other, unless a newer one is waiting; a run by hand waits
+# only for those with the same variables, so that the integration of one
+# module does not cancel that of another
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: >-
+    ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{
+        github.event.inputs.variables }}
   cancel-in-progress: >-
     ${{ github.ref != 'refs/heads/develop' &&
         github.ref != 'refs/heads/master' }}
