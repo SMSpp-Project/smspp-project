@@ -13,6 +13,14 @@ as decomposition approaches and structured Interior-Point methods.
 - The [SMS++ Project repository](https://gitlab.com/smspp/smspp-project)
   contains all the information on how to build and install the SMS++ Project.
 
+- The [User Manual](https://smspp.gitlab.io/smspp-project/latest/manual/)
+  has the installation guide in its
+  [appendix E](https://smspp.gitlab.io/smspp-project/latest/manual/chapters/E-installing.html),
+  and in its
+  [section 18.8](https://smspp.gitlab.io/smspp-project/latest/manual/chapters/18-factories-netcdf.html#sec-18-8)
+  the modules built on demand, when a program asks for one of their classes
+  (since SMS++ 0.9.0).
+
 - The [SMS++ Project Wiki](https://gitlab.com/smspp/smspp-project/-/wikis/home)
   contains troubleshooting information and additional guides for
   developers and maintainers.

@@ -64,6 +64,11 @@ The AUR package is split as the PPA is (one library package per module, one
 command package per tool and the metapackage `smspp-project`), except that,
 as usual on Arch, the headers and the CMake configuration of a module are in
 its library package. MSYS2 has one package, as most of its C++ libraries do.
+Each recipe configures the core with `-DSMSpp_CHANNEL=<channel>`, so that a
+program that asks for a class of a module that the package lacks is told the
+package of the module, as the record of the channel in `channels.tsv` of the
+umbrella says; the core never builds a module inside a package, even with
+`SMSpp_RESOLVE=on` [see section 18.8 of the User Manual].
 The libraries are shared in all the channels: the classes of a module
 register themselves in the factories from static objects, which a static
 library loses unless the program takes it with `--whole-archive`. A consumer

@@ -1064,10 +1064,11 @@ the packages that `find_package()` finds, nor the hooks of git, which the
 configuration runs as well. The loader asks the same of the directories
 of the tables and of the map, as said above.
 
-When the build of a module does not give the class (since SMS++ 0.9.0),
-because an external that the class needs at build time is missing, the
-resolver installs that external by the installer of a module and builds
-again. The installer is the one that `packages.tsv` of the umbrella names
+When the build of a module in the build tree of the umbrella does not give
+the class (since SMS++ 0.9.0), because an external that the class needs at
+build time is missing, the resolver installs that external by the installer
+of a module and builds again; in the installation of `INSTALL.sh` it does
+not, and the first line gives the option of the script that installs it. The installer is the one that `packages.tsv` of the umbrella names
 for the manager of the toolchain of the core (the record
 `@<Module>/<what>[:<backend>]`, i.e., `<Module>/tools/install_<what>.sh
 --backend=<backend>`), the toolchain being the record of `toolchains.tsv`
