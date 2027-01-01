@@ -1062,7 +1062,11 @@ with no stabilization.
 per component (at least 2, the value 2 forcing an aggregation at each
 iteration), between `intBPar4` and `intBPar3` new ones are fetched
 from it at each evaluation, and those unused in the last `intBPar1` MPs
-are removed. However, the maximum number actually requested may grow with the
+are removed; with no stabilization and no finite trust region, though, those
+that have left the base since the value of the MP last rose (by more than the
+accuracy) are kept nonetheless, since the MP may then have many optimal
+solutions and those out of base are what prevents it from giving again the
+points already cut away. However, the maximum number actually requested may grow with the
 accuracy, unless `intBPar6` is 0 (the default), which keeps it at
 `intBPar3`. Let $\rho =$ `dblRelAcc` $/ \varepsilon_U < 1$ be the ratio
 between the required and the estimated relative gap, $\beta$ =
