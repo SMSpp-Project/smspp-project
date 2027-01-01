@@ -422,7 +422,6 @@ jobs:
   # ClangCL, which INSTALL.ps1 adds where it is not there (the ports of vcpkg
   # are built by MSVC in both)
   windows-msvc:
-    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:

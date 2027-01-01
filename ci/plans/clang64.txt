@@ -28,6 +28,8 @@ installer:  minisat by SATBlock/tools/install_sat_solvers.sh --backend=minisat -
 installer:  record by BinaryKnapsackBlock/tools/install_record.sh --prefix=/opt/smspp-plan/record
 installer:  stopt by SDDPBlock/tools/install_stopt.sh --prefix=/opt/smspp-plan/StOpt
 installer:  ablemon by MCFLemonSolver/tools/install_ablemon.sh --prefix=/opt/smspp-plan/abLEMON
+installer:  libsvm by SVMBlock/tools/install_svm_libs.sh --backend=libsvm
+installer:  liblinear by SVMBlock/tools/install_svm_libs.sh --backend=liblinear
 installer:  flatzinc by CSPBlock/tools/install_flatzinc_backends.sh --prefix=/opt/smspp-plan/minizinc
 installer:  fastdownward by PlanningBlock/tools/install_fast_downward.sh --prefix=/opt/smspp-plan/fast-downward
 SMS++:      /opt/smspp-plan/smspp-project, by cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/smspp-plan/smspp-project -Wno-dev -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DBUILD_experiments=OFF
