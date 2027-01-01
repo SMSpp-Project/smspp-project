@@ -497,6 +497,35 @@ following:
   `inhibit_Modification()`;
 - *log*: `set_log( std::ostream * )` and `set_par( intLogVerb , level )`.
 
+The methods that give information on a solution or on its value (the
+primal ones above, the dual ones of a `CDASolver`, and the linearizations
+of a `C05Function`, [§13.2](13-function-family.md#sec-13-2)) follow a rule
+that `ThinComputeInterface` states for all of them, since the events are
+defined there (since SMS++ 0.9.0): called inside `compute()`, i.e., by an
+event handler that `compute()` runs in its own thread, they give the
+information of the current iteration, whatever an iteration is for the
+`compute()` at hand, if they have it, and otherwise they say that there is
+none (`false` for the `has_*()` methods, $+\infty$ for the value of a
+minimization and $-\infty$ for that of a maximization). Outside `compute()`
+they give the final information, as usual. For a monotone method, whose
+final iteration is the best one, the two coincide and nothing has to be
+done; otherwise, each `:Solver` that calls event handlers is responsible
+for the rule, while one that calls none has nothing to do. The bounds
+(`get_lb()`, `get_ub()`) are not concerned, since a bound found at some
+iteration stays valid, and neither are the handlers called by threads
+other than that of `compute()`, as those of `eProgress` below. The base
+classes follow the rule by having `has_var_solution()` and
+`has_dual_solution()` return `false`, and `get_var_value()` the infinite
+value of the sense, while `in_event_handler()` is true, i.e., while
+`compute()` runs a handler through `call_event_handler()`
+([Appendix B](B-writing-solver.md#sec-B-2)); a `:Solver` that gives its
+current iterate redefines them. Thus, `SubGradSolver` gives, inside
+`compute()`, its current iterate (the last point evaluated in full) and its
+value, rather than the best point, and `FrankWolfeSolver` its iterate,
+whose value (and the dual solutions of its oracles) it gives only once the
+oracle has been called at it, i.e., in `eBeforeTermination`, since its
+periodic events come before the iterate is evaluated.
+
 A `:Solver` may also define specific events, whose types are numbered
 from `e_last_event_type` of `ThinComputeInterface` on and are counted by
 `max_event_number()`, so that `set_event_handler()` accepts them as it
