@@ -138,6 +138,22 @@ for the full setup, see the [installation guide](../install/Installing-SMS++.md)
   xattr -d com.apple.quarantine libmosek64.12.0.dylib libtbb.12.8.dylib
   ```
 
+- **`dyld: Library not loaded: /Library/gurobi<ver>/.../libgurobi<ver>.dylib`**
+  (macOS).
+
+  The library of Gurobi keeps as its install name its path under
+  `/Library`, hence a program linked with a Gurobi moved elsewhere by hand
+  does not start. The scripts give the library its new path, and
+  `FindGUROBI` warns of it with the commands to run (since SMS++ 0.9.0);
+  by hand, run once, in `macos_universal2/lib` of the Gurobi installation,
+
+  ```sh
+  install_name_tool -id "$PWD/libgurobi120.dylib" libgurobi120.dylib
+  codesign --force --sign - libgurobi120.dylib
+  ```
+
+  (with the version of yours in place of 120), then build again.
+
 ## Windows / vcpkg
 
 - **vcpkg packages are not picked up.**

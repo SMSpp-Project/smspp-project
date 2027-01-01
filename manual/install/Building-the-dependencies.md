@@ -413,18 +413,18 @@ says. Recommended default paths:
 > variable that referenced the old version-suffixed one
 > (`Update-EnvironmentVariables`). When installing manually, do the same.
 >
-> **macOS note:** if you install GUROBI somewhere other than
-> `/Library/gurobi<ver>`, the dylib's install name and signature must be
-> patched, as the installer of MILPSolver does:
+> **macOS note:** the library of GUROBI has its path under
+> `/Library/gurobi<ver>` as its install name, with which a program does not
+> start once GUROBI is elsewhere. The installer of MILPSolver gives it its
+> new path, also in a GUROBI it installed before, and `FindGUROBI` warns of
+> it with the commands to run (since SMS++ 0.9.0); for a GUROBI moved by
+> hand, run once, in its `macos_universal2/lib`,
 > ```sh
-> GUROBI_HOME=<gurobi-dir>
-> GUROBI_LIB_DIR=$(ls -bd1 $GUROBI_HOME/lib | tail -n1)
-> GUROBI_VERSION=$(ls $GUROBI_LIB_DIR | grep -E '^libgurobi[0-9]+\.dylib$' \
->                  | sed -E 's/^libgurobi([0-9]+)\.dylib$/\1/' | head -n1)
-> install_name_tool -id "$GUROBI_LIB_DIR/libgurobi$GUROBI_VERSION.dylib" \
->                       "$GUROBI_LIB_DIR/libgurobi$GUROBI_VERSION.dylib"
-> codesign -s - -f "$GUROBI_LIB_DIR/libgurobi$GUROBI_VERSION.dylib"
+> install_name_tool -id "$PWD/libgurobi<ver>.dylib" libgurobi<ver>.dylib
+> codesign --force --sign - libgurobi<ver>.dylib
 > ```
+> (the second command signs the library again, as the first invalidates
+> its signature), where `<ver>` is the major and minor version (e.g., 120).
 
 ### SCIP (and PaPILO)
 
