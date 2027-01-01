@@ -883,7 +883,20 @@ E y = 0$ for every feasible $y$. $\square$
 Since $l$ and $u$ are affine in $x$ through $M(x) = A x + b$, the
 linearization of (i) is $g x + \alpha$ with $g$ and $\alpha$ obtained
 from $(\lambda, \mu)$, $A$ and $b$; the
-`BendersBFunction` stores them in its pools. For a nonlinear convex $(B)$ the
+`BendersBFunction` stores them in its pools. The rows of $E$ include the
+bounds of the `ColVariable`s of $(B)$, and those implied by their type
+(e.g., $[0, 1]$ for a binary one, $[-1, 1]$ for a unitary one) or by their
+being fixed hold no dual value anywhere. Hence, since SMS++ 0.9.0, when
+$\alpha$ is computed from the dual values each `ColVariable` with a nonzero
+finite bound of this kind adds $d_j b_j$, where $d_j$ is the part of its
+reduced cost that its rows and its `OneVarConstraint`s leave, i.e.,
+`reduced_cost()` with `bounds` true (without the `Objective` for a
+feasibility cut), and $b_j$ is the bound at which $d_j$ puts it, the lower
+one if $d_j > 0$ in a minimization or $d_j < 0$ in a maximization; before,
+these terms were missing, which made $\alpha$ wrong, and the cut invalid,
+when a `:MILPSolver` with `intThrowReducedCostException` 0 (the default)
+could not write the reduced cost of such a column in a `OneVarConstraint`.
+For a nonlinear convex $(B)$ the
 same holds with Lagrangian duality in place of linear duality, under a
 constraint qualification
 ([Geoffrion 1972](Z-bibliography.md#ref-geoffrion1972)). How the dual of a

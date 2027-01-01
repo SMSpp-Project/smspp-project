@@ -350,17 +350,23 @@ multipliers that its algorithm produces. A `:MILPSolver`, for instance,
 obtains from its back-end one multiplier $\pi_i$ per row with the sign of
 the LP solvers, i.e., for a minimization problem, the coefficient of
 $- g_i(x)$ in the Lagrangian, and therefore it writes $- \pi_i$ in the row
-([`MILPSolver.cpp:6933-6935`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6933-6935)). In the same way, it writes
+([`MILPSolver.cpp:6939-6941`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6939-6941)). In the same way, it writes
 the opposite of the reduced cost of a column as the dual value of the bound
 constraint of its `ColVariable`; since a `ColVariable` may be bounded by more
 than one `OneVarConstraint`, only one of them receives it (all the others
-get 0), and the sign of the reduced cost $r_j$ chooses which: the
-tightest lower bound if $r_j \geq 0$, the tightest upper bound if
-$r_j \leq 0$ (and the lower one has not got it). Hence a two-sided
+get 0), and the sign of the reduced cost $r_j$ chooses which: in a
+minimization, the tightest lower bound if $r_j \geq 0$, the tightest upper
+bound if $r_j \leq 0$ (and the lower one has not got it); in a
+maximization, where $r_j \leq 0$ at a lower bound, the other way round
+(since SMS++ 0.9.0; before, the rule of a minimization was applied, which
+gave the dual of a maximization to the wrong bound, or made
+`write_dual_solution()` throw). In both cases the dual value is $- r_j$,
+which is the convention of the `RowConstraint` for either sense. Hence a
+two-sided
 `BoxConstraint`, which is the tightest bound of both sides, takes it whatever
 its sign, while of an `LBConstraint` and a `UBConstraint` on the same column
 it is the one the sign points to
-([`MILPSolver.cpp:6984-7073`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6984-7073)). For a fixed `ColVariable` it is
+([`MILPSolver.cpp:6990-7082`](https://gitlab.com/smspp/milpsolver/-/blob/develop/src/MILPSolver.cpp#L6990-7082)). For a fixed `ColVariable` it is
 the `OneVarConstraint` whose two sides are both equal to its value. A reduced
 cost whose sign points to a side with no `OneVarConstraint`, while the other
 side has one, is dropped if it is below $10^{-6}$ in absolute value (the sign
@@ -375,6 +381,13 @@ case when the column has a finite nonzero bound and in the second when its
 value is nonzero. For a dual direction (a certificate
 of infeasibility), the values written for the columns are rather those of
 the ray of the homogeneous system, in which the `Objective` has no part.
+The back-ends give such a direction as for a minimization, whatever the
+sense; in a maximization, since SMS++ 0.9.0, `write_dual_solution()`
+changes the sign of all its multipliers, so that the direction written in
+the `Block` is in the convention of a maximization, as the dual solution
+is, and each multiplier of a column goes to the same bound as in a
+minimization (before, it was written as given, with the sign opposite to
+that of the optimal duals on the same row).
 
 A `:Block` may expose its dual values with the signs natural to its problem,
 and then it changes the sign on the way. The flow conservation
