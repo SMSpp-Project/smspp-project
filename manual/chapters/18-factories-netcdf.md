@@ -1113,16 +1113,3 @@ returns true, the command gets `SIGTERM` and then `SIGKILL` after its grace
 (5 seconds, 60 for an installer, which may undo a transaction), the
 journal records the stop, and no other command of the resolver starts in
 that process.
-
-A `:Solver` that takes the first available `:Solver` of a list (e.g., of a
-`BlockSolverConfig`) calls `SMSpp_first_available()` of `SMSFactory.h`
-(since SMS++ 0.9.0), with the list and `Solver::has_Solver`: it returns
-the index of the first that is there, or else, with the resolver on, of
-the first that the resolver builds, trying in their order those that
-`SMSpp_resolvable()` says it would build (its module may be built where
-the core runs, and each external that the class needs at build time has
-an installer, as above), and the size of the list if none. A list that
-starts with `CPXMILPSolver` thus gets the first after it whose externals
-the resolver installs. The function is free, and not a member of
-`Solver`, so that no class knows of the resolver; `HQPSolver` and
-`MMCFMaxMinSolver` use it for their inner `:Solver`s.

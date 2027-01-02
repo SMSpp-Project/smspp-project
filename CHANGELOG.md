@@ -38,8 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the loader asks of the directories of the tables as well, neither asking
   the group of a directory above with the sticky bit, as `/tmp`, and both
   trusting a group whose members may already become the superuser, as
-  `admin` of macOS in the prefix of Homebrew), the journal of the resolver
-  and `SMSpp_first_available()`
+  `admin` of macOS in the prefix of Homebrew) and the journal of the
+  resolver
 
 - the job `interface` of the workflow `Tables` and `module-interface` of
   GitLab, which write again the interface of the C++20 module of the core,
