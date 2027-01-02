@@ -135,24 +135,6 @@ jobs:
             ( cd "$dir" && eval lldb --batch -o run -k bt -k quit -- $cmd )
             echo "::endgroup::"
           done
-      # branch only: why SMSpp_force_load_SDDPBlock is not exported
-      - name: the exports of SDDPBlock
-        if: ${{ !cancelled() }}
-        working-directory: smspp-project
-        run: |
-          set +e
-          nm -g build/SDDPBlock/libSDDPBlock.dll.a | grep -c force_load
-          nm build/SDDPBlock/CMakeFiles/SDDPBlock.dir/src/SDDPBlock.cpp.obj |
-            grep force_load
-          objdump -p build/SDDPBlock/libSDDPBlock.dll | grep -ci force_load
-          objdump -p build/SDDPBlock/libSDDPBlock.dll | grep -A3 "Export Tab"
-          ls build/SDDPBlock/CMakeFiles/SDDPBlock.dir/
-          for a in "$(cygpath -u "$GITHUB_WORKSPACE")"/StOpt/lib/*.a \
-                   /${MSYSTEM,,}/lib/libboost_timer-mt.a; do
-            echo "== $a"
-            objdump -s -j .drectve "$a" 2>/dev/null | grep -i export | head -3
-          done
-          grep -n "SDDPBlock.dll" build/build.ninja | head -3
       # the tests of MILPSolver, as on Linux; those that need the commercial
       # solvers this job leaves out are skipped
       - name: the tests of MILPSolver
@@ -1296,6 +1278,24 @@ jobs:
           ./INSTALL.ps1 -toolchain ${{ matrix.toolchain }}
           -installRoot "${{ github.workspace }}"
           -withoutGurobi -withoutMosek -withoutSCIP -withoutDefenderExclusions
+      # branch only: why SMSpp_force_load_SDDPBlock is not exported
+      - name: the exports of SDDPBlock
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          set +e
+          nm -g build/SDDPBlock/libSDDPBlock.dll.a | grep -c force_load
+          nm build/SDDPBlock/CMakeFiles/SDDPBlock.dir/src/SDDPBlock.cpp.obj |
+            grep force_load
+          objdump -p build/SDDPBlock/libSDDPBlock.dll | grep -ci force_load
+          objdump -p build/SDDPBlock/libSDDPBlock.dll | grep -A3 "Export Tab"
+          ls build/SDDPBlock/CMakeFiles/SDDPBlock.dir/
+          for a in "$(cygpath -u "$GITHUB_WORKSPACE")"/StOpt/lib/*.a \
+                   /${MSYSTEM,,}/lib/libboost_timer-mt.a; do
+            echo "== $a"
+            objdump -s -j .drectve "$a" 2>/dev/null | grep -i export | head -3
+          done
+          grep -n "SDDPBlock.dll" build/build.ninja | head -3
       # Ninja and the compilers of MSYS2, and nothing of vcpkg
       - name: SMS++ configured with the toolchain of MSYS2
         working-directory: smspp-project
