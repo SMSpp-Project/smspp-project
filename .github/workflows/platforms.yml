@@ -135,6 +135,24 @@ jobs:
             ( cd "$dir" && eval lldb --batch -o run -k bt -k quit -- $cmd )
             echo "::endgroup::"
           done
+      # branch only: why SMSpp_force_load_SDDPBlock is not exported
+      - name: the exports of SDDPBlock
+        if: ${{ !cancelled() }}
+        working-directory: smspp-project
+        run: |
+          set +e
+          nm -g build/SDDPBlock/libSDDPBlock.dll.a | grep -c force_load
+          nm build/SDDPBlock/CMakeFiles/SDDPBlock.dir/src/SDDPBlock.cpp.obj |
+            grep force_load
+          objdump -p build/SDDPBlock/libSDDPBlock.dll | grep -ci force_load
+          objdump -p build/SDDPBlock/libSDDPBlock.dll | grep -A3 "Export Tab"
+          ls build/SDDPBlock/CMakeFiles/SDDPBlock.dir/
+          for a in "$(cygpath -u "$GITHUB_WORKSPACE")"/StOpt/lib/*.a \
+                   /${MSYSTEM,,}/lib/libboost_timer-mt.a; do
+            echo "== $a"
+            objdump -s -j .drectve "$a" 2>/dev/null | grep -i export | head -3
+          done
+          grep -n "SDDPBlock.dll" build/build.ninja | head -3
       # the tests of MILPSolver, as on Linux; those that need the commercial
       # solvers this job leaves out are skipped
       - name: the tests of MILPSolver
@@ -422,6 +440,7 @@ jobs:
   # ClangCL, which INSTALL.ps1 adds where it is not there (the ports of vcpkg
   # are built by MSVC in both)
   windows-msvc:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
@@ -1192,6 +1211,7 @@ jobs:
   # out, as INSTALL.sh does in MSYS2
   # branch only: the libtorch of the wheel on Linux on arm64
   torch-arm64:
+    if: ${{ false }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
