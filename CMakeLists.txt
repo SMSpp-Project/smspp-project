@@ -60,6 +60,12 @@ endif ()
 # the variable is ignored
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON CACHE BOOL
         "Force export of all symbols of a DLL")
+# The linker of MinGW, which the variable does not concern, exports all the
+# symbols of a DLL only where no object it links marks some for export
+# (e.g., those of Boost in the static StOpt that SDDPBlock links)
+if (MINGW)
+    string(APPEND CMAKE_SHARED_LINKER_FLAGS " -Wl,--export-all-symbols")
+endif ()
 
 # Define options for modules in the order of the blocks and solvers
 
