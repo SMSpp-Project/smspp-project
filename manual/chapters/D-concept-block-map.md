@@ -1099,7 +1099,13 @@ solution of the subproblem by index violates enter its working set, and the
 subproblem is solved again, up to $k$ times, before the warm start is given
 up, the repaired solution being taken under the same test of its objective;
 with `intWarmStart` 2 the shifted subproblem is taken only if it needs no
-repair.
+repair. Since SMS++ 0.9.0, the first iteration does not solve again the
+subproblem whose solution it starts from if the tasks violated there are
+those of the previous `compute()`, nor does a step taken in full solve again
+the subproblem of the new point if the tasks violated there have not changed,
+a task whose residual is within `dblFeasTol` (relative to $1 + |d|$) counting
+on either side, since rounding decides it and its term changes the solution
+only by its residual.
 With `intSplit` 1 (since SMS++ 0.9.0, 0 by default), the recursion of each
 subproblem is split by the subsystems of the dynamics, i.e., the connected
 components of the columns that its rows link (`HQPBlock::get_subsystems()`),
