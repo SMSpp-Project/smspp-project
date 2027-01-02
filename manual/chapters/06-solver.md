@@ -524,7 +524,16 @@ current iterate redefines them. Thus, `SubGradSolver` gives, inside
 value, rather than the best point, and `FrankWolfeSolver` its iterate,
 whose value (and the dual solutions of its oracles) it gives only once the
 oracle has been called at it, i.e., in `eBeforeTermination`, since its
-periodic events come before the iterate is evaluated.
+periodic events come before the iterate is evaluated; after a stop on a
+limit that comes after a step, it computes the value of the new iterate
+before `compute()` returns. `LagrangianDualSolver`, which passes the
+handlers to its inner `Solver`, wraps them so that they run through
+`call_event_handler()`, and gives there the current iteration of the inner
+`Solver` without solving any component again: the multipliers are its
+iterate, a component has the solution (and the duals) of its own `Solver`
+only if its `LagBFunction` has been evaluated last at them
+([§14.2](14-lag-benders-bfunction.md#sec-14-2)), and an easy component
+what the inner `Solver` gives.
 
 A `:Solver` may also define specific events, whose types are numbered
 from `e_last_event_type` of `ThinComputeInterface` on and are counted by

@@ -1856,7 +1856,10 @@ allows a `BundleSolver` to minimize $\mathcal F$. If
 `strOutputFilename` (empty by default) is given, each evaluation appends
 the investment and the value to that file. Also, the handlers of the
 event `eAtTheBeginning` are called at the start of each `compute()`,
-before the inner `Block` is solved.
+before the inner `Block` is solved; there `get_value()` and the estimates
+give the infinite value of the sense and `has_linearization()` is `false`,
+since the information of the previous `compute()` is not of the current
+one (since SMS++ 0.9.0).
 The parameters of the first `Solver` of the inner `Block` are set as those
 of the `InvestmentFunction`, as for `LagBFunction`: `intMaxThread`,
 `dblMaxTime` and the others of `ThinComputeInterface` by their name,
