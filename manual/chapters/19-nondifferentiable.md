@@ -1584,7 +1584,12 @@ the sense if it is not known, and `has_var_solution()` is false if no point
 has been evaluated yet in the call, or if the trial point has been formed
 and not evaluated; after `compute()` they give the stability centre, or the
 best point (since SMS++ 0.9.0; before, the handler got the stability
-centre). The $u^k$ of
+centre). For a hard component, `get_dual_solution()` gives to a handler the
+combination of its linearizations with the multipliers of the MP whose
+solution is the point evaluated last, saved when that MP is solved only
+while a handler of either event is there, or nothing, with
+`has_dual_solution()` false, if one of them has since left the global pool
+or been replaced there (since SMS++ 0.9.0; before, those of the last MP). The $u^k$ of
 an MP is optimal at its point, the MP being exact for the easy components,
 except under the level stabilization alone with the level row inactive,
 where the MP says nothing on it and $u^k$ is only a feasible solution of
