@@ -1572,7 +1572,19 @@ kept in a second `Solution` only while a handler of either event is there;
 if the point evaluated last is not that of an MP (the starting point, or
 one scaled, put into the box or made integer), nothing is written for the
 easy components and `has_dual_solution()` is false (since SMS++ 0.9.0;
-before, the handler got the $u^k$ of the MP of the next point). The $u^k$ of
+before, the handler got the $u^k$ of the MP of the next point). The dual
+values and the reduced costs of the easy components that
+`get_var_solution()` gives follow the same rule, and `has_var_solution()`
+is false to a handler when they are kept and there are none (since SMS++
+0.9.0). To an event handler, `get_var_solution()` writes the point
+evaluated last, the trial point or the stability centre evaluated again,
+`get_var_value()` gives its value (the upper estimate of the function
+minimized there, with the sign of the `Objective`), or the infinite value of
+the sense if it is not known, and `has_var_solution()` is false if no point
+has been evaluated yet in the call, or if the trial point has been formed
+and not evaluated; after `compute()` they give the stability centre, or the
+best point (since SMS++ 0.9.0; before, the handler got the stability
+centre). The $u^k$ of
 an MP is optimal at its point, the MP being exact for the easy components,
 except under the level stabilization alone with the level row inactive,
 where the MP says nothing on it and $u^k$ is only a feasible solution of
