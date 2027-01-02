@@ -421,6 +421,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- the nightly and the integration pipelines check out, besides the public
+  submodules, the private ones, i.e., those that `.gitmodules` marks
+  `update = none` for the public clones, with the job token where their
+  project lets the umbrella use it, skipping with a line in the log those
+  it cannot read, and the build turns them on as it does the others, so
+  that the tests of `BDMinQuadSolver` and those that use it as the master
+  `Solver` of the bundle, as `tests/BundleSolver` and rows of `batch-mmf`,
+  run there too, and a new private module needs no change of the CI
+
 - the `ThermalUnitDPSolver` of `UCBlock` computes the bound h( v ) of its
   search on a `ThermalUnitBlock` in O( T log T ) rather than O( T^2 ),
   with the same value bit for bit, and recovers the schedule by one sweep

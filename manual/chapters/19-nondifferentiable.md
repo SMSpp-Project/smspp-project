@@ -2076,6 +2076,9 @@ A `kCutOff` with no point, which only the upper cutoff gives, leaves the
 solution written in the `MasterProblemBlock` as it was.
 We remark that the module is private: its submodule is not checked out by
 default (`update = none`), and `BUILD_BDMinQuadSolver` stays off until it is.
+The nightly and the integration pipelines of the umbrella check out every
+private submodule whose project lets their job token read it, this one
+among them, and build it (since SMS++ 0.9.0).
 
 ## 19.6 `SubGradSolver` {#sec-19-6}
 

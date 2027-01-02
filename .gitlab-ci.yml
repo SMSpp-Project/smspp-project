@@ -267,6 +267,29 @@ changelog_all:
         export GRB_LICENSE_FILE=/tmp/gurobi.lic
       fi
 
+# The submodules at their pins, the private ones too, i.e., those that
+# .gitmodules marks "update = none" so that a public clone skips them: each
+# is checked out with the job token where its project lets this one use it,
+# and skipped otherwise. The build turns on a module whose sources are
+# there, as it does for the others [see smspp_option() in CMakeLists.txt]
+.submodules:
+  script:
+    - git submodule sync --recursive
+    - git submodule update --init --recursive
+    - |
+      git config -f .gitmodules --get-regexp '^submodule\..*\.update$' |
+      while read -r key update; do
+        [ "$update" = none ] || continue
+        name=${key#submodule.}; name=${name%.update}
+        path=$(git config -f .gitmodules "submodule.$name.path")
+        if GIT_TERMINAL_PROMPT=0 git -c "submodule.$name.update=checkout" \
+             submodule update --init --recursive "$path"; then
+          echo "$path: private, checked out"
+        else
+          echo "$path: private, not readable with the job token, skipped"
+        fi
+      done
+
 nightly:build:
   extends: .nightly
   stage: check
@@ -284,8 +307,7 @@ nightly:build:
       - .ccache
   script:
     - apt-get update && apt-get install -y --no-install-recommends ccache
-    - git submodule sync --recursive
-    - git submodule update --init --recursive
+    - !reference [ .submodules , script ]
     - ccache --zero-stats
     - cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_tests=ON
             -DCMAKE_C_COMPILER_LAUNCHER=ccache
@@ -564,8 +586,7 @@ nightly:rest:
   # a regex, where the "+" of "SMS++" are operators and match nothing
   script:
     - apt-get update && apt-get install -y --no-install-recommends ccache
-    - git submodule sync --recursive
-    - git submodule update --init --recursive
+    - !reference [ .submodules , script ]
     # the module at the commit its pipeline was started for, in place of the
     # one the umbrella pins
     - git -C "$SMSPP_MODULE" fetch --quiet origin "$SMSPP_SHA"
