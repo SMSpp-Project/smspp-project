@@ -49,7 +49,7 @@ develops, together with two results on their decompositions that follow from
 | Factories and netCDF [de]serialization | all three `Block`s | [§18](18-factories-netcdf.md#ch-18), [R3](R3-cfl-three-ways.md#rec-R3) |
 | Factories across shared libraries, and plugins (the latter since SMS++ 0.9.0, for all six factories since SMS++ 0.9.0) | `BinPackingBlock` (pedagogical) | [§18.7](18-factories-netcdf.md#sec-18-7), [§18.8](18-factories-netcdf.md#sec-18-8), [§A.2](A-writing-block.md#sec-A-2) |
 | The map of the classes of the modules, with the externals needed at run time only, brought up to date when a module adds or removes a class, and the line on a class of a module that is not there (since SMS++ 0.9.0) | `ClassMap_test` of the core, the job `linux-plugins` of the workflow `Platforms`, the workflow `Class map` | [§18.8](18-factories-netcdf.md#sec-18-8), [§2.5](02-installation.md#sec-2-5) |
-| The resolver: the module of a missing class built on the fly (`SMSpp_RESOLVE`), its externals installed by the installers of the modules, the trust in the owners of the tree, its journal and the stop asked by the program, and the first available `:Solver` of a list, `SMSpp_first_available()` (since SMS++ 0.9.0) | `ClassMap_test` and `Runner_test` of the core, `HQPSolver`, `MMCFMaxMinSolver` | [§18.8](18-factories-netcdf.md#sec-18-8) |
+| The resolver: the module of a missing class built on the fly (`SMSpp_RESOLVE`), its externals installed by the installers of the modules, the trust in the owners of the tree, its journal, and the stop asked by the program | `ClassMap_test` and `Runner_test` of the core | [§18.8](18-factories-netcdf.md#sec-18-8) |
 | `LagrangianDualSolver` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
 | The `ComputeConfig` of all the `LagBFunction`s of a `LagrangianDualSolver` (`str_LagBF_CCfg`), and the log of their global pools (`intPoolLog`) (since SMS++ 0.9.0) | `MMCFBlock`, with the global pools following the deficits of the commodities | [§14.2](14-lag-benders-bfunction.md#sec-14-2) |
 | `PrimalProximalHeur` | CFL / KskForm | [R4](R4-cfl-lagrangian.md#rec-R4) |
@@ -1099,7 +1099,13 @@ solution of the subproblem by index violates enter its working set, and the
 subproblem is solved again, up to $k$ times, before the warm start is given
 up, the repaired solution being taken under the same test of its objective;
 with `intWarmStart` 2 the shifted subproblem is taken only if it needs no
-repair.
+repair. Since SMS++ 0.9.0, the first iteration does not solve again the
+subproblem whose solution it starts from if the tasks violated there are
+those of the previous `compute()`, nor does a step taken in full solve again
+the subproblem of the new point if the tasks violated there have not changed,
+a task whose residual is within `dblFeasTol` (relative to $1 + |d|$) counting
+on either side, since rounding decides it and its term changes the solution
+only by its residual.
 With `intSplit` 1 (since SMS++ 0.9.0, 0 by default), the recursion of each
 subproblem is split by the subsystems of the dynamics, i.e., the connected
 components of the columns that its rows link (`HQPBlock::get_subsystems()`),
@@ -1850,7 +1856,10 @@ allows a `BundleSolver` to minimize $\mathcal F$. If
 `strOutputFilename` (empty by default) is given, each evaluation appends
 the investment and the value to that file. Also, the handlers of the
 event `eAtTheBeginning` are called at the start of each `compute()`,
-before the inner `Block` is solved.
+before the inner `Block` is solved; there `get_value()` and the estimates
+give the infinite value of the sense and `has_linearization()` is `false`,
+since the information of the previous `compute()` is not of the current
+one (since SMS++ 0.9.0).
 The parameters of the first `Solver` of the inner `Block` are set as those
 of the `InvestmentFunction`, as for `LagBFunction`: `intMaxThread`,
 `dblMaxTime` and the others of `ThinComputeInterface` by their name,

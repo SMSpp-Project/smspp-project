@@ -16,12 +16,9 @@ workflow:
         on_new_commit: none
     - when: always
 
-# The docker executor of GitLab runs every job with umask 0000, whence the
-# checkout and all that the job makes are writable by anyone, and SMS++
-# reads no plugin table there [see section 18.2 of the manual]: the job
-# then makes its files as a user does, with the umask of the image
-variables:
-  FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"
+# how the docker executor of GitLab runs the jobs, as in the modules
+include:
+  - local: /ci/runner.yml
 
 stages:
   - check

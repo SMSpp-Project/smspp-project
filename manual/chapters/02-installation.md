@@ -184,6 +184,21 @@ modules of the build: those of `--modules`, or else those that the
 else all of them, each with the modules that it needs. Hence a new module
 adds its installer and its records, and the two scripts do not change.
 
+A module left out of the build need not be installed in advance (since
+SMS++ 0.9.0). The core installs with it the map of the classes of all the
+modules, so that a program that asks for a class of a module that is not
+there is told, in one line before the error, which module has it and how
+to get it where the core runs (the package of the module, the commands of
+CMake that build it in the tree, or `INSTALL.sh` run again). With the
+environment variable `SMSpp_RESOLVE` set to `on`, in the build tree of the
+umbrella and in the installation of `INSTALL.sh` (never in a package, nor
+on Windows or under MPI), the core builds the module itself at run time
+and then constructs the class; in the build tree it first installs, by the
+installers of the modules, the external libraries that the class needs,
+except CPLEX, Gurobi and MOSEK, whose license only the user may accept.
+[§18.8](18-factories-netcdf.md#sec-18-8) gives the details, among which
+the owners and the groups of the directories that the resolver trusts.
+
 SMS++ is also distributed in binary form, by the PPA
 `ppa:smspp-project/smspp` (one package per module and per tool), by
 conda-forge, by the Homebrew tap `SMSpp-Project/smspp` and by the
@@ -411,7 +426,8 @@ of SMS++, the line that precedes the error (since SMS++ 0.9.0) names the
 module and the external libraries that the class needs, saying which of
 them it needs at run time only (e.g., the bundle of MiniZinc of
 `FlatZincCSPSolver`, which the module is built without), and says how to
-build or install it, and an error saying that the class is only in tables
+build or install it (with `SMSpp_RESOLVE=on` the core builds it, as
+[§2.1](02-installation.md#sec-2-1) says), and an error saying that the class is only in tables
 that are not read means that others may write in their directory, which
 the command given in the error closes (on Windows, running `INSTALL.ps1`
 again closes its root). Second, a dependency that

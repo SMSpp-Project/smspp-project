@@ -432,6 +432,28 @@ StOpt and abLEMON only. A new module that needs a library adds its
 installer to its `tools/` and the record of the library to `packages.tsv`,
 and the scripts call it without any change.
 
+### Modules on demand
+
+A module need not be chosen before it is needed (since SMS++ 0.9.0). A
+program that asks for a class of a module that is not there writes one line
+before the error, with the module and the command that gets it: in the
+build tree of the umbrella, `cmake -DBUILD_<module>=ON` and the build of
+its target; in the installation of `INSTALL.sh`, the same followed by
+`cmake --install`, or the script run again without the `--without-<name>`
+that left out its library; with a package, the package of the module. With
+the environment variable `SMSpp_RESOLVE=on`, in the build tree and in the
+installation of `INSTALL.sh`, the core runs these commands itself and then
+constructs the class. In the build tree it also installs the libraries that
+the class needs, by the installers of the modules at the fallback version
+of `deps.tsv`, in `~/.local/share/smspp/externals`, except those whose
+record of `packages.tsv` has `yes` in its column `license` (CPLEX, Gurobi
+and MOSEK); its log is `~/.local/state/smspp/smspp-resolve.log`. It builds
+on Linux and macOS only, never in a package nor under MPI, and only where
+the tree, its sources and the directories above them belong to the user or
+to root and no untrusted group may write in them [see
+[section 18.8](../chapters/18-factories-netcdf.md#sec-18-8) of the User
+Manual].
+
 ### Skipping individual dependencies
 
 To exclude one or more dependencies, append the matching flags from the
@@ -833,11 +855,13 @@ channel) is in
 > time: `PlanningBlock/tools/install_fast_downward.sh` builds it from its
 > release, and Scorpion with `--with-scorpion`, under a chosen prefix (and
 > `install_fast_downward.ps1` on Windows). The installation scripts call
-> these installers of the modules, and those of MILPSolver, SATBlock,
-> BinaryKnapsackBlock, SDDPBlock and MCFLemonSolver [see [INSTALL.sh](#installsh)], taking them from the clone of SMS++ at
+> these installers of the modules, and those of the core, MILPSolver,
+> BundleSolver, SATBlock, SVMBlock, BinaryKnapsackBlock, SDDPBlock and
+> MCFLemonSolver [see [Choosing the modules](#choosing-the-modules)], taking them from the clone of SMS++ at
 > the commits it pins, or, with `--without-smspp` and no clone, from the
 > `develop` of the module; every one of them takes the same arguments
-> (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`, `--backend`).
+> (`--prefix`, `--version`, `--jobs`, `--system`, `--env-file`, `--backend`,
+> `--toolchain`).
 
 ## Issues and troubleshooting
 

@@ -88,6 +88,15 @@ the following:
   runs, e.g., from an event handler, which the lock of the `:Solver` does not
   prevent; the documentation of `Solver::compute()` suggests returning an
   error when a field of state already holds `kStillRunning`.
+- if it calls event handlers, call each of them as `call_event_handler( ev
+  )` rather than as `ev()`, so that `in_event_handler()` tells the methods
+  that they are called inside `compute()`, and have the methods that give
+  information on a solution give, while it is true, that of the current
+  iteration, or say that there is none
+  ([§6.8](06-solver.md#sec-6-8), since SMS++ 0.9.0); the defaults of
+  `has_var_solution()`, `has_dual_solution()` and `get_var_value()` say
+  that there is none, and a monotone method, whose final iteration is the
+  best one, has nothing to redefine.
 - if it needs the `Block` to stay unchanged while it works, lock it (or
   `read_lock()` it, as `MILPSolver` does) unless the `:Solver` already owns
   the lock, most simply with a `BlockLock`, which gives the lock back on

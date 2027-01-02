@@ -38,8 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the loader asks of the directories of the tables as well, neither asking
   the group of a directory above with the sticky bit, as `/tmp`, and both
   trusting a group whose members may already become the superuser, as
-  `admin` of macOS in the prefix of Homebrew), the journal of the resolver
-  and `SMSpp_first_available()`
+  `admin` of macOS in the prefix of Homebrew) and the journal of the
+  resolver
 
 - the job `interface` of the workflow `Tables` and `module-interface` of
   GitLab, which write again the interface of the C++20 module of the core,
@@ -705,6 +705,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/wiki` by the CI
 
 ### Fixed
+
+- The jobs of the umbrella and of every module give the sticky bit to the
+  directory of the builds (`$CI_BUILDS_DIR`), which the docker executor of
+  GitLab leaves writable by anyone with none, so that anyone could replace
+  the checkout and SMS++ read no plugin table in it (the integration
+  pipelines, `integration:core` and `integration:rest` among them, failed
+  on every class of a plugin, and the tests of the modules found none in
+  the factories), by the new `ci/runner.yml`, which has also the umask of
+  the image [`FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR`] and which the umbrella
+  and `ci/changelog.yml`, included by every module, include
 
 - The jobs of `.gitlab-ci.yml` run with the umask of their image, by
   `FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR`, and not with the umask 0000 of

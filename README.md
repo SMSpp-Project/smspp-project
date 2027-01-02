@@ -490,7 +490,12 @@ of [`toolchains.tsv`](toolchains.tsv)), each dependency by the installer of
 the module that uses it (the records of [`packages.tsv`](packages.tsv)) and
 only for the modules of the build (`--modules`, or those turned on by
 `ccmake`), and the build of the sources by CMake, inside a CMake
-project and by the makefiles, on Linux, macOS and Windows. The options of the
+project and by the makefiles, on Linux, macOS and Windows. A module left out
+of the build can be had later, when a program asks for one of its classes
+(since SMS++ 0.9.0): the program says which module it is and how to get it,
+and with `SMSpp_RESOLVE=on` it builds the module itself, in the build tree of
+the umbrella or in the installation of `INSTALL.sh` (see section 18.8 of the
+[User Manual](#user-manual)). The options of the
 build, and the location of the external libraries, are in [Customize the
 Configuration](https://gitlab.com/smspp/smspp-project/-/wikis/Customize-the-Configuration),
 and the [`CMakeLists.txt`](CMakeLists.txt) of the umbrella is a quick reference

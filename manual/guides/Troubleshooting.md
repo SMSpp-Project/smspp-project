@@ -167,7 +167,13 @@ for the full setup, see the [installation guide](../install/Installing-SMS++.md)
   all that the job makes (e.g., a `CONAN_HOME` or an `XMAKE_GLOBALDIR` in
   it) are open to anyone: set the variable
   `FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "true"` in the `.gitlab-ci.yml`,
-  and close by `chmod -R o-w` a cache that such a job has saved.
+  and close by `chmod -R o-w` a cache that such a job has saved. The same
+  executor also leaves the directory of the builds (`/builds`, i.e.,
+  `$CI_BUILDS_DIR`) writable by anyone with no sticky bit, so that anyone
+  may replace the checkout, and that variable is not enough: the job gives
+  it the sticky bit before the checkout, by `chmod +t "$CI_BUILDS_DIR"`
+  in `hooks:pre_get_sources_script`, as `ci/runner.yml` of the umbrella
+  does for the umbrella and the modules.
 
 ## Windows / vcpkg
 

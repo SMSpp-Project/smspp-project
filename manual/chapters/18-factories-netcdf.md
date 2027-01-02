@@ -1064,10 +1064,11 @@ the packages that `find_package()` finds, nor the hooks of git, which the
 configuration runs as well. The loader asks the same of the directories
 of the tables and of the map, as said above.
 
-When the build of a module does not give the class (since SMS++ 0.9.0),
-because an external that the class needs at build time is missing, the
-resolver installs that external by the installer of a module and builds
-again. The installer is the one that `packages.tsv` of the umbrella names
+When the build of a module in the build tree of the umbrella does not give
+the class (since SMS++ 0.9.0), because an external that the class needs at
+build time is missing, the resolver installs that external by the installer
+of a module and builds again; in the installation of `INSTALL.sh` it does
+not, and the first line gives the option of the script that installs it. The installer is the one that `packages.tsv` of the umbrella names
 for the manager of the toolchain of the core (the record
 `@<Module>/<what>[:<backend>]`, i.e., `<Module>/tools/install_<what>.sh
 --backend=<backend>`), the toolchain being the record of `toolchains.tsv`
@@ -1112,16 +1113,3 @@ returns true, the command gets `SIGTERM` and then `SIGKILL` after its grace
 (5 seconds, 60 for an installer, which may undo a transaction), the
 journal records the stop, and no other command of the resolver starts in
 that process.
-
-A `:Solver` that takes the first available `:Solver` of a list (e.g., of a
-`BlockSolverConfig`) calls `SMSpp_first_available()` of `SMSFactory.h`
-(since SMS++ 0.9.0), with the list and `Solver::has_Solver`: it returns
-the index of the first that is there, or else, with the resolver on, of
-the first that the resolver builds, trying in their order those that
-`SMSpp_resolvable()` says it would build (its module may be built where
-the core runs, and each external that the class needs at build time has
-an installer, as above), and the size of the list if none. A list that
-starts with `CPXMILPSolver` thus gets the first after it whose externals
-the resolver installs. The function is free, and not a member of
-`Solver`, so that no class knows of the resolver; `HQPSolver` and
-`MMCFMaxMinSolver` use it for their inner `:Solver`s.
